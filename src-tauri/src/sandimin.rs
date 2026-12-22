@@ -1120,6 +1120,13 @@ pub struct SandiminRequest {
     /// A non-positive value falls back to the default so a stray 0 can't blow up the weight.
     #[serde(default = "default_sigma_constraint")]
     pub sigma_constraint: f64,
+    /// Run on ONE zone of each well instead of the whole well. Only samples inside the zone
+    /// (top inclusive, base exclusive, the convention every zone read uses) are solved and written;
+    /// every other sample of each output curve keeps the value it already had, so running a well's
+    /// zones one after another, each with its own model, builds up one set of curves. A well that
+    /// has no zone of this name fails by name. Absent or blank = the whole well, as before.
+    #[serde(default)]
+    pub zone: Option<String>,
 }
 
 fn default_sigma_constraint() -> f64 {
@@ -1198,11 +1205,14 @@ pub struct SandiminResult {
     /// having too many ways to. Saying it once per run is `alpha_note`'s shape: the cause is the
     /// model, not the depth, so repeating it per sample would print one fact thousands of times.
     pub convergence_note: Option<String>,
+    /// Set on a zone run: which zone was solved, and which earlier SandiMin curves were cleared
+    /// inside it because this model does not produce them. Absent on a whole-well run.
+    pub zone_note: Option<String>,
     pub error: Option<String>,
 }
 
 fn fail(msg: &str) -> SandiminResult {
-    SandiminResult { swb_rule: None, outputs: vec![], wells: vec![], dof: 0, dof_note: None, alpha_note: None, convergence_note: None, error: Some(msg.to_string()) }
+    SandiminResult { swb_rule: None, outputs: vec![], wells: vec![], dof: 0, dof_note: None, alpha_note: None, convergence_note: None, zone_note: None, error: Some(msg.to_string()) }
 }
 
 /// DEC-095: name the diffuse-layer ceiling when it bound. The reference spec's alpha is uncapped
@@ -2044,6 +2054,8 @@ pub fn run_sandimin(
     }
 
     let mut out_names: Vec<String> = Vec::new();
+    // Earlier curves a zone run cleared inside its zone, for the result note.
+    let mut zone_cleared: Vec<String> = Vec::new();
     let mut wells: Vec<SandiminWellResult> = Vec::new();
 
     let n_wells = req.apply_well_ids.len();
@@ -2086,6 +2098,44 @@ pub fn run_sandimin(
             }
         };
         let ns = depth.len();
+        // A zone run: which samples this run owns. Everything else is carried over untouched.
+        let zone_run: Option<(String, f32, f32, Vec<bool>)> = match req.zone.as_deref().map(str::trim).filter(|z| !z.is_empty()) {
+            None => None,
+            Some(wanted) => {
+                let found = crate::db::list_zones(&conn, well_id)
+                    .map_err(|e| e.to_string())
+                    .and_then(|zones| {
+                        zones.into_iter().find(|z| z.zone_name.trim().eq_ignore_ascii_case(wanted)).ok_or_else(|| {
+                            format!(
+                                "this well has no zone named '{wanted}' - SandiMin was asked to run on that zone only and will not fall back to the whole well. Choose a zone this well has in Zone, or choose Whole well there"
+                            )
+                        })
+                    });
+                match found {
+                    Ok(zone) => {
+                        let mask: Vec<bool> = depth.iter().map(|d| *d >= zone.top_depth && *d < zone.bottom_depth).collect();
+                        Some((zone.zone_name, zone.top_depth, zone.bottom_depth, mask))
+                    }
+                    Err(message) => {
+                        if let Some(p) = progress {
+                            p.finish_item(well_id, crate::jobs::ItemState::Failed, Some(message.clone()));
+                        }
+                        wells.push(SandiminWellResult {
+                            well_id: well_id.clone(),
+                            rows_solved: 0,
+                            unconverged: 0,
+                            mean_recon: f32::NAN,
+                            core_phie: None,
+                            core_phit: None,
+                            core_gd: None,
+                            core_note: None,
+                            error: Some(message),
+                        });
+                        continue;
+                    }
+                }
+            }
+        };
         let tool_cols: Vec<&Vec<f32>> = fetch_names.iter().map(|nm| cols.get(nm).unwrap()).collect();
         let rhob_col: Option<&Vec<f32>> = density_name.as_ref().and_then(|d| cols.get(d));
         let ftemp_col: Option<&Vec<f32>> = ftemp_name.as_ref().and_then(|d| cols.get(d));
@@ -2165,6 +2215,9 @@ pub fn run_sandimin(
         };
 
         for i in 0..ns {
+            if zone_run.as_ref().is_some_and(|(_, _, _, mask)| !mask[i]) {
+                continue;
+            }
             let mut a: Vec<Vec<f64>> = Vec::with_capacity(tools.len() + soft.len());
             let mut b: Vec<f64> = Vec::with_capacity(tools.len() + soft.len());
             let mut live_tools = 0usize;
@@ -2666,6 +2719,59 @@ pub fn run_sandimin(
         if out_names.is_empty() {
             out_names = curves.iter().map(|(n, _)| n.clone()).collect();
         }
+        // A zone run rewrites whole curves like any other run - the write discipline is unchanged -
+        // but outside the zone each curve carries the value it already had, read back from the
+        // current computed store (never from an import that happens to share the mnemonic).
+        let mut zone_error: Option<String> = None;
+        if let Some((_, _, _, mask)) = &zone_run {
+            for (name, values) in curves.iter_mut() {
+                match crate::equations::fetch_computed_curve_aligned(&conn, well_id, &name.to_uppercase(), &depth) {
+                    Ok(existing) => {
+                        for i in 0..ns {
+                            if !mask[i] {
+                                values[i] = existing[i];
+                            }
+                        }
+                    }
+                    Err(e) => zone_error = Some(e.to_string()),
+                }
+            }
+            // A volume or result an EARLIER SandiMin run wrote, and this model does not produce,
+            // would otherwise keep its old values inside the zone and sit beside the new answer -
+            // a calcite column left over from the previous model under a model with no calcite.
+            // Such a curve is cleared INSIDE the zone only and listed in the result.
+            match sandimin_curves_of_earlier_runs(&conn, well_id, &prefix) {
+                Ok(earlier) => {
+                    for name in earlier {
+                        if curves.iter().any(|(n, _)| n.eq_ignore_ascii_case(&name)) {
+                            continue;
+                        }
+                        match crate::equations::fetch_computed_curve_aligned(&conn, well_id, &name.to_uppercase(), &depth) {
+                            Ok(mut existing) => {
+                                let mut touched = false;
+                                for i in 0..ns {
+                                    if mask[i] && existing[i].is_finite() {
+                                        existing[i] = f32::NAN;
+                                        touched = true;
+                                    }
+                                }
+                                if touched {
+                                    if !zone_cleared.contains(&name) {
+                                        zone_cleared.push(name.clone());
+                                    }
+                                    curves.push((name, existing));
+                                }
+                            }
+                            Err(e) => zone_error = Some(e.to_string()),
+                        }
+                    }
+                }
+                Err(e) => zone_error = Some(e),
+            }
+        }
+        // The names this well's write carries: the run's own outputs plus, on a zone run, any
+        // earlier curve it cleared inside the zone.
+        let well_out_names: Vec<String> = curves.iter().map(|(n, _)| n.clone()).collect();
         let refs: Vec<(&str, &[f32])> = curves.iter().map(|(n, v)| (n.as_str(), v.as_slice())).collect();
         let set_name= req
                 .output_set
@@ -2703,6 +2809,7 @@ pub fn run_sandimin(
             "enforce_bndwat": req.enforce_bndwat,
             "enforce_water_mud": req.enforce_water_mud,
             "sigma_constraint": req.sigma_constraint,
+            "zone": zone_run.as_ref().map(|(name, _, _, _)| name.clone()).unwrap_or_else(|| "WHOLE_WELL".into()),
         });
         let spec = crate::ancestry::complete_curve_run_spec(
             &conn,
@@ -2713,10 +2820,19 @@ pub fn run_sandimin(
             &inputs,
             req.input_set.as_deref(),
             parameters,
-            crate::ancestry::AncestryZoneScope::WholeWell,
-            &out_names,
+            match &zone_run {
+                Some((name, top, base, _)) => crate::ancestry::AncestryZoneScope::Defined(vec![crate::ancestry::AncestryZone {
+                    name: name.clone(),
+                    top: *top,
+                    base: *base,
+                    source: req.custody.source_note.clone(),
+                }]),
+                None => crate::ancestry::AncestryZoneScope::WholeWell,
+            },
+            &well_out_names,
         );
-        let write_err = spec
+        let write_err = zone_error
+            .map_or(spec, Err)
             .and_then(|spec| {
                 crate::ancestry::create_complete_log_set(&conn, well_id, &spec)
             .map(|(id, _)| id)
@@ -2768,8 +2884,43 @@ pub fn run_sandimin(
         dof_note,
         alpha_note,
         convergence_note,
+        zone_note: req.zone.as_deref().map(str::trim).filter(|z| !z.is_empty()).map(|zone| {
+            let mut note = format!(
+                "Zone run on '{zone}': only samples inside the zone were solved, and every other sample of each output curve kept the value it already had."
+            );
+            if !zone_cleared.is_empty() {
+                zone_cleared.sort();
+                note.push_str(&format!(
+                    " Cleared inside the zone, because this model does not produce them: {}.",
+                    zone_cleared.join(", ")
+                ));
+            }
+            note
+        }),
         error: None,
     }
+}
+
+/// Names of the curves earlier SandiMin runs wrote for this well that belong to the same output
+/// family as a run with `prefix`: every `VOL_*` curve (volumes ignore the prefix) and every
+/// `<prefix>_*` curve. Read from the log-set record, so a curve of the same name written by
+/// anything else is never touched.
+fn sandimin_curves_of_earlier_runs(conn: &Connection, well_id: &str, prefix: &str) -> Result<Vec<String>, String> {
+    let own = format!("{}_", prefix.trim().to_uppercase());
+    let mut stmt = conn
+        .prepare(
+            "SELECT DISTINCT upper(a.curve_name) FROM computed_curves_archive a JOIN log_sets s ON s.set_id = a.set_id WHERE s.well_id = ?1 AND s.module = 'sandimin'",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt.query_map(duckdb::params![well_id], |row| row.get::<_, String>(0)).map_err(|e| e.to_string())?;
+    let mut names = Vec::new();
+    for row in rows {
+        let name = row.map_err(|e| e.to_string())?;
+        if name.starts_with("VOL_") || name.starts_with(&own) {
+            names.push(name);
+        }
+    }
+    Ok(names)
 }
 
 /// AUDIT-2026-08-20 PL-1: say, once for the run, that some volumes came from a search that had not
@@ -3567,6 +3718,7 @@ mod tests {
                     enforce_bndwat: true,
                     enforce_water_mud: true,
                     sigma_constraint: 0.01,
+                    zone: None,
                 },
                 None,
             )
@@ -3706,6 +3858,7 @@ mod tests {
                     enforce_bndwat: true,
                     enforce_water_mud: true,
                     sigma_constraint: 0.01,
+                    zone: None,
                 },
                 None,
             )
@@ -3889,6 +4042,7 @@ mod tests {
                 enforce_bndwat: true,
                 enforce_water_mud: true,
                 sigma_constraint: 0.01,
+                zone: None,
             },
             None,
         );
@@ -3967,6 +4121,7 @@ mod tests {
                     enforce_bndwat: true,
                     enforce_water_mud: true,
                     sigma_constraint: 0.01,
+                    zone: None,
                 },
                 None,
             )
@@ -4535,6 +4690,7 @@ mod tests {
             enforce_bndwat: true,
             enforce_water_mud: true,
             sigma_constraint: 0.01,
+            zone: None,
         };
         let conn = Mutex::new(Connection::open_in_memory().unwrap());
         let res = run_sandimin(&conn, &req, None);
@@ -4596,6 +4752,7 @@ mod tests {
             enforce_bndwat: true,
             enforce_water_mud: true,
             sigma_constraint: 0.01,
+            zone: None,
         };
         let conn = Mutex::new(Connection::open_in_memory().unwrap());
         let res = run_sandimin(&conn, &req, None);
@@ -4771,6 +4928,7 @@ mod tests {
                 enforce_bndwat: true,
                 enforce_water_mud: true,
                 sigma_constraint: 0.01,
+                zone: None,
             };
             let res = run_sandimin(&db, &req, None);
             assert!(res.error.is_none(), "run_sandimin error: {:?}", res.error);
@@ -5131,6 +5289,7 @@ mod tests {
             enforce_bndwat: true,
             enforce_water_mud: true,
             sigma_constraint: 0.01,
+            zone: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -5248,6 +5407,7 @@ mod tests {
                 enforce_bndwat: true,
                 enforce_water_mud: true,
                 sigma_constraint: 0.01,
+                zone: None,
             };
             let res = run_sandimin(&db, &req, None);
             assert!(res.error.is_none(), "err={:?}", res.error);
@@ -5450,6 +5610,7 @@ mod tests {
             enforce_bndwat: true,
             enforce_water_mud: true,
             sigma_constraint: 0.01,
+            zone: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -5754,6 +5915,7 @@ mod tests {
             enforce_bndwat: true,
             enforce_water_mud: true,
             sigma_constraint: 0.01,
+            zone: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -5851,6 +6013,7 @@ mod tests {
             enforce_bndwat: true,
             enforce_water_mud: true,
             sigma_constraint: 0.01,
+            zone: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -5959,6 +6122,7 @@ mod tests {
             enforce_bndwat: true,
             enforce_water_mud: true,
             sigma_constraint: 0.01,
+            zone: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -6114,6 +6278,7 @@ mod tests {
             enforce_bndwat: true,
             enforce_water_mud: true,
             sigma_constraint: 0.01,
+            zone: None,
         }
     }
 
@@ -6354,6 +6519,7 @@ mod tests {
                     enforce_bndwat: true,
                     enforce_water_mud: true,
                     sigma_constraint: 0.01,
+                    zone: None,
                 },
                 None,
             )
@@ -6385,5 +6551,139 @@ mod tests {
         assert_eq!(refused.wells[0].rows_solved, 0, "a curve with no unit must not be solved on");
         assert!(message.contains("has no declared unit"), "refusal must name the condition, got: {message}");
         assert!(message.contains("FTEMP curve"), "refusal must name the control to fix it in, got: {message}");
+    }
+
+    /// Pins the zone-run contract from every side it could be got wrong.
+    ///
+    /// A whole-well run with one model, then a zone run with another. Inside the zone the answer
+    /// must be exactly what the second model gives on its own (checked against a whole-well run of
+    /// that model on an identical twin well), so a zone run is a real solve and not a copy.
+    /// Outside the zone every sample must be bit-for-bit what the first run left, so a zone run
+    /// cannot disturb the rest of the well. A volume the second model does not have is cleared
+    /// inside the zone and nowhere else, or the two models' lithologies would stack. A volume only
+    /// the second model has exists inside the zone alone. And a zone the well does not have is
+    /// refused by name instead of quietly becoming the whole well.
+    #[test]
+    fn a_zone_run_solves_inside_the_zone_and_leaves_every_other_sample_as_it_was() {
+        let quartz = lib_get("Quartz");
+        let calcite = lib_get("Calcite");
+        let illite = lib_get("Illite");
+        let mut water = lib_get("Water Sxo");
+        water.zone = String::new();
+
+        let n = 40usize;
+        let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let (well, twin) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+        for (id, name) in [(well, "MM-ZONE"), (twin, "MM-ZONE-TWIN")] {
+            crate::db::insert_well(&conn, id, name, None, None, None).unwrap();
+            crate::db::insert_standard_curves_as_opened_project(
+                &conn,
+                id,
+                depth.clone(),
+                (0..n).map(|i| 40.0 + i as f32).collect(),
+                vec![2.0; n],
+                (0..n).map(|i| 0.15 + 0.002 * i as f32).collect(),
+                (0..n).map(|i| 2.50 - 0.004 * i as f32).collect(),
+                vec![80.0; n],
+                vec![f32::NAN; n],
+            )
+            .unwrap();
+        }
+        // Zone [2005, 2010): ten samples, top inclusive and base exclusive.
+        crate::db::upsert_md_zone(&conn, &well.to_string(), "Sand A", 2005.0, 2010.0).unwrap();
+        let in_zone: Vec<bool> = depth.iter().map(|d| *d >= 2005.0 && *d < 2010.0).collect();
+        assert_eq!(in_zone.iter().filter(|x| **x).count(), 10);
+        let db = Mutex::new(conn);
+
+        let run = |id: uuid::Uuid, comps: Vec<Component>, zone: Option<&str>| -> SandiminResult {
+            run_sandimin(
+                &db,
+                &SandiminRequest {
+                    input_set: None,
+                    output_set: None,
+                    custody: crate::workflow::test_run_custody(),
+                    components: comps,
+                    tools: vec![
+                        ToolSpec { key: "RHOB".into(), curve: "RHOB".into(), sigma: 0.03 },
+                        ToolSpec { key: "NPHI".into(), curve: "NPHI".into(), sigma: 0.03 },
+                        ToolSpec { key: "DT".into(), curve: "DT".into(), sigma: 2.0 },
+                        ToolSpec { key: "GR".into(), curve: "GR".into(), sigma: 6.0 },
+                    ],
+                    apply_well_ids: vec![id.to_string()],
+                    output_prefix: "MM".into(),
+                    unity: true,
+                    fluid: None,
+                    ftemp_curve: None,
+                    recon_qc: false,
+                    sw_model: SwModel::LinearDw,
+                    porosity_source: PorositySource::Cec,
+                    enforce_porosity: true,
+                    enforce_bndwat: true,
+                    enforce_water_mud: true,
+                    sigma_constraint: 0.01,
+                    zone: zone.map(str::to_string),
+                },
+                None,
+            )
+        };
+        let read = |id: uuid::Uuid, name: &str| -> Vec<f32> {
+            let c = db.lock().unwrap();
+            fetch_curve_frame(&c, &id.to_string(), &[name.to_string()]).unwrap().1[name].clone()
+        };
+        let bits = |v: &[f32]| -> Vec<u32> { v.iter().map(|x| x.to_bits()).collect() };
+
+        let model_a = || vec![quartz.clone(), illite.clone(), water.clone()];
+        let model_b = || vec![calcite.clone(), illite.clone(), water.clone()];
+
+        // 1. The whole well with model A.
+        let first = run(well, model_a(), None);
+        assert!(first.error.is_none() && first.wells[0].error.is_none(), "{:?}", first.wells[0].error);
+        assert!(first.zone_note.is_none(), "a whole-well run carries no zone note");
+        let (quartz_a, illite_a, phie_a) = (read(well, "VOL_QUARTZ"), read(well, "VOL_ILLITE"), read(well, "MM_PHIE"));
+        assert!(quartz_a.iter().all(|v| v.is_finite()), "model A solves the whole well");
+
+        // 2. Model B on the zone only (the name is matched without regard to case).
+        let second = run(well, model_b(), Some("sand a"));
+        assert!(second.error.is_none() && second.wells[0].error.is_none(), "{:?}", second.wells[0].error);
+        assert_eq!(second.wells[0].rows_solved, 10, "only the zone's samples are solved");
+        let (quartz_z, illite_z, phie_z, calcite_z) =
+            (read(well, "VOL_QUARTZ"), read(well, "VOL_ILLITE"), read(well, "MM_PHIE"), read(well, "VOL_CALCITE"));
+
+        // The reference for "inside": model B on an identical well, whole well.
+        let reference = run(twin, model_b(), None);
+        assert!(reference.error.is_none() && reference.wells[0].error.is_none());
+        let (illite_b, phie_b, calcite_b) = (read(twin, "VOL_ILLITE"), read(twin, "MM_PHIE"), read(twin, "VOL_CALCITE"));
+
+        for i in 0..n {
+            if in_zone[i] {
+                assert_eq!(illite_z[i].to_bits(), illite_b[i].to_bits(), "inside the zone the answer is model B's, sample {i}");
+                assert_eq!(phie_z[i].to_bits(), phie_b[i].to_bits(), "sample {i}");
+                assert_eq!(calcite_z[i].to_bits(), calcite_b[i].to_bits(), "sample {i}");
+                assert!(quartz_z[i].is_nan(), "model B has no quartz, so model A's quartz is cleared inside the zone, sample {i}");
+            } else {
+                assert!(calcite_z[i].is_nan(), "calcite exists only where model B ran, sample {i}");
+            }
+        }
+        let outside = |v: &[f32]| -> Vec<f32> { v.iter().zip(&in_zone).filter(|(_, z)| !**z).map(|(x, _)| *x).collect() };
+        assert_eq!(bits(&outside(&quartz_z)), bits(&outside(&quartz_a)), "outside the zone quartz is untouched");
+        assert_eq!(bits(&outside(&illite_z)), bits(&outside(&illite_a)), "outside the zone illite is untouched");
+        assert_eq!(bits(&outside(&phie_z)), bits(&outside(&phie_a)), "outside the zone PHIE is untouched");
+        // Guard against a vacuous pass: the two models must actually disagree inside the zone.
+        assert!(
+            (0..n).any(|i| in_zone[i] && illite_z[i].to_bits() != illite_a[i].to_bits()),
+            "model B must give a different illite from model A inside the zone, or this test proves nothing"
+        );
+        let note = second.zone_note.clone().unwrap_or_default();
+        assert!(note.contains("Sand A") || note.contains("sand a"), "the note names the zone: {note}");
+        assert!(note.contains("VOL_QUARTZ"), "the note lists the curve it cleared: {note}");
+
+        // 3. A zone this well does not have is refused, and nothing is solved.
+        let refused = run(well, model_b(), Some("No Such Zone"));
+        let message = refused.wells[0].error.clone().unwrap_or_default();
+        assert_eq!(refused.wells[0].rows_solved, 0);
+        assert!(message.contains("has no zone named"), "refusal names the condition: {message}");
+        assert_eq!(bits(&read(well, "VOL_ILLITE")), bits(&illite_z), "a refused zone run writes nothing");
     }
 }

@@ -618,11 +618,20 @@ export async function buildSandiminContent(
   wholeOpt.value = "";
   wholeOpt.textContent = "(whole well)";
   zoneSel.appendChild(wholeOpt);
+  // The zone a RUN is limited to (appended to the run section further down). Created here because
+  // the zone list below fills both selects, and its first fill happens before the run section exists.
+  const runZoneSel = document.createElement("select");
+  const runWholeOpt = document.createElement("option");
+  runWholeOpt.value = "";
+  runWholeOpt.textContent = "Whole well";
+  runZoneSel.appendChild(runWholeOpt);
   let zoneList: ZoneEntry[] = [];
   function refreshZones(): void {
     zoneList = [];
     while (zoneSel.options.length > 1) zoneSel.remove(1);
     zoneSel.value = "";
+    while (runZoneSel.options.length > 1) runZoneSel.remove(1);
+    runZoneSel.value = "";
     if (!selectedWell) return;
     const wid = selectedWell.well_id;
     listZones(wid)
@@ -634,6 +643,10 @@ export async function buildSandiminContent(
           o.value = z.zone_name;
           o.textContent = z.zone_name;
           zoneSel.appendChild(o);
+          const r = document.createElement("option");
+          r.value = z.zone_name;
+          r.textContent = z.zone_name;
+          runZoneSel.appendChild(r);
         }
       })
       .catch(() => {});
@@ -1140,6 +1153,18 @@ export async function buildSandiminContent(
   const setPicker = buildLogSetPicker({ write: "SANDIMIN" });
   for (const row of setPicker.rows) runSection.appendChild(row);
 
+  // --- Zone. A run can be limited to one zone of each well: only that zone is solved, and every
+  // other sample of each output curve keeps the value it already had. Running a well's zones one
+  // after another, each with its own model, builds up one set of curves.
+  const runZoneLab = document.createElement("label");
+  runZoneLab.className = "sm-run-zone";
+  runZoneLab.textContent = "Zone ";
+  runZoneLab.title =
+    "Whole well solves every sample. A zone solves only that zone and leaves the rest of each output curve " +
+    "as it was. The list is the selected well's zones; in a multi-well run a well without that zone is refused by name.";
+  runZoneLab.appendChild(runZoneSel);
+  runSection.appendChild(runZoneLab);
+
   // --- Run (distinct SandiMin-green button, set apart from other modules' accent runs) -------
   const runRow = document.createElement("div");
   runRow.className = "mc-run-row";
@@ -1215,6 +1240,7 @@ export async function buildSandiminContent(
       enforce_bndwat: bndwatCb.checked,
       enforce_water_mud: waterMudCb.checked,
       sigma_constraint: Number(sigmaInp.value) || 0.01,
+      zone: runZoneSel.value || undefined,
       custody,
     };
     runBtn.disabled = true;
@@ -1255,6 +1281,14 @@ export async function buildSandiminContent(
       convLine.style.color = "var(--warn)";
       convLine.textContent = res.convergence_note;
       resultBox.appendChild(convLine);
+    }
+
+    // A zone run says which zone it solved and what it cleared inside it.
+    if (res.zone_note) {
+      const zoneLine = document.createElement("div");
+      zoneLine.className = "mc-chain-note";
+      zoneLine.textContent = res.zone_note;
+      resultBox.appendChild(zoneLine);
     }
 
     // DEC-095: the run departed from the reference spec's uncapped α and says so.

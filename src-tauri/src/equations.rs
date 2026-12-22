@@ -696,7 +696,7 @@ fn fetch_computed_curves_batch(
         .collect())
 }
 
-fn fetch_computed_curve_aligned(
+pub(crate) fn fetch_computed_curve_aligned(
     conn: &Connection,
     well_id: &str,
     curve_name: &str,
