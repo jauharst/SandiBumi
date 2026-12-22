@@ -59,3 +59,48 @@ export function formatDepth(
   const v = convertDepth(storedValue, stored, display);
   return v.toFixed(decimals ?? (display === "FT" ? 0 : 1));
 }
+
+// ---------------------------------------------------------------------------
+// Temperature display unit
+// ---------------------------------------------------------------------------
+
+/** The two temperature units the application declares on a curve. Storage is never rewritten when
+ *  the display choice changes: a curve keeps the unit it declares, and these convert what is
+ *  SHOWN and what is TYPED. Same rule as the depth display unit above. */
+export type TempUnit = "degC" | "degF";
+
+/** The temperature unit a declared unit string names, or null for anything else. Deliberately the
+ *  same two spellings the backend accepts (`degF` / `degC`, any case) and no others: a bare "F"
+ *  is not known to be Fahrenheit, so it is shown as delivered rather than converted on a guess. */
+export function parseTempUnit(unit: string | null | undefined): TempUnit | null {
+  const u = unit?.trim().toLowerCase();
+  return u === "degc" ? "degC" : u === "degf" ? "degF" : null;
+}
+
+export function tempLabel(u: TempUnit): string {
+  return u === "degF" ? "°F" : "°C";
+}
+
+/** Affine, so the offset is applied as well as the factor - 100 degC is 212 degF, not 180. */
+export function convertTemp(value: number, from: TempUnit, to: TempUnit): number {
+  if (from === to || !Number.isFinite(value)) return value;
+  return from === "degC" ? (value * 9) / 5 + 32 : ((value - 32) * 5) / 9;
+}
+
+/** A stored value with its declared unit, as it should be shown under `display`. A value whose
+ *  unit is not a temperature passes through untouched, with its own unit. */
+export function shownTemp(
+  value: number,
+  unit: string | null | undefined,
+  display: TempUnit,
+): { value: number; unit: string | undefined } {
+  const from = parseTempUnit(unit);
+  if (!from) return { value, unit: unit?.trim() || undefined };
+  return { value: convertTemp(value, from, display), unit: display };
+}
+
+/** The inverse of [`shownTemp`]: a number typed in the shown unit, back in the curve's own unit. */
+export function storedTemp(shown: number, unit: string | null | undefined, display: TempUnit): number {
+  const stored = parseTempUnit(unit);
+  return stored ? convertTemp(shown, display, stored) : shown;
+}

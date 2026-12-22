@@ -23,7 +23,8 @@ import {
 import { band, binByDepth, boxStats, canonicalHistogram, defaultBinHeight, evenIndices, type WhiskerRule } from "../distribution";
 import { appState, setStatus } from "../state";
 import { setDisplayDepthUnit } from "../depthUnitPref";
-import { unitLabel } from "../units";
+import { setDisplayTempUnit } from "../tempUnitPref";
+import { tempLabel, unitLabel } from "../units";
 import { pushUndo } from "../undo";
 import type { ContextMenuEntry } from "./contextMenu";
 import { openCurveEditDialog } from "./curveEditDialog";
@@ -318,6 +319,26 @@ export class LogViewPanel {
         this.renderer?.repaint();
       }),
       appState.projectDepthUnit.subscribe(paintUnit),
+    );
+
+    // Temperature display unit: the same kind of view setting. A curve keeps the unit it declares;
+    // this converts the readout and the track scales, so it can be switched on any project at
+    // any time and nothing stored moves.
+    const tempBtn = btn("", "", () => {
+      setDisplayTempUnit(appState.displayTempUnit.get() === "degC" ? "degF" : "degC");
+    });
+    tempBtn.classList.add("lv-unit");
+    const paintTemp = () => {
+      const display = appState.displayTempUnit.get();
+      tempBtn.textContent = tempLabel(display);
+      tempBtn.title = `Temperatures shown in ${tempLabel(display)} - curves keep the unit they are stored in. Click to show ${tempLabel(display === "degC" ? "degF" : "degC")}.`;
+    };
+    paintTemp();
+    this.unsubscribers.push(
+      appState.displayTempUnit.subscribe(() => {
+        paintTemp();
+        this.refresh();
+      }),
     );
     sep();
 
@@ -1809,7 +1830,7 @@ export class LogViewPanel {
           redo: () => this.applyLayoutEdit(structuredClone(after)),
         });
       },
-    });
+    }, this.curveUnits);
     this.applyTrackSelection();
     this.applySeriesToRenderer(preserveDepthRange);
   }

@@ -3246,3 +3246,29 @@ test("a_refused_plot_restore_is_refused_once_and_rebuilds_on_the_next_selection_
   assert.equal(gate.shouldRebuild({ built: true, sameWell: false, follows: false }), false);
   assert.equal(gate.shouldRebuild({ built: true, sameWell: false, follows: true }), true);
 });
+
+test("a temperature is stored once: it is shown in the chosen unit and a typed scale goes back to the stored one", async () => {
+  // The display unit is a view setting, so it must be exactly invertible and must leave every
+  // other quantity alone. Both halves are asserted: a converter that touched every unit would
+  // pass the temperature half, and one that did nothing would pass the pass-through half.
+  const { convertTemp, parseTempUnit, shownTemp, storedTemp } = await load("/src/units.ts");
+  assert.equal(parseTempUnit("DEGC"), "degC");
+  assert.equal(parseTempUnit(" degF "), "degF");
+  assert.equal(parseTempUnit("F"), null, "a bare F is not a declared degF");
+  assert.equal(parseTempUnit(null), null);
+  // The offset is applied, not only the factor.
+  assert.equal(convertTemp(100, "degC", "degF"), 212);
+  assert.equal(convertTemp(32, "degF", "degC"), 0);
+
+  const shown = shownTemp(110, "DEGC", "degF");
+  assert.equal(shown.unit, "degF");
+  assert.equal(shown.value, 230);
+  // A scale typed in the shown unit lands back on the stored value.
+  assert.ok(Math.abs(storedTemp(shown.value, "DEGC", "degF") - 110) < 1e-9);
+  // Already in the display unit: unchanged.
+  assert.deepEqual(shownTemp(230, "degF", "degF"), { value: 230, unit: "degF" });
+  // Not a temperature: value and unit pass through, in both directions.
+  assert.deepEqual(shownTemp(2.65, "g/cc", "degF"), { value: 2.65, unit: "g/cc" });
+  assert.equal(storedTemp(2.65, "g/cc", "degF"), 2.65);
+  assert.deepEqual(shownTemp(75, undefined, "degF"), { value: 75, unit: undefined });
+});

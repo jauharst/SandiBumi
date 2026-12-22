@@ -150,6 +150,7 @@ export async function buildCompositeContent(
       depth_bottom: bottom,
       scale: Number(scaleSel.value),
       page_size: pageSel.value as PageSize,
+      temp_display: appState.displayTempUnit.get(),
     };
   };
 

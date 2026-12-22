@@ -407,7 +407,7 @@ fn pipeline_field_full_run() {
             depth_top: None,
             depth_bottom: None,
             scale: 500,
-            page_size: PageSize::A4,
+            page_size: PageSize::A4, temp_display: None,
         },
         title: "Petrophysical Evaluation — field pipeline test".into(),
         author: "SandiBumi pipeline test".into(),

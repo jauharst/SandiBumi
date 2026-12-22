@@ -402,7 +402,7 @@ fn every_computed_curve_written_by_any_module_has_a_complete_ancestry_record() {
         depth_top: None,
         depth_bottom: None,
         scale: 500,
-        page_size: crate::composite::PageSize::A4,
+        page_size: crate::composite::PageSize::A4, temp_display: None,
     };
     let composite = crate::composite::render_composite(&conn, &composite_spec)
         .expect("the standalone SVG composite must carry computed-curve ancestry");

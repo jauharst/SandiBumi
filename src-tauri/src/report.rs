@@ -967,7 +967,7 @@ mod tests {
                 depth_top: None,
                 depth_bottom: None,
                 scale: 500,
-                page_size: composite::PageSize::A4,
+                page_size: composite::PageSize::A4, temp_display: None,
             },
             title: "Petrophysical Evaluation".into(),
             author: "Tester".into(),

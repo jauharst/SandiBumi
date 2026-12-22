@@ -426,7 +426,7 @@ fn perf_baseline() {
                 depth_top: None,
                 depth_bottom: None,
                 scale: 500,
-                page_size: PageSize::A4,
+                page_size: PageSize::A4, temp_display: None,
             },
             title: "Performance baseline".into(),
             author: "perf harness".into(),

@@ -62,6 +62,12 @@ pub struct CompositeSpec {
     /// Print scale denominator: 200, 500, or 1000 (others allowed; these are the presets).
     pub scale: u32,
     pub page_size: PageSize,
+    /// The unit temperatures are SHOWN in (`degF` or `degC`), the screen's display choice. It
+    /// changes only the scale numbers printed in a track header whose scale curve declares a
+    /// temperature unit - the curve is drawn from its stored values against its stored scale, so
+    /// the trace itself cannot move. Absent, the header prints the stored scale as it always did.
+    #[serde(default)]
+    pub temp_display: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -382,6 +388,23 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
     let mut pages = Vec::new();
     let mut d0 = top as f64;
     let bottom = bottom as f64;
+    // Header scales to print in the display temperature unit, by track title. Resolved here,
+    // once, because this is where the connection is: the unit comes from the same resolver the
+    // module runner uses, so it is the unit of the curve the track actually draws.
+    let mut shown_scales: HashMap<String, (f32, f32)> = HashMap::new();
+    if let Some(display) = spec.temp_display.as_deref() {
+        for track in &spec.layout.tracks {
+            let Some(curve) = header_scale_curve(track) else { continue };
+            let declared = crate::workflow::resolved_module_input_unit(
+                conn, &spec.well_id, &curve.curve_name, curve.set_name.as_deref(), None,
+            )
+            .ok()
+            .flatten();
+            if let Some(shown) = crate::units::shown_temperature_scale(curve.min, curve.max, declared.as_deref(), display) {
+                shown_scales.insert(track.title.clone(), shown);
+            }
+        }
+    }
     let mut idx = 0;
     while d0 < bottom - 1e-6 {
         let first = idx == 0;
@@ -389,7 +412,7 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
         let d1 = (d0 + span_this).min(bottom);
         let ops = build_page(
             spec, &header, &curve_frames, &tops, &zones, &completion, &perforations, &core, &aux,
-            &arrays, &images, pw, ph, mm_per_unit, first, d0 as f32, d1 as f32, idx,
+            &arrays, &images, pw, ph, mm_per_unit, first, d0 as f32, d1 as f32, idx, &shown_scales,
         );
         pages.push(PageOps { ops, top: d0 as f32, bot: d1 as f32, idx });
         d0 = d1;
@@ -732,6 +755,7 @@ fn build_page(
     page_top: f32,
     page_bot: f32,
     idx: usize,
+    shown_scales: &HashMap<String, (f32, f32)>,
 ) -> Vec<DrawOp> {
     let mut ops: Vec<DrawOp> = Vec::new();
 
@@ -908,7 +932,7 @@ fn build_page(
                 );
             }
         }
-        draw_track_header(&mut ops, track, tx0, tx1, track_top, grid_top);
+        draw_track_header(&mut ops, track, tx0, tx1, track_top, grid_top, shown_scales.get(&track.title).copied());
     }
 
     // Formation tops.
@@ -2127,7 +2151,20 @@ fn draw_class_blocks(
     }
 }
 
-fn draw_track_header(ops: &mut Vec<DrawOp>, track: &crate::layout::Track, tx0: f64, tx1: f64, top: f64, bot: f64) {
+/// The curve whose scale a track header prints: the first one that has a value axis.
+fn header_scale_curve(track: &crate::layout::Track) -> Option<&crate::layout::CurveStyle> {
+    track.curves.iter().find(|c| c.fill.as_deref() != Some("blocks"))
+}
+
+fn draw_track_header(
+    ops: &mut Vec<DrawOp>,
+    track: &crate::layout::Track,
+    tx0: f64,
+    tx1: f64,
+    top: f64,
+    bot: f64,
+    shown_scale: Option<(f32, f32)>,
+) {
     ops.push(DrawOp::Rect {
         x: tx0,
         y: top,
@@ -2150,7 +2187,7 @@ fn draw_track_header(ops: &mut Vec<DrawOp>, track: &crate::layout::Track, tx0: f
     // neither print one nor stand in for a real curve's scale. The screen gives every curve its
     // own scale line and writes "class blocks" on that one; the print header has a single line,
     // so it takes the first curve that HAS a scale and names the display only when none does.
-    let scale_curve = track.curves.iter().find(|c| c.fill.as_deref() != Some("blocks"));
+    let scale_curve = header_scale_curve(track);
     if scale_curve.is_none() && !track.curves.is_empty() {
         ops.push(DrawOp::Text {
             x: (tx0 + tx1) / 2.0,
@@ -2171,7 +2208,7 @@ fn draw_track_header(ops: &mut Vec<DrawOp>, track: &crate::layout::Track, tx0: f
             anchor: Anchor::Start,
             color: "#555555".into(),
             bold: false,
-            s: fmt_num(c.min),
+            s: fmt_num(shown_scale.map_or(c.min, |(min, _)| min)),
         });
         ops.push(DrawOp::Text {
             x: tx1 - 0.8,
@@ -2180,7 +2217,7 @@ fn draw_track_header(ops: &mut Vec<DrawOp>, track: &crate::layout::Track, tx0: f
             anchor: Anchor::End,
             color: "#555555".into(),
             bold: false,
-            s: format!("{}{}", fmt_num(c.max), tag),
+            s: format!("{}{}", fmt_num(shown_scale.map_or(c.max, |(_, max)| max)), tag),
         });
     }
 }
@@ -2863,7 +2900,7 @@ mod tests {
     }
 
     fn full_spec(w: String, scale: u32, page: PageSize) -> CompositeSpec {
-        CompositeSpec { well_id: w, layout: standard_layout(), depth_top: None, depth_bottom: None, scale, page_size: page }
+        CompositeSpec { well_id: w, layout: standard_layout(), depth_top: None, depth_bottom: None, scale, page_size: page, temp_display: None }
     }
 
     /// A minimal saved curve style — deliberately built from the JSON a PRE-crossover layout
@@ -2953,7 +2990,7 @@ mod tests {
             depth_top: Some(2000.0),
             depth_bottom: Some(2001.5),
             scale: 500,
-            page_size: PageSize::A4,
+            page_size: PageSize::A4, temp_display: None,
         };
 
         let (pages, _, _, _) = render_pages(&conn, &spec)
@@ -3206,7 +3243,7 @@ mod tests {
         };
         let header = |t: &crate::layout::Track| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0);
+            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, None);
             ops.iter()
                 .filter_map(|o| match o {
                     DrawOp::Text { s, .. } => Some(s.clone()),
