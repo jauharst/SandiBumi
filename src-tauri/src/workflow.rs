@@ -1848,7 +1848,7 @@ fn validity_input_arguments(spec: &modules::ModuleSpec) -> HashSet<String> {
 /// import set, selected/own computed set, current computed curve, then the deterministic generic
 /// curve decision. A row carrying NULL is a found curve with missing metadata and must not fall
 /// through to a different curve whose unit happens to be populated.
-fn resolved_module_input_unit(
+pub(crate) fn resolved_module_input_unit(
     conn: &Connection,
     well_id: &str,
     mnemonic: &str,

@@ -1083,7 +1083,9 @@ pub struct SandiminRequest {
     /// Required when CT or CXO is among the tools.
     #[serde(default)]
     pub fluid: Option<FluidProps>,
-    /// Optional per-depth formation-temperature curve name (°F). When set and in the sane range at a
+    /// Optional per-depth formation-temperature curve name. The curve is read in its DECLARED unit
+    /// (degF or degC) and a curve holding data with any other unit, or none, fails that well by
+    /// name - see [`ftemp_curve_unit`]. When set and in the sane range at a
     /// depth (`FTEMP_MIN_F..FTEMP_MAX_F`), the temperature-dependent fluid quantities (Cw, Cmf, Cbw, the
     /// auto CT/CXO σ, the BNDWAT multiplier and the Waxman-Smits B) are recomputed for that sample
     /// instead of using `fluid.ftemp_f`. A missing curve or an out-of-range/non-finite sample (a null
@@ -1497,6 +1499,48 @@ const SIGMA_CONSTRAINT: f64 = 0.01; // nominal Tool-constraint uncertainty
 /// physical formation temperature while rejecting the common ±999.25 / 9999 fills.
 const FTEMP_MIN_F: f64 = 32.0;
 const FTEMP_MAX_F: f64 = 600.0;
+
+/// The unit a formation-temperature curve is DECLARED in.
+///
+/// The fluid calc works in degF, and until this existed the curve's numbers were simply taken as
+/// degF whatever they were. The LAS import stores a degF FTEMP in degC, so the most natural curve
+/// to pick - the delivered `FTEMP` - arrived 110 where 230 was meant, still inside the sane range
+/// above, and moved every temperature-dependent quantity with nothing on the log to show it
+/// (measured on a real shaly interval: SWT 0.88 with the fixed temperature, 0.99 with the curve).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FtempUnit {
+    DegF,
+    DegC,
+}
+
+impl FtempUnit {
+    fn to_deg_f(self, value: f64) -> f64 {
+        match self {
+            FtempUnit::DegF => value,
+            FtempUnit::DegC => value * 9.0 / 5.0 + 32.0,
+        }
+    }
+}
+
+/// Reads the declared unit of the temperature curve, or refuses by name.
+///
+/// Only the two spellings this application itself writes are accepted (`degF` / `degC`, any case):
+/// precalc declares them, and the import rule converts a curve labelled `DEGF` and relabels it
+/// `DEGC`. A bare `F`, `DEG F` or no unit at all is refused rather than guessed - 200 read in the
+/// wrong unit is a plausible temperature either way, which is exactly why it cannot be inferred.
+fn ftemp_curve_unit(curve: &str, declared: Option<&str>) -> Result<FtempUnit, String> {
+    let fix = "Choose a curve declared in degF or degC in FTEMP curve (Precalc writes FTEMP in degC and FTEMP_F in degF), or leave FTEMP curve blank to use the fixed formation temperature";
+    match declared.map(str::trim).filter(|unit| !unit.is_empty()) {
+        Some(unit) if unit.eq_ignore_ascii_case("degF") => Ok(FtempUnit::DegF),
+        Some(unit) if unit.eq_ignore_ascii_case("degC") => Ok(FtempUnit::DegC),
+        Some(unit) => Err(format!(
+            "temperature curve {curve} is declared in '{unit}' - SandiMin reads temperature in degF or degC only and will not guess what '{unit}' means. {fix}"
+        )),
+        None => Err(format!(
+            "temperature curve {curve} has no declared unit - the same number is a plausible temperature in degF and in degC, so SandiMin will not guess. {fix}"
+        )),
+    }
+}
 
 /// Wet-Clay-Porosity route: the largest φ_clay we treat as a real geometric porosity.
 /// Techlog's real clays sit at φ ≤ 0.156; only smectite carries φ = 1.0, and that value
@@ -2045,6 +2089,36 @@ pub fn run_sandimin(
         let tool_cols: Vec<&Vec<f32>> = fetch_names.iter().map(|nm| cols.get(nm).unwrap()).collect();
         let rhob_col: Option<&Vec<f32>> = density_name.as_ref().and_then(|d| cols.get(d));
         let ftemp_col: Option<&Vec<f32>> = ftemp_name.as_ref().and_then(|d| cols.get(d));
+        // A curve this well does not carry still falls back to the fixed temperature and needs no
+        // unit; one that holds data is read in its declared unit or the well is refused.
+        let ftemp_unit: Option<FtempUnit> = match (ftemp_name.as_ref(), ftemp_col) {
+            (Some(name), Some(col)) if col.iter().any(|value| value.is_finite()) => {
+                let declared = crate::workflow::resolved_module_input_unit(
+                    &conn, well_id, name, req.input_set.as_deref(), None,
+                );
+                match declared.and_then(|unit| ftemp_curve_unit(name, unit.as_deref())) {
+                    Ok(unit) => Some(unit),
+                    Err(message) => {
+                        if let Some(p) = progress {
+                            p.finish_item(well_id, crate::jobs::ItemState::Failed, Some(message.clone()));
+                        }
+                        wells.push(SandiminWellResult {
+                            well_id: well_id.clone(),
+                            rows_solved: 0,
+                            unconverged: 0,
+                            mean_recon: f32::NAN,
+                            core_phie: None,
+                            core_phit: None,
+                            core_gd: None,
+                            core_note: None,
+                            error: Some(message),
+                        });
+                        continue;
+                    }
+                }
+            }
+            _ => None,
+        };
 
         let mut vol: Vec<Vec<f32>> = vec![vec![f32::NAN; ns]; n];
         let mut recon = vec![f32::NAN; ns];
@@ -2099,8 +2173,8 @@ pub fn run_sandimin(
             // Per-sample formation temperature: a finite FTEMP curve value recomputes the T-dependent
             // fluid calc + t_c for this depth (conductivity rows, auto CT/CXO σ, BNDWAT k, Waxman-Smits
             // B). Absent/non-finite ⇒ the constant-T static values, byte-identical to before.
-            let ftemp_i: Option<f64> = ftemp_col.and_then(|c| {
-                let tf = c[i] as f64;
+            let ftemp_i: Option<f64> = ftemp_col.zip(ftemp_unit).and_then(|(c, unit)| {
+                let tf = unit.to_deg_f(c[i] as f64);
                 (tf.is_finite() && tf > FTEMP_MIN_F && tf < FTEMP_MAX_F).then_some(tf)
             });
             let t_c_i = ftemp_i.map(|tf| (tf - 32.0) * 5.0 / 9.0).unwrap_or(t_c);
@@ -5980,8 +6054,11 @@ mod tests {
             vec![f32::NAN; nrows],
         )
         .unwrap();
-        // A constant FTEMP_F curve at the forward temperature.
+        // A constant FTEMP_F curve at the forward temperature, declared in degF as precalc declares
+        // the curve of that name - a temperature curve with no declared unit is refused.
         crate::equations::write_computed_curve(&conn, &wid.to_string(), &depth, "FTEMP_F", &vec![t_forward as f32; nrows])
+            .unwrap();
+        crate::db::declare_curve_units(&conn, &wid.to_string(), &[("FTEMP_F".to_string(), "degF".to_string())])
             .unwrap();
         (Mutex::new(conn), wid, phie)
     }
@@ -6174,5 +6251,139 @@ mod tests {
             "the ordinary root at n = 1 must be unchanged, got {}",
             ws(10.0)
         );
+    }
+
+    /// Pins the temperature-curve contract from both sides.
+    ///
+    /// The same formation temperature is offered three ways: declared in degF, declared in degC,
+    /// and with no unit. The two declared curves must give the SAME saturation, and that
+    /// saturation must differ from the fixed-temperature run, or "equal" would also be satisfied
+    /// by a solver that ignored the curve altogether. The curve with no unit must fail the well
+    /// by name instead of being read as degF, which is what it did before: a delivered FTEMP that
+    /// the import had converted to degC was taken as degF and moved Sw with nothing to show it.
+    #[test]
+    fn a_temperature_curve_is_read_in_its_declared_unit_and_one_without_a_unit_is_refused() {
+        let q = lib_get("Quartz");
+        let wsxo = lib_get("Water Sxo");
+        let osxo = lib_get("Oil Sxo");
+        let wsw = lib_get("Water Sw");
+        let osw = lib_get("Oil Sw");
+        let ep = |c: &Component, k: &str| c.endpoints[&k.to_string()];
+        let (vq, vwx, vox) = (0.70, 0.15, 0.15);
+        let n = 6usize;
+        let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+        let mix = |k: &str| (vq * ep(&q, k) + vwx * ep(&wsxo, k) + vox * ep(&osxo, k)) as f32;
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let wid = uuid::Uuid::new_v4();
+        let well = wid.to_string();
+        crate::db::insert_well(&conn, wid, "MM-TEMP", None, None, None).unwrap();
+        crate::db::insert_standard_curves_as_opened_project(
+            &conn,
+            wid,
+            depth.clone(),
+            vec![mix("GR"); n],
+            vec![8.0; n],
+            vec![mix("NPHI"); n],
+            vec![mix("RHOB"); n],
+            vec![mix("DT"); n],
+            vec![f32::NAN; n],
+        )
+        .unwrap();
+        // 200 degF is 93.33 degC: one temperature, three declarations.
+        let deg_f = vec![200.0f32; n];
+        let deg_c = vec![(200.0f32 - 32.0) * 5.0 / 9.0; n];
+        crate::equations::write_computed_curves_batch(
+            &conn,
+            &well,
+            &depth,
+            &[("T_DEGF", &deg_f[..]), ("T_DEGC", &deg_c[..]), ("T_NOUNIT", &deg_f[..])],
+        )
+        .unwrap();
+        crate::db::declare_curve_units(
+            &conn,
+            &well,
+            &[("T_DEGF".to_string(), "degF".to_string()), ("T_DEGC".to_string(), "DEGC".to_string())],
+        )
+        .unwrap();
+        let db = Mutex::new(conn);
+
+        let props = FluidProps {
+            rw: 0.10,
+            rw_temp_f: 100.0,
+            rmf: 0.1,
+            rmf_temp_f: 100.0,
+            ftemp_f: 100.0,
+            m: 2.0,
+            n: 2.0,
+            mud_type: "WATER".into(),
+            rsh: 4.0,
+            archie_a: 1.0,
+            indonesia_k: 1.0,
+            simandoux_c: 1.0,
+            phit_sh: 0.1,
+            ws_b: 0.0,
+            salinity_w_ppm: None,
+            salinity_mf_ppm: None,
+            alpha_max: 5.0,
+        };
+        let run = |curve: Option<&str>| -> SandiminResult {
+            run_sandimin(
+                &db,
+                &SandiminRequest {
+                    input_set: None,
+                    output_set: None,
+                    custody: crate::workflow::test_run_custody(),
+                    components: vec![q.clone(), wsxo.clone(), osxo.clone(), wsw.clone(), osw.clone()],
+                    tools: vec![
+                        ToolSpec { key: "RHOB".into(), curve: "RHOB".into(), sigma: 0.0264 },
+                        ToolSpec { key: "NPHI".into(), curve: "NPHI".into(), sigma: 0.014 },
+                        ToolSpec { key: "DT".into(), curve: "DT".into(), sigma: 1.951 },
+                        ToolSpec { key: "GR".into(), curve: "GR".into(), sigma: 6.0 },
+                        ToolSpec { key: "CT".into(), curve: "RES_DEEP".into(), sigma: 0.0 },
+                    ],
+                    apply_well_ids: vec![well.clone()],
+                    output_prefix: "MM".into(),
+                    unity: true,
+                    fluid: Some(props.clone()),
+                    ftemp_curve: curve.map(str::to_string),
+                    recon_qc: false,
+                    sw_model: SwModel::Indonesia,
+                    porosity_source: PorositySource::Cec,
+                    enforce_porosity: true,
+                    enforce_bndwat: true,
+                    enforce_water_mud: true,
+                    sigma_constraint: 0.01,
+                },
+                None,
+            )
+        };
+        let mean_swe = |label: &str, res: &SandiminResult| -> f32 {
+            assert!(res.error.is_none(), "{label}: {:?}", res.error);
+            assert!(res.wells[0].error.is_none(), "{label}: {:?}", res.wells[0].error);
+            let c = db.lock().unwrap();
+            let cols = fetch_curve_frame(&c, &well, &["MM_SWE".to_string()]).unwrap().1;
+            let finite: Vec<f32> = cols["MM_SWE"].iter().copied().filter(|v| v.is_finite()).collect();
+            assert!(!finite.is_empty(), "{label}: no finite SWE");
+            finite.iter().sum::<f32>() / finite.len() as f32
+        };
+
+        let fixed = mean_swe("fixed temperature", &run(None));
+        let in_f = mean_swe("curve declared in degF", &run(Some("T_DEGF")));
+        let in_c = mean_swe("curve declared in degC", &run(Some("T_DEGC")));
+        assert!(
+            (in_f - in_c).abs() < 1e-4,
+            "one temperature declared in degF and in degC must give one saturation: {in_f} against {in_c}"
+        );
+        assert!(
+            (in_f - fixed).abs() > 0.03,
+            "the curve must actually be used - 200 degF against the fixed 100 degF left SWE at {in_f} against {fixed}"
+        );
+
+        let refused = run(Some("T_NOUNIT"));
+        let message = refused.wells[0].error.clone().unwrap_or_default();
+        assert_eq!(refused.wells[0].rows_solved, 0, "a curve with no unit must not be solved on");
+        assert!(message.contains("has no declared unit"), "refusal must name the condition, got: {message}");
+        assert!(message.contains("FTEMP curve"), "refusal must name the control to fix it in, got: {message}");
     }
 }

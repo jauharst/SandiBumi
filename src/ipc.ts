@@ -2723,7 +2723,7 @@ export interface SandiminRequest {
   output_prefix: string;
   unity: boolean;
   fluid: SmFluidProps | null;
-  /** Optional per-depth formation-temperature curve name (°F). When set and finite at a depth, the
+  /** Optional per-depth formation-temperature curve name, read in its declared unit (degF or degC; anything else is refused). When set and finite at a depth, the
    *  temperature-dependent fluid quantities (Cw, Cmf, Cbw, auto CT/CXO σ, BNDWAT k, Waxman-Smits B)
    *  are recomputed for that sample; a missing or out-of-range sample (a ±999.25 null) falls back to
    *  `fluid.ftemp_f`. */

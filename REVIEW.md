@@ -21398,3 +21398,21 @@ that nothing got worse:
 - [ ] **Advance ▸ ML Models…**: run a model you have run before, and apply a saved one. Both run as
       before; the custody form appears a few seconds later than it used to, which is the check.
 - [ ] **Core Photos…, Photo Log…, Pore Area…, Mineral Classifier…** open exactly as before.
+
+## SandiMin reads a temperature curve in its declared unit (2026-12-22)
+
+Found by running SandiMin against a finished vendor-suite mineral model on real data. SandiMin's
+**FTEMP curve** box took the numbers of whatever curve was named as degrees Fahrenheit. A delivered
+temperature log labelled DEGF is stored in degrees Celsius on import, so naming that log there read
+110 where 230 was meant. On a real shaly interval total Sw went from 0.88 to 0.99, with no warning.
+
+Now the curve is read in the unit it declares. A curve in degF is used as it is, a curve in degC is
+converted, and a curve with any other unit, or none, stops that well with a message that names the
+box to fix it in. A well that does not carry the named curve still falls back to the fixed
+temperature, as before.
+
+- [ ] **Name a delivered temperature log in FTEMP curve** (one the import shows in DEGC) and run
+      SandiMin. The result should match a run with the fixed temperature set to the same value,
+      not sit far from it.
+- [ ] **Name a curve with no unit** in FTEMP curve. The run should stop on that well and the
+      message should say the curve has no declared unit and point to FTEMP curve.
