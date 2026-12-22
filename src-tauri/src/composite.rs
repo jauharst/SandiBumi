@@ -96,6 +96,10 @@ pub(crate) struct WellHeader {
     pub(crate) field: Option<String>,
     pub(crate) td: Option<f32>,
     pub(crate) kb: Option<f32>,
+    /// Label of the unit the project stores its depths in. TD, KB and the page interval are
+    /// stored depths, so the header prints them with this label - it used to print "m" on every
+    /// project, which on a foot project put metres beside foot numbers.
+    pub(crate) depth_unit: &'static str,
 }
 
 // ---------------------------------------------------------------------------
@@ -163,6 +167,7 @@ pub(crate) struct PageOps {
 }
 
 pub(crate) fn fetch_header(conn: &Connection, well_id: &str) -> Result<WellHeader, String> {
+    let depth_unit = crate::units::project_depth_unit(conn).map_err(|e| e.to_string())?.unwrap_or_default().label();
     conn.query_row(
         "SELECT well_name, field_name, td, kb FROM wells WHERE well_id = ?1",
         params![well_id],
@@ -172,6 +177,7 @@ pub(crate) fn fetch_header(conn: &Connection, well_id: &str) -> Result<WellHeade
                 field: row.get(1)?,
                 td: row.get::<_, Option<f32>>(2)?,
                 kb: row.get::<_, Option<f32>>(3)?,
+                depth_unit,
             })
         },
     )
@@ -986,8 +992,9 @@ fn draw_header(
         };
         text(ops, 7.0, 5.5, true, "#111111", header.name.clone());
         let field = header.field.clone().unwrap_or_else(|| "—".into());
-        let td = header.td.map(|v| format!("{v:.1} m")).unwrap_or_else(|| "—".into());
-        let kb = header.kb.map(|v| format!("{v:.1} m")).unwrap_or_else(|| "—".into());
+        let unit = header.depth_unit;
+        let td = header.td.map(|v| format!("{v:.1} {unit}")).unwrap_or_else(|| "—".into());
+        let kb = header.kb.map(|v| format!("{v:.1} {unit}")).unwrap_or_else(|| "—".into());
         text(ops, 13.5, 3.0, false, "#333333", format!("Field: {field}    TD: {td}    KB: {kb}"));
         text(
             ops,
@@ -995,7 +1002,7 @@ fn draw_header(
             3.0,
             false,
             "#333333",
-            format!("Layout: {}    Scale 1:{}    Interval {:.1}\u{2013}{:.1} m", spec.layout.name, spec.scale, page_top, page_bot),
+            format!("Layout: {}    Scale 1:{}    Interval {:.1}\u{2013}{:.1} {unit}", spec.layout.name, spec.scale, page_top, page_bot),
         );
         text(ops, HEADER_H_FIRST - 2.5, 2.6, false, "#888888", "Made in SandiBumi \u{2014} composite log".into());
     } else {
@@ -4536,5 +4543,44 @@ mod tests {
             .unwrap_or_else(|_| std::env::temp_dir().join("arshilla_composite.pdf").to_string_lossy().into());
         std::fs::write(&pdf_out, &pdf).unwrap();
         println!("wrote {svg_out} and {pdf_out}");
+    }
+
+    /// The page header prints TD, KB and the page interval, all stored depths, so it must label
+    /// them in the unit the project stores. It printed "m" on every project. Both projects are
+    /// checked: a header that always said "ft" would pass the foot half alone.
+    #[test]
+    fn the_print_header_labels_depths_in_the_unit_the_project_stores() {
+        let header_lines = |feet: bool| -> Vec<String> {
+            let conn = Connection::open_in_memory().unwrap();
+            db::create_schema(&conn).unwrap();
+            if feet {
+                crate::units::set_project_depth_unit(&conn, crate::units::DepthUnit::Feet).unwrap();
+            }
+            let wid = Uuid::new_v4();
+            db::insert_well(&conn, wid, "SANDI-HEADER", Some("Sandi Field"), Some(5200.0), Some(62.5)).unwrap();
+            let n = 40;
+            let depths: Vec<f32> = (0..n).map(|i| 4000.0 + i as f32 * 0.5).collect();
+            db::insert_standard_curves(
+                &conn, wid, depths, vec![60.0; n], vec![10.0; n], vec![0.25; n], vec![2.4; n],
+                vec![f32::NAN; n], vec![f32::NAN; n],
+            )
+            .unwrap();
+            let (pages, _pw, _ph, _name) = render_pages(&conn, &full_spec(wid.to_string(), 500, PageSize::A4)).unwrap();
+            pages[0]
+                .ops
+                .iter()
+                .filter_map(|op| match op {
+                    DrawOp::Text { s, .. } if s.contains("TD:") || s.contains("Interval") => Some(s.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        let feet = header_lines(true);
+        let metres = header_lines(false);
+        assert_eq!(feet.len(), 2, "the header carries a TD/KB line and an interval line: {feet:?}");
+        assert!(feet[0].contains("TD: 5200.0 ft") && feet[0].contains("KB: 62.5 ft"), "foot project: {}", feet[0]);
+        assert!(feet[1].ends_with(" ft"), "foot project interval: {}", feet[1]);
+        assert!(metres[0].contains("TD: 5200.0 m") && metres[0].contains("KB: 62.5 m"), "metre project: {}", metres[0]);
+        assert!(metres[1].ends_with(" m"), "metre project interval: {}", metres[1]);
     }
 }

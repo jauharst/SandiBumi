@@ -21444,3 +21444,13 @@ module parameter entry and LAS export still use the stored unit; they are the ne
       scale shows the same temperature converted, not the number you typed.
 - [ ] **Print that layout** (Plot, Composite) with degF shown. The header scale of the temperature
       track is in degF; every other track is unchanged.
+
+## The print header labels depths in the project's unit (2026-12-22)
+
+Found on a real print from a project in feet: the page header read `Interval 4640.0-5030.0 m`, and
+TD and KB were also followed by `m`, while every number was in feet. The header now prints the unit
+the project stores its depths in. Nothing else on the page changes; the depth track and the print
+scale were already correct.
+
+- [ ] **Print a composite from a project in feet** (Plot, Composite). The header line reads
+      `Interval ... ft`, and TD and KB, where the well has them, are followed by `ft`.
