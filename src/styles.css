@@ -8662,3 +8662,11 @@ input[type="number"].num-editing:focus {
 .ml-eff-table tr.ml-eff-defaulted td {
   background: color-mix(in srgb, var(--accent, #c67139) 6%, transparent);
 }
+
+/* SandiMin pane: the Zone choice sits on its own line above Run. */
+.sm-run-zone {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}

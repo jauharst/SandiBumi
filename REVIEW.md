@@ -21454,3 +21454,30 @@ scale were already correct.
 
 - [ ] **Print a composite from a project in feet** (Plot, Composite). The header line reads
       `Interval ... ft`, and TD and KB, where the well has them, are followed by `ft`.
+
+## SandiMin can run on one zone and leave the rest of the well as it was (2026-12-22)
+
+A mineral model belongs to an interval: the sand, the shale above it and the basement below it do
+not share minerals or water. SandiMin could only solve a whole well with one model. The run section
+now has a **Zone** choice beside the well choice. Pick a zone and Run:
+
+- only that zone's samples are solved;
+- every other sample of each output curve keeps the value it already had, so running the zones of
+  a well one after another, each with its own model, builds up one set of curves;
+- a volume an earlier SandiMin run wrote that this model does not have (calcite, under a model with
+  no calcite) is cleared inside the zone only, and the run says which curves it cleared;
+- a well that has no zone of that name is stopped by name, never run whole instead.
+
+Checked on a real well with six intervals, each run with its own model: orthoclase appears only in
+the basement interval, oil only in the four intervals whose model has it, and no sample outside
+the six zones was written.
+
+Each zone run still writes a full version of the well's curves, the same as a whole-well run, so
+twelve zone runs keep twelve versions. Running all of a well's zone models in one go is the next step.
+
+- [ ] **Run SandiMin on the whole well, then choose a zone and run again with one mineral changed.**
+      In the log view the curves change inside the zone and nowhere else.
+- [ ] **Run a zone with a model that has one mineral fewer.** That mineral's volume curve is empty
+      inside the zone and unchanged outside it, and the result says it was cleared.
+- [ ] **In a multi-well run, choose a zone one of the wells does not have.** That well is stopped
+      with a message naming the zone; the others run.

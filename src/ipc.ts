@@ -2746,6 +2746,10 @@ export interface SandiminRequest {
   enforce_water_mud?: boolean;
   /** Soft-constraint tolerance σ (row weight = 1/σ). Default 0.01; non-positive falls back to it. */
   sigma_constraint?: number;
+  /** Run on one zone of each well. Only that zone is solved and written; every other sample of
+   *  each output curve keeps the value it had. A well without the zone is refused by name.
+   *  Omit for the whole well. */
+  zone?: string | null;
   custody: RunCustody;
 }
 
@@ -2792,6 +2796,8 @@ export interface SandiminResult {
   /** Set when any sample's volumes came from a solve that never reached the optimum (PL-1).
    *  Nothing else flags those samples — they are feasible, and RECON cannot separate them. */
   convergence_note: string | null;
+  /** Set on a zone run: the zone solved, and the earlier curves cleared inside it. */
+  zone_note: string | null;
   error: string | null;
 }
 
