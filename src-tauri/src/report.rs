@@ -1827,6 +1827,7 @@ mod tests {
             field: Some("Sandi".into()),
             td: Some(900.0),
             kb: Some(15.0),
+            depth_unit: "m",
         };
         let ops =
             cover_page(&spec, &header, (400.0, 850.0), None, crate::units::DepthUnit::Metres, 210.0, 297.0);
