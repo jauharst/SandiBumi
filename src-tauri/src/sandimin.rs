@@ -1036,8 +1036,11 @@ fn default_alpha_max() -> f64 {
 #[derive(Debug, Clone, Serialize)]
 pub struct FluidCalc {
     pub w: f64,
-    /// Formation-water / mud-filtrate conductivity at formation temperature (mho/m).
+    /// Formation-water conductivity at formation temperature (mho/m).
     pub cw: f64,
+    /// Conductivity of the water in the FLUSHED zone (mho/m): the mud filtrate under water-base
+    /// mud, and the formation water itself (equal to `cw`) under oil-base mud, where no water
+    /// filtrate invades. See [`fluid_calc_at`].
     pub cmf: f64,
     /// Clay-bound-water conductivity (mho/m) and its per-zone α-reduced values.
     pub cbw: f64,
@@ -1302,16 +1305,22 @@ pub fn fluid_calc_at(p: &FluidProps, ftemp_f: f64) -> FluidCalc {
     let w = 0.75 * p.m + 0.25 * p.n;
     let w = if w.is_finite() && w > 0.5 { w } else { 2.0 };
     let cw = 1.0 / arps_f(p.rw, p.rw_temp_f, ftemp_f).max(1e-4);
-    let cmf = 1.0 / arps_f(p.rmf, p.rmf_temp_f, ftemp_f).max(1e-4);
+    // Oil-base mud: no water filtrate invades, so the water in the flushed zone IS the formation
+    // water and the filtrate resistivity does not apply. docs/multimin_ref_spec.md section F2
+    // records the three statements this follows: RMF is not applicable under oil-base mud, the
+    // flushed-zone waters are formation water with alpha from the formation-water salinity, and
+    // the CXO uncertainty is a function of RW. Before this the filtrate conductivity was used
+    // whatever the mud, so one resistivity read by both zones was explained with two waters.
+    let oil_mud = p.mud_type.eq_ignore_ascii_case("OIL");
+    let cmf = if oil_mud { cw } else { 1.0 / arps_f(p.rmf, p.rmf_temp_f, ftemp_f).max(1e-4) };
     let t_c = (ftemp_f - 32.0) * 5.0 / 9.0;
     let cbw = 0.0007 * (t_c + 8.5) * (t_c + 298.0);
     // DEC-095: a salinity the user MEASURED outranks one back-calculated from Rw. The Bateman-Konen
     // inverse assumes pure NaCl; a water analysis does not have to.
     let sal_w = measured_or_derived(p.salinity_w_ppm, p.rw, p.rw_temp_f);
-    let sal_mf = measured_or_derived(p.salinity_mf_ppm, p.rmf, p.rmf_temp_f);
+    let sal_mf = if oil_mud { sal_w } else { measured_or_derived(p.salinity_mf_ppm, p.rmf, p.rmf_temp_f) };
     let (alpha_u, alpha_u_raw) = alpha_expansion(sal_w, p.alpha_max);
-    // Oil mud: no filtrate invasion of water — X zone driven by formation water too.
-    let (alpha_x, alpha_x_raw) = if p.mud_type.eq_ignore_ascii_case("OIL") {
+    let (alpha_x, alpha_x_raw) = if oil_mud {
         (alpha_u, alpha_u_raw)
     } else {
         alpha_expansion(sal_mf, p.alpha_max)
@@ -1972,10 +1981,15 @@ pub fn run_sandimin(
     let sigma = if req.sigma_constraint > 0.0 { req.sigma_constraint } else { SIGMA_CONSTRAINT };
     let soft_weight = 1.0 / sigma;
 
-    // WATER MUD row (used only on violation re-solve): Σ X waters − Σ U waters = 0.
+    // The mud rule (used only on a violation re-solve): the row is Σ X waters − Σ U waters.
+    //   WATER MUD: the flushed zone cannot hold LESS water than the unflushed zone (row >= 0).
+    //   OIL MUD:   it cannot hold MORE (row <= 0) - the mirror, present when a free water phase is
+    //              modelled in the flushed zone (docs/multimin_ref_spec.md section E and F2).
+    // With no fluid properties the mud is taken as water-base, as before.
+    let oil_mud_rule = req.fluid.as_ref().map(|p| p.mud_type.eq_ignore_ascii_case("OIL")).unwrap_or(false);
     let water_mud_row: Option<Vec<f64>> = if zs.has_split
         && req.enforce_water_mud
-        && req.fluid.as_ref().map(|p| !p.mud_type.eq_ignore_ascii_case("OIL")).unwrap_or(true)
+        && (!oil_mud_rule || !zs.x_water.is_empty())
     {
         let mut row = vec![0.0f64; n];
         for &i in zs.x_water.iter().chain(&zs.x_bw) {
@@ -2321,10 +2335,11 @@ pub fn run_sandimin(
             };
             let mut x = first.v;
             let mut sample_converged = first.converged;
-            // WATER MUD: for WBM, flushed-zone water cannot be less than unflushed water.
+            // The mud rule: under water-base mud the flushed zone cannot hold less water than the
+            // unflushed zone, under oil-base mud it cannot hold more.
             if let Some(wm) = &water_mud_row {
                 let s: f64 = wm.iter().zip(&x).map(|(c, v)| c * v).sum();
-                if s < -1e-6 {
+                if (oil_mud_rule && s > 1e-6) || (!oil_mud_rule && s < -1e-6) {
                     let mut a2 = a.clone();
                     let mut b2 = b.clone();
                     a2.push(wm.iter().map(|e| e * soft_weight).collect());
@@ -6551,6 +6566,140 @@ mod tests {
         assert_eq!(refused.wells[0].rows_solved, 0, "a curve with no unit must not be solved on");
         assert!(message.contains("has no declared unit"), "refusal must name the condition, got: {message}");
         assert!(message.contains("FTEMP curve"), "refusal must name the control to fix it in, got: {message}");
+    }
+
+    /// One oil sand for the two oil-base mud tests: quartz 0.80, porosity 0.20, half of it water in
+    /// BOTH zones. `RES_DEEP` is the deep resistivity that sand gives (10 ohm.m at Rw 0.10).
+    /// `RXO_LOW` and `RXO_HIGH` are flushed-zone readings that ask for more and for less water
+    /// than the unflushed zone holds. The filtrate is fresh (Rmf 0.40, four times Rw), the usual
+    /// water-base case. Returns the mean (PHIT, SWT, SXOT) of a linear dual-water run.
+    fn oil_sand_run(mud: &str, cxo_curve: &str, mud_rule: bool) -> (f32, f32, f32) {
+        let q = lib_get("Quartz");
+        let wsxo = lib_get("Water Sxo");
+        let osxo = lib_get("Oil Sxo");
+        let wsw = lib_get("Water Sw");
+        let osw = lib_get("Oil Sw");
+        let ep = |c: &Component, k: &str| c.endpoints[&k.to_string()];
+        let n = 6usize;
+        let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+        let mix = |k: &str| (0.80 * ep(&q, k) + 0.10 * ep(&wsxo, k) + 0.10 * ep(&osxo, k)) as f32;
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let wid = uuid::Uuid::new_v4();
+        let well = wid.to_string();
+        crate::db::insert_well(&conn, wid, "MM-OBM", None, None, None).unwrap();
+        crate::db::insert_standard_curves_as_opened_project(
+            &conn,
+            wid,
+            depth.clone(),
+            vec![mix("GR"); n],
+            vec![10.0; n],
+            vec![mix("NPHI"); n],
+            vec![mix("RHOB"); n],
+            vec![mix("DT"); n],
+            vec![f32::NAN; n],
+        )
+        .unwrap();
+        let (low, high) = (vec![2.5f32; n], vec![40.0f32; n]);
+        crate::equations::write_computed_curves_batch(&conn, &well, &depth, &[("RXO_LOW", &low[..]), ("RXO_HIGH", &high[..])])
+            .unwrap();
+        let db = Mutex::new(conn);
+        let res = run_sandimin(
+            &db,
+            &SandiminRequest {
+                input_set: None,
+                output_set: None,
+                custody: crate::workflow::test_run_custody(),
+                components: vec![q, wsxo, osxo, wsw, osw],
+                tools: vec![
+                    ToolSpec { key: "RHOB".into(), curve: "RHOB".into(), sigma: 0.0264 },
+                    ToolSpec { key: "NPHI".into(), curve: "NPHI".into(), sigma: 0.014 },
+                    ToolSpec { key: "DT".into(), curve: "DT".into(), sigma: 1.951 },
+                    ToolSpec { key: "GR".into(), curve: "GR".into(), sigma: 6.0 },
+                    ToolSpec { key: "CT".into(), curve: "RES_DEEP".into(), sigma: 0.0 },
+                    ToolSpec { key: "CXO".into(), curve: cxo_curve.into(), sigma: 0.0 },
+                ],
+                apply_well_ids: vec![well.clone()],
+                output_prefix: "MM".into(),
+                unity: true,
+                fluid: Some(FluidProps {
+                    rw: 0.10,
+                    rw_temp_f: 100.0,
+                    rmf: 0.40,
+                    rmf_temp_f: 100.0,
+                    ftemp_f: 100.0,
+                    m: 2.0,
+                    n: 2.0,
+                    mud_type: mud.into(),
+                    rsh: 4.0,
+                    archie_a: 1.0,
+                    indonesia_k: 1.0,
+                    simandoux_c: 1.0,
+                    phit_sh: 0.1,
+                    ws_b: 0.0,
+                    salinity_w_ppm: None,
+                    salinity_mf_ppm: None,
+                    alpha_max: 5.0,
+                }),
+                ftemp_curve: None,
+                recon_qc: false,
+                sw_model: SwModel::LinearDw,
+                porosity_source: PorositySource::Cec,
+                enforce_porosity: true,
+                enforce_bndwat: true,
+                enforce_water_mud: mud_rule,
+                sigma_constraint: 0.01,
+                zone: None,
+            },
+            None,
+        );
+        assert!(res.error.is_none(), "{mud} / {cxo_curve}: {:?}", res.error);
+        assert!(res.wells[0].error.is_none(), "{mud} / {cxo_curve}: {:?}", res.wells[0].error);
+        let c = db.lock().unwrap();
+        let names = ["MM_PHIT".to_string(), "MM_SWT".to_string(), "MM_SXOT".to_string()];
+        let cols = fetch_curve_frame(&c, &well, &names).unwrap().1;
+        let mean = |k: &str| {
+            let v: Vec<f32> = cols[k].iter().copied().filter(|x| x.is_finite()).collect();
+            assert!(!v.is_empty(), "{mud} / {cxo_curve}: no finite {k}");
+            v.iter().sum::<f32>() / v.len() as f32
+        };
+        (mean("MM_PHIT"), mean("MM_SWT"), mean("MM_SXOT"))
+    }
+
+    /// Under oil-base mud no water filtrate invades, so the water in the flushed zone IS the
+    /// formation water and the filtrate resistivity does not apply (docs/multimin_ref_spec.md F2).
+    /// A study with no Rxo tool feeds the deep resistivity to both conductivity tools; that one
+    /// reading must then give one water saturation in both zones. Pinned from both sides: the same
+    /// inputs under water-base mud still use the filtrate, so a version that always took the
+    /// formation water fails the second half and one that always took the filtrate fails the first.
+    #[test]
+    fn under_oil_base_mud_the_flushed_zone_water_is_the_formation_water() {
+        let (phit, swt, sxot) = oil_sand_run("OIL", "RES_DEEP", true);
+        assert!((phit - 0.20).abs() < 0.01, "oil-base mud: PHIT {phit}, the sand has 0.20");
+        assert!((swt - 0.50).abs() < 0.03, "oil-base mud: SWT {swt}, the sand has 0.50");
+        assert!((sxot - swt).abs() < 0.02, "one resistivity and one water must give one saturation: SXOT {sxot}, SWT {swt}");
+
+        let (_, swt_w, sxot_w) = oil_sand_run("WATER", "RES_DEEP", true);
+        assert!((swt_w - swt).abs() < 0.03, "the unflushed zone never sees the filtrate: SWT {swt_w} against {swt}");
+        assert!(sxot_w - sxot > 0.10, "water-base mud must still use the filtrate: SXOT {sxot_w} against {sxot} under oil-base mud");
+    }
+
+    /// The mud rule mirrors with the mud (docs/multimin_ref_spec.md E): under oil-base mud the
+    /// flushed zone cannot hold MORE water than the unflushed zone. A flushed-zone reading that
+    /// asks for more is pulled back only with the rule on; one that asks for less is left alone,
+    /// which is the half that fails if the water-base direction were applied to every mud.
+    #[test]
+    fn under_oil_base_mud_the_flushed_zone_cannot_hold_more_water_than_the_unflushed_zone() {
+        let (_, swt_on, sxot_on) = oil_sand_run("OIL", "RXO_LOW", true);
+        let (_, swt_off, sxot_off) = oil_sand_run("OIL", "RXO_LOW", false);
+        assert!(sxot_off - swt_off > 0.10, "without the rule the reading puts more water in the flushed zone: SXOT {sxot_off}, SWT {swt_off}");
+        // The pull is a soft row (sigma 0.01), so the two meet closely, not exactly.
+        assert!(sxot_on - swt_on < 0.05, "with the rule the flushed zone is pulled back to the unflushed zone's water: SXOT {sxot_on}, SWT {swt_on}");
+
+        let less_on = oil_sand_run("OIL", "RXO_HIGH", true);
+        let less_off = oil_sand_run("OIL", "RXO_HIGH", false);
+        assert!(less_on.1 - less_on.2 > 0.10, "this reading must put less water in the flushed zone: SWT {}, SXOT {}", less_on.1, less_on.2);
+        assert_eq!(less_on, less_off, "less water in the flushed zone is allowed under oil-base mud, so the rule must not act");
     }
 
     /// Pins the zone-run contract from every side it could be got wrong.

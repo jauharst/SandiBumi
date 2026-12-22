@@ -114,6 +114,27 @@ Calculate Fluid Responses = Yes: computes bound-water constraint multipliers, CT
 (RMF -> Cmf -> X FreeW/X BndW conductivity + nuclear responses; RW -> Cwf -> U fluids; API/GasSG/T/P -> HC density/HI/Pe; KCl% -> GR of filtrate).
 = No: cells become user-editable (orange).
 
+### F2. What the mud base changes (read from the reference suite's own help, 2026-12-22)
+
+The run-time MUDBASE (WATER or OIL), not the model's own Mud Type entry, decides how an analysis is
+treated. Four things follow, paraphrased here with the help topic each one comes from:
+
+| What the help states | Topic |
+|---|---|
+| Water-base mud needs an RMF input; under oil-base mud RMF does not apply. | Analysis, MUDBASE |
+| Under oil-base mud the flushed-zone waters (irreducible and free) are formation water, and the flushed-zone alpha is computed from the formation-water salinity. | Additional information, bound water |
+| The interval uncertainty of CXO is a function of Cmf under water-base mud and of RW under oil-base mud. | Model, equation uncertainties |
+| OIL MUD: sum(X waters) - sum(U waters) <= 0, the mirror of WATER MUD. Present when oil-base mud is chosen and a water phase (free water or special fluid) is modelled in the flushed zone. Inequality, not a tool constraint. | Model, program constraints |
+
+So under oil-base mud the water in the flushed zone is the formation water: its conductivity is Cw,
+its alpha comes from the formation-water salinity, and the auto CXO uncertainty is 0.03 Cw^(1/w).
+SandiMin follows all four (`sandimin.rs::fluid_calc_at` and the mud rule in the solve). Not carried
+over: the X OBM Filtrate volume, OIL MUD GAS, and the nuclear responses of the flushed-zone water,
+which SandiMin takes from the component's own endpoints and does not compute from salinity.
+
+A study with no Rxo tool can give the CXO input the deep resistivity. That is only self-consistent
+under this rule: with the filtrate's conductivity left in, one reading is explained with two waters.
+
 ## G. Extra output logs
 
 1. Linear Logs: user equations, result = sum(mult_i * VOL_i) (Mode Volume) or over weights (Mode Weight); output name + units.
