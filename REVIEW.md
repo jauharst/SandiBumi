@@ -21481,3 +21481,40 @@ twelve zone runs keep twelve versions. Running all of a well's zone models in on
       inside the zone and unchanged outside it, and the result says it was cleared.
 - [ ] **In a multi-well run, choose a zone one of the wells does not have.** That well is stopped
       with a message naming the zone; the others run.
+
+## SandiMin treats oil-base mud as oil-base mud (2026-12-22)
+
+Under oil-base mud no water filtrate invades the rock, so the water near the borehole is the
+formation water. Choosing **Oil-based mud** in SandiMin used to switch one constraint off and
+nothing else: the flushed-zone water still took the mud filtrate's resistivity. A study with no Rxo
+tool gives the deep resistivity to both conductivity inputs, and that one reading was then
+explained with two different waters, which moved porosity and the flushed-zone saturation.
+
+With **Oil-based mud** chosen now:
+
+- the flushed-zone water takes the formation water's conductivity, its salinity and its expansion
+  factor, and the automatic CXO uncertainty follows Rw;
+- **Rmf sample**, its temperature and **Filtrate salinity** are greyed, because they are not used;
+- the mud rule on the Constraints tab reverses: the flushed zone cannot hold more water than the
+  unflushed zone (it applies when the model has a free water in the flushed zone).
+
+Water-based mud is unchanged. **A project that already runs SandiMin with Oil-based mud will give
+different numbers on its next run**, which is the correction. The rule and its source are in
+`docs/multimin_ref_spec.md` section F2.
+
+Checked on a real well with six intervals logged in oil-base mud, against the reference
+interpretation: total porosity in the two water-only intervals moved from 5 % low to 1 % high once
+the same fluid values were used. The four oil intervals are still 1 to 5 % low, and that part has
+another cause not yet found.
+
+Not included: computing the fluids' density, neutron and other log responses from temperature,
+pressure, salinity and oil gravity. Those are still typed per component.
+
+- [ ] **Open SandiMin, Fluid properties, and switch Mud to Oil-based mud.** Rmf sample, its
+      temperature and Filtrate salinity go grey, and the preview line says the flushed-zone water
+      is Cw. Switch back and they return with their values.
+- [ ] **Run a model that has CT and CXO both on the deep resistivity, once with each mud.** With
+      Oil-based mud the flushed-zone and unflushed-zone water saturations agree; with Water-based
+      mud they differ by the filtrate.
+- [ ] **On the Constraints tab, read the mud rule.** It names both muds, and unticking it under
+      Oil-based mud lets a low Rxo reading put more water in the flushed zone.

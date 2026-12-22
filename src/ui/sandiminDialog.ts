@@ -34,7 +34,7 @@ import { metresInStored, storedDepthLabel } from "../depthUnitPref";
  *    conductivity and builds the dual-water linear row Ct^(1/w) = Σ v·C^(1/w).
  *  - Constraints are automatic (program constraints): hard unity over
  *    minerals + unflushed fluids, POROSITY (ΣX = ΣU), BNDWAT (bound water tied to clay
- *    CEC), WATER MUD (Sxo ≥ Sw for WBM), and hard box bounds per component.
+ *    CEC), the mud rule (Sxo ≥ Sw for WBM, Sxo ≤ Sw for OBM), and hard box bounds per component.
  *
  *  - Wet→dry clay converter (xlsx workflow): wet-clay picks + dry density →
  *    dry endpoints + CEC equivalent so BNDWAT solves v_bw = φ_clay/(1−φ_clay)·v_dryclay.
@@ -553,6 +553,11 @@ export async function buildSandiminContent(
     o.textContent = v === "WATER" ? "Water-based mud" : "Oil-based mud";
     mudSel.appendChild(o);
   }
+  mudSel.title =
+    "Oil-based mud: no water filtrate invades, so the water in the flushed zone is the formation " +
+    "water. Its conductivity, its salinity and the auto CXO σ then come from Rw, and Rmf and the " +
+    "filtrate salinity are not used. Where there is no Rxo tool, give the CXO input the deep " +
+    "resistivity curve. The mud rule on the Constraints tab also reverses.";
   // DEC-095. A measured salinity is a water analysis; the fallback back-calculates it from Rw with
   // the Bateman-Konen inverse, which assumes the dissolved solids are pure NaCl. In fresh-to-brackish
   // water - exactly where the diffuse-layer expansion bites - bicarbonate and sulphate make the two
@@ -909,7 +914,9 @@ export async function buildSandiminContent(
       sandiminFluidCalc(readFluid())
         .then((fc) => {
           fluidPreview.textContent =
-            `w=${fc.w.toFixed(2)}  Cw=${fc.cw.toFixed(2)}  Cmf=${fc.cmf.toFixed(2)}  Cbw=${fc.cbw.toFixed(2)} mho/m` +
+            `w=${fc.w.toFixed(2)}  Cw=${fc.cw.toFixed(2)}  ` +
+            (mudSel.value === "OIL" ? "flushed-zone water = Cw (oil-based mud)" : `Cmf=${fc.cmf.toFixed(2)}`) +
+            `  Cbw=${fc.cbw.toFixed(2)} mho/m` +
             `  α(x/u)=${fc.alpha_x.toFixed(2)}/${fc.alpha_u.toFixed(2)}` +
             // DEC-095: an α the ceiling held down is not the α the reference spec asks for, so the
             // preview names the value it would have taken rather than showing a bare 5.00.
@@ -930,7 +937,16 @@ export async function buildSandiminContent(
     refreshDryPreview();
   };
   for (const [, inp] of fluidFields) inp.addEventListener("input", refreshBothPreviews);
-  mudSel.addEventListener("change", refreshBothPreviews);
+  // Oil-based mud has no water filtrate, so its three fields do not apply. Disabled, not hidden:
+  // the values survive a switch back, and a greyed field says "not used" where a missing one says nothing.
+  const syncMudFields = (): void => {
+    for (const inp of [rmfInp, rmfTInp, salMfInp]) inp.disabled = mudSel.value === "OIL";
+  };
+  mudSel.addEventListener("change", () => {
+    syncMudFields();
+    refreshBothPreviews();
+  });
+  syncMudFields();
   refreshFluidPreview();
 
   // --- Constraints tab: porosity source + program-constraint enables (Jauhar image 2) ----------
@@ -1006,8 +1022,10 @@ export async function buildSandiminContent(
   );
   const waterMudCb = mkConstraint(
     true,
-    "WATER MUD — flushed water ≥ virgin water (WBM)",
-    "For water-based mud, invasion cannot lower water saturation (Sxo ≥ Sw). Ignored for oil-based mud.",
+    "WATER MUD / OIL MUD — flushed water ≥ virgin water (WBM), ≤ (OBM)",
+    "Water-based mud: invasion cannot lower water saturation (Sxo ≥ Sw). Oil-based mud: the mirror, " +
+      "the flushed zone cannot hold more water than the virgin zone (Sxo ≤ Sw), applied when the model " +
+      "has a free water in the flushed zone. The mud is the one chosen under Fluid properties.",
   );
   const sigmaRow = document.createElement("label");
   sigmaRow.className = "sm-tool-row";
@@ -1133,7 +1151,7 @@ export async function buildSandiminContent(
   const prefixInp = document.createElement("input");
   prefixInp.className = "sm-tool-curve";
   prefixInp.value = "SM";
-  // UNITY, POROSITY, BNDWAT, WATER MUD + the porosity source now live on the Constraints tab.
+  // UNITY, POROSITY, BNDWAT, the mud rule + the porosity source now live on the Constraints tab.
   const reconLab = document.createElement("label");
   const reconCb = document.createElement("input");
   reconCb.type = "checkbox";
