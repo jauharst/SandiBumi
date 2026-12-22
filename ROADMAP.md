@@ -2252,6 +2252,89 @@ Small-to-medium open bits left behind by shipped phases (each linked from its ph
 Bigger lifts, planned but not scheduled. The method-suite and data-model waves each have a full spec in
 `docs/research_2026-07/` — read it before starting.
 
+## B5. Real-data field run (2026-11-12): 21 gaps, none fixed yet
+
+Source: one complete formation-evaluation run on a real 16-well field, driven
+through the app's own commands from the study's vendor-suite parameter files: shale volume,
+SSPW porosity, saturation, permeability, rock typing, cut-offs and lumping. The run report with the
+numbers lives with the study, outside this repository; nothing below needs it. Items are numbered as
+in that report so the two can be read side by side. Each was MEASURED on the running app unless it
+says otherwise. `file:line` references are to the tree at `ac85d80f`.
+
+**One cause sits behind three of them (3, 16, 20):** lumping, the cut-off sweep, the dashboard and
+Monte Carlo look for curves named exactly `VSH`, `PHIE` and `SWE`. A workflow whose final porosity
+and saturation carry other names (`PHIE_SSPW`, a converted effective Sw) has to copy them into those
+names first, and the saturation module overwrites `SWE` on every run. A curve picker per slot on
+those four tools closes all three, and is the proposed first increment.
+
+### Import and data
+
+1. **The core import wizard stores a declared null as a measurement.** A `-999.25` in a core table
+   landed as a value in porosity, permeability, Sw and grain density.
+7. **A study's own mnemonics for normalised GR and corrected neutron do not fill the standard GR and
+   NPHI slots**, so the built-in layouts open with empty gamma-ray and neutron tracks.
+8. **One unit is stored under two spellings** for the same curve across wells (`G/C3`, `G/CM3`), and
+   PEF arrives with no unit.
+
+### Running modules
+
+2. **A module refuses a whole well unless every sample has a parameter.** A zone-only parameter set,
+   which is how the vendor suite works, cannot run without a well-wide filler row.
+10. **`sspw` reports the use of a documented default as a "degraded" run.** The word reads as a
+    fault; the run is the sourced default doing its job.
+6. **Temperature.** A delivered formation-temperature curve cannot be used directly, `ftemp_grad`
+   limits surface temperature to 0-50 degC, and `precalc` needs pressure and mud-filtrate inputs a
+   study may not carry. A curve of "surface + gradient x TVDSS" had to be written as an equation.
+14. **Irreducible Sw is a per-zone constant** in the Simandoux, Indonesia, Wyllie-Rose and Coates
+    modules (`modules.rs:7671`, `7836`, `7894`). The reference workflow feeds a SWIRR curve. Worked
+    around with an equation that applies the module's own limit with a curve.
+19. **The bad-hole rule is an OR of density correction and caliper** (read from the manifest text,
+    not run). The reference rule needs all three of density correction, caliper and caliper
+    derivative.
+
+### Permeability and rock typing
+
+4. **No module takes FZI cut points.** `rocktyping` offers fixed bins or Winland classes; `rt_cutoff`
+   makes a rock type from a Vsh + PHIE ladder only.
+5. **`perm_transform` is one variable, semi-log.** A per-formation two-variable fit and per-rock-type
+   power laws have no module, and an equation is whole-well, so a per-formation law cannot be written
+   as one equation without first building a formation-code curve.
+
+### Cut-offs, lumping, uncertainty
+
+3. **Pay summary returns no porosity, no Sw and HPV 0, with no warning, when no curve is named
+   `PHIE`.** An output can be renamed at run time (`__OUT_PHIE_SSPW = PHIE`); the silent empty result
+   is the gap.
+15. **One cut-off set for every zone.** Lumping, the cut-off sweep and Monte Carlo each take a single
+    Vsh, PHIE and Sw cut-off; per-formation cut-offs take one run per formation, and no single pay
+    flag can be written for a layout track.
+16. **Monte Carlo cannot summarise an SSPW chain.** It reads a curve named exactly `PHIE`
+    (`montecarlo.rs:1018`), and the rename that would bridge it is refused inside a study. The run
+    finished in seconds with no porosity in any zone row.
+20. **Lumping reads only curves named `VSH`, `PHIE` and `SWE`** (`paysummary.rs:1196`, `:2173`), and
+    the saturation module writes its own result into `SWE` on every run.
+9. Not a product gap: the study files carried no cut-offs at first, so the first lumping was
+   unfiltered.
+
+### Plots, sessions, equations
+
+11. **The plot reader refuses FZI, RQI and R35**, because the rock-typing module writes them with
+    unit `um`, which the reader has no quantity for (`rocktyping.rs:68-71`, `plotting.rs:1587`).
+17. **No curve written by an equation can be plotted in a histogram or crossplot.** The reader says
+    "no declared source unit" (`plotting.rs:1585`) whatever unit the equation was saved with, because
+    an equation writes no `curve_unit` row. Measured on 8 equation outputs. An equation that
+    overwrites a module's curve stays plottable, because the module's row survives. Replaces item 12.
+13. **Save Session refuses while any open plot pane names a curve the well does not have.** A new
+    Pickett pane starts on `RES_DEEP`, which a field may never have delivered (`plotting.rs:210`).
+21. **A saved equation cannot be renamed or deleted.** The save matches on the name
+    (`equations.rs:453`), so saving an existing equation under a new name fails with a duplicate-key
+    error; and there is no delete command.
+
+### Depth registration
+
+18. **Computed total porosity against core porosity is treated as a proxy pairing**, not as the same
+    quantity.
+
 ## C1. Method-suite waves — Wave C (§4c): from Jauhar's reference canon
 
 - [ ] **(10) Thin-bed / LRLC suite** (his specialty; richest reference grounding — Passey 2006, Bateman
