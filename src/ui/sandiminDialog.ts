@@ -540,7 +540,8 @@ export async function buildSandiminContent(
   ftempCurveInp.placeholder = "fixed";
   ftempCurveInp.style.width = "96px";
   ftempCurveInp.title =
-    "Per-depth formation temperature (°F) curve name — blank uses the fixed temperature. When set, " +
+    "Per-depth formation temperature curve name — blank uses the fixed temperature. The curve is read in " +
+    "its declared unit (degF or degC); a curve with another unit, or none, is refused. When set, " +
     "Cw/Cmf/Cbw, the auto CT/CXO σ, the clay bound-water tie and the Waxman-Smits B are recomputed at " +
     "each sample's temperature. A missing or below-freezing sample falls back to the fixed value.";
   const mInp = numInput(2, 52);
