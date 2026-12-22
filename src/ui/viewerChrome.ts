@@ -3,7 +3,8 @@ import { trackCurveKey } from "../trackCurveRequest";
 import { FACIES_PALETTE } from "./plotCanvas";
 import { formatValue } from "./plotCommon";
 import { appState } from "../state";
-import { formatDepth, unitLabel } from "../units";
+import { formatDepth, parseTempUnit, unitLabel } from "../units";
+import { shownValue, storedValue } from "../tempUnitPref";
 
 export interface TrackChromeCallbacks {
   /** Fired after resize, reorder, or scale edit — needs a full geometry rebuild. */
@@ -28,6 +29,7 @@ export function renderTrackHeaders(
   trackWeights: Map<string, number>,
   hiddenCurves: Set<string>,
   callbacks: TrackChromeCallbacks,
+  units?: Map<string, string>,
 ): void {
   container.innerHTML = "";
 
@@ -52,7 +54,7 @@ export function renderTrackHeaders(
     const legend = document.createElement("div");
     legend.className = "track-header-legend";
     for (const c of track.curves) {
-      legend.appendChild(buildCurveRow(c, track, hiddenCurves, callbacks));
+      legend.appendChild(buildCurveRow(c, track, hiddenCurves, callbacks, units?.get(c.curve_name)));
     }
     header.appendChild(legend);
 
@@ -70,6 +72,7 @@ function buildCurveRow(
   track: Track,
   hiddenCurves: Set<string>,
   callbacks: TrackChromeCallbacks,
+  unit?: string,
 ): HTMLElement {
   const wrapper = document.createElement("div");
   wrapper.className = "curve-entry";
@@ -124,12 +127,18 @@ function buildCurveRow(
     label.style.cursor = "default";
     scaleLine.appendChild(label);
   } else {
+    // The layout keeps a scale in the curve's own unit. A temperature curve is SHOWN, and its
+    // scale typed, in the chosen display unit; every other curve passes through unchanged.
     const minSpan = document.createElement("span");
-    minSpan.textContent = fmtScale(curve.min);
+    minSpan.textContent = fmtScale(shownValue(curve.min, unit).value);
     const maxSpan = document.createElement("span");
-    maxSpan.textContent = fmtScale(curve.max);
-    minSpan.addEventListener("click", () => editScale(minSpan, curve, "min", callbacks));
-    maxSpan.addEventListener("click", () => editScale(maxSpan, curve, "max", callbacks));
+    maxSpan.textContent = fmtScale(shownValue(curve.max, unit).value);
+    const shown = shownValue(curve.min, unit).unit;
+    if (parseTempUnit(unit) && shown && shown.toLowerCase() !== unit?.trim().toLowerCase()) {
+      scaleLine.title = `Scale shown in ${shown}, converted from the stored ${unit?.trim()} - stored data is unchanged`;
+    }
+    minSpan.addEventListener("click", () => editScale(minSpan, curve, "min", callbacks, unit));
+    maxSpan.addEventListener("click", () => editScale(maxSpan, curve, "max", callbacks, unit));
     scaleLine.appendChild(minSpan);
     scaleLine.appendChild(maxSpan);
   }
@@ -148,11 +157,12 @@ function editScale(
   curve: { min: number; max: number },
   key: "min" | "max",
   callbacks: TrackChromeCallbacks,
+  unit?: string,
 ): void {
   const rect = span.getBoundingClientRect();
   const input = document.createElement("input");
   input.className = "edit-input";
-  input.value = String(curve[key]);
+  input.value = String(Math.round(shownValue(curve[key], unit).value * 1000) / 1000);
   input.style.left = `${rect.left}px`;
   input.style.top = `${rect.top - 2}px`;
   document.body.appendChild(input);
@@ -161,7 +171,7 @@ function editScale(
 
   const commit = () => {
     const v = parseFloat(input.value);
-    if (!Number.isNaN(v)) curve[key] = v;
+    if (!Number.isNaN(v)) curve[key] = storedValue(v, unit);
     input.remove();
     callbacks.onLayoutMutated();
   };
@@ -292,7 +302,8 @@ export function renderReadout(
   for (const s of samples) {
     const item = document.createElement("span");
     item.className = "readout-item" + (emphasize?.has(s.curveName) ? " em" : "");
-    item.textContent = `${labels?.get(s.curveName) ?? s.curveName}: ${formatValue(s.value, { unit: units?.get(s.curveName) })}`;
+    const shown = shownValue(s.value, units?.get(s.curveName));
+    item.textContent = `${labels?.get(s.curveName) ?? s.curveName}: ${formatValue(shown.value, { unit: shown.unit })}`;
     container.appendChild(item);
   }
 }

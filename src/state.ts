@@ -1,5 +1,5 @@
 import type { Layout, WellGroupEntry, WellSummary } from "./ipc";
-import type { DepthUnit } from "./units";
+import type { DepthUnit, TempUnit } from "./units";
 
 /** Shared application state with a tiny pub/sub — replaces the closure variables the
  *  single-window main.ts used to hold. Dock panels subscribe to what they care about;
@@ -97,6 +97,9 @@ export const appState = {
   /** The unit depths are SHOWN in — a pure view setting, switchable at any time, that
    *  never touches stored data. Defaults to the project unit; persisted per machine. */
   displayDepthUnit: new Observable<DepthUnit>("M"),
+  /** The unit temperatures are SHOWN in - the same kind of view setting as the depth display
+   *  unit. A curve keeps the unit it declares; this converts the readout and the track scales. */
+  displayTempUnit: new Observable<TempUnit>("degC"),
   /** Persisted "pinned" wells — a favourites subset independent of groups (the ★ toggle in the
    *  Wells pane). Reused by the shared well-scope selector as a one-click run scope. Loaded from
    *  the project on open and kept in sync as pins toggle. */

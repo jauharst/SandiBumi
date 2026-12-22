@@ -544,6 +544,9 @@ export interface CompositeSpec {
   depth_bottom?: number | null;
   scale: number;
   page_size: PageSize;
+  /** The unit temperatures are shown in (`degF` or `degC`); changes only the scale numbers printed
+   *  in a temperature track header. Omit to print the stored scale. */
+  temp_display?: string | null;
 }
 
 export interface CompositePage {

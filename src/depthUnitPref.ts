@@ -2,6 +2,7 @@ import { getProjectDepthUnit } from "./ipc";
 import { appState, setStatus } from "./state";
 import type { DepthUnit } from "./units";
 import { convertDepth, unitLabel } from "./units";
+import { syncTempUnit } from "./tempUnitPref";
 
 /** Loading and persisting the depth-unit settings.
  *
@@ -37,6 +38,8 @@ export async function syncDepthUnits(): Promise<void> {
   // An explicit preference wins; otherwise follow the project so depths read the way the
   // source files did.
   appState.displayDepthUnit.set(readStoredPreference() ?? project);
+  // The temperature display follows the same project unless the user has chosen otherwise.
+  syncTempUnit(project);
 }
 
 /** SB-ENV-057. The one manifest token (`modules::PROJECT_DEPTH_UNIT_TOKEN`) a module argument

@@ -279,6 +279,7 @@ export async function buildReportContent(
         depth_bottom: null,
         scale: Number(scaleSel.value),
         page_size: pageSel.value as PageSize,
+        temp_display: appState.displayTempUnit.get(),
       },
       title: titleIn.value.trim() || "Petrophysical Evaluation",
       author: authorIn.value.trim(),

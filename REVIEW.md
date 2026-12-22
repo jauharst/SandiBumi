@@ -21416,3 +21416,31 @@ temperature, as before.
       not sit far from it.
 - [ ] **Name a curve with no unit** in FTEMP curve. The run should stop on that well and the
       message should say the curve has no declared unit and point to FTEMP curve.
+
+## Temperatures can be shown in degF or degC, switchable on any project (2026-12-22)
+
+Asked for after a delivered temperature log came in as degF and showed in degC. SandiBumi stores a
+temperature curve once, in the unit the curve declares (the import keeps a degF log in degC). What
+was missing was any way to SEE it in the other unit. There is now a temperature unit button beside
+the depth unit button in the log-view toolbar. It is a view setting, like the depth one: it changes
+what is shown and what a typed scale means, and nothing stored moves, so it can be switched on a
+project that already exists, at any time.
+
+This first step covers the log view and the print:
+
+- the cursor readout shows a temperature curve in the chosen unit, with that unit;
+- a temperature curve's scale in the track header is shown in the chosen unit, and a scale you
+  type there is taken in that unit;
+- the composite print and the report print the same header scale.
+
+A new project on feet starts on degF and one on metres on degC; your own choice is remembered on
+this machine. A curve whose unit is not `degF` or `degC` is never converted. Crossplots, histograms,
+module parameter entry and LAS export still use the stored unit; they are the next steps.
+
+- [ ] **Open a log view on a well with a delivered temperature log** and add it to a track. The
+      toolbar shows a unit button beside `ft` or `m`. Click it: the scale under the curve name and
+      the readout value switch between degF and degC, and the curve itself does not move.
+- [ ] **Click a temperature scale number and type a value** while degF is shown. Switch to degC: the
+      scale shows the same temperature converted, not the number you typed.
+- [ ] **Print that layout** (Plot, Composite) with degF shown. The header scale of the temperature
+      track is in degF; every other track is unchanged.

@@ -339,6 +339,36 @@ pub fn resolve_index_unit(
     }
 }
 
+/// The two temperature units the application declares on a curve, parsed from a declared unit
+/// string. Only `degF` and `degC` (any case) are accepted: a bare `F` is not known to be
+/// Fahrenheit, so it is left as delivered rather than converted on a guess.
+fn temperature_unit_is_fahrenheit(unit: &str) -> Option<bool> {
+    let unit = unit.trim();
+    if unit.eq_ignore_ascii_case("degF") {
+        Some(true)
+    } else if unit.eq_ignore_ascii_case("degC") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// A track scale as it should be PRINTED when temperatures are shown in `display`.
+///
+/// `Some` only when the scale curve declares a temperature unit that differs from the display
+/// unit - then both ends are converted, offset included (100 degC is 212 degF, not 180). `None`
+/// means "print the stored scale": the curve is not a temperature, declares no unit, or is already
+/// in the display unit. The stored scale is never changed; only the numbers in the header are.
+pub(crate) fn shown_temperature_scale(min: f32, max: f32, declared: Option<&str>, display: &str) -> Option<(f32, f32)> {
+    let stored_f = temperature_unit_is_fahrenheit(declared?)?;
+    let display_f = temperature_unit_is_fahrenheit(display)?;
+    if stored_f == display_f {
+        return None;
+    }
+    let convert = |value: f32| if display_f { value * 9.0 / 5.0 + 32.0 } else { (value - 32.0) * 5.0 / 9.0 };
+    Some((convert(min), convert(max)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -480,5 +510,18 @@ mod tests {
             bytemuck::cast_slice::<f32, u8>(&stored_before),
             "a refused declaration change cannot alter any stored depth byte"
         );
+    }
+
+    /// A temperature scale is printed in the display unit with the offset applied, in both
+    /// directions, and nothing that is not a declared temperature is touched. The second half is
+    /// what a converter that rescaled every scale would fail.
+    #[test]
+    fn a_temperature_scale_is_shown_in_the_display_unit_and_nothing_else_is_converted() {
+        assert_eq!(shown_temperature_scale(0.0, 100.0, Some("DEGC"), "degF"), Some((32.0, 212.0)));
+        assert_eq!(shown_temperature_scale(32.0, 212.0, Some("degF"), "degC"), Some((0.0, 100.0)));
+        assert_eq!(shown_temperature_scale(0.0, 100.0, Some("degC"), "degC"), None, "already in the display unit");
+        assert_eq!(shown_temperature_scale(0.0, 150.0, Some("gAPI"), "degF"), None, "not a temperature");
+        assert_eq!(shown_temperature_scale(0.0, 250.0, Some("F"), "degC"), None, "a bare F is not a declared degF");
+        assert_eq!(shown_temperature_scale(0.0, 250.0, None, "degF"), None, "no declared unit");
     }
 }
