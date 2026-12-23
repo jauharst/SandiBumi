@@ -21518,3 +21518,49 @@ pressure, salinity and oil gravity. Those are still typed per component.
       mud they differ by the filtrate.
 - [ ] **On the Constraints tab, read the mud rule.** It names both muds, and unticking it under
       Oil-based mud lets a low Rxo reading put more water in the flushed zone.
+
+## SandiMin can compute the fluids' log responses (2026-12-23)
+
+What the density, neutron and U logs read in water, oil and gas changes with depth: hot water is
+lighter, and an oil holding its dissolved gas is far lighter than its stock-tank gravity says. Until
+now SandiMin read one typed value per fluid for the whole run.
+
+With **Compute fluid responses** ticked (Fluid properties panel), those three endpoints are computed
+at each depth from formation temperature, formation pressure, water salinity, oil gravity and gas
+gravity, for every fluid those logs read: flushed-zone water, bound water, oil and gas. The typed
+RHOB, NPHI and U of those fluids are then not used, and the result says so with the values at the
+fixed temperature and pressure. Unticked, nothing changes.
+
+- **Formation pressure (psi)**, **Oil gravity (degAPI)** and **Gas gravity (air = 1)** start blank
+  and have no default. A blank one that the model needs stops the run and names the box.
+- **Pressure curve** is optional. It is read in its declared unit (psi, kPa, MPa or bar) and a curve
+  with another unit, or none, fails that well by name. The temperature curve already worked this way.
+- Under oil-based mud the flushed-zone water is the formation water; under water-based mud it is the
+  filtrate.
+
+The formulas and where each comes from are in `docs/multimin_ref_spec.md` section F3. Checked
+against the responses the reference software computed for its own saved models: water density
+agrees to eight decimal places over 417 cases, gas to 0.00002 g/cc over 82.
+
+**One difference to know about, and it is your call.** Oil follows Vasquez and Beggs as published.
+The reference software's own oil densities do not follow the formula its help prints, so SandiMin's
+oil reads 0.004 to 0.028 g/cc lighter on the density log than the reference software's (67 cases,
+one gravity). Matching its numbers instead would mean shipping a formula no source states.
+
+Not included: sonic, gamma ray and the other fluid endpoints (still typed), the potassium a KCl mud
+adds to the filtrate, and an oil that holds less gas than it could (the oil is taken as saturated).
+Pressure dependence was checked at one pressure only.
+
+- [ ] **Open SandiMin, Fluid properties, and tick Compute fluid responses.** The four boxes under it
+      become editable and the line below names what is missing. Enter a pressure, and for a model
+      with oil the two gravities: the line shows density, neutron and U for each fluid.
+- [ ] **Change Formation temp or Formation pressure and watch the line.** Water gets lighter as it
+      gets hotter; oil gets lighter as pressure rises, because it dissolves more gas.
+- [ ] **Run a model with it ticked.** The result carries a line saying the fluid responses were
+      computed and what they were. Untick it and run again: the line is gone and the typed
+      endpoints are back in use.
+- [ ] **Leave Oil gravity blank on a model that has oil, and run.** The run stops and names
+      Oil gravity (degAPI).
+- [ ] **Name a pressure curve that has no unit.** That well fails with a message naming the curve
+      and the units accepted; a curve declared in kPa gives the same answer as the same pressure
+      in psi.

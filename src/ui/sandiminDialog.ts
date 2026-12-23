@@ -5,6 +5,7 @@ import {
   listZones,
   sandiminDryClay,
   sandiminFluidCalc,
+  sandiminFluidResponses,
   sandiminFluidFromPrecalc,
   sandiminLibrary,
   sandiminSwModels,
@@ -12,6 +13,7 @@ import {
   type SmComponent,
   type SmCoreFit,
   type SmFluidProps,
+  type SmFluidResponseCalc,
   type SandiminRequest,
   type SandiminResult,
   type SwModel,
@@ -610,6 +612,64 @@ export async function buildSandiminContent(
   fluidPreview.className = "sm-fluid-preview";
   fluidBox.appendChild(fluidPreview);
 
+  // --- Computed fluid responses ---------------------------------------------------------------
+  // Off by default: a run then reads the typed fluid endpoints exactly as it always did. On, the
+  // density, neutron and U endpoints of every fluid those logs read are computed at each depth.
+  // None of the four inputs has a default - a pressure or a gravity the pane made up would compute
+  // and plot like a real one - so they start blank and a blank one is refused by name.
+  const respCb = document.createElement("input");
+  respCb.type = "checkbox";
+  const respToggle = document.createElement("label");
+  respToggle.className = "sm-resp-toggle";
+  respToggle.title =
+    "Compute what the density, neutron and U logs read in water, oil and gas at each depth, from " +
+    "formation temperature, pressure, water salinity, oil gravity and gas gravity. The typed " +
+    "RHOB, NPHI and U endpoints of those fluids are then not used. Under oil-based mud the " +
+    "flushed-zone water is the formation water; under water-based mud it is the filtrate.";
+  respToggle.appendChild(respCb);
+  respToggle.appendChild(document.createTextNode(" Compute fluid responses"));
+  fluidBox.appendChild(respToggle);
+
+  const blankNum = (width: number, placeholder: string, title: string): HTMLInputElement => {
+    const inp = numInput(0, width);
+    inp.value = "";
+    inp.placeholder = placeholder;
+    inp.title = title;
+    return inp;
+  };
+  const pressInp = blankNum(72, "required", "Formation pressure in psi absolute. Used at every depth unless a pressure curve is named.");
+  const pressCurveInp = document.createElement("input");
+  pressCurveInp.type = "text";
+  pressCurveInp.placeholder = "fixed";
+  pressCurveInp.style.width = "96px";
+  pressCurveInp.title =
+    "Per-depth formation pressure curve name - blank uses the fixed pressure. The curve is read in " +
+    "its declared unit (psi, kPa, MPa or bar); a curve with another unit, or none, is refused. A " +
+    "depth with no value falls back to the fixed pressure.";
+  const apiInp = blankNum(64, "if oil", "Stock-tank oil gravity in degrees API. Needed when the model has an oil in the flushed zone.");
+  const gasSgInp = blankNum(64, "if oil/gas", "Gas gravity relative to air, at a 100 psig separator. Needed when the model has an oil or a gas in the flushed zone.");
+  const respGrid = document.createElement("div");
+  respGrid.className = "sm-fluid-grid";
+  const respFields: [string, HTMLInputElement][] = [
+    ["Formation pressure (psi)", pressInp],
+    ["Pressure curve (opt)", pressCurveInp],
+    ["Oil gravity (degAPI)", apiInp],
+    ["Gas gravity (air = 1)", gasSgInp],
+  ];
+  for (const [lab, inp] of respFields) {
+    const cell = document.createElement("label");
+    cell.className = "sm-fluid-cell";
+    const sp = document.createElement("span");
+    sp.textContent = lab;
+    cell.appendChild(sp);
+    cell.appendChild(inp);
+    respGrid.appendChild(cell);
+  }
+  fluidBox.appendChild(respGrid);
+  const respPreview = document.createElement("div");
+  respPreview.className = "sm-fluid-preview";
+  fluidBox.appendChild(respPreview);
+
   // --- Autofill FTEMP / RMF from the precalc module's curves (zone-averaged) ---
   const autofillRow = document.createElement("div");
   autofillRow.className = "sm-tool-row";
@@ -931,10 +991,57 @@ export async function buildSandiminContent(
         });
     }, 250);
   }
+  // Blank stays ABSENT, the `archie_a` idiom: a missing pressure or gravity must reach the backend
+  // as missing so it refuses by name, never as a zero the run could compute with.
+  function readFluidResponses(): SmFluidResponseCalc | undefined {
+    if (!respCb.checked) return undefined;
+    const num = (inp: HTMLInputElement): number | undefined =>
+      inp.value.trim() === "" ? undefined : Number(inp.value);
+    return {
+      pressure_psi: num(pressInp) ?? 0,
+      ...(pressCurveInp.value.trim() === "" ? {} : { pressure_curve: pressCurveInp.value.trim() }),
+      ...(num(apiInp) === undefined ? {} : { oil_api: num(apiInp) }),
+      ...(num(gasSgInp) === undefined ? {} : { gas_sg: num(gasSgInp) }),
+    };
+  }
+  // The preview asks the backend for the SAME rows a run reports, so it cannot show a number the
+  // run would not use; a refusal is shown as the refusal, with the control to fix named in it.
+  let respTimer: number | undefined;
+  function refreshRespPreview(): void {
+    window.clearTimeout(respTimer);
+    for (const [, inp] of respFields) inp.disabled = !respCb.checked;
+    const calc = readFluidResponses();
+    if (!calc) {
+      respPreview.textContent = "Off - the typed RHOB, NPHI and U endpoints of the fluids are used.";
+      return;
+    }
+    respTimer = window.setTimeout(() => {
+      sandiminFluidResponses(readFluid(), calc, library.filter((c) => included.has(c.name)))
+        .then((rows) => {
+          respPreview.textContent =
+            rows.length === 0
+              ? "This model has no fluid the density, neutron or U log reads."
+              : `At ${ftInp.value} °F, ${pressInp.value} psi - ` +
+                rows
+                  .map((r) => `${r.fluid}: density ${r.density.toFixed(3)}, neutron ${r.neutron.toFixed(3)}, U ${r.u.toFixed(3)}`)
+                  .join("  ·  ");
+        })
+        .catch((e) => {
+          respPreview.textContent = String(e);
+        });
+    }, 250);
+  }
+  respCb.addEventListener("change", refreshRespPreview);
+  for (const [, inp] of respFields) inp.addEventListener("input", refreshRespPreview);
+  // Which fluids are computed depends on the components ticked, so the preview follows the
+  // component list too. One bubbling listener covers every tick box and the preset select.
+  compBox.addEventListener("change", refreshRespPreview);
+
   // Fluid T/Rw changes also move the dry-clay panel's CEC_eq — keep both fresh.
   const refreshBothPreviews = (): void => {
     refreshFluidPreview();
     refreshDryPreview();
+    refreshRespPreview();
   };
   for (const [, inp] of fluidFields) inp.addEventListener("input", refreshBothPreviews);
   // Oil-based mud has no water filtrate, so its three fields do not apply. Disabled, not hidden:
@@ -948,6 +1055,7 @@ export async function buildSandiminContent(
   });
   syncMudFields();
   refreshFluidPreview();
+  refreshRespPreview();
 
   // --- Constraints tab: porosity source + program-constraint enables (Jauhar image 2) ----------
   // Every constraint already runs in the solver; this panel EXPOSES them. Defaults match the reviewed
@@ -1251,6 +1359,7 @@ export async function buildSandiminContent(
       unity: unityCb.checked,
       fluid: readFluid(),
       ftemp_curve: ftempCurveInp.value.trim() || undefined,
+      fluid_responses: readFluidResponses(),
       recon_qc: reconCb.checked,
       sw_model: swModelSel.value as SwModel,
       porosity_source: psWcpRadio.checked ? "wet_clay_porosity" : "cec",
@@ -1307,6 +1416,14 @@ export async function buildSandiminContent(
       zoneLine.className = "mc-chain-note";
       zoneLine.textContent = res.zone_note;
       resultBox.appendChild(zoneLine);
+    }
+
+    // The run computed its fluid endpoints, so the typed ones in the table were not what it read.
+    if (res.fluid_response_note) {
+      const respLine = document.createElement("div");
+      respLine.className = "mc-chain-note";
+      respLine.textContent = res.fluid_response_note;
+      resultBox.appendChild(respLine);
     }
 
     // DEC-095: the run departed from the reference spec's uncapped α and says so.

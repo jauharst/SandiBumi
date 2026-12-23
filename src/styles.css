@@ -6805,6 +6805,13 @@ textarea {
 .sm-fluid-cell span {
   color: var(--text-dim);
 }
+.sm-resp-toggle {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0 6px;
+  font-size: var(--fs-md);
+}
 .sm-fluid-preview {
   margin-top: 6px;
   font-size: var(--fs-sm);
