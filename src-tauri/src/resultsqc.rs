@@ -598,6 +598,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         }
     }
 

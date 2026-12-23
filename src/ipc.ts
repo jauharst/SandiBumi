@@ -2668,6 +2668,11 @@ export interface SmFluidProps {
   salinity_mf_ppm?: number;
   /** Ceiling on the dual-water expansion alpha. Default 5.0; the reference spec's form is uncapped. */
   alpha_max?: number;
+  /** Clay-bound-water conductivity (mho/m) of the unflushed zone, typed by the analyst. Omitted =
+   *  computed from temperature. A typed value wins. */
+  cwb?: number;
+  /** Temperature (degF) the typed `cwb` belongs to. Omitted = the formation temperature. */
+  cwb_temp_f?: number;
 }
 
 /** Saturation model for the conductivity tools. `linear_dw` (default) is the in-inversion linearised

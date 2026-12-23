@@ -1011,6 +1011,20 @@ pub struct FluidProps {
     /// 9,091 ppm (`docs/research_2026-07/ip2025_chm_ingest/B_core_petro.md` 2.4, T2).
     #[serde(default = "default_alpha_max")]
     pub alpha_max: f64,
+    /// Clay-bound-water conductivity (mho/m) of the UNFLUSHED zone, typed by the analyst, at
+    /// `cwb_temp_f`. `None` computes it from temperature, 0.0007 (T+8.5)(T+298), which is what
+    /// this always did. That formula is the dual-water theory value for a clean sodium clay; a
+    /// conductivity picked on the shale itself (so the model's shale resistivity matches the
+    /// log's) routinely sits well below it, and then the computed value explains the same
+    /// reading with less bound water, so less clay. A typed value WINS. A non-finite or
+    /// non-positive entry is not a value and falls back (docs/multimin_ref_spec.md section F4).
+    #[serde(default)]
+    pub cwb: Option<f64>,
+    /// Temperature (degF) the typed `cwb` belongs to. `None` = the formation temperature
+    /// `ftemp_f`. At another temperature the typed value is carried there by the dual-water
+    /// formula's own temperature term.
+    #[serde(default)]
+    pub cwb_temp_f: Option<f64>,
 }
 
 fn default_mud() -> String {
@@ -1527,7 +1541,7 @@ pub fn fluid_calc_at(p: &FluidProps, ftemp_f: f64) -> FluidCalc {
     let oil_mud = p.mud_type.eq_ignore_ascii_case("OIL");
     let cmf = if oil_mud { cw } else { 1.0 / arps_f(p.rmf, p.rmf_temp_f, ftemp_f).max(1e-4) };
     let t_c = (ftemp_f - 32.0) * 5.0 / 9.0;
-    let cbw = 0.0007 * (t_c + 8.5) * (t_c + 298.0);
+    let theory_cbw = |t_c: f64| 0.0007 * (t_c + 8.5) * (t_c + 298.0);
     // DEC-095: a salinity the user MEASURED outranks one back-calculated from Rw. The Bateman-Konen
     // inverse assumes pure NaCl; a water analysis does not have to.
     let sal_w = measured_or_derived(p.salinity_w_ppm, p.rw, p.rw_temp_f);
@@ -1537,6 +1551,20 @@ pub fn fluid_calc_at(p: &FluidProps, ftemp_f: f64) -> FluidCalc {
         (alpha_u, alpha_u_raw)
     } else {
         alpha_expansion(sal_mf, p.alpha_max)
+    };
+    // A typed bound-water conductivity is the unflushed zone's, as picked: it already holds
+    // whatever expansion that zone has, so it is NOT divided by alpha_u again. The flushed zone
+    // takes it in the ratio alpha_u / alpha_x, and it moves with formation temperature the way
+    // the theory value does (docs/multimin_ref_spec.md section F4). `cbw` stays the alpha = 1
+    // value, so `cbw_u = cbw / alpha_u` holds on both paths.
+    let typed_cwb = p.cwb.filter(|v| v.is_finite() && *v > 0.0);
+    let cbw = match typed_cwb {
+        Some(typed) => {
+            let typed_at_f = p.cwb_temp_f.filter(|t| t.is_finite()).unwrap_or(p.ftemp_f);
+            let typed_at_c = (typed_at_f - 32.0) * 5.0 / 9.0;
+            typed * theory_cbw(t_c) / theory_cbw(typed_at_c) * alpha_u
+        }
+        None => theory_cbw(t_c),
     };
     FluidCalc {
         w,
@@ -4632,6 +4660,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         let fc = fluid_calc(&props);
         let inv_w = 1.0 / fc.w;
@@ -4827,6 +4857,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         let fc = fluid_calc(&props);
         assert!((fc.w - 2.0).abs() < 1e-9);
@@ -4858,6 +4890,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         }
     }
 
@@ -5074,6 +5108,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         let req = SandiminRequest {
             input_set: None,
@@ -5427,6 +5463,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         let dc = dry_clay_calc(&WetClayInput {
             rhob_wet: 2.18333,
@@ -5611,6 +5649,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         let req = SandiminRequest {
             input_set: None,
@@ -5730,6 +5770,8 @@ mod tests {
                 salinity_w_ppm: None,
                 salinity_mf_ppm: None,
                 alpha_max: 5.0,
+                cwb: None,
+                cwb_temp_f: None,
             };
             let req = SandiminRequest {
                 input_set: None,
@@ -6240,6 +6282,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         let req = SandiminRequest {
             input_set: None,
@@ -6339,6 +6383,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         let req = SandiminRequest {
             input_set: None,
@@ -6449,6 +6495,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         let req = SandiminRequest {
             input_set: None,
@@ -6520,6 +6568,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         // fluid_calc IS fluid_calc_at at p.ftemp_f — bit-identical.
         let base = fluid_calc(&p);
@@ -6600,6 +6650,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         SandiminRequest {
             input_set: None,
@@ -6845,6 +6897,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         };
         let run = |curve: Option<&str>| -> SandiminResult {
             run_sandimin(
@@ -6980,6 +7034,8 @@ mod tests {
                     salinity_w_ppm: None,
                     salinity_mf_ppm: None,
                     alpha_max: 5.0,
+                    cwb: None,
+                    cwb_temp_f: None,
                 }),
                 ftemp_curve: None,
                 recon_qc: false,
@@ -7196,6 +7252,8 @@ mod tests {
             salinity_w_ppm: None,
             salinity_mf_ppm: None,
             alpha_max: 5.0,
+            cwb: None,
+            cwb_temp_f: None,
         }
     }
 
@@ -7377,5 +7435,43 @@ mod tests {
         let single = vec![lib_get("Quartz"), lib_get("BoundWater")];
         assert_eq!(kinds(&single), vec![SeenFluid::FormationWater]);
         assert_eq!(row("WATER", &single, "formation water"), formation, "one water in the model is the formation water whatever the mud");
+    }
+    /// A typed clay-bound-water conductivity wins over the theory value, is the unflushed zone's
+    /// as typed, and follows formation temperature (docs/multimin_ref_spec.md F4). Pinned from
+    /// both sides: blank, zero and a non-number each fall back to the theory value, so a version
+    /// that always used the typed box fails those, and one that ignored it fails the rest.
+    #[test]
+    fn a_typed_bound_water_conductivity_wins_over_the_theory_value_and_follows_temperature() {
+        let base = live_oil_props("WATER");
+        let close = |got: f64, want: f64, what: &str| assert!((got - want).abs() < 1e-9, "{what}: got {got}, want {want}");
+        let theory = fluid_calc(&base);
+        close(theory.cbw, 31.817704938271607, "theory value at 220 degF");
+
+        // Typed at the formation temperature: used as typed in the unflushed zone. The formation
+        // water here is salty (alpha 1); the filtrate is fresher, so the flushed zone gets the
+        // typed value in the ratio alpha_u / alpha_x.
+        let typed = fluid_calc(&FluidProps { cwb: Some(12.0), ..base.clone() });
+        close(typed.cbw_u, 12.0, "typed value in the unflushed zone");
+        close(typed.cbw_x, 12.0 / 1.3720536327595518, "typed value in the flushed zone");
+
+        // Not a value: falls back.
+        for not_a_value in [None, Some(0.0), Some(-5.0), Some(f64::NAN)] {
+            let fallback = fluid_calc(&FluidProps { cwb: not_a_value, ..base.clone() });
+            close(fallback.cbw_u, theory.cbw_u, "a blank or non-positive entry is not a typed value");
+        }
+
+        // Typed at another temperature, and under a temperature curve: carried by the theory's
+        // own temperature term, so the analyst's ratio to theory is kept at every depth.
+        let elsewhere = fluid_calc(&FluidProps { cwb: Some(12.0), cwb_temp_f: Some(180.0), ..base.clone() });
+        close(elsewhere.cbw_u, 15.812512459454206, "12 mho/m typed at 180 degF, at 220 degF");
+        let deeper = fluid_calc_at(&FluidProps { cwb: Some(12.0), ..base.clone() }, 260.0);
+        close(deeper.cbw_u, 15.154032456733365, "12 mho/m typed at 220 degF, at 260 degF");
+
+        // Fresh formation water expands the diffuse layer (alpha above 1). The theory value is
+        // divided by it; the typed value already is the unflushed zone's and must not be.
+        let fresh = FluidProps { rw: 2.0, ..base.clone() };
+        let fresh_theory = fluid_calc(&fresh);
+        assert!(fresh_theory.alpha_u > 3.0 && fresh_theory.cbw_u < fresh_theory.cbw / 3.0);
+        close(fluid_calc(&FluidProps { cwb: Some(12.0), ..fresh }).cbw_u, 12.0, "typed value under an expanded diffuse layer");
     }
 }
