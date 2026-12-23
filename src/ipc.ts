@@ -2628,6 +2628,13 @@ export interface SmComponent {
   wet_clay_porosity: number;
   /** Upper volume bound (1.0 minerals, 0.5 fluids by default). */
   max_vol: number;
+  /** Clays: a WET clay/shale. Its endpoints include its bound water, the model carries no
+   *  bound-water component for it, and `wet_clay_porosity` is its own total porosity. */
+  wet?: boolean;
+  /** Wet clay/shale: its resistivity (ohm.m), the shale term of the Indonesia equation. No default. */
+  resistivity?: number;
+  /** Wet clay/shale: fraction of its porosity counted as bound water (0 to 1). Backend default 1. */
+  bound_fraction?: number;
 }
 
 /** A tool in the inversion. Keys "CT"/"CXO" take a RESISTIVITY curve (the backend converts

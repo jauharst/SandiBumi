@@ -105,6 +105,70 @@ Linear:    Ct^(1/w) = vubw*Cubw^(1/w) + vufw*Cufw^(1/w)
 - Nonlinear runs: solve w-linearized model first, then full m,n nonlinear engine.
 - Pyrite correction option (freq-dependent, U zone 35 Hz, X zone 1000 Hz, valid to ~7% pyrite).
 
+### E2. Wet clay/shale and the Indonesia equation inside the inversion (2026-12-23)
+
+**What the reference states** (its Indonesia saturation-parameters and outputs help, paraphrased).
+The Indonesia model works in effective porosity with WET clays or shales: the component's
+responses are those of the shale as it sits in the ground, there are no bound-water volumes, and
+the bound-water program constraints do not exist. Each wet clay/shale carries a resistivity, typed
+by the analyst. The clay exponent has three presets and a custom form a + b Vcl. A total porosity
+is still wanted, so each wet clay/shale has a porosity of its own, and a fraction of it (a
+multiplier applied after the minimisation) is counted as bound water:
+
+- effective porosity = free fluids + sum(shale volume x shale porosity x (1 - bound fraction))
+- bound water = sum(shale volume x shale porosity x bound fraction)
+- total porosity = effective porosity + bound water
+- SWE = (free water + the unbound shale water) / effective porosity; SWT adds the bound water.
+
+**What was measured** on one study's saved models and stored results. The reference stores its own
+predicted conductivity beside its volumes, so its volumes were put through candidate forms of the
+equation and compared with it. On 18 intervals in 18 wells, fitted freely, the form came out as
+
+    sqrt(C) = [ Vsh^(1 - Vsh/2) / sqrt(Rsh) + phi^(m/2) sqrt(Cw / a) ] Sw^(n/2)
+
+to 1e-5 or better in sqrt(C) on 17 of them (the 18th holds a result from a different model). Three
+things follow that the help does not say outright:
+
+1. The exponent typed in the model as custom a = 2, b = -1 is the full form: those are the
+   coefficients of the SQUARED equation, and in the square-root form they halve to 1 - Vsh/2.
+   So `indonesia_k` = -b with a = 2, and full / simple / tar sand are k = 1 / 0 / 2.
+2. The fit is weighted in sqrt(C), with the automatic uncertainty 0.03 sqrt(Cw). Weighting the
+   same residual in C does not reproduce the reference's volumes (wet shale off by 0.09 rms).
+3. Unity and the tie between the two zones' pore volumes hold exactly in the reference's results
+   (to 1e-7 and to the last digit), although both are listed with an uncertainty of 0.01.
+
+With those three, an independent solve reproduced the reference's volumes to 0.0003 or better on
+22 of 27 sampled intervals. On the other five the two differ at isolated depths, where the
+reference stopped at zero porosity and the independent answer has a lower misfit.
+
+**What SandiMin does.** A clay component may be ticked Wet (`Component.wet`), with a resistivity
+(`resistivity`, no default) and a bound fraction (`bound_fraction`, default 1). Then:
+
+- The conductivity tools are read through the equation above INSIDE the inversion
+  (`solve_with_indonesia`), in sqrt(C), instead of a linear dual-water row followed by a closed-form
+  saturation. No hydrocarbon is needed, so a water-bearing model is solved the same way.
+- The equation cannot be made linear, so the solve iterates (Levenberg-Marquardt on the bounded
+  linear solver). Its misfit has more than one valley - a shaly answer with no porosity and a
+  cleaner one with porosity - so the search runs from three starting points and keeps the lowest
+  misfit. Where the reference stops in the shaly valley, SandiMin's answer therefore differs, and
+  fits the logs better.
+- PHIE, PHIT, SWE, SWT and SXOT follow the four output rules above. VSH is the wet shale volume.
+- For the ties to be exact the constraint uncertainty must be small (1e-4 reproduces the
+  reference; the default 0.01 does not).
+
+Measured on a real well's six wet-shale intervals against the exact reference export, depth by
+depth: 4808 of 4859 depths within 0.001 on every volume (two intervals at every depth). Of the 51
+that differ, SandiMin's misfit is the lower one at 48, and at the other 3 it is higher by at most
+0.06 on a misfit above 5.
+
+**Refused by name, not assumed:** a wet clay/shale with no resistivity; more than one wet
+clay/shale (how several shales share one term is not stated); a wet clay/shale beside a
+bound-water component; a wet clay/shale with a saturation equation other than Indonesia.
+
+**Not included.** The shale porosity derived from grain density per depth (the reference offers
+it; SandiMin uses the typed value, which moves total porosity by up to 0.002); a custom exponent
+with a other than 2; several wet clays/shales; the special fluid; user constraints.
+
 ## F. Fluid properties tab
 
 Inputs: Mud Type WATER/OIL, KCl% of mud, Formation Temp (148 F default ex.), Formation Pressure (3600 psi),
