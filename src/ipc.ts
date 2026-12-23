@@ -2731,6 +2731,9 @@ export interface SandiminRequest {
    *  are recomputed for that sample; a missing or out-of-range sample (a ±999.25 null) falls back to
    *  `fluid.ftemp_f`. */
   ftemp_curve?: string;
+  /** Compute the fluids' density, neutron and U responses per depth instead of reading the typed
+   *  endpoints. Absent = typed endpoints, as before. */
+  fluid_responses?: SmFluidResponseCalc;
   /** Emit per-tool reconstruction QC curves: `<prefix>_<KEY>_REC` (measurement rebuilt from the
    *  solved volumes, display units) + `<prefix>_<KEY>_DIF` (σ-unit residual, that tool's RECON term). */
   recon_qc?: boolean;
@@ -2798,7 +2801,42 @@ export interface SandiminResult {
   convergence_note: string | null;
   /** Set on a zone run: the zone solved, and the earlier curves cleared inside it. */
   zone_note: string | null;
+  /** Set when the fluid responses were computed: which fluids, and what they read at the fixed
+   *  temperature and pressure. Their typed density, neutron and U endpoints were not used. */
+  fluid_response_note: string | null;
   error: string | null;
+}
+
+/** What computing the fluid responses needs beyond the fluid properties. Nothing here has a
+ *  default: a blank pressure or gravity reaches the backend ABSENT and is refused by name. */
+export interface SmFluidResponseCalc {
+  /** Formation pressure, psi absolute. */
+  pressure_psi: number;
+  /** Optional per-depth pressure curve, read in its declared unit (psi, kPa, MPa or bar). */
+  pressure_curve?: string;
+  /** Stock-tank oil gravity, degAPI. Needed when the model has an oil the nuclear tools read. */
+  oil_api?: number;
+  /** Gas gravity, air = 1. Needed with such an oil or a gas. */
+  gas_sg?: number;
+}
+
+/** One computed fluid: what the density, neutron and U logs read in it. */
+export interface SmFluidResponseRow {
+  fluid: string;
+  density: number;
+  neutron: number;
+  u: number;
+  reservoir_density: number;
+}
+
+/** The computed fluid responses at the fixed formation temperature and pressure. Rejects with the
+ *  run's own refusal when something they depend on is missing. */
+export function sandiminFluidResponses(
+  props: SmFluidProps,
+  calc: SmFluidResponseCalc,
+  components: SmComponent[],
+): Promise<SmFluidResponseRow[]> {
+  return invoke<SmFluidResponseRow[]>("sandimin_fluid_responses", { props, calc, components });
 }
 
 /** The built-in mineral/fluid endpoint library (editable defaults for the dialog). */

@@ -1130,6 +1130,214 @@ pub struct SandiminRequest {
     /// has no zone of this name fails by name. Absent or blank = the whole well, as before.
     #[serde(default)]
     pub zone: Option<String>,
+    /// Compute the density, neutron and U responses of the fluids at each depth instead of reading
+    /// the typed endpoints. Absent = the typed endpoints, as before. See [`FluidResponseCalc`].
+    #[serde(default)]
+    pub fluid_responses: Option<FluidResponseCalc>,
+}
+
+/// What computing the fluid responses needs beyond the fluid properties already given.
+///
+/// With this set, every fluid the nuclear tools read (a flushed-zone or shared water, bound water,
+/// oil or gas) takes its RHOB, NPHI and U endpoint from `fluidprops` at that sample's temperature
+/// and pressure, and the typed value in the endpoints table is not used for those three logs.
+/// Nothing here carries a default: a pressure or a gravity this run invented would compute and plot
+/// like a real one (docs/multimin_ref_spec.md section F3).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FluidResponseCalc {
+    /// Formation pressure, psi absolute. Used at every depth when `pressure_curve` is blank, and at
+    /// any depth where that curve has no usable value.
+    pub pressure_psi: f64,
+    /// Optional per-depth formation-pressure curve, read in its DECLARED unit (psi, kPa, MPa or
+    /// bar); a curve holding data with another unit, or none, fails that well by name.
+    #[serde(default)]
+    pub pressure_curve: Option<String>,
+    /// Stock-tank oil gravity, degAPI. Required when the model has an oil the nuclear tools read.
+    #[serde(default)]
+    pub oil_api: Option<f64>,
+    /// Gas gravity, air = 1, at a 100 psig separator. Required with such an oil or a gas.
+    #[serde(default)]
+    pub gas_sg: Option<f64>,
+}
+
+/// One computed fluid, as the pane's preview and the run's note show it.
+#[derive(Debug, Clone, Serialize)]
+pub struct FluidResponseRow {
+    pub fluid: String,
+    /// What the density tool reads (g/cc) - the RHOB endpoint.
+    pub density: f64,
+    /// Hydrogen index - the NPHI endpoint.
+    pub neutron: f64,
+    /// U (barns/cc) - the U endpoint, and what a PEF tool mixes with.
+    pub u: f64,
+    /// True density at reservoir conditions (g/cc), for reference only.
+    pub reservoir_density: f64,
+}
+
+/// Which fluid a component is, for the purpose of computing what the nuclear tools read in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SeenFluid {
+    /// Water in the flushed zone: mud filtrate under water-base mud, formation water under oil-base.
+    FlushedWater,
+    FormationWater,
+    Oil,
+    Gas,
+}
+
+impl SeenFluid {
+    fn label(self) -> &'static str {
+        match self {
+            SeenFluid::FlushedWater => "flushed-zone water",
+            SeenFluid::FormationWater => "formation water",
+            SeenFluid::Oil => "oil",
+            SeenFluid::Gas => "gas",
+        }
+    }
+}
+
+/// The fluids the nuclear tools read, by component index. A fluid exclusive to the unflushed zone
+/// is invisible to every tool but deep conductivity, so it is not here. A SHARED water or bound
+/// water sits beside the flushed-zone fluids whenever the model separates the two zones, so it is
+/// then the flushed-zone water; in a model with no such split there is one water and it is the
+/// formation water.
+fn seen_fluids(comps: &[Component], has_split: bool) -> Vec<(usize, SeenFluid)> {
+    comps
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.kind.eq_ignore_ascii_case("fluid") && !c.zone.trim().eq_ignore_ascii_case("U"))
+        .map(|(i, c)| {
+            let kind = match c.fluid_type.trim().to_lowercase().as_str() {
+                "oil" => SeenFluid::Oil,
+                "gas" => SeenFluid::Gas,
+                _ if c.zone.trim().eq_ignore_ascii_case("X") || has_split => SeenFluid::FlushedWater,
+                _ => SeenFluid::FormationWater,
+            };
+            (i, kind)
+        })
+        .collect()
+}
+
+/// Which of a computed fluid's three responses a tool mixes with: 0 density, 1 neutron, 2 U.
+fn response_slot(key: &str) -> Option<usize> {
+    match key.trim().to_uppercase().as_str() {
+        "RHOB" => Some(0),
+        "NPHI" => Some(1),
+        "U" | "PEF" => Some(2),
+        _ => None,
+    }
+}
+
+/// Refuses a computed-response request that cannot be computed, by name. Returns the gravities it
+/// checked so the caller cannot use one it did not validate.
+fn check_fluid_response_request(
+    rc: &FluidResponseCalc,
+    has_fluid_props: bool,
+    seen: &[(usize, SeenFluid)],
+) -> Result<(), String> {
+    if !has_fluid_props {
+        return Err("Compute fluid responses is on but the fluid properties are missing - the water responses come from Rw, Rmf and the formation temperature. Fill the Fluid properties panel, or turn Compute fluid responses off to use the typed endpoints".to_string());
+    }
+    if !(rc.pressure_psi.is_finite() && rc.pressure_psi > 0.0) {
+        return Err("Compute fluid responses is on but Formation pressure (psi) is blank or not above zero - every fluid response depends on pressure and no value is assumed. Enter the formation pressure in Formation pressure (psi), or turn Compute fluid responses off".to_string());
+    }
+    let has = |kind: SeenFluid| seen.iter().any(|(_, k)| *k == kind);
+    let usable = |v: Option<f64>| v.is_some_and(|x| x.is_finite() && x > 0.0);
+    if has(SeenFluid::Oil) && !usable(rc.oil_api) {
+        return Err("Compute fluid responses is on and the model has an oil, but Oil gravity (degAPI) is blank - the oil's density depends on it and no gravity is assumed. Enter the stock-tank gravity in Oil gravity (degAPI), or turn Compute fluid responses off".to_string());
+    }
+    if (has(SeenFluid::Oil) || has(SeenFluid::Gas)) && !usable(rc.gas_sg) {
+        return Err("Compute fluid responses is on and the model has an oil or a gas, but Gas gravity (air = 1) is blank - the gas density and the gas dissolved in the oil both depend on it and no gravity is assumed. Enter it in Gas gravity (air = 1), or turn Compute fluid responses off".to_string());
+    }
+    Ok(())
+}
+
+/// The three responses of every seen fluid at one temperature and pressure, as
+/// `(component index, [density, neutron, U])`. `None` when any of them is not a usable number, so
+/// a caller never mixes a computed endpoint with a typed one inside one sample.
+fn fluid_responses_at(
+    rc: &FluidResponseCalc,
+    fc: &FluidCalc,
+    seen: &[(usize, SeenFluid)],
+    t_f: f64,
+    p_psi: f64,
+) -> Option<Vec<(usize, [f64; 3])>> {
+    let mut out = Vec::with_capacity(seen.len());
+    for &(index, kind) in seen {
+        let r = match kind {
+            SeenFluid::FlushedWater => crate::fluidprops::water(fc.salinity_mf_ppm, t_f, p_psi),
+            SeenFluid::FormationWater => crate::fluidprops::water(fc.salinity_w_ppm, t_f, p_psi),
+            SeenFluid::Oil => crate::fluidprops::oil(rc.oil_api?, rc.gas_sg?, t_f, p_psi),
+            SeenFluid::Gas => crate::fluidprops::gas(rc.gas_sg?, t_f, p_psi),
+        };
+        if !r.is_usable() {
+            return None;
+        }
+        out.push((index, [r.rho_tool, r.hi, r.u]));
+    }
+    Some(out)
+}
+
+/// The computed responses at the FIXED formation temperature and pressure, one row per kind of
+/// fluid in the model - what the pane previews and what a run reports. An empty list means the
+/// model has no fluid the nuclear tools read.
+pub fn fluid_response_preview(
+    props: &FluidProps,
+    rc: &FluidResponseCalc,
+    components: &[Component],
+) -> Result<Vec<FluidResponseRow>, String> {
+    let zs = classify(components);
+    let seen = seen_fluids(components, zs.has_split);
+    check_fluid_response_request(rc, true, &seen)?;
+    let fc = fluid_calc(props);
+    let mut rows: Vec<FluidResponseRow> = Vec::new();
+    for kind in [SeenFluid::FlushedWater, SeenFluid::FormationWater, SeenFluid::Oil, SeenFluid::Gas] {
+        if !seen.iter().any(|(_, k)| *k == kind) {
+            continue;
+        }
+        let r = match kind {
+            SeenFluid::FlushedWater => crate::fluidprops::water(fc.salinity_mf_ppm, props.ftemp_f, rc.pressure_psi),
+            SeenFluid::FormationWater => crate::fluidprops::water(fc.salinity_w_ppm, props.ftemp_f, rc.pressure_psi),
+            SeenFluid::Oil => crate::fluidprops::oil(rc.oil_api.unwrap_or(f64::NAN), rc.gas_sg.unwrap_or(f64::NAN), props.ftemp_f, rc.pressure_psi),
+            SeenFluid::Gas => crate::fluidprops::gas(rc.gas_sg.unwrap_or(f64::NAN), props.ftemp_f, rc.pressure_psi),
+        };
+        if !r.is_usable() {
+            return Err(format!(
+                "the {} response cannot be computed at {:.0} degF and {:.0} psi - the correlation did not return a number there. Check Formation temp, Formation pressure (psi) and the gravities, or turn Compute fluid responses off to use the typed endpoints",
+                kind.label(), props.ftemp_f, rc.pressure_psi
+            ));
+        }
+        rows.push(FluidResponseRow {
+            fluid: kind.label().to_string(),
+            density: r.rho_tool,
+            neutron: r.hi,
+            u: r.u,
+            reservoir_density: r.rho_reservoir,
+        });
+    }
+    Ok(rows)
+}
+
+/// The unit a formation-pressure curve is declared in, as the `(factor, offset)` that turns a
+/// value into psi absolute. Same rule as the temperature curve: read in the declared unit or
+/// refused, never guessed - 2000 is a plausible pressure in psi and in kPa. Only `psig` is gauge
+/// and gets the atmosphere added; every other spelling is taken as absolute.
+fn pressure_curve_to_psi(curve: &str, declared: Option<&str>) -> Result<(f64, f64), String> {
+    let fix = "Choose a curve declared in psi, kPa, MPa or bar in Pressure curve, or leave Pressure curve blank to use Formation pressure (psi) at every depth";
+    match declared.map(str::trim).filter(|unit| !unit.is_empty()) {
+        Some(unit) => match unit.to_lowercase().as_str() {
+            "psi" | "psia" => Ok((1.0, 0.0)),
+            "psig" => Ok((1.0, 14.696)),
+            "kpa" => Ok((1.0 / 6.894757, 0.0)),
+            "mpa" => Ok((1000.0 / 6.894757, 0.0)),
+            "bar" => Ok((100.0 / 6.894757, 0.0)),
+            _ => Err(format!(
+                "pressure curve {curve} is declared in '{unit}' - SandiMin reads pressure in psi, kPa, MPa or bar only and will not guess what '{unit}' means. {fix}"
+            )),
+        },
+        None => Err(format!(
+            "pressure curve {curve} has no declared unit - the same number is a plausible pressure in psi and in kPa, so SandiMin will not guess. {fix}"
+        )),
+    }
 }
 
 fn default_sigma_constraint() -> f64 {
@@ -1211,11 +1419,16 @@ pub struct SandiminResult {
     /// Set on a zone run: which zone was solved, and which earlier SandiMin curves were cleared
     /// inside it because this model does not produce them. Absent on a whole-well run.
     pub zone_note: Option<String>,
+    /// Set when the fluid responses were computed: which fluids, and what they read at the fixed
+    /// formation temperature and pressure. The typed endpoints of those fluids were NOT used for
+    /// density, neutron and U, and a result that did not say so would show an endpoints table the
+    /// run never read.
+    pub fluid_response_note: Option<String>,
     pub error: Option<String>,
 }
 
 fn fail(msg: &str) -> SandiminResult {
-    SandiminResult { swb_rule: None, outputs: vec![], wells: vec![], dof: 0, dof_note: None, alpha_note: None, convergence_note: None, zone_note: None, error: Some(msg.to_string()) }
+    SandiminResult { swb_rule: None, outputs: vec![], wells: vec![], dof: 0, dof_note: None, alpha_note: None, convergence_note: None, zone_note: None, fluid_response_note: None, error: Some(msg.to_string()) }
 }
 
 /// DEC-095: name the diffuse-layer ceiling when it bound. The reference spec's alpha is uncapped
@@ -1853,6 +2066,35 @@ pub fn run_sandimin(
     if has_cond && zs.x_water.is_empty() && zs.u_water.is_empty() && zs.x_bw.is_empty() && zs.u_bw.is_empty() {
         return fail("CT/CXO selected but no water component is in the model");
     }
+    // Computed fluid responses (docs/multimin_ref_spec.md section F3): refuse what cannot be
+    // computed before any well is read, and keep the fixed-condition values for the result note.
+    let seen = seen_fluids(&req.components, zs.has_split);
+    let resp_calc: Option<&FluidResponseCalc> = req.fluid_responses.as_ref();
+    let mut fluid_response_note: Option<String> = None;
+    if let Some(rc) = resp_calc {
+        if let Err(message) = check_fluid_response_request(rc, req.fluid.is_some(), &seen) {
+            return fail(&message);
+        }
+        let props = req.fluid.as_ref().unwrap();
+        match fluid_response_preview(props, rc, &req.components) {
+            Ok(rows) if rows.is_empty() => {
+                fluid_response_note = Some("Compute fluid responses was on, but this model has no fluid the density, neutron or U log reads, so nothing was computed.".to_string());
+            }
+            Ok(rows) => {
+                let listed: Vec<String> = rows
+                    .iter()
+                    .map(|r| format!("{} density {:.3} g/cc, neutron {:.3}, U {:.3}", r.fluid, r.density, r.neutron, r.u))
+                    .collect();
+                fluid_response_note = Some(format!(
+                    "Fluid responses were computed at each depth from temperature and pressure; the typed density, neutron and U endpoints of these fluids were not used. At {:.0} degF and {:.0} psi: {}.",
+                    props.ftemp_f, rc.pressure_psi, listed.join("; ")
+                ));
+            }
+            Err(message) => return fail(&message),
+        }
+    }
+    // Which response each tool mixes with, by tool index.
+    let resp_slot: Vec<Option<usize>> = tools.iter().map(|t| response_slot(&t.key)).collect();
     // Post-solve shaly-sand Sw (Indonesia/Simandoux): the conductivity tool STAYS in the inversion —
     // dropping it would leave the U-zone water/HC split collinear (both invisible to the nuclear
     // tools) and the solve singular. We keep the well-posed linear solve and only REPLACE the
@@ -2066,6 +2308,15 @@ pub fn run_sandimin(
             all_fetch.push(f.clone());
         }
     }
+    let press_name: Option<String> = resp_calc
+        .and_then(|rc| rc.pressure_curve.as_ref())
+        .map(|c| c.trim().to_uppercase())
+        .filter(|c| !c.is_empty());
+    if let Some(f) = &press_name {
+        if !all_fetch.contains(f) {
+            all_fetch.push(f.clone());
+        }
+    }
 
     let mut out_names: Vec<String> = Vec::new();
     // Earlier curves a zone run cleared inside its zone, for the result note.
@@ -2183,6 +2434,40 @@ pub fn run_sandimin(
             }
             _ => None,
         };
+        // The pressure curve follows the temperature curve's rule: a well that does not carry it
+        // uses the fixed pressure, one that holds data is read in its declared unit or refused.
+        let press_col: Option<&Vec<f32>> = press_name.as_ref().and_then(|d| cols.get(d));
+        let press_to_psi: Option<(f64, f64)> = match (press_name.as_ref(), press_col) {
+            (Some(name), Some(col)) if col.iter().any(|value| value.is_finite()) => {
+                let declared = crate::workflow::resolved_module_input_unit(
+                    &conn, well_id, name, req.input_set.as_deref(), None,
+                );
+                match declared.and_then(|unit| pressure_curve_to_psi(name, unit.as_deref())) {
+                    Ok(conversion) => Some(conversion),
+                    Err(message) => {
+                        if let Some(p) = progress {
+                            p.finish_item(well_id, crate::jobs::ItemState::Failed, Some(message.clone()));
+                        }
+                        wells.push(SandiminWellResult {
+                            well_id: well_id.clone(),
+                            rows_solved: 0,
+                            unconverged: 0,
+                            mean_recon: f32::NAN,
+                            core_phie: None,
+                            core_phit: None,
+                            core_gd: None,
+                            core_note: None,
+                            error: Some(message),
+                        });
+                        continue;
+                    }
+                }
+            }
+            _ => None,
+        };
+        // The last computed responses, reused while temperature and pressure do not move - with no
+        // curves that is the whole well.
+        let mut resp_cache: Option<(f64, f64, Vec<(usize, [f64; 3])>)> = None;
 
         let mut vol: Vec<Vec<f32>> = vec![vec![f32::NAN; ns]; n];
         let mut recon = vec![f32::NAN; ns];
@@ -2249,6 +2534,39 @@ pub fn run_sandimin(
                 (Some(tf), Some(p)) => Some(fluid_calc_at(p, tf)),
                 _ => None,
             };
+            // Computed fluid responses at this depth's temperature and pressure. A depth where the
+            // pressure curve has no usable value takes the fixed pressure, the same fallback the
+            // temperature curve has; a depth where a correlation returns no number is left
+            // unsolved rather than solved on a mixture of computed and typed endpoints.
+            let resp_i: Option<&[(usize, [f64; 3])]> = match (resp_calc, req.fluid.as_ref(), fluid.as_ref()) {
+                (Some(rc), Some(props), Some(fixed_fc)) => {
+                    let t_f = ftemp_i.unwrap_or(props.ftemp_f);
+                    let p_psi = press_col
+                        .zip(press_to_psi)
+                        .map(|(c, (factor, offset))| c[i] as f64 * factor + offset)
+                        .filter(|p| p.is_finite() && *p > 0.0)
+                        .unwrap_or(rc.pressure_psi);
+                    if !resp_cache.as_ref().is_some_and(|(t, p, _)| *t == t_f && *p == p_psi) {
+                        let fc_i = sample_fc.as_ref().unwrap_or(fixed_fc);
+                        match fluid_responses_at(rc, fc_i, &seen, t_f, p_psi) {
+                            Some(values) => resp_cache = Some((t_f, p_psi, values)),
+                            None => continue,
+                        }
+                    }
+                    resp_cache.as_ref().map(|(_, _, values)| values.as_slice())
+                }
+                _ => None,
+            };
+            // A tool row with the computed fluid entries written over the typed ones.
+            let with_computed = |t: usize| -> Option<Vec<f64>> {
+                let slot = resp_slot[t]?;
+                let values = resp_i?;
+                let mut row = rows[t].clone();
+                for (index, r) in values {
+                    row[*index] = r[slot];
+                }
+                Some(row)
+            };
             for (t, tcol) in tool_cols.iter().enumerate() {
                 let raw = tcol[i] as f64;
                 if !raw.is_finite() {
@@ -2259,7 +2577,10 @@ pub fn run_sandimin(
                 let (v, w, arow): (f64, f64, Vec<f64>) = match tkind[t] {
                     TKind::Plain => {
                         let w = weights[t];
-                        (raw, w, scaled(&rows[t], w))
+                        match with_computed(t) {
+                            Some(row) => (raw, w, scaled(&row, w)),
+                            None => (raw, w, scaled(&rows[t], w)),
+                        }
                     }
                     TKind::Cond(w_exp, is_ct) => {
                         // Resistivity (ohmm) → conductivity (mho/m) → ^(1/w) transform.
@@ -2289,7 +2610,10 @@ pub fn run_sandimin(
                         };
                         let re = rho_e(rhob);
                         let w = 1.0 / (sig * re).max(1e-9);
-                        (raw * re, w, scaled(&rows[t], w))
+                        match with_computed(t) {
+                            Some(row) => (raw * re, w, scaled(&row, w)),
+                            None => (raw * re, w, scaled(&rows[t], w)),
+                        }
                     }
                 };
                 a.push(arow);
@@ -2899,6 +3223,7 @@ pub fn run_sandimin(
         dof_note,
         alpha_note,
         convergence_note,
+        fluid_response_note,
         zone_note: req.zone.as_deref().map(str::trim).filter(|z| !z.is_empty()).map(|zone| {
             let mut note = format!(
                 "Zone run on '{zone}': only samples inside the zone were solved, and every other sample of each output curve kept the value it already had."
@@ -3734,6 +4059,7 @@ mod tests {
                     enforce_water_mud: true,
                     sigma_constraint: 0.01,
                     zone: None,
+                    fluid_responses: None,
                 },
                 None,
             )
@@ -3874,6 +4200,7 @@ mod tests {
                     enforce_water_mud: true,
                     sigma_constraint: 0.01,
                     zone: None,
+                    fluid_responses: None,
                 },
                 None,
             )
@@ -4058,6 +4385,7 @@ mod tests {
                 enforce_water_mud: true,
                 sigma_constraint: 0.01,
                 zone: None,
+                fluid_responses: None,
             },
             None,
         );
@@ -4137,6 +4465,7 @@ mod tests {
                     enforce_water_mud: true,
                     sigma_constraint: 0.01,
                     zone: None,
+                    fluid_responses: None,
                 },
                 None,
             )
@@ -4706,6 +5035,7 @@ mod tests {
             enforce_water_mud: true,
             sigma_constraint: 0.01,
             zone: None,
+            fluid_responses: None,
         };
         let conn = Mutex::new(Connection::open_in_memory().unwrap());
         let res = run_sandimin(&conn, &req, None);
@@ -4768,6 +5098,7 @@ mod tests {
             enforce_water_mud: true,
             sigma_constraint: 0.01,
             zone: None,
+            fluid_responses: None,
         };
         let conn = Mutex::new(Connection::open_in_memory().unwrap());
         let res = run_sandimin(&conn, &req, None);
@@ -4944,6 +5275,7 @@ mod tests {
                 enforce_water_mud: true,
                 sigma_constraint: 0.01,
                 zone: None,
+                fluid_responses: None,
             };
             let res = run_sandimin(&db, &req, None);
             assert!(res.error.is_none(), "run_sandimin error: {:?}", res.error);
@@ -5305,6 +5637,7 @@ mod tests {
             enforce_water_mud: true,
             sigma_constraint: 0.01,
             zone: None,
+            fluid_responses: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -5423,6 +5756,7 @@ mod tests {
                 enforce_water_mud: true,
                 sigma_constraint: 0.01,
                 zone: None,
+                fluid_responses: None,
             };
             let res = run_sandimin(&db, &req, None);
             assert!(res.error.is_none(), "err={:?}", res.error);
@@ -5626,6 +5960,7 @@ mod tests {
             enforce_water_mud: true,
             sigma_constraint: 0.01,
             zone: None,
+            fluid_responses: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -5931,6 +6266,7 @@ mod tests {
             enforce_water_mud: true,
             sigma_constraint: 0.01,
             zone: None,
+            fluid_responses: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -6029,6 +6365,7 @@ mod tests {
             enforce_water_mud: true,
             sigma_constraint: 0.01,
             zone: None,
+            fluid_responses: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -6138,6 +6475,7 @@ mod tests {
             enforce_water_mud: true,
             sigma_constraint: 0.01,
             zone: None,
+            fluid_responses: None,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -6294,6 +6632,7 @@ mod tests {
             enforce_water_mud: true,
             sigma_constraint: 0.01,
             zone: None,
+            fluid_responses: None,
         }
     }
 
@@ -6535,6 +6874,7 @@ mod tests {
                     enforce_water_mud: true,
                     sigma_constraint: 0.01,
                     zone: None,
+                    fluid_responses: None,
                 },
                 None,
             )
@@ -6650,6 +6990,7 @@ mod tests {
                 enforce_water_mud: mud_rule,
                 sigma_constraint: 0.01,
                 zone: None,
+                fluid_responses: None,
             },
             None,
         );
@@ -6773,6 +7114,7 @@ mod tests {
                     enforce_water_mud: true,
                     sigma_constraint: 0.01,
                     zone: zone.map(str::to_string),
+                    fluid_responses: None,
                 },
                 None,
             )
@@ -6834,5 +7176,206 @@ mod tests {
         assert_eq!(refused.wells[0].rows_solved, 0);
         assert!(message.contains("has no zone named"), "refusal names the condition: {message}");
         assert_eq!(bits(&read(well, "VOL_ILLITE")), bits(&illite_z), "a refused zone run writes nothing");
+    }
+    fn live_oil_props(mud: &str) -> FluidProps {
+        FluidProps {
+            rw: 0.10,
+            rw_temp_f: 100.0,
+            rmf: 0.40,
+            rmf_temp_f: 100.0,
+            ftemp_f: 220.0,
+            m: 2.0,
+            n: 2.0,
+            mud_type: mud.into(),
+            rsh: 4.0,
+            archie_a: 1.0,
+            indonesia_k: 1.0,
+            simandoux_c: 1.0,
+            phit_sh: 0.1,
+            ws_b: 0.0,
+            salinity_w_ppm: None,
+            salinity_mf_ppm: None,
+            alpha_max: 5.0,
+        }
+    }
+
+    /// A clean oil sand at 220 degF and 3500 psi drilled with oil-base mud: quartz 0.80, porosity
+    /// 0.20, half of it oil. Its density and neutron logs are built from what water and a 35 degAPI
+    /// oil REALLY read there, so the typed library endpoints (water 1.00, oil 0.80) are wrong for
+    /// it by construction. `pressure_curve` is `(values in the curve's own unit, declared unit)`.
+    /// Returns the result and the mean PHIT of the solved samples.
+    fn live_oil_sand(
+        responses: Option<FluidResponseCalc>,
+        pressure_curve: Option<(f32, Option<&str>)>,
+    ) -> (SandiminResult, f32) {
+        let props = live_oil_props("OIL");
+        let fc = fluid_calc(&props);
+        let water = crate::fluidprops::water(fc.salinity_w_ppm, 220.0, 3500.0);
+        let oil = crate::fluidprops::oil(35.0, 0.7, 220.0, 3500.0);
+        let q = lib_get("Quartz");
+        let wsxo = lib_get("Water Sxo");
+        let osxo = lib_get("Oil Sxo");
+        let ep = |c: &Component, k: &str| c.endpoints[&k.to_string()];
+        let typed = |k: &str| (0.80 * ep(&q, k) + 0.10 * ep(&wsxo, k) + 0.10 * ep(&osxo, k)) as f32;
+        let rhob = (0.80 * ep(&q, "RHOB") + 0.10 * water.rho_tool + 0.10 * oil.rho_tool) as f32;
+        let nphi = (0.80 * ep(&q, "NPHI") + 0.10 * water.hi + 0.10 * oil.hi) as f32;
+        // Archie at Sw 0.5 in 0.20 porosity, with the water resistivity at formation temperature.
+        let rt = (arps_f(props.rw, props.rw_temp_f, props.ftemp_f) / (0.04 * 0.25)) as f32;
+        let n = 6usize;
+        let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let wid = uuid::Uuid::new_v4();
+        let well = wid.to_string();
+        crate::db::insert_well(&conn, wid, "MM-LIVE", None, None, None).unwrap();
+        crate::db::insert_standard_curves_as_opened_project(
+            &conn,
+            wid,
+            depth.clone(),
+            vec![typed("GR"); n],
+            vec![rt; n],
+            vec![nphi; n],
+            vec![rhob; n],
+            vec![typed("DT"); n],
+            vec![f32::NAN; n],
+        )
+        .unwrap();
+        if let Some((value, unit)) = pressure_curve {
+            let column = vec![value; n];
+            crate::equations::write_computed_curves_batch(&conn, &well, &depth, &[("FPRESS_T", &column[..])]).unwrap();
+            if let Some(unit) = unit {
+                crate::db::declare_curve_units(&conn, &well, &[("FPRESS_T".to_string(), unit.to_string())]).unwrap();
+            }
+        }
+        let db = Mutex::new(conn);
+        let res = run_sandimin(
+            &db,
+            &SandiminRequest {
+                input_set: None,
+                output_set: None,
+                custody: crate::workflow::test_run_custody(),
+                components: vec![q, wsxo, osxo, lib_get("Water Sw"), lib_get("Oil Sw")],
+                tools: vec![
+                    ToolSpec { key: "RHOB".into(), curve: "RHOB".into(), sigma: 0.0264 },
+                    ToolSpec { key: "NPHI".into(), curve: "NPHI".into(), sigma: 0.014 },
+                    ToolSpec { key: "DT".into(), curve: "DT".into(), sigma: 1.951 },
+                    ToolSpec { key: "GR".into(), curve: "GR".into(), sigma: 6.0 },
+                    ToolSpec { key: "CT".into(), curve: "RES_DEEP".into(), sigma: 0.0 },
+                    ToolSpec { key: "CXO".into(), curve: "RES_DEEP".into(), sigma: 0.0 },
+                ],
+                apply_well_ids: vec![well.clone()],
+                output_prefix: "MM".into(),
+                unity: true,
+                fluid: Some(props),
+                ftemp_curve: None,
+                recon_qc: false,
+                sw_model: SwModel::LinearDw,
+                porosity_source: PorositySource::Cec,
+                enforce_porosity: true,
+                enforce_bndwat: true,
+                enforce_water_mud: true,
+                sigma_constraint: 0.01,
+                zone: None,
+                fluid_responses: responses,
+            },
+            None,
+        );
+        let c = db.lock().unwrap();
+        let phit: Vec<f32> = fetch_curve_frame(&c, &well, &["MM_PHIT".to_string()])
+            .map(|frame| frame.1["MM_PHIT"].iter().copied().filter(|x| x.is_finite()).collect())
+            .unwrap_or_default();
+        let mean = if phit.is_empty() { f32::NAN } else { phit.iter().sum::<f32>() / phit.len() as f32 };
+        (res, mean)
+    }
+
+    fn live_oil_calc(pressure_psi: f64, curve: Option<&str>) -> FluidResponseCalc {
+        FluidResponseCalc { pressure_psi, pressure_curve: curve.map(str::to_string), oil_api: Some(35.0), gas_sg: Some(0.7) }
+    }
+
+    /// With Compute fluid responses on, the density and neutron endpoints of the fluids come from
+    /// temperature, pressure, salinity and gravity, and the typed ones are not read
+    /// (docs/multimin_ref_spec.md F3). Pinned from both sides on one sand: computed, the model
+    /// rebuilds its own logs exactly and returns the porosity they were made with; typed, the same
+    /// logs cannot be rebuilt and the porosity moves. A run that ignored the switch fails the first
+    /// half and one that always computed fails the second. The misfit is the sharp half - the sonic
+    /// and the two resistivities hold porosity near the truth whatever the fluid endpoints are.
+    #[test]
+    fn computed_fluid_responses_replace_the_typed_fluid_endpoints() {
+        let (computed, phit) = live_oil_sand(Some(live_oil_calc(3500.0, None)), None);
+        assert!(computed.error.is_none() && computed.wells[0].error.is_none(), "{:?} {:?}", computed.error, computed.wells[0].error);
+        assert!((phit - 0.20).abs() < 1e-4, "computed responses: PHIT {phit}, the sand has 0.20");
+        assert!(computed.wells[0].mean_recon < 1e-3, "computed responses must rebuild the logs: misfit {}", computed.wells[0].mean_recon);
+        let note = computed.fluid_response_note.clone().unwrap_or_default();
+        assert!(note.contains("oil density") && note.contains("3500 psi"), "the run says what it computed: {note}");
+
+        let (typed, phit_typed) = live_oil_sand(None, None);
+        assert!(typed.error.is_none() && typed.wells[0].error.is_none());
+        assert!(typed.wells[0].mean_recon > 0.1, "typed endpoints cannot rebuild this sand's logs: misfit {}", typed.wells[0].mean_recon);
+        assert!((phit_typed - 0.20).abs() > 0.001, "typed endpoints must misread this sand: PHIT {phit_typed}");
+        assert!(typed.fluid_response_note.is_none(), "a run on typed endpoints carries no computed-response note");
+    }
+
+    /// The pressure curve wins over the fixed pressure and is read in its declared unit. The fixed
+    /// pressure here is deliberately wrong (500 psi), so the right porosity comes back only when
+    /// the curve is read AND converted: the same 3500 psi declared in psi and in kPa must agree,
+    /// the wrong fixed pressure alone must not, and a curve with no unit fails the well by name.
+    #[test]
+    fn a_pressure_curve_is_read_in_its_declared_unit_and_one_without_a_unit_is_refused() {
+        let wrong_fixed = || Some(live_oil_calc(500.0, Some("FPRESS_T")));
+        let (psi_run, in_psi) = live_oil_sand(wrong_fixed(), Some((3500.0, Some("psi"))));
+        let (kpa_run, in_kpa) = live_oil_sand(wrong_fixed(), Some((3500.0 * 6.894757, Some("kPa"))));
+        assert!((in_psi - 0.20).abs() < 1e-4, "curve in psi: PHIT {in_psi}");
+        assert!(psi_run.wells[0].mean_recon < 1e-3, "curve in psi: misfit {}", psi_run.wells[0].mean_recon);
+        assert!((in_kpa - in_psi).abs() < 1e-5, "one pressure in psi and in kPa must give one porosity: {in_kpa} against {in_psi}");
+        assert!(kpa_run.wells[0].mean_recon < 1e-3, "curve in kPa: misfit {}", kpa_run.wells[0].mean_recon);
+
+        let (fixed_only, _) = live_oil_sand(Some(live_oil_calc(500.0, None)), None);
+        assert!(fixed_only.wells[0].mean_recon > 0.1, "500 psi is the wrong pressure for this sand, so its logs cannot be rebuilt: misfit {}", fixed_only.wells[0].mean_recon);
+
+        let (refused, _) = live_oil_sand(wrong_fixed(), Some((3500.0, None)));
+        let message = refused.wells[0].error.clone().unwrap_or_default();
+        assert_eq!(refused.wells[0].rows_solved, 0, "a curve with no unit must not be solved on");
+        assert!(message.contains("has no declared unit"), "refusal must name the condition, got: {message}");
+    }
+
+    /// Nothing a computed response depends on is assumed: a missing pressure, oil gravity or gas
+    /// gravity stops the run by name before any well is read.
+    #[test]
+    fn computed_fluid_responses_refuse_a_missing_pressure_or_gravity_by_name() {
+        let refusal = |calc: FluidResponseCalc| live_oil_sand(Some(calc), None).0.error.unwrap_or_default();
+        let no_pressure = refusal(live_oil_calc(0.0, None));
+        assert!(no_pressure.contains("Formation pressure (psi) is blank"), "{no_pressure}");
+        let no_api = refusal(FluidResponseCalc { oil_api: None, ..live_oil_calc(3500.0, None) });
+        assert!(no_api.contains("Oil gravity (degAPI) is blank"), "{no_api}");
+        let no_gas = refusal(FluidResponseCalc { gas_sg: None, ..live_oil_calc(3500.0, None) });
+        assert!(no_gas.contains("Gas gravity (air = 1) is blank"), "{no_gas}");
+    }
+
+    /// Which water the nuclear tools read follows the mud and the model. Under water-base mud the
+    /// flushed zone holds filtrate, under oil-base mud formation water - here the filtrate is four
+    /// times fresher than the formation water, so the two must give different densities. A shared
+    /// bound water is flushed-zone water when the model separates the zones and formation water
+    /// when it does not.
+    #[test]
+    fn the_water_the_nuclear_tools_read_follows_the_mud_and_the_model() {
+        let split = vec![lib_get("Quartz"), lib_get("Water Sxo"), lib_get("Water Sw"), lib_get("BoundWater")];
+        let calc = FluidResponseCalc { pressure_psi: 3500.0, pressure_curve: None, oil_api: None, gas_sg: None };
+        let row = |mud: &str, comps: &[Component], fluid: &str| -> f64 {
+            let rows = fluid_response_preview(&live_oil_props(mud), &calc, comps).unwrap();
+            assert_eq!(rows.len(), 1, "{mud}: one kind of water expected, got {rows:?}");
+            assert_eq!(rows[0].fluid, fluid, "{mud}");
+            rows[0].density
+        };
+        let filtrate = row("WATER", &split, "flushed-zone water");
+        let formation = row("OIL", &split, "flushed-zone water");
+        assert!(formation - filtrate > 0.01, "the saltier formation water is heavier: {formation} against filtrate {filtrate}");
+
+        let kinds = |comps: &[Component]| -> Vec<SeenFluid> {
+            seen_fluids(comps, classify(comps).has_split).into_iter().map(|(_, kind)| kind).collect()
+        };
+        assert_eq!(kinds(&split), vec![SeenFluid::FlushedWater, SeenFluid::FlushedWater], "the unflushed-zone water is not read by the nuclear tools");
+        let single = vec![lib_get("Quartz"), lib_get("BoundWater")];
+        assert_eq!(kinds(&single), vec![SeenFluid::FormationWater]);
+        assert_eq!(row("WATER", &single, "formation water"), formation, "one water in the model is the formation water whatever the mud");
     }
 }

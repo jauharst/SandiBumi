@@ -28,6 +28,7 @@ mod facies;
 mod facies_tie;
 #[cfg(test)]
 mod field_fixtures;
+mod fluidprops;
 mod frame;
 mod geo;
 mod health;
@@ -3245,6 +3246,18 @@ fn sandimin_fluid_calc(props: sandimin::FluidProps) -> sandimin::FluidCalc {
     sandimin::fluid_calc(&props)
 }
 
+/// What each fluid of the model reads on the density, neutron and U logs at the fixed formation
+/// temperature and pressure - the SandiMin pane's preview of Compute fluid responses. The same
+/// function a run reports from, so the preview cannot show a number the run would not use.
+#[tauri::command]
+fn sandimin_fluid_responses(
+    props: sandimin::FluidProps,
+    calc: sandimin::FluidResponseCalc,
+    components: Vec<sandimin::Component>,
+) -> Result<Vec<sandimin::FluidResponseRow>, String> {
+    sandimin::fluid_response_preview(&props, &calc, &components)
+}
+
 /// Wet-clay → dry-clay endpoint conversion (wet/dry clay xlsx workflow) for the
 /// SandiMin dialog's converter panel.
 #[tauri::command]
@@ -4919,6 +4932,7 @@ pub fn run() {
             sandimin_library,
             sandimin_sw_models,
             sandimin_fluid_calc,
+            sandimin_fluid_responses,
             sandimin_dry_clay,
             sandimin_fluid_from_precalc,
             run_workflow_chain,

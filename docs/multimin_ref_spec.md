@@ -129,11 +129,88 @@ treated. Four things follow, paraphrased here with the help topic each one comes
 So under oil-base mud the water in the flushed zone is the formation water: its conductivity is Cw,
 its alpha comes from the formation-water salinity, and the auto CXO uncertainty is 0.03 Cw^(1/w).
 SandiMin follows all four (`sandimin.rs::fluid_calc_at` and the mud rule in the solve). Not carried
-over: the X OBM Filtrate volume, OIL MUD GAS, and the nuclear responses of the flushed-zone water,
-which SandiMin takes from the component's own endpoints and does not compute from salinity.
+over: the X OBM Filtrate volume and OIL MUD GAS. The nuclear responses of the flushed-zone water are
+typed endpoints unless Compute fluid responses is on, in which case they follow the same rule: the
+formation water's salinity under oil-base mud, the filtrate's under water-base mud (F3).
 
 A study with no Rxo tool can give the CXO input the deep resistivity. That is only self-consistent
 under this rule: with the filtrate's conductivity left in, one reading is explained with two waters.
+
+### F3. Computed fluid responses (2026-12-23)
+
+The reference suite can compute what the density, neutron and U logs read in each fluid at every
+depth, from formation temperature, formation pressure, water resistivity, oil gravity and gas
+gravity, in place of one typed value per interval (its fluid-properties option; section J is the
+chain as its help prints it). SandiMin does the same when Compute fluid responses is on
+(`fluidprops.rs`, wired in `sandimin.rs`). It replaces the RHOB, NPHI and U endpoints (U is also what
+a PEF tool mixes with) of every fluid those logs read: a flushed-zone or shared water, bound water,
+oil and gas. A fluid exclusive to the unflushed zone is read by deep conductivity only and is left
+alone. Sonic, gamma ray and every other endpoint stay typed.
+
+**Where each step comes from.** The help states the chain and several constants but leaves four
+steps as a name only: the water volume factor, the gas Z factor, the gas electron-density factor and
+the U of water and of gas. Each is filled from the published correlation the help names, or from
+standard log-response physics, and then checked against numbers.
+
+| Step | Form used | Source |
+|---|---|---|
+| Salinity from Rw | Arps to 75 degF (6.77 degF constant), then the inverse in section J | reference help; Bateman and Konen (1977) |
+| Water volume factor Bw | gas-saturated water, Bw = A1 + A2 P + A3 P^2 with each A quadratic in T, times the salinity factor | Hewlett-Packard Petroleum Fluids Pac (1982), a fit of Dodson and Standing (1944); salinity factor of Numbere, Brigham and Standing (1977) |
+| Water density | (1 + 0.695e-6 S) / Bw; electron density 1.11 x; tool density 1.0704 rho_e - 0.1883 | reference help. The help prints the surface-density constant rounded to 7e-7; 0.695e-6 is the usual brine rule and is what the numbers follow |
+| Water hydrogen index | density x (1 - 1e-6 S) | reference help |
+| Water U | electron-weighted mean of the photoelectric index of water (0.358) and of NaCl (4.65), times electron density | Schlumberger chartbook mineral and fluid table; Pe mixes per electron |
+| Oil solution gas and volume factor | Vasquez and Beggs (1980), both coefficient sets, 30 degAPI in the heavy set, as published | Vasquez and Beggs, JPT June 1980 |
+| Oil density, HI, U | (stock-tank density + dissolved gas) / Bo; electron density 1.1406 x; HI = 9 rho (4 - 2.5 rho)/(16 - 2.5 rho); U = 0.119 rho_e | reference help; Schlumberger Log Interpretation Principles |
+| Gas Z factor | eight-constant equation of state fitted to the Standing-Katz chart | Dranchuk, Purvis and Robinson (1974) |
+| Gas pseudo-critical T and P | Tpc = 187 + 330 g - 71.5 g^2 degR, Ppc = 706 - 51.7 g - 11.1 g^2 psia | Standing (1977), wet-gas fit |
+| Gas density | real-gas law with M = 28.97 g and R = 8.314 | reference help |
+| Gas electron density and U | the alkane CnH(2n+2) of the same molar mass: electron density 2 (8n+2)/M x density; Pe from carbon and hydrogen at (Z/10)^3.6 | hydrogen-to-carbon ratio matched to gravity, which is how the help describes it |
+| Gas hydrogen index | 2.2 x density | reference help |
+
+**What was checked, and how closely it agreed.** The reference suite writes the responses it
+computed into each saved model, beside the temperature, pressure, resistivity and gravities it
+computed them from. Those pairs from one study's saved models were used as the check; no client
+value is in this repository, and the unit tests pin the arithmetic on round synthetic inputs.
+
+| Fluid | Cases | Range covered | Largest difference found |
+|---|---|---|---|
+| Formation water, tool density and hydrogen index | 417 | 89 to 301 degF, 300 to 28,000 ppm, one pressure | 3.5e-9 g/cc and 2.8e-9 |
+| Formation water, U | 417 | same | median 1.9e-6 barns/cc; the upper tail is models whose U cell was typed by hand |
+| Mud filtrate, tool density and hydrogen index | 283 | 89 to 301 degF, one salinity (about 85,000 ppm) | 6.6e-5 g/cc and 3.1e-5 |
+| Gas, tool density and hydrogen index | 82 | 103 to 275 degF, one gravity, one pressure | 1.6e-5 g/cc and 3.3e-5 |
+| Oil, hydrogen index and U from its density | 67 | 89 to 273 degF, one gravity pair, one pressure | 6.4e-14 and, at the median, 3.0e-15 |
+| Oil, reservoir density | 67 | same | published form reads 0.003 to 0.023 g/cc LOWER than the reference suite |
+
+Three limits of that check, stated because each is a place the agreement is not evidence:
+
+1. **Pressure.** Every case sits at one pressure. The water and gas forms carry pressure explicitly
+   and are published, but their pressure dependence was not checked against the reference suite.
+2. **Gravity.** One oil gravity (above 30 degAPI) and one gas gravity. The heavy-oil coefficient set
+   and the gas electron-density rule at other gravities are as published and not checked.
+3. **Oil density.** The reference suite's own oil densities do not follow the form its help prints.
+   They behave as if the gas gravity were absent from the temperature term of the volume factor, and
+   its last constant were applied to a gas-oil ratio in different units. Vasquez and Beggs as
+   published has the gas gravity there, and so does the help's own equation. SandiMin implements the
+   published form, so its oil reads lighter than the reference suite's by the amount in the table
+   (0.004 to 0.028 g/cc on the density tool). That is a decision for the owner, not a rounding
+   detail: matching the reference suite's numbers would mean shipping a form no source states.
+
+**Which water.** The nuclear tools read the flushed zone. Under water-base mud the water there is
+the filtrate (salinity from Rmf, or the measured filtrate salinity); under oil-base mud it is the
+formation water (F2). A shared water or bound water is flushed-zone water when the model separates
+the two zones, and formation water when it has one water only. The reference suite's saved models
+give bound water the same three responses as the free water of its zone in every model that has
+both, and SandiMin does the same.
+
+**What has no default.** Formation pressure, oil gravity and gas gravity. A blank one is refused by
+name. A pressure curve is read in its declared unit (psi, kPa, MPa or bar; psig gets one atmosphere
+added) or the well is refused, the temperature curve's rule. A depth where the pressure curve has no
+value uses the fixed pressure. A depth where a correlation returns no number is left unsolved.
+
+**Not computed.** Sonic, gamma ray (including the potassium a KCl mud puts in the filtrate),
+electromagnetic propagation and capture cross-section of the fluids; the oil-base-mud filtrate as a
+volume of its own. The oil is taken as holding all the gas it can dissolve at reservoir pressure and
+temperature, which is the reference chain's own assumption; an undersaturated oil is denser.
 
 ## G. Extra output logs
 
