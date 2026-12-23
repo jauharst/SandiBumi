@@ -892,6 +892,74 @@ export async function buildSandiminContent(
   wcpBox.appendChild(wcpGrid);
   clayPanel.appendChild(wcpBox);
 
+  // --- Wet clay/shale ---------------------------------------------------------------------
+  // A clay ticked Wet is a shale as it sits in the ground: its endpoints include its bound water,
+  // the model has no bound-water component for it, and the Indonesia equation is solved inside the
+  // inversion with the shale's own resistivity. The resistivity has no default and starts blank.
+  const wetMap = new Map<string, boolean>();
+  const rshMap = new Map<string, string>();
+  const bndMap = new Map<string, number>();
+  const wetBox = document.createElement("div");
+  wetBox.className = "sm-fluid-box";
+  const wetHead = document.createElement("div");
+  wetHead.className = "sm-group-head";
+  wetHead.textContent = "Wet clay/shale (per clay)";
+  wetBox.appendChild(wetHead);
+  const wetNote = document.createElement("div");
+  wetNote.className = "mc-chain-note";
+  wetNote.textContent =
+    "Tick Wet when a clay's endpoints are those of the shale itself, bound water included. Its " +
+    "porosity is the Wet-clay porosity above. Needs Sw equation = Indonesia, one wet clay/shale, and " +
+    "no bound-water component. It works on water-bearing models too: no hydrocarbon is needed.";
+  wetBox.appendChild(wetNote);
+  const wetTable = document.createElement("table");
+  wetTable.className = "sm-endpoints";
+  wetTable.innerHTML =
+    "<thead><tr><th>Clay</th><th>Wet</th><th>Shale resistivity (ohm.m)</th><th>Bound fraction</th></tr></thead>";
+  const wetBody = document.createElement("tbody");
+  for (const c of library.filter((x) => x.kind === "clay")) {
+    bndMap.set(c.name, 1);
+    const tr = document.createElement("tr");
+    const nameTd = document.createElement("td");
+    nameTd.className = "sm-comp-name";
+    nameTd.textContent = c.name;
+    const wetCb = document.createElement("input");
+    wetCb.type = "checkbox";
+    wetCb.setAttribute("aria-label", `Wet: ${c.name}`);
+    const rshInp = numInput(0, 72);
+    rshInp.value = "";
+    rshInp.placeholder = "required";
+    rshInp.title = "Resistivity of this shale in ohm.m - the shale term of the Indonesia equation. No value is assumed.";
+    rshInp.setAttribute("aria-label", `Shale resistivity (ohm.m): ${c.name}`);
+    const bndInp = numInput(1, 56);
+    bndInp.min = "0";
+    bndInp.max = "1";
+    bndInp.title =
+      "Fraction of this shale's porosity counted as bound water. The rest counts as effective porosity. 1 = all of it is bound.";
+    bndInp.setAttribute("aria-label", `Bound fraction: ${c.name}`);
+    const sync = (): void => {
+      rshInp.disabled = bndInp.disabled = !wetCb.checked;
+    };
+    wetCb.addEventListener("change", () => {
+      wetMap.set(c.name, wetCb.checked);
+      sync();
+    });
+    rshInp.addEventListener("input", () => rshMap.set(c.name, rshInp.value.trim()));
+    bndInp.addEventListener("input", () => bndMap.set(c.name, Number(bndInp.value)));
+    sync();
+    for (const el of [wetCb, rshInp, bndInp]) {
+      const td = document.createElement("td");
+      td.className = "sm-cell";
+      td.appendChild(el);
+      if (el === wetCb) tr.appendChild(nameTd);
+      tr.appendChild(td);
+    }
+    wetBody.appendChild(tr);
+  }
+  wetTable.appendChild(wetBody);
+  wetBox.appendChild(wetTable);
+  clayPanel.appendChild(wetBox);
+
   function readWetClay() {
     return {
       rhob_wet: Number(wetRhobInp.value) || 0,
@@ -1356,6 +1424,14 @@ export async function buildSandiminContent(
         cec: cecMap.get(c.name) ?? 0,
         wet_clay_porosity: wcpMap.get(c.name) ?? 0,
         max_vol: maxMap.get(c.name) ?? 1,
+        // A blank resistivity stays ABSENT so the run refuses it by name, never a silent zero.
+        ...(c.kind === "clay" && wetMap.get(c.name)
+          ? {
+              wet: true,
+              bound_fraction: bndMap.get(c.name) ?? 1,
+              ...((rshMap.get(c.name) ?? "") === "" ? {} : { resistivity: Number(rshMap.get(c.name)) }),
+            }
+          : {}),
       }));
     const activeTools = tools
       .filter((t) => t.on && t.curve.trim() !== "")

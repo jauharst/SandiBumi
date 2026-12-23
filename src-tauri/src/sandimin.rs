@@ -81,6 +81,20 @@ pub struct Component {
     /// Upper volume bound (default: 1.0 minerals, 0.5 fluids).
     #[serde(default = "default_one")]
     pub max_vol: f64,
+    /// Clays only. A WET clay/shale: its endpoints are those of the shale as it sits in the
+    /// ground, bound water included, so the model carries no bound-water component for it and
+    /// `wet_clay_porosity` is its own total porosity. Absent = a dry clay, as before
+    /// (docs/multimin_ref_spec.md section E2).
+    #[serde(default)]
+    pub wet: bool,
+    /// Wet clay/shale only: its resistivity in ohm.m, the shale term of the Indonesia equation.
+    /// No default - 0 means not given, and the run refuses by name.
+    #[serde(default)]
+    pub resistivity: f64,
+    /// Wet clay/shale only: the fraction of its porosity counted as bound water, 0 to 1. The rest
+    /// counts as effective porosity. Default 1: all of a shale's own porosity is bound.
+    #[serde(default = "default_one")]
+    pub bound_fraction: f64,
 }
 
 fn default_one() -> f64 {
@@ -1919,6 +1933,240 @@ fn scaled(row: &[f64], w: f64) -> Vec<f64> {
     row.iter().map(|e| e * w).collect()
 }
 
+/// What the Indonesia equation needs when it is solved INSIDE the inversion against a wet
+/// clay/shale (docs/multimin_ref_spec.md section E2).
+#[derive(Debug, Clone, Copy)]
+struct IndonesiaWet {
+    /// Component index of the one wet clay/shale.
+    shale: usize,
+    /// Its resistivity, ohm.m.
+    rsh: f64,
+    /// Shale exponent coefficient: the shale term is Vsh^(1 - k Vsh / 2). k = 1 is the full form.
+    k: f64,
+    m: f64,
+    n: f64,
+    a: f64,
+}
+
+/// The square root of the conductivity (mho/m) the Indonesia equation predicts for one zone:
+///
+///   sqrt(C) = [ Vsh^(1 - k Vsh / 2) / sqrt(Rsh) + phi^(m/2) sqrt(Cw / a) ] Sw^(n/2)
+///
+/// `phi` is the sum of the zone's fluids and `Sw` its waters over that sum (1 where the zone holds
+/// no fluid). The square-root form is the one the equation is linear-ish in, and the one the fit
+/// is weighted in: the automatic uncertainty is 0.03 sqrt(Cw) on sqrt(C).
+fn indonesia_root_c(p: &IndonesiaWet, v: &[f64], zone_fluids: &[usize], zone_waters: &[usize], c_water: f64) -> f64 {
+    let vsh = v[p.shale].max(0.0);
+    let phi = zone_fluids.iter().map(|&i| v[i]).sum::<f64>().max(0.0);
+    let water = zone_waters.iter().map(|&i| v[i]).sum::<f64>().max(0.0);
+    let sw = if phi > 1e-12 { (water / phi).min(1.0) } else { 1.0 };
+    let shale_term = if vsh > 0.0 { vsh.powf(1.0 - p.k * vsh / 2.0) / p.rsh.sqrt() } else { 0.0 };
+    (shale_term + phi.powf(p.m / 2.0) * (c_water / p.a).sqrt()) * sw.powf(p.n / 2.0)
+}
+
+/// One live conductivity reading for the in-inversion Indonesia solve, already in sqrt(C).
+#[derive(Debug, Clone, Copy)]
+struct IndonesiaReading {
+    tool: usize,
+    is_ct: bool,
+    target: f64,
+    weight: f64,
+    c_water: f64,
+}
+
+impl IndonesiaReading {
+    fn predict(&self, p: &IndonesiaWet, zs: &ZoneSets, v: &[f64]) -> f64 {
+        if self.is_ct {
+            indonesia_root_c(p, v, &zs.u_fluids, &zs.u_water, self.c_water)
+        } else {
+            indonesia_root_c(p, v, &zs.x_fluids, &zs.x_water, self.c_water)
+        }
+    }
+}
+
+/// The quantity the Indonesia solve minimises: the squared weighted residuals of the linear rows
+/// plus those of the conductivity readings, the latter in sqrt(C).
+fn indonesia_misfit(a: &[Vec<f64>], b: &[f64], readings: &[IndonesiaReading], p: &IndonesiaWet, zs: &ZoneSets, v: &[f64]) -> f64 {
+    let linear: f64 = a
+        .iter()
+        .zip(b)
+        .map(|(row, rhs)| {
+            let d = row.iter().zip(v).map(|(r, x)| r * x).sum::<f64>() - rhs;
+            d * d
+        })
+        .sum();
+    let nonlinear: f64 = readings
+        .iter()
+        .map(|r| {
+            let d = (r.predict(p, zs, v) - r.target) * r.weight;
+            d * d
+        })
+        .sum();
+    linear + nonlinear
+}
+
+/// min ||A v - b||^2 + sum_k ((f_k(v) - t_k) w_k)^2 under the same bounds and unity as the linear
+/// solve, where each f_k is the Indonesia response. Levenberg-Marquardt: the response is replaced
+/// by its tangent at the current volumes and the bounded linear problem is solved; a step that does
+/// not lower the TRUE misfit is retried closer to the current volumes (a damping row per moving
+/// volume) until it does, and a step that does is followed by a longer one. Every iterate comes
+/// out of the bounded solve, so bounds and unity hold throughout.
+///
+/// The equation cannot be made linear (the shale exponent depends on the shale volume, and the
+/// porosity exponent is below one), which is why a wet clay/shale model cannot use the one-pass
+/// solve the dual-water form uses.
+#[allow(clippy::too_many_arguments)]
+fn solve_with_indonesia(
+    a: &[Vec<f64>],
+    b: &[f64],
+    readings: &[IndonesiaReading],
+    p: &IndonesiaWet,
+    zs: &ZoneSets,
+    unity_c: Option<&[f64]>,
+    hi: &[f64],
+    n: usize,
+    start: &[f64],
+) -> Option<BoundedSolve> {
+    let misfit = |v: &[f64]| -> f64 { indonesia_misfit(a, b, readings, p, zs, v) };
+    let mut v = start.to_vec();
+    let mut cost = misfit(&v);
+    // Only the shale and the fluids move the response, so only they are differentiated.
+    let mut moving: Vec<usize> = vec![p.shale];
+    for &i in zs.u_fluids.iter().chain(&zs.x_fluids) {
+        if !moving.contains(&i) {
+            moving.push(i);
+        }
+    }
+    const STEP: f64 = 1e-6;
+    // The damping is in the units of the rows: a volume held to within about 1/sqrt(damping).
+    let mut damping = 0.0f64;
+    for _ in 0..200 {
+        let mut a2 = a.to_vec();
+        let mut b2 = b.to_vec();
+        for r in readings {
+            let here = r.predict(p, zs, &v);
+            let mut grad = vec![0.0f64; n];
+            for &i in &moving {
+                // Forward difference, backward at the upper bound: a volume never leaves [0, hi],
+                // so the slope is taken on the side the solve can move to.
+                let mut probe = v.clone();
+                let h = if v[i] + STEP <= hi[i] { STEP } else { -STEP };
+                probe[i] += h;
+                grad[i] = (r.predict(p, zs, &probe) - here) / h;
+            }
+            let at_v: f64 = grad.iter().zip(&v).map(|(g, x)| g * x).sum();
+            a2.push(grad.iter().map(|g| g * r.weight).collect());
+            b2.push((r.target - here + at_v) * r.weight);
+        }
+        // Try this tangent with more and more damping until the true misfit drops.
+        let mut taken: Option<(Vec<f64>, f64)> = None;
+        loop {
+            let mut a3 = a2.clone();
+            let mut b3 = b2.clone();
+            if damping > 0.0 {
+                let w = damping.sqrt();
+                for &i in &moving {
+                    let mut row = vec![0.0f64; n];
+                    row[i] = w;
+                    a3.push(row);
+                    b3.push(w * v[i]);
+                }
+            }
+            let step = solve_bounded_lsq(&a3, &b3, unity_c, hi, n)?;
+            let c = misfit(&step.v);
+            if c < cost {
+                taken = Some((step.v, c));
+                damping = if damping > 1e-3 { damping / 10.0 } else { 0.0 };
+                break;
+            }
+            damping = if damping > 0.0 { damping * 10.0 } else { 1.0 };
+            if damping > 1e12 {
+                break;
+            }
+        }
+        match taken {
+            // No step, however short, lowers the misfit: this is the minimum the search can reach.
+            None => return Some(BoundedSolve { v, converged: true }),
+            Some((next, c)) => {
+                let moved = next.iter().zip(&v).map(|(x, y)| (x - y).abs()).fold(0.0, f64::max);
+                let gained = cost - c;
+                v = next;
+                cost = c;
+                if moved < 1e-9 || gained < 1e-12 * (1.0 + cost) {
+                    return Some(BoundedSolve { v, converged: true });
+                }
+            }
+        }
+    }
+    Some(BoundedSolve { v, converged: false })
+}
+
+/// Where the Indonesia search begins: what the linear logs alone say (when they can be solved),
+/// an even split of the rock, and an even split with no shale. The first two can both lie in the
+/// shaly valley, which is why the third is there.
+fn indonesia_starts(a: &[Vec<f64>], b: &[f64], p: &IndonesiaWet, zs: &ZoneSets, unity_c: Option<&[f64]>, hi: &[f64], n: usize) -> Vec<Vec<f64>> {
+    let mut starts: Vec<Vec<f64>> = Vec::with_capacity(3);
+    if let Some(s) = solve_bounded_lsq(a, b, unity_c, hi, n) {
+        starts.push(s.v);
+    }
+    let members = zs.unity.iter().filter(|c| **c > 0.0).count().max(1);
+    starts.push(shared_start(zs, n, p.shale, 1.0 / members as f64));
+    starts.push(shared_start(zs, n, p.shale, 0.0));
+    starts
+}
+
+/// The Indonesia misfit has more than one valley: a shaly answer with no porosity and a clean
+/// answer with a lot of it can both be places the search cannot improve on, and which one it
+/// reaches depends on where it began. So it is run from each of `starts` and the result with the
+/// lowest misfit is kept - the incoherence is the method's own measure of which answer is better.
+#[allow(clippy::too_many_arguments)]
+fn solve_with_indonesia_from(
+    a: &[Vec<f64>],
+    b: &[f64],
+    readings: &[IndonesiaReading],
+    p: &IndonesiaWet,
+    zs: &ZoneSets,
+    unity_c: Option<&[f64]>,
+    hi: &[f64],
+    n: usize,
+    starts: &[Vec<f64>],
+) -> Option<BoundedSolve> {
+    let misfit = |v: &[f64]| -> f64 { indonesia_misfit(a, b, readings, p, zs, v) };
+    let mut best: Option<(BoundedSolve, f64)> = None;
+    for start in starts {
+        if let Some(found) = solve_with_indonesia(a, b, readings, p, zs, unity_c, hi, n, start) {
+            let cost = misfit(&found.v);
+            if best.as_ref().is_none_or(|(_, kept)| cost < *kept) {
+                best = Some((found, cost));
+            }
+        }
+    }
+    best.map(|(found, _)| found)
+}
+
+/// A feasible point to start the Indonesia solve from: every volume that counts toward unity gets
+/// an equal share, except that `shale_share` of the whole is given to the wet clay/shale first, and
+/// each flushed-zone-only fluid gets what makes the two zones hold the same pore volume.
+fn shared_start(zs: &ZoneSets, n: usize, shale: usize, shale_share: f64) -> Vec<f64> {
+    let others = zs.unity.iter().enumerate().filter(|(i, c)| **c > 0.0 && *i != shale).count().max(1);
+    let share = (1.0 - shale_share) / others as f64;
+    let mut v: Vec<f64> = zs
+        .unity
+        .iter()
+        .enumerate()
+        .map(|(i, c)| if i == shale { shale_share } else if *c > 0.0 { share } else { 0.0 })
+        .collect();
+    v.resize(n, 0.0);
+    let x_only: Vec<usize> = zs.x_fluids.iter().copied().filter(|i| zs.unity[*i] == 0.0).collect();
+    if !x_only.is_empty() {
+        let u_pore: f64 = zs.u_fluids.iter().map(|&i| v[i]).sum();
+        for &i in &x_only {
+            v[i] = u_pore / x_only.len() as f64;
+        }
+    }
+    v
+}
+
 /// A conductivity tool's response row. CT reads the U (virgin) zone against Cw/Cbw_u; CXO the X
 /// (flushed) zone against Cmf/Cbw_x. Water and bound-water components take C^(1/w); everything else is
 /// 0. The non-zero PATTERN is temperature-independent (it depends only on which components are water in
@@ -2066,7 +2314,44 @@ pub fn run_sandimin(
     if !model.solver_selectable() {
         return fail(&solver_refusal(model));
     }
-    let post_solve = model.is_post_solve();
+    // A wet clay/shale changes how the conductivity tools are read: there is no bound-water
+    // component for the dual-water forms to act on, and the shale's own conductivity enters through
+    // the Indonesia equation, which is then solved inside the inversion rather than applied to the
+    // result of a linear one (docs/multimin_ref_spec.md section E2).
+    let wet_shales: Vec<usize> = req
+        .components
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.kind.eq_ignore_ascii_case("clay") && c.wet)
+        .map(|(i, _)| i)
+        .collect();
+    let reads_conductivity = req.tools.iter().any(|t| !t.curve.trim().is_empty() && is_cond_key(&t.key));
+    let indonesia_wet: Option<IndonesiaWet> = if wet_shales.is_empty() || !reads_conductivity {
+        None
+    } else {
+        if model != SwModel::Indonesia {
+            return fail("the model has a wet clay/shale and a resistivity log, but the saturation equation is not Indonesia - a wet clay/shale carries its bound water inside it, so the dual-water and other equations have no bound water to read. Choose Indonesia in Sw equation, or untick Wet on the clay and add a bound-water component");
+        }
+        if wet_shales.len() > 1 {
+            return fail("the model has more than one wet clay/shale - the Indonesia equation here takes one shale resistivity, and how several shales share one term is not something this run will make up. Keep one wet clay/shale, or untick Wet on the others");
+        }
+        let shale = &req.components[wet_shales[0]];
+        if !(shale.resistivity.is_finite() && shale.resistivity > 0.0) {
+            return fail(&format!(
+                "wet clay/shale {} has no resistivity - it is the shale term of the Indonesia equation and no value is assumed. Enter it in Shale resistivity (ohm.m) for {}",
+                shale.name, shale.name
+            ));
+        }
+        if req.components.iter().any(|c| c.fluid_type.trim().eq_ignore_ascii_case("bound_water")) {
+            return fail("the model has a wet clay/shale and a bound-water component - a wet clay/shale already holds its bound water, so the two would count it twice. Remove the bound-water component, or untick Wet on the clay");
+        }
+        let Some(props) = req.fluid.as_ref() else {
+            return fail("CT/CXO selected but fluid properties (Rw, Rmf, temperature, m, n) are missing");
+        };
+        Some(IndonesiaWet { shale: wet_shales[0], rsh: shale.resistivity, k: props.indonesia_k, m: props.m, n: props.n, a: props.archie_a })
+    };
+    // With the equation inside the inversion there is nothing left to apply afterwards.
+    let post_solve = model.is_post_solve() && indonesia_wet.is_none();
     let tools: Vec<&ToolSpec> = req.tools.iter().filter(|t| !t.curve.trim().is_empty()).collect();
     if tools.is_empty() {
         return fail("select at least one input log");
@@ -2154,7 +2439,20 @@ pub fn run_sandimin(
     let mut tkind: Vec<TKind> = Vec::with_capacity(tools.len());
     for t in &tools {
         let key = t.key.trim().to_uppercase();
-        if is_cond_key(&key) {
+        if is_cond_key(&key) && indonesia_wet.is_some() {
+            let fc = fluid.as_ref().unwrap();
+            let is_ct = key == "CT";
+            let zone_empty = if is_ct { zs.u_fluids.is_empty() } else { zs.x_fluids.is_empty() };
+            if zone_empty {
+                let need = if is_ct { "unflushed-zone (U)" } else { "flushed-zone (X)" };
+                return fail(&format!("{key} selected but the model has no {need} fluid for it to read"));
+            }
+            let c_water = if is_ct { fc.cw } else { fc.cmf };
+            let sigma = if t.sigma > 0.0 { t.sigma } else { 0.03 * c_water.sqrt() };
+            weights.push(1.0 / sigma.max(1e-9));
+            rows.push(vec![0.0f64; n]);
+            tkind.push(TKind::Indonesia(is_ct));
+        } else if is_cond_key(&key) {
             let fc = fluid.as_ref().unwrap();
             let is_ct = key == "CT";
             let row = cond_tool_row(is_ct, fc, &zs, n);
@@ -2550,6 +2848,8 @@ pub fn run_sandimin(
             let mut live_tools = 0usize;
             // (tool index, measured value in solve domain, weight) for the reconstruction QC.
             let mut live: Vec<(usize, f64, f64)> = Vec::new();
+            // Conductivity readings for the in-inversion Indonesia solve (wet clay/shale models).
+            let mut indonesia_readings: Vec<IndonesiaReading> = Vec::new();
             // Per-sample formation temperature: a finite FTEMP curve value recomputes the T-dependent
             // fluid calc + t_c for this depth (conductivity rows, auto CT/CXO σ, BNDWAT k, Waxman-Smits
             // B). Absent/non-finite ⇒ the constant-T static values, byte-identical to before.
@@ -2630,6 +2930,23 @@ pub fn run_sandimin(
                             }
                         }
                     }
+                    TKind::Indonesia(is_ct) => {
+                        if raw <= 1e-4 {
+                            continue;
+                        }
+                        let fc_i = sample_fc.as_ref().or(fluid.as_ref()).unwrap();
+                        let c_water = if is_ct { fc_i.cw } else { fc_i.cmf };
+                        let sig = if tools[t].sigma > 0.0 { tools[t].sigma } else { 0.03 * c_water.sqrt() };
+                        indonesia_readings.push(IndonesiaReading {
+                            tool: t,
+                            is_ct,
+                            target: (1.0 / raw).sqrt(),
+                            weight: 1.0 / sig.max(1e-9),
+                            c_water,
+                        });
+                        live_tools += 1;
+                        continue;
+                    }
                     TKind::Pef(sig) => {
                         // U = Pe·ρe (volumetric); its uncertainty in U space is σ_PEF·ρe.
                         let rhob = match rhob_col.map(|c| c[i] as f64) {
@@ -2681,7 +2998,19 @@ pub fn run_sandimin(
                 b.push(0.0);
             }
 
-            let first = match solve_bounded_lsq(&a, &b, unity_c.as_deref(), &hi, n) {
+            // One solve of this sample's rows. Without Indonesia readings that is the bounded
+            // linear solve; with them it is that solve as the starting point of the Gauss-Newton
+            // search, or a neutral feasible point where the linear logs alone cannot be solved.
+            let solve_rows = |a: &[Vec<f64>], b: &[f64]| -> Option<BoundedSolve> {
+                match &indonesia_wet {
+                    Some(p) if !indonesia_readings.is_empty() => {
+                        let starts = indonesia_starts(a, b, p, &zs, unity_c.as_deref(), &hi, n);
+                        solve_with_indonesia_from(a, b, &indonesia_readings, p, &zs, unity_c.as_deref(), &hi, n, &starts)
+                    }
+                    _ => solve_bounded_lsq(a, b, unity_c.as_deref(), &hi, n),
+                }
+            };
+            let first = match solve_rows(&a, &b) {
                 Some(s) => s,
                 None => continue,
             };
@@ -2696,7 +3025,7 @@ pub fn run_sandimin(
                     let mut b2 = b.clone();
                     a2.push(wm.iter().map(|e| e * soft_weight).collect());
                     b2.push(0.0);
-                    if let Some(s2) = solve_bounded_lsq(&a2, &b2, unity_c.as_deref(), &hi, n) {
+                    if let Some(s2) = solve_rows(&a2, &b2) {
                         x = s2.v;
                         sample_converged = s2.converged;
                     }
@@ -2918,7 +3247,13 @@ pub fn run_sandimin(
                 let d = pred - bi;
                 sse += d * d;
             }
-            let rerr = (sse / n_tool_rows as f64).sqrt();
+            if let Some(p) = &indonesia_wet {
+                for r in &indonesia_readings {
+                    let d = (r.predict(p, &zs, &x) - r.target) * r.weight;
+                    sse += d * d;
+                }
+            }
+            let rerr = (sse / (n_tool_rows + indonesia_readings.len()).max(1) as f64).sqrt();
 
             for c in 0..n {
                 vol[c][i] = x[c] as f32;
@@ -2940,6 +3275,13 @@ pub fn run_sandimin(
                     let rec_native = pred_scaled / w;
                     tool_dif[t][i] = ((rec_native - v) * w) as f32;
                     tool_rec[t][i] = recon_display(&tkind[t], rec_native, rhob_i) as f32;
+                }
+                if let Some(p) = &indonesia_wet {
+                    for r in &indonesia_readings {
+                        let predicted = r.predict(p, &zs, &x);
+                        tool_dif[r.tool][i] = ((predicted - r.target) * r.weight) as f32;
+                        tool_rec[r.tool][i] = recon_display(&tkind[r.tool], predicted, rhob_i) as f32;
+                    }
                 }
             }
         }
@@ -3021,16 +3363,44 @@ pub fn run_sandimin(
             curves.push((name.clone(), values.clone()));
         }
         let has_u_fluids = !zs.u_fluids.is_empty();
+        // A wet clay/shale holds water of its own: volume x its porosity. The fraction counted as
+        // bound water joins the bound water, the rest joins the free water and so the effective
+        // porosity (docs/multimin_ref_spec.md section E2). Both are zero in a model with no wet
+        // clay/shale, which leaves every curve below exactly as it was.
+        let shale_bound = |i: usize| -> f32 {
+            wet_shales
+                .iter()
+                .map(|&c| {
+                    let comp = &req.components[c];
+                    vol[c][i] * (comp.wet_clay_porosity * comp.bound_fraction.clamp(0.0, 1.0)) as f32
+                })
+                .sum()
+        };
+        let shale_free = |i: usize| -> f32 {
+            wet_shales
+                .iter()
+                .map(|&c| {
+                    let comp = &req.components[c];
+                    vol[c][i] * (comp.wet_clay_porosity * (1.0 - comp.bound_fraction.clamp(0.0, 1.0))) as f32
+                })
+                .sum()
+        };
         if has_u_fluids {
-            let phie = make(&|i| sum_over(&zs.u_water, i) + sum_over(&zs.u_hc, i));
-            let phit = make(&|i| sum_over(&zs.u_water, i) + sum_over(&zs.u_hc, i) + sum_over(&zs.u_bw, i));
+            let phie = make(&|i| sum_over(&zs.u_water, i) + sum_over(&zs.u_hc, i) + shale_free(i));
+            let phit = make(&|i| {
+                sum_over(&zs.u_water, i) + sum_over(&zs.u_hc, i) + sum_over(&zs.u_bw, i) + shale_free(i) + shale_bound(i)
+            });
             let swe = make(&|i| {
-                let p = sum_over(&zs.u_water, i) + sum_over(&zs.u_hc, i);
-                if p > 1e-6 { sum_over(&zs.u_water, i) / p } else { f32::NAN }
+                let p = sum_over(&zs.u_water, i) + sum_over(&zs.u_hc, i) + shale_free(i);
+                if p > 1e-6 { (sum_over(&zs.u_water, i) + shale_free(i)) / p } else { f32::NAN }
             });
             let swt = make(&|i| {
-                let p = sum_over(&zs.u_water, i) + sum_over(&zs.u_hc, i) + sum_over(&zs.u_bw, i);
-                if p > 1e-6 { (sum_over(&zs.u_water, i) + sum_over(&zs.u_bw, i)) / p } else { f32::NAN }
+                let p = sum_over(&zs.u_water, i) + sum_over(&zs.u_hc, i) + sum_over(&zs.u_bw, i) + shale_free(i) + shale_bound(i);
+                if p > 1e-6 {
+                    (sum_over(&zs.u_water, i) + sum_over(&zs.u_bw, i) + shale_free(i) + shale_bound(i)) / p
+                } else {
+                    f32::NAN
+                }
             });
             // Core φ against BOTH porosities — the drying protocol decides which one a plug should
             // match, so report the bracket instead of picking one for the analyst.
@@ -3048,7 +3418,7 @@ pub fn run_sandimin(
             // family's shipped convention (`SWT_ARCH`, `SWE_INDO`, `SWE_SIM`). A clipped-only
             // curve cannot tell "the rock is wet" from "the model went out of range", and the
             // reading that separates them is the one the clamp erases.
-            if let Some(token) = model.diagnostic_token() {
+            if let Some(token) = model.diagnostic_token().filter(|_| post_solve) {
                 curves.push((format!("{prefix}_SWE_{token}"), std::mem::take(&mut swe_diag)));
                 curves.push((format!("{prefix}_SWT_{token}"), std::mem::take(&mut swt_diag)));
             }
@@ -3056,11 +3426,12 @@ pub fn run_sandimin(
         }
         if zs.has_split {
             let sxot = make(&|i| {
-                let p = sum_over(&zs.x_water, i) + sum_over(&zs.x_hc, i) + sum_over(&zs.x_bw, i);
-                if p > 1e-6 { (sum_over(&zs.x_water, i) + sum_over(&zs.x_bw, i)) / p } else { f32::NAN }
+                let shale_water = shale_free(i) + shale_bound(i);
+                let p = sum_over(&zs.x_water, i) + sum_over(&zs.x_hc, i) + sum_over(&zs.x_bw, i) + shale_water;
+                if p > 1e-6 { (sum_over(&zs.x_water, i) + sum_over(&zs.x_bw, i) + shale_water) / p } else { f32::NAN }
             });
             curves.push((format!("{prefix}_SXOT"), sxot));
-            if let Some(token) = model.diagnostic_token() {
+            if let Some(token) = model.diagnostic_token().filter(|_| post_solve) {
                 curves.push((format!("{prefix}_SXOT_{token}"), std::mem::take(&mut sxot_diag)));
             }
             if !zs.u_hc.is_empty() || !zs.x_hc.is_empty() {
@@ -3333,6 +3704,14 @@ fn recon_display(kind: &TKind, native: f64, rhob: Option<f64>) -> f64 {
                 f64::NAN
             }
         }
+        // sqrt(C) back to resistivity.
+        TKind::Indonesia(_) => {
+            if native > 1e-12 {
+                native.powi(-2)
+            } else {
+                f64::NAN
+            }
+        }
         TKind::Pef(_) => match rhob {
             Some(rb) if rb.is_finite() && rb > 0.0 => native / rho_e(rb),
             _ => f64::NAN,
@@ -3375,6 +3754,10 @@ enum TKind {
     Cond(f64, bool),
     /// PEF → U = Pe·ρe conversion before mixing; carries the PEF-space σ.
     Pef(f64),
+    /// A conductivity tool read through the Indonesia equation inside the inversion (wet
+    /// clay/shale models). It has no linear row: its reading goes to `solve_with_indonesia` in
+    /// sqrt(C). Carries whether it is the deep (CT) tool.
+    Indonesia(bool),
 }
 
 // ---------------------------------------------------------------------------
@@ -3809,6 +4192,9 @@ pub fn sandimin_library() -> Vec<Component> {
                 cec: r.cec,
                 wet_clay_porosity: r.wcp,
                 max_vol: r.max_vol,
+                wet: false,
+                resistivity: 0.0,
+                bound_fraction: 1.0,
             }
         })
         .collect()
@@ -7473,5 +7859,217 @@ mod tests {
         let fresh_theory = fluid_calc(&fresh);
         assert!(fresh_theory.alpha_u > 3.0 && fresh_theory.cbw_u < fresh_theory.cbw / 3.0);
         close(fluid_calc(&FluidProps { cwb: Some(12.0), ..fresh }).cbw_u, 12.0, "typed value under an expanded diffuse layer");
+    }
+    /// Quartz, one wet clay/shale, and water in both zones, with round endpoints. The shale's are
+    /// wet: they describe the shale with its bound water in it.
+    fn wet_shale_parts(resistivity: f64) -> Vec<Component> {
+        let mut shale = lib_get("Illite");
+        shale.name = "Wet Shale".into();
+        shale.wet = true;
+        shale.resistivity = resistivity;
+        shale.wet_clay_porosity = 0.30;
+        shale.bound_fraction = 1.0;
+        shale.cec = 0.0;
+        for (key, value) in [("RHOB", 2.20), ("NPHI", 0.45), ("GR", 110.0), ("DT", 110.0), ("U", 7.0)] {
+            shale.endpoints.insert(key.to_string(), value);
+        }
+        vec![lib_get("Quartz"), shale, lib_get("Water Sxo"), lib_get("Water Sw")]
+    }
+
+    /// The rows of one sample of a wet-shale model: density, neutron and gamma ray at their usual
+    /// uncertainties, and the tie that makes both zones hold the same pore volume.
+    fn wet_shale_sample(comps: &[Component], logs: [f64; 3], rt: f64, cw: f64) -> (Vec<Vec<f64>>, Vec<f64>, Vec<IndonesiaReading>, ZoneSets, Vec<f64>) {
+        let zs = classify(comps);
+        let mut a: Vec<Vec<f64>> = Vec::new();
+        let mut b: Vec<f64> = Vec::new();
+        for ((key, sigma), log) in [("RHOB", 0.0264), ("NPHI", 0.014), ("GR", 6.0)].iter().zip(logs) {
+            let w = 1.0 / sigma;
+            a.push(comps.iter().map(|c| if c.zone == "U" { 0.0 } else { c.endpoints[&key.to_string()] * w }).collect());
+            b.push(log * w);
+        }
+        let tie = 1.0 / 1e-4;
+        a.push(comps.iter().map(|c| if c.zone == "X" { tie } else if c.zone == "U" { -tie } else { 0.0 }).collect());
+        b.push(0.0);
+        let reading = |tool: usize, is_ct: bool| IndonesiaReading { tool, is_ct, target: (1.0 / rt).sqrt(), weight: 1.0 / (0.03 * cw.sqrt()), c_water: cw };
+        let hi: Vec<f64> = comps.iter().map(|c| c.max_vol).collect();
+        (a, b, vec![reading(3, true), reading(4, false)], zs, hi)
+    }
+
+    /// The Indonesia response as the reference states it and as its own predicted logs confirm
+    /// (docs/multimin_ref_spec.md E2): sqrt(C) = [Vsh^(1 - k Vsh/2)/sqrt(Rsh) + phi^(m/2) sqrt(Cw/a)] Sw^(n/2),
+    /// with the shale exponent inside the square root form. The numbers pin every term: the shale
+    /// alone, the sand alone, the saturation, the three exponent presets, and a, m, n.
+    #[test]
+    fn the_indonesia_response_is_the_square_root_form_with_the_shale_exponent_inside() {
+        let p = IndonesiaWet { shale: 0, rsh: 4.0, k: 1.0, m: 1.8, n: 1.8, a: 1.0 };
+        let close = |got: f64, want: f64, what: &str| assert!((got - want).abs() < 1e-12, "{what}: got {got}, want {want}");
+        // volumes: [shale, free water, oil]
+        let root = |p: &IndonesiaWet, v: [f64; 3], cw: f64| indonesia_root_c(p, &v, &[1, 2], &[1], cw);
+        close(root(&p, [0.5, 0.2, 0.0], 0.5), 0.46341798274422297, "shaly water sand");
+        close(root(&p, [0.5, 0.1, 0.1], 0.5), 0.24833954798368, "the same rock half full of oil");
+        close(root(&p, [0.0, 0.3, 0.0], 0.5), 0.23927324055203636, "clean sand is Archie");
+        close(root(&IndonesiaWet { k: 0.0, ..p }, [0.5, 0.2, 0.0], 0.5), 0.4161162039935427, "simple exponent");
+        close(root(&IndonesiaWet { k: 2.0, ..p }, [0.5, 0.2, 0.0], 0.5), 0.5196695945868165, "tar sand exponent");
+        close(root(&IndonesiaWet { rsh: 2.0, m: 2.15, n: 2.0, a: 0.62, ..p }, [0.3, 0.2, 0.05], 1.5), 0.4836615941955814, "a, m and n");
+        // More shale, more porosity or more water each raise the conductivity.
+        let base = root(&p, [0.3, 0.1, 0.1], 0.5);
+        assert!(root(&p, [0.4, 0.1, 0.1], 0.5) > base && root(&p, [0.3, 0.2, 0.2], 0.5) > base && root(&p, [0.3, 0.15, 0.05], 0.5) > base);
+    }
+
+    /// The Indonesia misfit has more than one valley, so the search runs from several starting
+    /// points and keeps the best fit. On these logs the start a linear solve gives ends at zero
+    /// porosity, a poorer fit by more than half again; the answer kept has porosity and the lower
+    /// misfit. Pinned from both sides: the single start is shown to fail here, so a version that
+    /// kept only it fails the second half.
+    #[test]
+    fn a_wet_shale_search_started_from_the_linear_logs_alone_can_stop_in_the_wrong_valley() {
+        let comps = wet_shale_parts(5.0);
+        let p = IndonesiaWet { shale: 1, rsh: 5.0, k: 1.0, m: 1.8, n: 1.8, a: 1.0 };
+        let (a, b, readings, zs, hi) = wet_shale_sample(&comps, [2.3, 0.35, 90.0], 25.0, 0.15);
+        let unity = zs.unity.clone();
+        let misfit = |v: &[f64]| indonesia_misfit(&a, &b, &readings, &p, &zs, v);
+        let starts = indonesia_starts(&a, &b, &p, &zs, Some(&unity), &hi, 4);
+        assert_eq!(starts.len(), 3, "the linear logs, an even split, and an even split with no shale");
+
+        let alone = solve_with_indonesia(&a, &b, &readings, &p, &zs, Some(&unity), &hi, 4, &starts[0]).unwrap();
+        assert!(alone.v[3] < 1e-6, "from the linear logs alone the search ends with no porosity: {:?}", alone.v);
+
+        let kept = solve_with_indonesia_from(&a, &b, &readings, &p, &zs, Some(&unity), &hi, 4, &starts).unwrap();
+        assert!(kept.v[3] > 0.10, "the answer kept has porosity: {:?}", kept.v);
+        assert!(misfit(&alone.v) > 1.5 * misfit(&kept.v), "and fits far better: {} against {}", misfit(&kept.v), misfit(&alone.v));
+        assert!((kept.v.iter().zip(&unity).map(|(v, c)| v * c).sum::<f64>() - 1.0).abs() < 1e-9, "unity holds");
+    }
+
+    /// A wet-shale rock run through the whole solver. `oil` is the oil fraction of the pore space
+    /// (the same in both zones). Returns the result and the mean of each named curve.
+    fn wet_shale_run(mut comps: Vec<Component>, oil: f64, model: SwModel, shale_volume: f64, pore: f64) -> (SandiminResult, HashMap<String, f32>) {
+        let props = FluidProps { m: 1.8, n: 1.8, ..live_oil_props("OIL") };
+        let cw = fluid_calc(&props).cw;
+        if oil > 0.0 {
+            comps.insert(3, lib_get("Oil Sxo"));
+            comps.push(lib_get("Oil Sw"));
+        }
+        let truth: Vec<f64> = comps
+            .iter()
+            .map(|c| match (c.kind.as_str(), c.fluid_type.as_str()) {
+                ("fluid", "oil") => pore * oil,
+                ("fluid", _) => pore * (1.0 - oil),
+                ("clay", _) => shale_volume,
+                _ => 1.0 - shale_volume - pore,
+            })
+            .collect();
+        let zs = classify(&comps);
+        let log = |key: &str| comps.iter().zip(&truth).filter(|(c, _)| c.zone != "U").map(|(c, v)| c.endpoints[&key.to_string()] * v).sum::<f64>() as f32;
+        // The resistivity the equation gives this rock; both zones read it, as under oil-base mud.
+        let reference = IndonesiaWet { shale: 1, rsh: 5.0, k: 1.0, m: 1.8, n: 1.8, a: 1.0 };
+        let rt = indonesia_root_c(&reference, &truth, &zs.u_fluids, &zs.u_water, cw).powi(-2) as f32;
+        let n = 6usize;
+        let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let wid = uuid::Uuid::new_v4();
+        let well = wid.to_string();
+        crate::db::insert_well(&conn, wid, "MM-WETSHALE", None, None, None).unwrap();
+        crate::db::insert_standard_curves_as_opened_project(&conn, wid, depth, vec![log("GR"); n], vec![rt; n], vec![log("NPHI"); n], vec![log("RHOB"); n], vec![log("DT"); n], vec![f32::NAN; n]).unwrap();
+        let db = Mutex::new(conn);
+        let res = run_sandimin(
+            &db,
+            &SandiminRequest {
+                input_set: None,
+                output_set: None,
+                custody: crate::workflow::test_run_custody(),
+                components: comps,
+                tools: vec![
+                    ToolSpec { key: "RHOB".into(), curve: "RHOB".into(), sigma: 0.0264 },
+                    ToolSpec { key: "NPHI".into(), curve: "NPHI".into(), sigma: 0.014 },
+                    ToolSpec { key: "GR".into(), curve: "GR".into(), sigma: 6.0 },
+                    ToolSpec { key: "CT".into(), curve: "RES_DEEP".into(), sigma: 0.0 },
+                    ToolSpec { key: "CXO".into(), curve: "RES_DEEP".into(), sigma: 0.0 },
+                ],
+                apply_well_ids: vec![well.clone()],
+                output_prefix: "MM".into(),
+                unity: true,
+                fluid: Some(props),
+                ftemp_curve: None,
+                recon_qc: false,
+                sw_model: model,
+                porosity_source: PorositySource::WetClayPorosity,
+                enforce_porosity: true,
+                enforce_bndwat: true,
+                enforce_water_mud: true,
+                sigma_constraint: 1e-4,
+                zone: None,
+                fluid_responses: None,
+            },
+            None,
+        );
+        let mut means = HashMap::new();
+        if res.error.is_none() {
+            let c = db.lock().unwrap();
+            let names: Vec<String> = ["MM_PHIE", "MM_PHIT", "MM_SWE", "MM_SWT", "MM_VSH", "MM_RECON", "VOL_QUARTZ"].iter().map(|s| s.to_string()).collect();
+            let cols = fetch_curve_frame(&c, &well, &names).unwrap().1;
+            for name in names {
+                let v: Vec<f32> = cols[&name].iter().copied().filter(|x| x.is_finite()).collect();
+                means.insert(name, if v.is_empty() { f32::NAN } else { v.iter().sum::<f32>() / v.len() as f32 });
+            }
+        }
+        (res, means)
+    }
+
+    /// A wet clay/shale is solved with the Indonesia equation inside the inversion, and it needs no
+    /// hydrocarbon to do so (docs/multimin_ref_spec.md E2). Its porosity counts toward total
+    /// porosity as bound water. Pinned from both sides: with the right shale resistivity the rock
+    /// the logs were built from comes back and the logs are rebuilt; with a shale four times more
+    /// resistive the same logs give another porosity, so a solve that ignored the shale term of
+    /// the equation fails one half or the other.
+    #[test]
+    fn a_wet_shale_is_solved_with_the_indonesia_equation_inside_the_inversion() {
+        let near = |got: f32, want: f32, what: &str| assert!((got - want).abs() < 2e-3, "{what}: got {got}, want {want}");
+        let (res, out) = wet_shale_run(wet_shale_parts(5.0), 0.0, SwModel::Indonesia, 0.30, 0.20);
+        assert!(res.error.is_none() && res.wells[0].error.is_none(), "{:?} {:?}", res.error, res.wells[0].error);
+        near(out["VOL_QUARTZ"], 0.50, "quartz");
+        near(out["MM_VSH"], 0.30, "wet shale");
+        near(out["MM_PHIE"], 0.20, "effective porosity is the free water");
+        near(out["MM_PHIT"], 0.20 + 0.30 * 0.30, "total porosity adds the shale's own porosity");
+        near(out["MM_SWE"], 1.0, "a water-bearing rock");
+        near(out["MM_SWT"], 1.0, "a water-bearing rock, total");
+        assert!(out["MM_RECON"] < 0.01, "the logs are rebuilt: misfit {}", out["MM_RECON"]);
+        assert!(!res.outputs.iter().any(|o| o.contains("SWE_INDO")), "no closed form was applied afterwards, so there is no unclipped twin: {:?}", res.outputs);
+
+        // Density and neutron hold porosity near the truth whatever the shale resistivity is, so
+        // the sharp sign that the shale term is in the fit is that the logs can no longer be rebuilt.
+        let (_, other) = wet_shale_run(wet_shale_parts(20.0), 0.0, SwModel::Indonesia, 0.30, 0.20);
+        assert!(other["MM_RECON"] > 0.1, "with another shale resistivity the logs cannot be rebuilt: misfit {}", other["MM_RECON"]);
+        assert!((other["MM_PHIE"] - 0.20).abs() > 0.005, "and the porosity moves: {}", other["MM_PHIE"]);
+    }
+
+    /// With hydrocarbon the same equation carries the water saturation, so it is recovered too.
+    #[test]
+    fn a_wet_shale_model_with_oil_gets_its_water_saturation_from_the_same_equation() {
+        let (res, out) = wet_shale_run(wet_shale_parts(5.0), 0.6, SwModel::Indonesia, 0.20, 0.30);
+        assert!(res.error.is_none() && res.wells[0].error.is_none(), "{:?} {:?}", res.error, res.wells[0].error);
+        assert!((out["MM_PHIE"] - 0.30).abs() < 5e-3, "effective porosity {}", out["MM_PHIE"]);
+        assert!((out["MM_SWE"] - 0.40).abs() < 1e-2, "water saturation {}", out["MM_SWE"]);
+        assert!((out["MM_VSH"] - 0.20).abs() < 5e-3, "wet shale {}", out["MM_VSH"]);
+    }
+
+    /// What a wet clay/shale cannot be combined with is refused by name, with the control to fix.
+    #[test]
+    fn a_wet_shale_model_that_cannot_be_solved_is_refused_by_name() {
+        let refusal = |comps: Vec<Component>, model: SwModel| wet_shale_run(comps, 0.0, model, 0.30, 0.20).0.error.unwrap_or_default();
+        let no_resistivity = refusal(wet_shale_parts(0.0), SwModel::Indonesia);
+        assert!(no_resistivity.contains("has no resistivity") && no_resistivity.contains("Shale resistivity"), "{no_resistivity}");
+        let wrong_equation = refusal(wet_shale_parts(5.0), SwModel::LinearDw);
+        assert!(wrong_equation.contains("the saturation equation is not Indonesia"), "{wrong_equation}");
+        let mut with_bound_water = wet_shale_parts(5.0);
+        with_bound_water.push(lib_get("BoundWater"));
+        let twice = refusal(with_bound_water, SwModel::Indonesia);
+        assert!(twice.contains("a wet clay/shale and a bound-water component"), "{twice}");
+        let mut two = wet_shale_parts(5.0);
+        let mut second = two[1].clone();
+        second.name = "Wet Shale 2".into();
+        two.insert(2, second);
+        let several = refusal(two, SwModel::Indonesia);
+        assert!(several.contains("more than one wet clay/shale"), "{several}");
     }
 }

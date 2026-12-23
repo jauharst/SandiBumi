@@ -21627,3 +21627,41 @@ Not included: reading the conductivity from a log.
       run has more clay and bound water and less free water.
 - [ ] **Type a Cwb temp different from Formation temp.** The preview's Cwb moves: hotter formation,
       higher value.
+
+## SandiMin solves a wet clay/shale with the Indonesia equation (2026-12-23)
+
+Until now SandiMin had dry clays only, each with a separate bound-water volume, and its Indonesia
+option was applied after a linear solve and refused any model without hydrocarbon. A model built on
+a wet shale (endpoints of the shale as it sits in the ground, bound water included) could not be
+run at all.
+
+A clay can now be ticked **Wet** (Clays tab, Wet clay/shale box). It then needs a **Shale
+resistivity (ohm.m)**, which has no default, and takes a **Bound fraction** (1 = all of the shale's
+own porosity is bound water). With **Sw equation** set to Indonesia:
+
+- the resistivity logs are read through the Indonesia equation inside the solve, so the shale's
+  own conductivity is part of the fit;
+- a water-bearing model works: no hydrocarbon is needed;
+- effective porosity is the free fluids, total porosity adds the shale's own porosity, and VSH is
+  the wet shale volume.
+
+For the two zones to hold exactly the same pore volume, set the constraint uncertainty on the
+Constraints tab to 0.0001. The rule, its source and what was measured are in
+`docs/multimin_ref_spec.md` section E2.
+
+Checked on a real well's six wet-shale intervals against the reference interpretation, depth by
+depth: every volume within 0.001 at 4808 of 4859 depths. At 48 of the 51 depths that differ,
+SandiMin's answer rebuilds the logs better.
+
+Not included: more than one wet clay/shale, the shale porosity taken from grain density, the
+special fluid, and user constraints.
+
+- [ ] **Open SandiMin, Clays tab, and tick Wet on a clay.** Its Shale resistivity and Bound
+      fraction boxes become editable.
+- [ ] **Run with Wet ticked and no resistivity typed.** The run stops and names Shale resistivity
+      (ohm.m) for that clay.
+- [ ] **Type the resistivity, set Sw equation to Indonesia, remove the bound-water component, and
+      run a water-bearing interval.** It runs, and PHIT is larger than PHIE by the shale volume
+      times its wet-clay porosity.
+- [ ] **Leave Sw equation on the linear dual water with a Wet clay.** The run stops and says the
+      saturation equation is not Indonesia.
