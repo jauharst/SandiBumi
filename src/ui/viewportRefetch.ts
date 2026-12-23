@@ -25,6 +25,26 @@ function valid(identity: ViewportLoadIdentity): boolean {
   );
 }
 
+/**
+ * `identity` widened by `viewports` visible heights above and below, at the same samples per
+ * pixel. The log view loads a visible interval WITH this margin, so an ordinary pan stays inside
+ * samples that are already there instead of uncovering blank track and waiting for a reload.
+ */
+export function widenViewport(identity: ViewportLoadIdentity, viewports: number): ViewportLoadIdentity {
+  const span = identity.high - identity.low;
+  return {
+    sourceKey: identity.sourceKey,
+    low: identity.low - span * viewports,
+    high: identity.high + span * viewports,
+    targetPixelHeight: identity.targetPixelHeight * (1 + 2 * viewports),
+  };
+}
+
+/** A depth as a notice prints it: two decimals at most, so 1690.4999999999998 reads 1690.5. */
+function shown(depth: number): string {
+  return String(Number(depth.toFixed(2)));
+}
+
 function signature(identity: ViewportLoadIdentity): string {
   return JSON.stringify([
     identity.sourceKey,
@@ -56,6 +76,11 @@ export class ViewportRefetchCoordinator<T> {
     this.pendingSignature = "";
   }
 
+  /** True when the loaded samples already cover `identity` at least as finely as it asks. */
+  covers(identity: ViewportLoadIdentity): boolean {
+    return valid(identity) && !this.needsRefetch(identity);
+  }
+
   private needsRefetch(request: ViewportLoadIdentity): boolean {
     const loaded = this.loaded;
     if (!loaded || loaded.sourceKey !== request.sourceKey) return true;
@@ -84,8 +109,7 @@ export class ViewportRefetchCoordinator<T> {
     this.pendingSignature = requestSignature;
     try {
       reportPending(
-        `Loading detailed samples for depth [${request.low}, ${request.high}). ` +
-          "Existing samples remain visible until the refresh completes.",
+        `Loading depth [${shown(request.low)}, ${shown(request.high)}) - existing samples remain visible.`,
         tagged,
       );
       const value = await load(tagged);
@@ -98,7 +122,7 @@ export class ViewportRefetchCoordinator<T> {
       if (!isPlotAsyncGenerationCurrent(token, this.generation)) return "stale";
       this.pendingSignature = "";
       reportFailure(
-        `Could not load detailed samples for depth [${request.low}, ${request.high}). ` +
+        `Could not load detailed samples for depth [${shown(request.low)}, ${shown(request.high)}). ` +
           "Existing samples remain on screen; pan or zoom to retry.",
         error,
       );

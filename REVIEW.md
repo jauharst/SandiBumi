@@ -21564,3 +21564,32 @@ Pressure dependence was checked at one pressure only.
 - [ ] **Name a pressure curve that has no unit.** That well fails with a message naming the curve
       and the units accepted; a curve declared in kPa gives the same answer as the same pressure
       in psi.
+
+## Two notices that got in the way: the Equation Editor note and the log view's loading line (2026-12-23)
+
+**Equation Editor.** The box above the form explaining how a Python equation sees its curves is
+gone. It was there on every visit, and it printed the Python and scipy status twice. The same
+explanation is now the tooltip of the **Language** box. The box comes back only when no Python was
+found, because then a Python equation cannot run and that needs acting on.
+
+**Log view.** The view used to hold samples for exactly what was on screen. Every scroll uncovered
+blank track, waited about half a second for a reload, and drew a long sentence across the curves
+while it waited. It now loads one screen-height of samples above and below what is visible, and
+reloads when less than half a screen of that margin is left, while the screen is still covered.
+
+- A scroll of less than half a screen loads nothing and shows nothing.
+- A reload that only tops up the margin is silent.
+- The loading line appears only when what is on screen is itself blank or too coarse for the zoom,
+  and only if the reload is still running after 0.4 s. It is shorter, sits on a pill so it can be
+  read over the curves, and prints depths to two decimals.
+- A failed reload still says so in the track and in the status bar.
+
+Measured in the running app on a real well: zooming in made one load; small scrolls made none;
+a scroll of thirty wheel steps made one; no loading line appeared in any of them.
+
+- [ ] **Open the Equation Editor.** There is no box above the form. Hover the Language box: the
+      how-to is there.
+- [ ] **Open a log view, zoom in with Ctrl + wheel, then scroll a little up and down.** The curves
+      are already there as you scroll; nothing goes blank and no line appears.
+- [ ] **Scroll a long way quickly.** At most a short "Loading depth ..." pill appears if the load
+      takes longer than a moment, and it clears when the curves arrive.

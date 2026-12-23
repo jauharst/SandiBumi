@@ -1826,6 +1826,14 @@ textarea {
 .logview-message[hidden] {
   display: none;
 }
+/* The text rides a panel-coloured pill so it stays readable over the curves it sits on. */
+.logview-message-text {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  padding: 4px 12px;
+  max-width: 90%;
+}
 
 /* The WebGPU refusal card (logViewPanel.showGpuRefusal): a named refusal, not a dim
    one-liner — on the one machine this fires on, a blank track area reads as a broken
