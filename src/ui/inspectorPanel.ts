@@ -64,6 +64,8 @@ const BLANK_EQUATION: EquationDef = {
   language: "python",
 };
 
+/** How each language sees its inputs. Shown as the Language box's tooltip, not as a standing
+ *  note above the form (Jauhar, 2026-12-23: the note was in the way on every visit). */
 const LANGUAGE_NOTES: Record<string, string> = {
   python:
     "Python (numpy): input curves are float32 arrays (NaN = missing) plus `depth`; " +
@@ -218,7 +220,7 @@ export class InspectorPanel {
     this.editor = null;
     this.equationTab.innerHTML = `
       <div class="eq-form">
-        <div class="eq-note" id="eq-lang-note">${escapeHtml(LANGUAGE_NOTES[eq.language] ?? LANGUAGE_NOTES.rhai)}</div>
+        <div class="eq-note" id="eq-lang-note" hidden></div>
 
         <label class="field-label">Equation
           <select id="eq-picker">
@@ -250,7 +252,7 @@ export class InspectorPanel {
             <input id="eq-units" type="text" value="${escapeAttr(eq.output_units ?? "")}" placeholder="V/V" />
           </label>
           <label class="field-label">Language
-            <select id="eq-language">
+            <select id="eq-language" title="${escapeAttr(LANGUAGE_NOTES[eq.language] ?? LANGUAGE_NOTES.rhai)}">
               <option value="python" ${eq.language === "python" ? "selected" : ""}>Python (numpy)</option>
               <option value="rhai" ${eq.language !== "python" ? "selected" : ""}>Rhai (legacy)</option>
             </select>
@@ -315,7 +317,7 @@ export class InspectorPanel {
     this.equationTab.querySelector<HTMLButtonElement>("#eq-save")!.addEventListener("click", () => this.handleSave());
     this.equationTab.querySelector<HTMLButtonElement>("#eq-run")!.addEventListener("click", () => this.handleRun());
 
-    // Surface which Python the engine found (or that none was) next to the language note.
+    // Say so when the engine found no Python, before a script is written against it.
     if (eq.language === "python") void this.showPythonStatus();
   }
 
@@ -329,16 +331,14 @@ export class InspectorPanel {
     }
     const note = this.equationTab.querySelector<HTMLElement>("#eq-lang-note");
     if (!note) return;
-    if (this.pythonInfo.path === null) {
-      note.textContent += `  ⚠ ${this.pythonInfo.message}`;
-      return;
-    }
-    // scipy is optional, so its absence is a NOTE, not a warning — the engine is fully usable
-    // without it. Say so while the script is being written rather than after it is queued.
-    note.textContent +=
-      this.pythonInfo.scipy === null
-        ? `  (${this.pythonInfo.message} · ${this.pythonInfo.scipy_message})`
-        : `  (${this.pythonInfo.message} · scipy ${this.pythonInfo.scipy})`;
+    // The note exists only for the one state that needs acting on: no Python was found, so a
+    // Python equation cannot run. When Python is there the editor says nothing - which
+    // interpreter and which scipy are in Prerequisites, and how to write an equation is the
+    // Language box's tooltip and the Help card. It is SET, never appended: this runs on every
+    // render, and appending printed the same status twice.
+    const missing = this.pythonInfo.path === null;
+    note.textContent = missing ? `⚠ ${this.pythonInfo.message}` : "";
+    note.hidden = !missing;
   }
 
   private readFormIntoCurrent(): void {

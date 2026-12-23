@@ -1821,6 +1821,50 @@ test("a_viewport_crossing_its_loaded_high_bound_issues_one_generation_tagged_hal
   assert.match(panelSource, /this\.message\(failure\)/, "the coordinator's failure is visible in the panel");
 });
 
+test("a_pan_inside_the_loaded_margin_issues_no_reload_and_a_reload_that_only_tops_up_the_margin_is_not_labelled", async () => {
+  // Jauhar, 2026-12-23: every pan uncovered blank track and flashed a sentence across the curves,
+  // because the view held samples for exactly what was on screen. It now holds a viewport of
+  // margin each side. Pinned from both sides: a short pan must NOT reload, a pan that uses up the
+  // margin MUST, and only a screen that is itself uncovered is provisional.
+  const { ViewportRefetchCoordinator, widenViewport } = await load("/src/ui/viewportRefetch.ts");
+  const at = (low) => ({ sourceKey: "well-a|GR", low, high: low + 10, targetPixelHeight: 100 });
+  const wide = widenViewport(at(100), 1);
+  assert.deepEqual(wide, { sourceKey: "well-a|GR", low: 90, high: 120, targetPixelHeight: 300 });
+  assert.equal((wide.high - wide.low) / wide.targetPixelHeight, 10 / 100, "the margin is loaded at the screen's own samples per pixel");
+
+  const coordinator = new ViewportRefetchCoordinator();
+  assert.equal(coordinator.covers(at(100)), false, "nothing is covered before anything is loaded");
+  coordinator.seedLoaded(wide);
+  const guard = (low) => coordinator.covers(widenViewport(at(low), 0.5));
+  assert.equal(guard(104), true, "a pan of less than half a viewport stays inside the margin: no reload");
+  assert.equal(guard(96), true, "and the same upward");
+  assert.equal(guard(106), false, "a pan that leaves under half a viewport of margin reloads");
+  assert.equal(coordinator.covers(at(106)), true, "while the screen itself is still fully covered, so nothing is labelled");
+  assert.equal(coordinator.covers(at(111)), false, "a jump past the margin leaves the screen provisional");
+  assert.equal(
+    coordinator.covers({ ...at(102), high: 107 }),
+    false,
+    "zooming in asks for finer samples than were loaded, which is provisional too",
+  );
+
+  // A notice prints depths a person can read.
+  const notices = [];
+  void coordinator.refetch(
+    { sourceKey: "well-a|GR", low: 1690.4999999999998, high: 3523.833333333333, targetPixelHeight: 100 },
+    () => new Promise(() => {}),
+    () => {},
+    (message) => notices.push(message),
+    () => {},
+  );
+  assert.match(notices[0], /\[1690\.5, 3523\.83\)/);
+
+  // The live panel takes this route, and stays silent when only the margin is being topped up.
+  const panelSource = await readFile(new URL("../src/ui/logViewPanel.ts", import.meta.url), "utf8");
+  assert.match(panelSource, /covers\(widenViewport\(visible, VIEWPORT_LOAD_MARGIN \/ 2\)\)\) return;/);
+  assert.match(panelSource, /refetch\(\s*widenViewport\(visible, VIEWPORT_LOAD_MARGIN\),/);
+  assert.match(panelSource, /if \(!screenIsProvisional\) return;/);
+});
+
 test("every_plot_uses_one_change_only_invalidation_contract_and_a_theme_change_redraws_each_once_without_replacing_data_or_viewport_while_dispose_cancels_all_work", async () => {
   // CORRECTNESS — SB-PLT-019 / SB-PLT-T32. docs/PRD_v2/23_plotting-interactivity.md
   // §4.4 and §6 require the shared theme/data-revision/interval/selection/size contract,

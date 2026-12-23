@@ -42,7 +42,7 @@ import {
   type PlotChannelPolicyReport,
   type PlotDisplayRange,
 } from "./plotTypes";
-import { ViewportRefetchCoordinator } from "./viewportRefetch";
+import { ViewportRefetchCoordinator, widenViewport } from "./viewportRefetch";
 
 type HeaderMode = "full" | "compact" | "collapsed";
 type BorderStyle = { style: "solid" | "dashed" | "none"; width: number; color: string };
@@ -60,6 +60,12 @@ export function applyArrayWaveformPolicy(
 /** How many decoded plates one viewer keeps. Small on purpose: this is a VIEW cache, and a
  *  core photo run of 300 frames must not end up mirrored in memory. */
 const IMAGE_CACHE_MAX = 24;
+/** Visible heights of samples loaded above and below what is on screen, so a pan stays inside
+ *  loaded samples. One each side triples the points held; decimation keeps that a few thousand. */
+const VIEWPORT_LOAD_MARGIN = 1;
+/** How long a reload of what is on screen may run before the track says it is loading. Measured
+ *  reloads return in 0.2 to 0.5 s, so most never reach it and nothing flashes. */
+const PENDING_NOTICE_DELAY_MS = 400;
 
 /** The box one picture occupies in a track, in canvas pixels.
  *
@@ -184,6 +190,7 @@ export class LogViewPanel {
   /** Disposable loaded-interval/density identity plus the generation guard for viewport loads. */
   private readonly viewportRefetch = new ViewportRefetchCoordinator<TrackCurveSeries[]>();
   private viewportTimer: number | undefined;
+  private pendingNoticeTimer: number | undefined;
   private depthRangeInitialized = false;
   /** Set in dispose(); the un-awaited initRenderer checks it so subscriptions/observers
    *  aren't registered after the panel already closed (they would leak forever). */
@@ -653,7 +660,18 @@ export class LogViewPanel {
   }
 
   private message(text: string): void {
-    this.messageEl.textContent = text;
+    window.clearTimeout(this.pendingNoticeTimer);
+    this.pendingNoticeTimer = undefined;
+    // The text sits on its own panel-coloured pill: drawn bare, a notice crossing the curves was
+    // unreadable exactly where it mattered.
+    if (text) {
+      const pill = document.createElement("span");
+      pill.className = "logview-message-text";
+      pill.textContent = text;
+      this.messageEl.replaceChildren(pill);
+    } else {
+      this.messageEl.replaceChildren();
+    }
     this.messageEl.hidden = !text;
   }
 
@@ -781,12 +799,19 @@ export class LogViewPanel {
       this.depthRangeInitialized = true;
       const [loadedLow, loadedHigh] = this.renderer.getDataDepthRange();
       if (Number.isFinite(loadedLow) && Number.isFinite(loadedHigh) && loadedHigh > loadedLow) {
-        this.viewportRefetch.seedLoaded({
-          sourceKey: this.viewportSourceKey(well.well_id, curveRequests),
-          low: loadedLow,
-          high: loadedHigh,
-          targetPixelHeight: this.canvas.clientHeight || 400,
-        });
+        // The first load is the whole well, so there is nothing above or below it to fetch:
+        // seeded with the reload's own margin, the full-well view does not reload itself.
+        this.viewportRefetch.seedLoaded(
+          widenViewport(
+            {
+              sourceKey: this.viewportSourceKey(well.well_id, curveRequests),
+              low: loadedLow,
+              high: loadedHigh,
+              targetPixelHeight: this.canvas.clientHeight || 400,
+            },
+            VIEWPORT_LOAD_MARGIN,
+          ),
+        );
       }
       if (this.viewResetPending) {
         this.renderer.resetView();
@@ -1756,13 +1781,21 @@ export class LogViewPanel {
     const targetPixelHeight = this.canvas.clientHeight || 400;
     const requests = this.trackCurveRequests();
     const loadGen = this.loadGen;
+    const visible = {
+      sourceKey: this.viewportSourceKey(well.well_id, requests),
+      low: depthMin,
+      high: depthMax,
+      targetPixelHeight,
+    };
+    // Samples are loaded for the visible interval plus a viewport above and below, and reloaded
+    // once less than half a viewport of that margin is left - while the screen is still fully
+    // covered. Loading exactly what was visible made every pan uncover blank track and wait.
+    if (this.viewportRefetch.covers(widenViewport(visible, VIEWPORT_LOAD_MARGIN / 2))) return;
+    // Whether what is on screen now is provisional: blank, or coarser than this zoom asks for.
+    // Only then is there anything to label; a reload that tops up the margin is silent.
+    const screenIsProvisional = !this.viewportRefetch.covers(visible);
     await this.viewportRefetch.refetch(
-      {
-        sourceKey: this.viewportSourceKey(well.well_id, requests),
-        low: depthMin,
-        high: depthMax,
-        targetPixelHeight,
-      },
+      widenViewport(visible, VIEWPORT_LOAD_MARGIN),
       (tagged) =>
         getTrackData(
           well.well_id,
@@ -1786,7 +1819,13 @@ export class LogViewPanel {
       },
       (pending) => {
         if (this.disposed || loadGen !== this.loadGen || this.well?.well_id !== well.well_id) return;
-        this.message(pending);
+        // Any label still waiting belongs to an older request this one has replaced.
+        window.clearTimeout(this.pendingNoticeTimer);
+        this.pendingNoticeTimer = undefined;
+        if (!screenIsProvisional) return;
+        // A load that returns at once needs no label; one that is still running after a moment
+        // gets it. `message` itself clears this timer, so the arriving samples cancel the label.
+        this.pendingNoticeTimer = window.setTimeout(() => this.message(pending), PENDING_NOTICE_DELAY_MS);
       },
       (failure, error) => {
         if (this.disposed || loadGen !== this.loadGen || this.well?.well_id !== well.well_id) return;
@@ -1969,6 +2008,8 @@ export class LogViewPanel {
   dispose(): void {
     this.disposed = true;
     this.viewportRefetch.reset();
+    window.clearTimeout(this.pendingNoticeTimer);
+    this.pendingNoticeTimer = undefined;
     if (this.viewportTimer !== undefined) {
       window.clearTimeout(this.viewportTimer);
       this.viewportTimer = undefined;
