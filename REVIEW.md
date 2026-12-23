@@ -21593,3 +21593,37 @@ a scroll of thirty wheel steps made one; no loading line appeared in any of them
       are already there as you scroll; nothing goes blank and no line appears.
 - [ ] **Scroll a long way quickly.** At most a short "Loading depth ..." pill appears if the load
       takes longer than a moment, and it clears when the curves arrive.
+
+## SandiMin takes a typed clay-bound-water conductivity (2026-12-23)
+
+SandiMin computed the conductivity of clay-bound water from temperature and nothing else. That
+is the theory value for a clean sodium clay. A value picked on the shale itself is usually lower,
+and with the theory value in its place the same resistivity is explained with less bound water,
+so the answer has less clay and more free water.
+
+Two new boxes in the Fluid properties panel:
+
+- **Cwb (mho/m)**: the bound-water conductivity of the unflushed zone. Blank computes it from
+  temperature exactly as before. A typed value wins.
+- **Cwb temp (degF)**: the temperature the typed value belongs to. Blank means the formation
+  temperature. Under a temperature curve the typed value moves with depth the way the theory
+  value does.
+
+The preview line shows `Cwb=... (typed)` when a value is in use. The rule and its source are in
+`docs/multimin_ref_spec.md` section F4. One step there is this program's own choice, because the
+reference help does not state it: how a typed value is carried to another temperature.
+
+Checked on a real six-interval well against the reference interpretation, each interval with the
+value typed in its own reference model. Wet clay in the two water-bearing intervals went from
+0.63 and 0.45 to 0.88 and 0.67 (reference 0.87 and 0.68). Total porosity is now within 1.6 % of
+the reference in five intervals; the sixth, a basement interval of 4 % porosity, is 0.002 low.
+
+Not included: reading the conductivity from a log.
+
+- [ ] **Open SandiMin, Fluid properties. Leave Cwb blank.** The preview reads `Cbw=...` and a run
+      gives what it gave before.
+- [ ] **Type a Cwb.** The preview changes to `Cwb=... (typed)` with your number.
+- [ ] **Run a shaly interval with the theory value and then with a lower typed one.** The typed
+      run has more clay and bound water and less free water.
+- [ ] **Type a Cwb temp different from Formation temp.** The preview's Cwb moves: hotter formation,
+      higher value.

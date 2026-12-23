@@ -577,6 +577,22 @@ export async function buildSandiminContent(
   salMfInp.title =
     "Mud-filtrate NaCl-equivalent salinity in ppm. Blank derives it from Rmf. Read only on " +
     "water-based mud - an oil mud's flushed zone takes the formation water's expansion factor.";
+  // A typed bound-water conductivity. Blank stays blank and reaches the backend ABSENT, so the
+  // theory value is computed exactly as before; a typed value wins over it.
+  const cwbInp = numInput(0, 72);
+  cwbInp.value = "";
+  cwbInp.placeholder = "computed";
+  cwbInp.title =
+    "Clay-bound-water conductivity of the unflushed zone, in mho/m, when you have picked it on the " +
+    "shale. Blank computes it from formation temperature, 0.0007 (T+8.5)(T+298) with T in degC, " +
+    "which is the theory value for a clean sodium clay. A value picked on the shale is often well " +
+    "below that, and the theory value then explains the same resistivity with less clay.";
+  const cwbTInp = numInput(0, 64);
+  cwbTInp.value = "";
+  cwbTInp.placeholder = "formation";
+  cwbTInp.title =
+    "Temperature the typed Cwb belongs to, in degF. Blank means the formation temperature. At any " +
+    "other depth temperature the typed value moves the way the theory value does.";
   const alphaMaxInp = numInput(5, 64);
   alphaMaxInp.min = "1";
   alphaMaxInp.title =
@@ -598,6 +614,8 @@ export async function buildSandiminContent(
     ["Water salinity (ppm)", salWInp],
     ["Filtrate salinity (ppm)", salMfInp],
     ["α ceiling", alphaMaxInp],
+    ["Cwb (mho/m)", cwbInp],
+    ["Cwb temp (°F)", cwbTInp],
   ];
   for (const [lab, inp] of fluidFields) {
     const cell = document.createElement("label");
@@ -964,6 +982,8 @@ export async function buildSandiminContent(
       ...(salWInp.value.trim() === "" ? {} : { salinity_w_ppm: Number(salWInp.value) }),
       ...(salMfInp.value.trim() === "" ? {} : { salinity_mf_ppm: Number(salMfInp.value) }),
       alpha_max: Number(alphaMaxInp.value) || 5,
+      ...(cwbInp.value.trim() === "" ? {} : { cwb: Number(cwbInp.value) }),
+      ...(cwbTInp.value.trim() === "" ? {} : { cwb_temp_f: Number(cwbTInp.value) }),
     };
   }
 
@@ -976,7 +996,9 @@ export async function buildSandiminContent(
           fluidPreview.textContent =
             `w=${fc.w.toFixed(2)}  Cw=${fc.cw.toFixed(2)}  ` +
             (mudSel.value === "OIL" ? "flushed-zone water = Cw (oil-based mud)" : `Cmf=${fc.cmf.toFixed(2)}`) +
-            `  Cbw=${fc.cbw.toFixed(2)} mho/m` +
+            // A typed Cwb is the unflushed zone's own value, so that is the number shown, and
+            // it is marked: the box it came from may be scrolled out of sight.
+            (Number(cwbInp.value) > 0 ? `  Cwb=${fc.cbw_u.toFixed(2)} mho/m (typed)` : `  Cbw=${fc.cbw.toFixed(2)} mho/m`) +
             `  α(x/u)=${fc.alpha_x.toFixed(2)}/${fc.alpha_u.toFixed(2)}` +
             // DEC-095: an α the ceiling held down is not the α the reference spec asks for, so the
             // preview names the value it would have taken rather than showing a bare 5.00.

@@ -212,6 +212,44 @@ electromagnetic propagation and capture cross-section of the fluids; the oil-bas
 volume of its own. The oil is taken as holding all the gas it can dissolve at reservoir pressure and
 temperature, which is the reference chain's own assumption; an undersaturated oil is denser.
 
+### F4. A typed clay-bound-water conductivity (2026-12-23)
+
+The reference suite offers the clay-bound-water conductivity three ways (its saturation-model
+help, paraphrased): computed from formation temperature, typed as a value with the temperature it
+belongs to, or read from a log. When a typed value's temperature differs from the formation
+temperature it is referred to the formation temperature. When the diffuse-layer expansion is
+allowed, a typed value is the UNFLUSHED zone's, and the flushed zone takes it in the ratio
+alpha_u / alpha_x.
+
+SandiMin had the computed form only, Cbw = 0.0007 (T+8.5)(T+298). It now also takes a typed value
+(`FluidProps.cwb`, with `cwb_temp_f`):
+
+- A typed value wins over the computed one. Blank, zero, negative or not a number is not a value
+  and the computed one is used, as before.
+- It is the unflushed zone's value as typed, so it is not divided by alpha_u. The flushed zone gets
+  typed x alpha_u / alpha_x.
+- Its temperature defaults to the formation temperature. At any other temperature - another typed
+  temperature, or each depth under a temperature curve - it is carried by the computed form's own
+  temperature term: typed x Cbw(T) / Cbw(T typed). **The help does not state this conversion.**
+  The term chosen keeps the analyst's ratio to the theory value at every depth. An Arps-style
+  conversion would differ from it by about 3 per cent for every 10 degC between the two
+  temperatures (ratio 1.120 against 1.082 from 100 to 110 degC).
+- Not included: the conductivity read from a log.
+
+**Why it matters.** The computed form is the theory value for a clean sodium clay. A value picked
+on the shale itself, so that the model's shale resistivity matches the log's, is usually lower.
+Of one study's saved models that carry bound water, 443 of 492 use a typed value, and the typed
+value is a median 0.61 times the computed one. In all 443 the typed temperature equals the model's
+formation temperature, so those models do not exercise the temperature conversion above.
+
+With the computed value in place of a much lower typed one, the solver explains the same
+resistivity with less bound water, so less clay and more free water. Measured on a real well, two
+water-bearing intervals whose typed value is under half the computed one: wet clay 0.63 and 0.45
+with the computed value, 0.88 and 0.67 with the typed one, against 0.87 and 0.68 in the reference
+interpretation. Across that well's six intervals total porosity went from between -5.4 and +1.0
+per cent of the reference to between -1.6 and -0.1 per cent in five of them; the sixth, a
+4 per cent porosity basement interval, stayed 0.002 porosity units low.
+
 ## G. Extra output logs
 
 1. Linear Logs: user equations, result = sum(mult_i * VOL_i) (Mode Volume) or over weights (Mode Weight); output name + units.
