@@ -1,8 +1,11 @@
 import { buildLogSetPicker } from "./logSetPicker";
 import {
+  deleteDocument,
   getCurveData,
+  listDocuments,
   listWells,
   listZones,
+  saveDocument,
   sandiminDryClay,
   sandiminFluidCalc,
   sandiminFluidResponses,
@@ -26,6 +29,16 @@ import { buildWellScope } from "./wellScope";
 import { attachResizeRedraw, canvasFont, faciesColor, readTheme } from "./plotCanvas";
 import { requestRunCustody } from "./runCustody";
 import { metresInStored, storedDepthLabel } from "../depthUnitPref";
+import {
+  PARAMS_DOC_TYPE,
+  PLAN_DOC_TYPE,
+  parseParams,
+  parsePlan,
+  planRuns,
+  requestFor,
+  type SandiminParams,
+  type ZonePlan,
+} from "./sandiminParams";
 
 /** Generalized Multimin dialog — commercial mineral-solver style.
  *
@@ -227,6 +240,7 @@ export async function buildSandiminContent(
   const fluidPanel = addTab("fluid", "Fluid");
   const clayPanel = addTab("clay", "Clay");
   const constraintsPanel = addTab("constraints", "Constraints");
+  const zonesPanel = addTab("zones", "Zones");
 
   // --- Components box (grouped) --------------------------------------------
   const compBox = document.createElement("div");
@@ -709,6 +723,8 @@ export async function buildSandiminContent(
   runWholeOpt.textContent = "Whole well";
   runZoneSel.appendChild(runWholeOpt);
   let zoneList: ZoneEntry[] = [];
+  // The zone plan table is built further down; the first zone fill can arrive before it exists.
+  let planReady = false;
   function refreshZones(): void {
     zoneList = [];
     while (zoneSel.options.length > 1) zoneSel.remove(1);
@@ -731,6 +747,7 @@ export async function buildSandiminContent(
           r.textContent = z.zone_name;
           runZoneSel.appendChild(r);
         }
+        if (planReady) void renderPlan();
       })
       .catch(() => {});
   }
@@ -899,6 +916,7 @@ export async function buildSandiminContent(
   const wetMap = new Map<string, boolean>();
   const rshMap = new Map<string, string>();
   const bndMap = new Map<string, number>();
+  const wetInputs = new Map<string, { cb: HTMLInputElement; rsh: HTMLInputElement; bnd: HTMLInputElement; sync: () => void }>();
   const wetBox = document.createElement("div");
   wetBox.className = "sm-fluid-box";
   const wetHead = document.createElement("div");
@@ -946,6 +964,7 @@ export async function buildSandiminContent(
     });
     rshInp.addEventListener("input", () => rshMap.set(c.name, rshInp.value.trim()));
     bndInp.addEventListener("input", () => bndMap.set(c.name, Number(bndInp.value)));
+    wetInputs.set(c.name, { cb: wetCb, rsh: rshInp, bnd: bndInp, sync });
     sync();
     for (const el of [wetCb, rshInp, bndInp]) {
       const td = document.createElement("td");
@@ -1397,7 +1416,9 @@ export async function buildSandiminContent(
   // Cleanup for the reconstruction-QC canvas's resize observer (replaced each run).
   let detachRecon: (() => void) | null = null;
 
-  runBtn.addEventListener("click", async () => {
+  /** The model as the pane holds it now: what a run sends and what a parameter set saves. One
+   *  function for both, so a saved set cannot differ from what Run would have run. */
+  function collectParams(): SandiminParams | null {
     // Per-value custody as run (SB-MIN-009 / SB-CORE-005): a value still at its library
     // default keeps the library's source string; any edited value — endpoint, CEC or WCP,
     // whatever path edited it — is recorded as user-supplied. The map rides the submitted
@@ -1436,24 +1457,14 @@ export async function buildSandiminContent(
     const activeTools = tools
       .filter((t) => t.on && t.curve.trim() !== "")
       .map((t) => ({ key: t.key, curve: t.curve, sigma: t.sigma }));
-    const applyWells = scope.getWellIds();
     if (comps.length < 2) {
       setStatus("SandiMin: select at least two components");
-      return;
+      return null;
     }
-    if (applyWells.length === 0) {
-      setStatus("No wells in scope — pick a group, pin/select wells, or choose All");
-      return;
-    }
-    const custody = await requestRunCustody("Run SandiMin");
-    if (!custody) return;
-    const req: SandiminRequest = {
+    return {
       components: comps,
       tools: activeTools,
-      apply_well_ids: applyWells,
       output_prefix: prefixInp.value.trim() || "SM",
-      input_set: setPicker.inputSet(),
-      output_set: setPicker.outputSet(),
       unity: unityCb.checked,
       fluid: readFluid(),
       ftemp_curve: ftempCurveInp.value.trim() || undefined,
@@ -1465,6 +1476,409 @@ export async function buildSandiminContent(
       enforce_bndwat: bndwatCb.checked,
       enforce_water_mud: waterMudCb.checked,
       sigma_constraint: Number(sigmaInp.value) || 0.01,
+    };
+  }
+
+  /** Puts a saved set into the pane. Returns the components the set names that the library does
+   *  not have: the pane can only show library components, and saying which were left out is the
+   *  difference between a loaded set and a silently smaller one. */
+  function applyParams(p: SandiminParams): string[] {
+    const known = new Set(library.map((c) => c.name));
+    const missing = p.components.filter((c) => !known.has(c.name)).map((c) => c.name);
+    included.clear();
+    for (const c of p.components) {
+      if (!known.has(c.name)) continue;
+      included.add(c.name);
+      const m = overrides.get(c.name)!;
+      for (const [key, value] of Object.entries(c.endpoints)) m.set(key, value);
+      cecMap.set(c.name, c.cec ?? 0);
+      wcpMap.set(c.name, c.wet_clay_porosity ?? 0);
+      maxMap.set(c.name, c.max_vol ?? 1);
+      const wcp = wcpInputs.get(c.name);
+      if (wcp) wcp.value = String(c.wet_clay_porosity ?? 0);
+    }
+    for (const [name, wet] of wetInputs) {
+      const c = p.components.find((x) => x.name === name);
+      const on = !!c?.wet;
+      wet.cb.checked = on;
+      wetMap.set(name, on);
+      wet.rsh.value = on && c?.resistivity ? String(c.resistivity) : "";
+      rshMap.set(name, wet.rsh.value);
+      wet.bnd.value = String(on ? (c?.bound_fraction ?? 1) : 1);
+      bndMap.set(name, Number(wet.bnd.value));
+      wet.sync();
+    }
+    for (const [name, cb] of compChecks) cb.checked = included.has(name);
+    presetSel.value = "";
+    presetNote.style.display = "none";
+
+    const saved = new Map(p.tools.map((t) => [t.key.toUpperCase(), t]));
+    for (const t of tools) {
+      const s = saved.get(t.key);
+      t.on = !!s;
+      if (s) {
+        t.curve = s.curve;
+        t.sigma = s.sigma;
+      }
+    }
+    // A user-defined input the set carries and this pane has not been given yet.
+    for (const [key, s] of saved) {
+      if (tools.some((t) => t.key === key)) continue;
+      tools.push({ key, label: s.key, curve: s.curve, sigma: s.sigma, on: true, custom: true });
+      for (const m of overrides.values()) if (!m.has(key)) m.set(key, 0);
+    }
+    toolsBox.innerHTML = "";
+    for (const t of tools) renderToolRow(t);
+    updateToolsCount();
+
+    const blank = (v: number | undefined | null): string => (v === undefined || v === null ? "" : String(v));
+    const f = p.fluid;
+    if (f) {
+      rwInp.value = String(f.rw);
+      rwTInp.value = String(f.rw_temp_f);
+      rmfInp.value = String(f.rmf);
+      rmfTInp.value = String(f.rmf_temp_f);
+      ftInp.value = String(f.ftemp_f);
+      mInp.value = String(f.m);
+      nInp.value = String(f.n);
+      mudSel.value = f.mud_type ?? "WATER";
+      rshInp.value = String(f.rsh ?? 4);
+      archieAInp.value = blank(f.archie_a);
+      indonesiaKSel.value = String(f.indonesia_k ?? 1);
+      simandouxCInp.value = String(f.simandoux_c ?? 1);
+      phitShInp.value = String(f.phit_sh ?? 0.1);
+      wsBInp.value = String(f.ws_b ?? 0);
+      salWInp.value = blank(f.salinity_w_ppm);
+      salMfInp.value = blank(f.salinity_mf_ppm);
+      alphaMaxInp.value = String(f.alpha_max ?? 5);
+      cwbInp.value = blank(f.cwb);
+      cwbTInp.value = blank(f.cwb_temp_f);
+    }
+    ftempCurveInp.value = p.ftemp_curve ?? "";
+    const r = p.fluid_responses;
+    respCb.checked = !!r;
+    pressInp.value = r && r.pressure_psi > 0 ? String(r.pressure_psi) : "";
+    pressCurveInp.value = r?.pressure_curve ?? "";
+    apiInp.value = blank(r?.oil_api);
+    gasSgInp.value = blank(r?.gas_sg);
+    swModelSel.value = p.sw_model ?? "linear_dw";
+    syncSwModel();
+    syncMudFields();
+    (p.porosity_source === "wet_clay_porosity" ? psWcpRadio : psCecRadio).checked = true;
+    unityCb.checked = p.unity;
+    porosityCb.checked = p.enforce_porosity ?? true;
+    bndwatCb.checked = p.enforce_bndwat ?? true;
+    waterMudCb.checked = p.enforce_water_mud ?? true;
+    sigmaInp.value = String(p.sigma_constraint ?? 0.01);
+    prefixInp.value = p.output_prefix || "SM";
+    reconCb.checked = !!p.recon_qc;
+    updateFluidVisibility();
+    renderTable();
+    refreshBothPreviews();
+    return missing;
+  }
+
+  // --- Saved parameter sets --------------------------------------------------------------
+  // A set is the model without the run: no wells, no zone, no log sets. Choosing one loads it
+  // into the pane; Save writes the pane's model under the typed name, replacing a set of that
+  // name - the zone plans that use it then use the new values, which is the point of editing one.
+  const paramSets = new Map<string, SandiminParams>();
+  const setsRow = document.createElement("div");
+  setsRow.className = "sm-tool-row sm-params-row";
+  const setsLab = document.createElement("span");
+  setsLab.textContent = "Parameter set";
+  setsLab.title = "A saved model: components, endpoints, input logs, fluid properties, Sw equation and constraints. Not the wells, zone or log sets.";
+  const setSel = document.createElement("select");
+  setSel.setAttribute("aria-label", "Parameter set");
+  const setNameInp = document.createElement("input");
+  setNameInp.className = "sm-params-name";
+  setNameInp.placeholder = "name to save as";
+  setNameInp.setAttribute("aria-label", "Parameter set name");
+  const setSaveBtn = document.createElement("button");
+  setSaveBtn.type = "button";
+  setSaveBtn.className = "lp-btn";
+  setSaveBtn.textContent = "Save";
+  const setDeleteBtn = document.createElement("button");
+  setDeleteBtn.type = "button";
+  setDeleteBtn.className = "lp-btn";
+  setDeleteBtn.textContent = "Delete";
+  setsRow.append(setsLab, setSel, setNameInp, setSaveBtn, setDeleteBtn);
+  runSection.insertBefore(setsRow, runSection.firstChild);
+
+  async function refreshSets(keep = ""): Promise<void> {
+    const docs = await listDocuments(PARAMS_DOC_TYPE).catch(() => []);
+    paramSets.clear();
+    for (const d of docs) {
+      const p = parseParams(d.json);
+      if (p) paramSets.set(d.name, p);
+    }
+    setSel.innerHTML = "";
+    const head = document.createElement("option");
+    head.value = "";
+    head.textContent = paramSets.size ? "- choose to load -" : "- none saved -";
+    setSel.appendChild(head);
+    for (const name of [...paramSets.keys()].sort((a, b) => a.localeCompare(b))) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name;
+      setSel.appendChild(o);
+    }
+    setSel.value = paramSets.has(keep) ? keep : "";
+    await renderPlan();
+  }
+  setSel.addEventListener("change", () => {
+    const p = paramSets.get(setSel.value);
+    if (!p) return;
+    const missing = applyParams(p);
+    setNameInp.value = setSel.value;
+    setStatus(
+      missing.length
+        ? `SandiMin: loaded parameter set "${setSel.value}", without ${missing.join(", ")} - not in the component library, so the pane cannot show them`
+        : `SandiMin: loaded parameter set "${setSel.value}"`,
+    );
+  });
+  setSaveBtn.addEventListener("click", async () => {
+    const name = setNameInp.value.trim();
+    if (!name) {
+      setStatus("SandiMin: type a name for the parameter set, then Save");
+      setNameInp.focus();
+      return;
+    }
+    const params = collectParams();
+    if (!params) return;
+    const existed = paramSets.has(name);
+    try {
+      await saveDocument(PARAMS_DOC_TYPE, name, JSON.stringify(params));
+    } catch (e) {
+      setStatus(`SandiMin: could not save parameter set "${name}": ${e}`);
+      return;
+    }
+    await refreshSets(name);
+    recordProcess("Edit", `SandiMin: ${existed ? "updated" : "saved"} parameter set "${name}"`);
+    setStatus(`SandiMin: ${existed ? "updated" : "saved"} parameter set "${name}"`);
+  });
+  // Delete asks once more on the button itself: a set that zone plans use is not something to
+  // lose to one stray click, and this pane does not interrupt with a dialog.
+  let deleteArmed = "";
+  setDeleteBtn.addEventListener("click", async () => {
+    const name = setSel.value || setNameInp.value.trim();
+    if (!paramSets.has(name)) {
+      setStatus("SandiMin: choose a saved parameter set to delete");
+      return;
+    }
+    if (deleteArmed !== name) {
+      deleteArmed = name;
+      setDeleteBtn.textContent = `Delete "${name}"?`;
+      window.setTimeout(() => {
+        deleteArmed = "";
+        setDeleteBtn.textContent = "Delete";
+      }, 4000);
+      return;
+    }
+    deleteArmed = "";
+    setDeleteBtn.textContent = "Delete";
+    try {
+      await deleteDocument(PARAMS_DOC_TYPE, name);
+    } catch (e) {
+      setStatus(`SandiMin: could not delete parameter set "${name}": ${e}`);
+      return;
+    }
+    await refreshSets();
+    recordProcess("Edit", `SandiMin: deleted parameter set "${name}"`);
+    setStatus(`SandiMin: deleted parameter set "${name}"`);
+  });
+
+  // --- Zone plan -------------------------------------------------------------------------
+  // Which saved set each zone of the selected well is solved with. Kept per well, because the
+  // same formation is a different model in the next well. Running the plan is the zone run above,
+  // once per planned zone from the shallowest down, on every well chosen under Apply to wells.
+  const planBox = document.createElement("div");
+  planBox.className = "sm-fluid-box";
+  const planHead = document.createElement("div");
+  planHead.className = "sm-group-head";
+  const planNote = document.createElement("div");
+  planNote.className = "mc-chain-note";
+  planNote.textContent =
+    "Give each zone the parameter set it is solved with. A zone left at 'not run' keeps what its curves hold. " +
+    "Run zone plan solves every planned zone of every well under Apply to wells, each well by its own plan.";
+  const planTable = document.createElement("table");
+  planTable.className = "sm-endpoints";
+  const planRunRow = document.createElement("div");
+  planRunRow.className = "sm-plan-run";
+  const planRunBtn = document.createElement("button");
+  planRunBtn.type = "button";
+  planRunBtn.classList.add("primary", "sm-run-btn");
+  planRunBtn.textContent = "Run zone plan";
+  planRunRow.appendChild(planRunBtn);
+  const planResult = document.createElement("div");
+  planResult.className = "sm-plan-result";
+  planBox.append(planHead, planNote, planTable, planRunRow, planResult);
+  zonesPanel.appendChild(planBox);
+
+  async function loadPlan(wellId: string): Promise<ZonePlan> {
+    const docs = await listDocuments(PLAN_DOC_TYPE).catch(() => []);
+    const doc = docs.find((d) => d.name === wellId);
+    return doc ? parsePlan(doc.json) : {};
+  }
+  let planGen = 0;
+  async function renderPlan(): Promise<void> {
+    const gen = ++planGen;
+    const well = selectedWell;
+    planHead.textContent = well ? `Zone plan - ${well.well_name}` : "Zone plan";
+    planTable.innerHTML = "";
+    if (!well) {
+      planNote.style.display = "";
+      planTable.innerHTML = "<tbody><tr><td>Select a well to plan its zones.</td></tr></tbody>";
+      return;
+    }
+    const plan = await loadPlan(well.well_id);
+    if (gen !== planGen) return;
+    if (zoneList.length === 0) {
+      planTable.innerHTML = "<tbody><tr><td>This well has no zones. Add tops or zones first.</td></tr></tbody>";
+      return;
+    }
+    const names = [...paramSets.keys()].sort((a, b) => a.localeCompare(b));
+    planTable.innerHTML = `<thead><tr><th>Zone</th><th>Top (${storedDepthLabel()})</th><th>Parameter set</th></tr></thead>`;
+    const body = document.createElement("tbody");
+    for (const z of [...zoneList].sort((a, b) => a.top_depth - b.top_depth)) {
+      const tr = document.createElement("tr");
+      const nameTd = document.createElement("td");
+      nameTd.className = "sm-comp-name";
+      nameTd.textContent = z.zone_name;
+      const topTd = document.createElement("td");
+      topTd.textContent = z.top_depth.toFixed(1);
+      const sel = document.createElement("select");
+      sel.setAttribute("aria-label", `Parameter set for ${z.zone_name}`);
+      const none = document.createElement("option");
+      none.value = "";
+      none.textContent = "not run";
+      sel.appendChild(none);
+      const planned = plan[z.zone_name];
+      for (const n of names) {
+        const o = document.createElement("option");
+        o.value = n;
+        o.textContent = n;
+        sel.appendChild(o);
+      }
+      // A plan can name a set that has since been deleted; it stays visible, marked, so the
+      // zone is not shown as planned with a set that is gone.
+      if (planned && !paramSets.has(planned)) {
+        const gone = document.createElement("option");
+        gone.value = planned;
+        gone.textContent = `${planned} (deleted)`;
+        sel.appendChild(gone);
+      }
+      sel.value = planned ?? "";
+      sel.addEventListener("change", async () => {
+        if (sel.value) plan[z.zone_name] = sel.value;
+        else delete plan[z.zone_name];
+        try {
+          await saveDocument(PLAN_DOC_TYPE, well.well_id, JSON.stringify(plan));
+          setStatus(`SandiMin: ${well.well_name} ${z.zone_name} - ${sel.value ? `parameter set "${sel.value}"` : "not run"}`);
+        } catch (e) {
+          setStatus(`SandiMin: could not save the zone plan: ${e}`);
+        }
+      });
+      const selTd = document.createElement("td");
+      selTd.className = "sm-cell";
+      selTd.appendChild(sel);
+      tr.append(nameTd, topTd, selTd);
+      body.appendChild(tr);
+    }
+    planTable.appendChild(body);
+  }
+
+  planRunBtn.addEventListener("click", async () => {
+    const wellIds = scope.getWellIds();
+    if (wellIds.length === 0) {
+      setStatus("No wells in scope — pick a group, pin/select wells, or choose All");
+      return;
+    }
+    const custody = await requestRunCustody("Run SandiMin zone plan");
+    if (!custody) return;
+    planRunBtn.disabled = true;
+    planResult.innerHTML = "";
+    const table = document.createElement("table");
+    table.className = "sm-endpoints";
+    table.innerHTML = "<thead><tr><th>Well</th><th>Zone</th><th>Parameter set</th><th>Samples solved</th><th>Incoherence (σ)</th><th>Note</th></tr></thead>";
+    const body = document.createElement("tbody");
+    table.appendChild(body);
+    planResult.appendChild(table);
+    const line = (cells: string[], warn = false): void => {
+      const tr = document.createElement("tr");
+      for (const text of cells) {
+        const td = document.createElement("td");
+        td.textContent = text;
+        tr.appendChild(td);
+      }
+      if (warn) tr.style.color = "var(--warn)";
+      body.appendChild(tr);
+    };
+    let solvedZones = 0;
+    let problems = 0;
+    const plans = await listDocuments(PLAN_DOC_TYPE).catch(() => []);
+    for (const wellId of wellIds) {
+      const wellName = wells.find((w) => w.well_id === wellId)?.well_name ?? wellId;
+      const planDoc = plans.find((d) => d.name === wellId);
+      const zones = await listZones(wellId).catch(() => [] as ZoneEntry[]);
+      const runs = planRuns(zones, planDoc ? parsePlan(planDoc.json) : {}, paramSets);
+      if (runs.length === 0) {
+        problems += 1;
+        line([wellName, "—", "—", "—", "—", "no zone of this well has a parameter set - give it one on this tab"], true);
+        continue;
+      }
+      for (const run of runs) {
+        if (!run.params) {
+          problems += 1;
+          line([wellName, run.zone, run.set, "—", "—", `parameter set "${run.set}" no longer exists - choose another for this zone`], true);
+          continue;
+        }
+        setStatus(`SandiMin zone plan: ${wellName} ${run.zone}…`);
+        try {
+          const res = await runSandimin(
+            requestFor(run.params, { wellId, zone: run.zone, inputSet: setPicker.inputSet(), outputSet: setPicker.outputSet(), custody }),
+            { kind: "explicit", well_ids: [wellId] },
+          );
+          const w = res.wells[0];
+          const failed = res.error ?? w?.error ?? null;
+          if (failed) {
+            problems += 1;
+            line([wellName, run.zone, run.set, "—", "—", failed], true);
+          } else {
+            solvedZones += 1;
+            const notes = [w.unconverged > 0 ? `${w.unconverged} not converged` : "", res.fluid_response_note ? "fluid responses computed" : ""].filter(Boolean);
+            line([wellName, run.zone, run.set, String(w.rows_solved), Number.isFinite(w.mean_recon) ? w.mean_recon.toFixed(3) : "—", notes.join("; ")]);
+          }
+        } catch (e) {
+          problems += 1;
+          line([wellName, run.zone, run.set, "—", "—", String(e)], true);
+        }
+      }
+    }
+    planRunBtn.disabled = false;
+    const summary = `zone plan: ${solvedZones} zone${solvedZones === 1 ? "" : "s"} solved on ${wellIds.length} well${wellIds.length === 1 ? "" : "s"}${problems ? `, ${problems} not run` : ""}`;
+    recordProcess("Module", `SandiMin ${summary}`, wellIds.join(", "));
+    if (solvedZones > 0) bumpDataVersion();
+    setStatus(`SandiMin ${summary}`);
+  });
+  planReady = true;
+  void refreshSets();
+
+  runBtn.addEventListener("click", async () => {
+    const params = collectParams();
+    if (!params) return;
+    const applyWells = scope.getWellIds();
+    if (applyWells.length === 0) {
+      setStatus("No wells in scope — pick a group, pin/select wells, or choose All");
+      return;
+    }
+    const custody = await requestRunCustody("Run SandiMin");
+    if (!custody) return;
+    const req: SandiminRequest = {
+      ...params,
+      apply_well_ids: applyWells,
+      input_set: setPicker.inputSet(),
+      output_set: setPicker.outputSet(),
       zone: runZoneSel.value || undefined,
       custody,
     };
@@ -1615,7 +2029,7 @@ export async function buildSandiminContent(
     if (okWells > 0) {
       recordProcess(
         "Module",
-        `SandiMin (${comps.map((c) => c.name).join(", ")}) → ${res.outputs.join(", ")}`,
+        `SandiMin (${params.components.map((c) => c.name).join(", ")}) → ${res.outputs.join(", ")}`,
         applyWells.join(", "),
       );
       bumpDataVersion();
@@ -1625,7 +2039,7 @@ export async function buildSandiminContent(
         const firstOk = res.wells.find((w) => !w.error && w.rows_solved > 0);
         if (firstOk) {
           const prefix = (prefixInp.value.trim() || "SM").toUpperCase();
-          detachRecon = await renderReconQc(resultBox, firstOk.well_id, prefix, activeTools);
+          detachRecon = await renderReconQc(resultBox, firstOk.well_id, prefix, params.tools);
         }
       }
     } else {

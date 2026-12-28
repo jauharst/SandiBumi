@@ -1538,6 +1538,12 @@ export function listLogSetNames(): Promise<string[]> {
   return invoke<string[]>("list_log_set_names");
 }
 
+/** Imported sets a run can read as its input set: sampling verified and continuous. The input
+ *  picker lists them beside the computed log sets; a set the read would refuse is not offered. */
+export function listReadableImportSetNames(): Promise<string[]> {
+  return invoke<string[]>("list_readable_import_set_names");
+}
+
 export interface RestoreLogSetResult {
   rows_restored: number;
   new_set_id: string;

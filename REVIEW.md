@@ -21665,3 +21665,48 @@ special fluid, and user constraints.
       times its wet-clay porosity.
 - [ ] **Leave Sw equation on the linear dual water with a Wet clay.** The run stops and says the
       saturation equation is not Indonesia.
+
+## SandiMin saves parameter sets and runs a well zone by zone (2026-12-28)
+
+A SandiMin model had to be typed again every time, and a well whose formations need different
+models had to be run one zone at a time by hand, changing the pane between runs.
+
+**Parameter sets.** The run box now starts with a **Parameter set** row. Type a name and press
+**Save** to keep the model the pane holds: components, endpoints, CEC and wet clay values, input
+logs and their uncertainties, fluid properties, Sw equation, constraints and output prefix. Choosing
+a saved set loads it back into the pane. Saving under an existing name updates that set. A set does
+not hold the wells, the zone or the log sets: those belong to the run.
+
+**Zone plan.** The new **Zones** tab lists the selected well's zones and lets each take a saved
+set, or stay at "not run". The plan is kept per well. **Run zone plan** solves every planned zone,
+shallowest first, on every well chosen under Apply to wells, each well by its own plan, and lists
+what it did per zone. A zone whose set has been deleted is named and not run; a well with no plan
+is named too.
+
+**Imported sets as input.** The shared **Input log set** list (in every tool that has it) now also
+offers imported sets, under "Imported sets". An imported set is read on its own depths, so a run
+can reach deeper than the well's own frame. Only sets whose sampling was verified at import and
+that are continuous are offered. They are never suggested as an output set name.
+
+Checked on a real well with twelve zones, one saved set per zone built from the reference
+interpretation's own models: Run zone plan from the pane solved all twelve, and mean total
+porosity matched the reference within 0.002 in every zone. With "(current values)" as input the
+deepest zone solved 116 of its 523 samples, because the well's own frame stops above its base; with
+the imported set chosen it solved all 523.
+
+- [ ] **Open SandiMin, set up a model, type a name beside Parameter set and press Save.** The name
+      appears in the Parameter set list and the status line says it was saved.
+- [ ] **Change several values (Rw, a mineral tick, an input log), then choose the saved set.**
+      Every value goes back to what was saved.
+- [ ] **Press Delete with a set chosen.** The button asks once more with the set's name; a second
+      press deletes it, and waiting a few seconds cancels.
+- [ ] **Open the Zones tab with a well selected.** Its zones are listed top down, each with a
+      Parameter set list.
+- [ ] **Give two zones different sets, select another well and come back.** The plan is still
+      there.
+- [ ] **Press Run zone plan.** One row per zone appears with samples solved and incoherence, and
+      the log view shows each zone solved with its own model.
+- [ ] **Delete a set a zone uses, then press Run zone plan.** That zone's row says the set no
+      longer exists; the other zones still run.
+- [ ] **Open the Input log set list in SandiMin or any module dialog.** Imported sets are listed
+      under "Imported sets"; choosing one runs on that set's own depths.

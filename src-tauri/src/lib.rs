@@ -1672,6 +1672,13 @@ fn list_log_set_names(db: tauri::State<DbState>) -> Result<Vec<String>, String> 
     crate::ancestry::list_log_set_names(&conn).map_err(|e| e.to_string())
 }
 
+/// Imported sets a run can read as its input set, for the shared Input log set picker.
+#[tauri::command]
+fn list_readable_import_set_names(db: tauri::State<DbState>) -> Result<Vec<String>, String> {
+    let conn = db.0.lock().unwrap();
+    crate::equations::list_readable_import_set_names(&conn).map_err(|e| e.to_string())
+}
+
 /// P1-c: restores one archived set as a new version and returns the complete source/new-version
 /// receipt. The selected source and every intervening version remain immutable.
 #[tauri::command]
@@ -4753,6 +4760,7 @@ pub fn run() {
             list_log_sets,
             set_log_set_comment,
             list_log_set_names,
+            list_readable_import_set_names,
             restore_log_set,
             delete_log_set,
             preview_version_purge,
