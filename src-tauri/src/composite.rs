@@ -248,7 +248,7 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
                 // changes nothing here. Set truthfully anyway: a field that says "not a class
                 // curve" about the FACIES track would be a false statement waiting for the
                 // first reader who believes it.
-                class_curve: curve.fill.as_deref() == Some("blocks"),
+                class_curve: curve.is_class_display(),
             })
         })
         .collect();
@@ -894,7 +894,7 @@ fn build_page(
                 curve_frames.get(&equations::track_curve_key(&equations::TrackCurveRequest {
                     curve_name: style.curve_name.clone(),
                     set_name: style.set_name.clone(),
-                    class_curve: style.fill.as_deref() == Some("blocks"),
+                    class_curve: style.is_class_display(),
                 }))
             };
             let stack: Vec<&crate::layout::CurveStyle> =
@@ -903,7 +903,7 @@ fn build_page(
                 let request = equations::TrackCurveRequest {
                     curve_name: cs.curve_name.clone(),
                     set_name: cs.set_name.clone(),
-                    class_curve: cs.fill.as_deref() == Some("blocks"),
+                    class_curve: cs.is_class_display(),
                 };
                 let Some(frame) = curve_frames.get(&equations::track_curve_key(&request)) else { continue;
                 };
@@ -949,7 +949,7 @@ fn build_page(
                     let request = equations::TrackCurveRequest {
                         curve_name: rs.curve_name.clone(),
                         set_name: rs.set_name.clone(),
-                        class_curve: rs.fill.as_deref() == Some("blocks"),
+                        class_curve: rs.is_class_display(),
                     };
                     let reference = curve_frames.get(&equations::track_curve_key(&request))?;
                     Some((reference.value.as_slice(), reference.depth.as_slice(), rs.min, rs.max))
@@ -1330,7 +1330,15 @@ fn draw_curve(
         // Discrete class blocks: full-track-width colored rectangles per contiguous
         // same-class run — the print equivalent of the viewer's facies track.
         Some("blocks") => {
-            draw_class_blocks(ops, cs, vals, depth, tx0, tx1, page_top, page_bot, y_of);
+            let colour = |class: i64| Some(facies_color(class).to_string());
+            draw_class_blocks(ops, cs, &colour, vals, depth, tx0, tx1, page_top, page_bot, y_of);
+            return;
+        }
+        // A yes/no curve: one colour wherever it is not zero. Same runs as the facies blocks,
+        // so a flag and a facies track cut their intervals by one rule.
+        Some("flag") => {
+            let colour = |class: i64| flag_color(cs, class);
+            draw_class_blocks(ops, cs, &colour, vals, depth, tx0, tx1, page_top, page_bot, y_of);
             return;
         }
         // Crossover shading against another curve in the same track.
@@ -2191,6 +2199,7 @@ fn facies_color(class: i64) -> &'static str {
 fn draw_class_blocks(
     ops: &mut Vec<DrawOp>,
     cs: &crate::layout::CurveStyle,
+    colour_of: &dyn Fn(i64) -> Option<String>,
     vals: &[f32],
     depth: &[f32],
     tx0: f64,
@@ -2205,11 +2214,9 @@ fn draw_class_blocks(
         if y1 <= y0 {
             return;
         }
-        ops.push(DrawOp::Fill {
-            pts: vec![(tx0, y0), (tx1, y0), (tx1, y1), (tx0, y1)],
-            fill: facies_color(class).into(),
-            opacity,
-        });
+        // A class with no colour is one this display does not paint - a flag that is off.
+        let Some(fill) = colour_of(class) else { return };
+        ops.push(DrawOp::Fill { pts: vec![(tx0, y0), (tx1, y0), (tx1, y1), (tx0, y1)], fill, opacity });
     };
 
     let n = vals.len().min(depth.len());
@@ -2246,7 +2253,20 @@ fn draw_class_blocks(
 
 /// The curve whose scale a track header prints: the first one that has a value axis.
 fn header_scale_curve(track: &crate::layout::Track) -> Option<&crate::layout::CurveStyle> {
-    track.curves.iter().find(|c| c.fill.as_deref() != Some("blocks"))
+    track.curves.iter().find(|c| !c.is_class_display())
+}
+
+/// `fill = "flag"`: the colour of one class of a yes/no curve. Not zero is ON and takes the
+/// fill colour (the curve's own when none is given); zero is OFF and takes the second fill
+/// colour, or nothing when none is given. A missing sample never reaches here - the run cutter
+/// gives it no class - so "not evaluated" cannot be painted as "off". Mirrored by `flagColor`
+/// in `plotCanvas.ts`.
+fn flag_color(cs: &crate::layout::CurveStyle, class: i64) -> Option<String> {
+    if class != 0 {
+        Some(cs.fill_color.clone().unwrap_or_else(|| cs.color.clone()))
+    } else {
+        cs.fill_color2.clone()
+    }
 }
 
 fn draw_track_header(
@@ -2289,7 +2309,7 @@ fn draw_track_header(
             anchor: Anchor::Middle,
             color: "#555555".into(),
             bold: false,
-            s: "class blocks".into(),
+            s: if track.curves.iter().all(|c| c.fill.as_deref() == Some("flag")) { "flag" } else { "class blocks" }.into(),
         });
     }
     if let Some(c) = scale_curve {
@@ -3423,6 +3443,41 @@ mod tests {
         assert_eq!(f[1].1[0], (5.0, 101.0));
     }
 
+    /// A flag is shaded wherever it is not zero, in one colour. Pinned from both sides: zero is
+    /// left unpainted until an off colour is given, and a missing sample is never painted even
+    /// then - painting every gap as "off" would pass the off-colour half alone, and painting
+    /// nothing but the on runs would pass the missing half. Same fixtures as the screen's
+    /// `a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off`.
+    #[test]
+    fn a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off() {
+        let depth = [100.0f32, 101.0, 102.0, 103.0, 104.0];
+        let flag = [1.0f32, 1.0, 0.0, f32::NAN, 2.0];
+        let y = |d: f32| d as f64;
+        let mut cs = saved_style("PAY_FLAG");
+        cs.fill = Some("flag".into());
+        cs.color = "#aa0000".into();
+        assert!(cs.is_class_display(), "a flag is read by class, never decimated");
+
+        // No fill colour: the curve's own colour; and no line is drawn at all.
+        let mut ops = Vec::new();
+        draw_curve(&mut ops, &cs, ScaleType::Linear, &flag, &depth, None, 0.0, 10.0, 0.0, 1000.0, &y);
+        let on = fills(&ops);
+        assert_eq!(on.len(), 2, "two runs are on; zero and missing are left alone: {on:?}");
+        assert_eq!(on[0], ("#aa0000".to_string(), vec![(0.0, 100.0), (10.0, 100.0), (10.0, 102.0), (0.0, 102.0)]));
+        assert_eq!(on[1].1[0].1, 104.0, "any value that is not zero is on");
+        assert!(!ops.iter().any(|op| matches!(op, DrawOp::Poly { .. })), "a flag has no line");
+
+        // With an off colour: zero is painted in it, the missing interval still is not.
+        cs.fill_color = Some("#ff8800".into());
+        cs.fill_color2 = Some("#eeeeee".into());
+        let mut ops = Vec::new();
+        draw_curve(&mut ops, &cs, ScaleType::Linear, &flag, &depth, None, 0.0, 10.0, 0.0, 1000.0, &y);
+        let all = fills(&ops);
+        assert_eq!(all.iter().map(|(colour, _)| colour.as_str()).collect::<Vec<_>>(), vec!["#ff8800", "#eeeeee", "#ff8800"]);
+        assert_eq!(all[1].1, vec![(0.0, 102.0), (10.0, 102.0), (10.0, 103.0), (0.0, 103.0)], "off runs to the missing sample and stops");
+        assert!(!all.iter().any(|(_, pts)| pts.iter().any(|p| p.1 > 103.0 && p.1 < 104.0)), "nothing is painted across the missing interval");
+    }
+
     /// A stack layer sits on the layers before it, in its own colour, on the FIRST layer's
     /// scale. Pinned from both sides: a layer that is missing at a depth adds nothing and draws
     /// nothing there while the layer above carries on from the last total, and a depth where
@@ -3519,7 +3574,7 @@ mod tests {
 
         // Exactly -0.5: half-UP is facies 0, half-away-from-zero is -1, which paints reject grey.
         let mut ops = Vec::new();
-        draw_class_blocks(&mut ops, &cs, &[-0.5, -0.5], &[100.0, 101.0], 0.0, 10.0, 0.0, 200.0, &y);
+        draw_class_blocks(&mut ops, &cs, &|class| Some(facies_color(class).to_string()), &[-0.5, -0.5], &[100.0, 101.0], 0.0, 10.0, 0.0, 200.0, &y);
         assert_eq!(
             fills(&ops).first().map(|(c, _)| c.clone()),
             Some(facies_color_for_test(0).to_string()),
@@ -3528,13 +3583,13 @@ mod tests {
 
         // One sample has no measured sampling interval, so there is no interval to block out.
         let mut ops = Vec::new();
-        draw_class_blocks(&mut ops, &cs, &[1.0], &[100.0], 0.0, 10.0, 0.0, 200.0, &y);
+        draw_class_blocks(&mut ops, &cs, &|class| Some(facies_color(class).to_string()), &[1.0], &[100.0], 0.0, 10.0, 0.0, 200.0, &y);
         assert!(fills(&ops).is_empty(), "a lone sample states a class at a depth, not over one");
 
         // Finding 41's class in the blocks path: a run entering the page from above starts at
         // the page, not at its first on-page sample.
         let mut ops = Vec::new();
-        draw_class_blocks(&mut ops, &cs, &[2.0, 2.0, 2.0], &[80.0, 120.0, 160.0], 0.0, 10.0, 100.0, 200.0, &y);
+        draw_class_blocks(&mut ops, &cs, &|class| Some(facies_color(class).to_string()), &[2.0, 2.0, 2.0], &[80.0, 120.0, 160.0], 0.0, 10.0, 100.0, 200.0, &y);
         assert_eq!(
             fills(&ops).first().map(|(_, pts)| pts[0].1),
             Some(100.0),

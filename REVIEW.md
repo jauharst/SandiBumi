@@ -21742,3 +21742,30 @@ Not included: a pattern fill (the lithology hatches), and colouring a fill by a 
 - [ ] **Hide one stacked curve from the track header.** Its line and shading go; the layers above
       it stay where they were.
 - [ ] **Print the same track through Composite.** The page shows the same column as the screen.
+
+## A log track can show a flag curve as shaded intervals (2026-12-28)
+
+A yes/no curve (pay, reservoir, sand, coal, bad hole) could only be drawn as a line jumping
+between 0 and 1, or as facies blocks, which give zero a colour of its own.
+
+A curve's **Fill** in the layout properties now has **Flag (shaded where not zero)**. The curve is
+drawn as a block across the whole track wherever its value is not zero, in its fill colour.
+
+- Where the flag is zero nothing is drawn. Picking the second colour swatch gives zero a colour.
+- A missing sample is never painted, with or without an off colour, so "not evaluated" cannot be
+  read as "off".
+- A flag has no scale and no line; its header row says "flag".
+- Screen and print (Composite, PDF, SVG) cut the same intervals.
+
+In the same change the opacity box in the layout properties shows the value each display really
+uses when none is stored (0.85 for a stack, a flag and facies blocks; it showed 0.25).
+
+- [ ] **Open the layout properties, add a track with a flag curve (0 and 1), set Fill to "Flag
+      (shaded where not zero)".** The track shows coloured bands where the flag is 1 and nothing
+      where it is 0.
+- [ ] **Pick the second colour swatch.** The zero intervals take that colour.
+- [ ] **Scroll to an interval where the flag has no value.** It stays blank even with an off
+      colour.
+- [ ] **Look at the track header.** The curve's row shows a colour block and the word "flag", no
+      scale.
+- [ ] **Print the track through Composite.** The bands sit at the same depths as on screen.

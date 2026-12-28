@@ -374,12 +374,14 @@ export function openLayoutPropsDialog(
             ["right", "To right edge"],
             ["curve", "Crossover to curve"],
             ["stack", "Stack on curves above"],
+            ["flag", "Flag (shaded where not zero)"],
             ["blocks", "Facies blocks"],
           ],
           (v) => {
             c.fill = v;
-            // A stack layer is recognised by its shading, so it starts in the curve's own colour.
-            if (v === "stack" && !c.fill_color) c.fill_color = c.color;
+            // A stack layer and a flag are recognised by their shading, so they start in the
+            // curve's own colour.
+            if ((v === "stack" || v === "flag") && !c.fill_color) c.fill_color = c.color;
             // Crossover needs a reference curve and a second colour, so the row's controls
             // change shape — rebuild it rather than leaving dead inputs behind. Seed the two
             // sides with the two curves' OWN colours: that reads immediately (each side is
@@ -430,9 +432,18 @@ export function openLayoutPropsDialog(
         right.title = "Where this curve reads RIGHT of the reference curve";
         shade.appendChild(right);
       }
+      if (c.fill === "flag") {
+        (shade.firstElementChild as HTMLInputElement).title = "Where the flag is not zero";
+        // The off colour is stored only once it is picked: until then zero is left unpainted.
+        const off = colorInput(c.fill_color2 ?? "#ffffff", (v) => (c.fill_color2 = v));
+        off.title = "Where the flag is zero. Left unpainted until a colour is picked here; a missing sample is never painted.";
+        shade.appendChild(off);
+      }
       cell(shade, "lp-tiny");
+      // The number shown when none is stored is the one each display really uses.
+      const solid = c.fill === "stack" || c.fill === "flag" || c.fill === "blocks";
       const opacity = numInput(
-        c.fill_opacity ?? (isCrossover ? 0.3 : 0.25),
+        c.fill_opacity ?? (isCrossover ? 0.3 : solid ? 0.85 : 0.25),
         (v) => (c.fill_opacity = Math.max(0, Math.min(1, v))),
         "0.05",
       );

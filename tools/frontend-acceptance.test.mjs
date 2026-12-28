@@ -3412,3 +3412,23 @@ test("a_stack_layer_sits_on_the_layers_before_it_and_a_missing_layer_adds_nothin
   assert.ok(Number.isNaN(at(100)), "one sample has no interval to read between, as in the print");
   assert.equal(STACK_OPACITY, 0.85);
 });
+
+test("a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off", async () => {
+  // Twin of composite.rs's test of the same name - same fixtures, same expectations. A flag is
+  // one colour wherever it is not zero. Pinned from both sides: zero is left unpainted until an
+  // off colour is given, and a missing sample is never painted even then.
+  const { classRuns, flagColor, isClassDisplay } = await load("/src/ui/plotCanvas.ts");
+  const runs = classRuns([100, 101, 102, 103, 104], [1, 1, 0, NaN, 2]);
+  assert.deepEqual(runs.map((r) => [r.cls, r.top, r.bottom]), [[1, 100, 102], [0, 102, 103], [2, 104, 105]], "the missing sample has no run at all");
+
+  const plain = { color: "#aa0000" };
+  assert.deepEqual(runs.map((r) => flagColor(plain, r.cls)), ["#aa0000", null, "#aa0000"], "on takes the curve colour; off is not painted; any value that is not zero is on");
+
+  const both = { color: "#aa0000", fill_color: "#ff8800", fill_color2: "#eeeeee" };
+  assert.deepEqual(runs.map((r) => flagColor(both, r.cls)), ["#ff8800", "#eeeeee", "#ff8800"], "an off colour paints zero, and only zero");
+  assert.equal(runs.some((r) => r.top >= 103 && r.bottom <= 104), false, "nothing covers the missing interval, so no colour can reach it");
+
+  assert.equal(isClassDisplay("flag"), true, "a flag is read by class, never decimated");
+  assert.equal(isClassDisplay("blocks"), true);
+  for (const fill of ["stack", "curve", "left", "none", undefined]) assert.equal(isClassDisplay(fill), false);
+});

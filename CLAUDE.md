@@ -373,6 +373,17 @@ which also holds the sampler the crossover uses) and then the crossover shading 
 - so there is no second fill routine to keep in agreement. Pinned from both sides, in both
 languages, by `a_stack_layer_sits_on_the_layers_before_it_and_a_missing_layer_adds_nothing`.
 
+Flag track (2026-12-28) — `fill: "flag"` draws a yes/no curve as a full-track-width block wherever
+it is NOT ZERO, in `fill_color` (the curve's own colour when none is given). Where it is zero
+nothing is drawn unless `fill_color2` names an off colour, and **a missing sample is never
+painted either way**: "not evaluated" must not read as "evaluated and off", the blank-is-not-zero
+rule pointed at a track. A flag is a CLASS display like the facies blocks - same run cutter
+(`classRuns` / `draw_class_blocks`), never decimated, no value axis, no line - and the one question
+"is this drawn by class?" is asked through `CurveStyle::is_class_display` / `isClassDisplay`, never
+by comparing `fill` to `"blocks"` at a call site: a flag that was fetched decimated would be
+shredded exactly as a facies track once was. Pinned from both sides, in both languages, by
+`a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off`.
+
 Point-data tracks (2026-07-30) — `TrackKind::PointData` + `Track.points: Vec<PointStyle>`
 (both `#[serde(default)]`, so every older layout loads). A point series is deliberately NOT
 a `CurveStyle`: a curve has a value at every depth, a point series only where somebody

@@ -947,6 +947,21 @@ export function faciesColor(index: number): string {
   return FACIES_PALETTE[((i % n) + n) % n];
 }
 
+/** `fill: "flag"` - the colour of one class of a yes/no curve. Not zero is ON and takes the
+ *  fill colour (the curve's own when none is given); zero is OFF and takes the second fill
+ *  colour, or null - not painted - when none is given. A missing sample never reaches here:
+ *  `classRuns` gives it no run, so "not evaluated" cannot be painted as "off". Mirrored by
+ *  `composite.rs::flag_color`. */
+export function flagColor(style: { color: string; fill_color?: string; fill_color2?: string }, cls: number): string | null {
+  return cls !== 0 ? (style.fill_color ?? style.color) : (style.fill_color2 ?? null);
+}
+
+/** A curve drawn by CLASS rather than by value - facies blocks or a flag. It has no value axis
+ *  and is never decimated. Mirrored by `CurveStyle::is_class_display` in `layout.rs`. */
+export function isClassDisplay(fill: string | undefined | null): boolean {
+  return fill === "blocks" || fill === "flag";
+}
+
 /** One contiguous same-class interval of a discrete class curve. */
 export interface ClassRun {
   cls: number;
