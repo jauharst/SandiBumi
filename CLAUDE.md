@@ -322,13 +322,29 @@ the reference suite's user constraint turned out to be: **a stored constraint ro
 `value <= sum`, so `<= 0.05` on one mineral is AT LEAST 0.05** - read off its own results, where
 the first reading (a maximum) was mine and wrong. **A special fluid (`fluid_type: "special"`,
 flushed zone only) is pore volume the nuclear tools see with TYPED responses, counts as water in
-the flushed saturation and the mud rule, and is LEFT OUT of the conductivity equation** - it adds
+the flushed saturation and the mud rule, and is LEFT OUT of the Indonesia equation** (the dual-water
+equation treats it differently - see the 2026-12-29 entry below) - it adds
 neither conductivity nor pore volume there (`ZoneSets::x_cond`). Its responses are never computed
 and none is shipped: the library row `Special Sxo` is empty by design (provenance `N`), and a
 density log with no typed density is refused. Do not seed it from a vendor default table. Pinned
 by `a_minimum_volume_is_held_and_the_rest_of_the_rock_is_solved_around_it`,
 `a_minimum_volume_that_cannot_be_honoured_is_refused_by_name` and
 `a_special_fluid_fills_flushed_pore_space_is_left_out_of_the_conductivity_equation_and_counts_as_water`.
+
+SandiMin dual water inside the inversion (2026-12-29) — `docs/multimin_ref_spec.md` E5. The
+non-linear dual-water model solves the dual-water EQUATION as part of the inversion
+(`CondModel::DualWater`, `dual_water_c`, the same `solve_with_readings` search Indonesia uses),
+because that is what the reference suite's rebuilt resistivity follows to 0.02 %. **The linear
+dual-water row is a DIFFERENT mixing law, not this equation in another form** - it mixes C^(1/w)
+by volume - so `linear_dw` and `dual_water_nonlinear` are two methods, and the linear answer is only
+where the search starts. A water-only model runs (it used to be refused); with a hydrocarbon the
+closed-form saturation step still follows, so the working saturation and its unlimited twin are
+unchanged. **A special fluid enters the two equations differently, and both were read off results:
+Indonesia leaves it out altogether; dual water counts it as a water of ZERO conductivity** (pore
+volume, total water saturation, no conducting term). Do not unify them. **A check of a water
+conductivity against the reference has to use each depth's own temperature** - with one
+temperature per interval the right equation shows a 3 % scatter and looks wrong. Pinned by
+`the_dual_water_equation_is_solved_inside_the_inversion_and_a_water_only_model_runs`.
 
 SandiMin quality curve (2026-12-28) — `<prefix>_QUALITY` is the SAME squared misfit as
 `<prefix>_RECON` on a different scale: divided by the 95 % chi-square value for (live tools + ties

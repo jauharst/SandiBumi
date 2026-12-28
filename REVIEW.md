@@ -21868,3 +21868,41 @@ Checked on real data against the reference interpretation, one well, 12 interval
       The two curves lie on each other.
 - [ ] **Open Results QC on the same well.** The recon check still reads SM_RECON and gives the
       same result as before.
+
+## SandiMin solves the dual-water equation inside the inversion (2026-12-29)
+
+With the Sw equation set to **dual_water_nonlinear**, SandiMin now fits the dual-water
+equation itself together with the other logs. Before, the minerals were solved with the linear
+dual-water row and the equation was only used afterwards for the saturation, so the rebuilt
+resistivity followed a different mixing law from the one the reference interpretation uses.
+
+- The equation is Ct = PHIT^m x Swt^n / a x [Cw + (Swb / Swt) x (Cbw - Cw)], fitted in Ct^(1/w)
+  with w = 0.75 m + 0.25 n. Cw and Cbw are taken at each depth's own temperature.
+- A model with no hydrocarbon now runs under this model. It used to be refused.
+- Where the model holds an unflushed hydrocarbon, the saturation step still follows the solve, so
+  the working saturation and its unlimited twin are written as before.
+- A special fluid counts here as a water that does not conduct: it is pore volume and it is water
+  in the total saturation, but it adds no conductivity. The Indonesia equation still leaves it out
+  altogether.
+- linear_dw is unchanged and is still its own model.
+
+Checked on real data against the reference interpretation, every saved dual-water interval of one
+field study: 322 intervals, 288,396 samples.
+- Rebuilt deep resistivity: the median difference is within 0.005 (log10) in 314 intervals. In a
+  seven-well sample on the old solve it was 9 of 50.
+- Rebuilt flushed-zone resistivity: within 0.005 in 308 intervals.
+- Quality curve: the median difference is within 0.02 in 312 intervals. On the old solve it was 23
+  of 50 in the sample.
+- Interval mean within 0.005 of the reference, old solve to new solve: PHIT 313 to 319, PHIE 299 to
+  315, SWT 313 to 317. No interval moved away by more than 0.005.
+- No sample failed to converge in a dual-water interval.
+- The 178 wet-shale (Indonesia) intervals give the same numbers as before this change.
+
+- [ ] **Run a water-bearing interval with dual_water_nonlinear and no hydrocarbon ticked.** It
+      runs. SM_CT_REC lies on the deep resistivity.
+- [ ] **Run an oil-bearing interval with the same model and plot SM_CT_REC beside the deep
+      resistivity.** They agree more closely than with linear_dw on the same interval.
+- [ ] **Run the same interval once with linear_dw and once with
+      dual_water_nonlinear.** The volumes differ slightly; the two are different methods.
+- [ ] **Read the note under Sw equation on the Fluid tab.** It says the equation is
+      solved inside the inversion.

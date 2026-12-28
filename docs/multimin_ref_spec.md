@@ -183,7 +183,8 @@ and predicted logs. The data stays outside this repository.
 |---|---|---|
 | Do the nuclear tools see it? | Yes, linearly, with its typed responses | Regressing the predicted-log residual on the special-fluid volume over 21,307 samples returns its typed photoelectric response to 0.02 % (1065.2 against 1065) and its density to 3 % |
 | Is it pore volume? | Yes. The flushed fluids including it equal the unflushed fluids, and the rock closes on either zone | Exact in all 24 intervals |
-| Is it in the conductivity equation? | No. It adds neither conductivity nor pore volume there: the flushed term is the equation on the flushed water alone | 12 wet-shale intervals, 2,137 samples: leaving it out matches the predicted flushed conductivity to 0.00002 in sqrt(C), the precision of the unflushed-side control. Counting it as conducting water misses by 0.002, as pore volume that is not water by 0.008 |
+| Is it in the Indonesia equation? | No. It adds neither conductivity nor pore volume there: the flushed term is the equation on the flushed water alone | 12 wet-shale intervals, 2,137 samples: leaving it out matches the predicted flushed conductivity to 0.00002 in sqrt(C), the precision of the unflushed-side control. Counting it as conducting water misses by 0.002, as pore volume that is not water by 0.008 |
+| Is it in the dual-water equation? | Yes, as a water of ZERO conductivity: it counts in the pore volume and in the total water saturation, and adds nothing to the conducting sum | 11 dual-water intervals, 9,692 samples, at each depth's own temperature: this form matches the rebuilt flushed resistivity to 0.0002 in log10 in every interval. Conducting as water misses by up to 0.08 (5th percentile) and left out altogether by up to 0.13 (95th); where the special fluid is only a trace all three agree |
 | Is it water for the saturation outputs? | Yes. The flushed water volume includes it and the flushed saturation stays 1 where it is present | Sample by sample |
 | Are its responses computed? | Never. They are always the typed ones | Stated in the help |
 | Is it water for the mud rule? | Yes | Stated in the help; the results cannot separate it |
@@ -194,8 +195,10 @@ SandiMin implements exactly these, for a special fluid in the FLUSHED zone:
   skip it.
 - it is in the flushed pore volume: in the tie that makes the two zones hold the same pore volume,
   and in the flushed-zone saturation, where it counts as water.
-- the conductivity rows give it no coefficient, and the Indonesia term for the flushed zone is
-  built on the flushed fluids without it (`ZoneSets::x_cond`).
+- the linear conductivity rows give it no coefficient, and the Indonesia term for the flushed zone
+  is built on the flushed fluids without it (`ZoneSets::x_cond`).
+- the dual-water equation (E5) counts it in the pore volume and in the total water saturation and
+  gives it no conductivity (`dual_water_c`, its `silent` volumes).
 - the mud rule counts it with the flushed waters.
 
 **No response is shipped for it.** The library row `Special Sxo` has every slot empty (provenance
@@ -207,6 +210,56 @@ is never typed in SandiMin, and the 24 intervals all carry a conductivity of 0.
 
 Pinned by
 `a_special_fluid_fills_flushed_pore_space_is_left_out_of_the_conductivity_equation_and_counts_as_water`.
+
+### E5. The dual-water equation inside the inversion (2026-12-29)
+
+The reference suite's non-linear dual-water method solves this equation as part of the inversion:
+
+    C = phit^m Swt^n / a [ Cw + (Swb / Swt)(Cbw - Cw) ]
+      = phit^(m-1) Swt^(n-1) (free Cw + bound Cbw) / a
+
+`phit` is the zone's pore volume, `Swt` its water over that, `Swb` its bound water over that. The
+flushed zone is the same equation with the flushed fluids, the filtrate conductivity and the
+flushed bound-water conductivity. It is fitted in C^(1/w), w = 0.75 m + 0.25 n, with the automatic
+uncertainty 0.03 Cw^(1/w) - the same domain and weight the linear row has always used.
+
+**Read off the reference suite's own results** (data outside this repository). At its own volumes
+and at each depth's own temperature, the equation reproduces its rebuilt deep and flushed
+resistivity:
+
+| | Intervals | Samples | Equation above | Linear row |
+|---|---|---|---|---|
+| One well, dual-water intervals | 6 | 3,567 | within 0.0001 in log10 (5th to 95th percentile) | off by 0.005 to 0.019 at the median, up to 0.09 |
+
+The first attempt at this check used one temperature per interval and showed a scatter of 0.013:
+the water conductivities follow the temperature curve, and the check has to as well.
+
+**The linear row is a different mixing law, not this equation in another form.** It mixes
+C^(1/w) by volume; the equation mixes C by volume and carries the pore volume and the saturation
+with their own exponents. With no hydrocarbon the two differ by 1 to 5 % in resistivity, which is
+what moved total porosity in the water-bearing intervals.
+
+**SandiMin:** the non-linear dual-water model (`dual_water_nonlinear`) now solves this equation
+inside the inversion (`CondModel::DualWater`, `dual_water_c`), with the same search the Indonesia
+equation uses (`solve_with_readings`). The search starts from the one-pass linear dual-water
+answer - linear first, then the equation - and from what the other logs say alone, and keeps the
+lower misfit. Every step comes out of the boxed solve, so maximums, minimums (E4) and unity hold
+throughout.
+
+- A model with no unflushed hydrocarbon runs. It used to be refused, because the saturation step
+  that follows the inversion needs a hydrocarbon to split; with the equation inside the inversion
+  there is nothing left to split.
+- With a hydrocarbon, the closed-form saturation step still runs after the inversion, so the
+  working saturation and its unlimited twin are what they were. On real data keeping it or
+  dropping it moves total water saturation by less than 0.004.
+- With a special fluid in the model, that step leaves the FLUSHED zone as solved: the closed form
+  does not know the special fluid.
+- The linear dual-water model (`linear_dw`) is unchanged.
+
+Pinned by
+`the_dual_water_conductivity_is_the_equation_and_a_special_fluid_is_a_water_that_does_not_conduct`,
+`the_dual_water_equation_is_solved_inside_the_inversion_and_a_water_only_model_runs` and
+`inside_the_dual_water_solve_a_special_fluid_does_not_conduct_and_a_minimum_volume_is_held`.
 
 ### E4. A minimum volume (2026-12-28)
 
