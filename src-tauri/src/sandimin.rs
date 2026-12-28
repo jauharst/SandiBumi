@@ -220,9 +220,9 @@ impl SwModel {
 
     /// Every model except the default linearised dual-water replaces the in-inversion conductivity row
     /// with a post-solve Sw computed from the solved volumes.
-    /// The non-linear dual-water model does both: its equation is solved inside the inversion
-    /// (docs/multimin_ref_spec.md section E5), and where the model holds an unflushed hydrocarbon
-    /// the closed-form saturation still follows.
+    /// The non-linear dual-water model and Archie on total porosity do both: the equation is
+    /// solved inside the inversion (docs/multimin_ref_spec.md sections E5 and E6), and where the
+    /// model holds an unflushed hydrocarbon the closed-form saturation still follows.
     fn is_post_solve(self) -> bool {
         !matches!(self, SwModel::LinearDw)
     }
@@ -2438,13 +2438,15 @@ pub fn run_sandimin(
         Some(IndonesiaWet { shale: wet_shales[0], rsh: shale.resistivity, k: props.indonesia_k, m: props.m, n: props.n, a: props.archie_a })
     };
     // Dual water, non-linear: the equation itself is solved inside the inversion (section E5).
-    // The linear dual-water model keeps its one-pass row.
+    // The linear dual-water model keeps its one-pass row. Archie on total porosity is the same
+    // reading with the bound water conducting as the free water (section E6).
     let cond_model: Option<CondModel> = match (&indonesia_wet, req.fluid.as_ref()) {
         (Some(wet), _) => Some(CondModel::Indonesia(*wet)),
-        (None, Some(props)) if model == SwModel::DualWaterNonlinear && reads_conductivity => Some(CondModel::DualWater { m: props.m, n: props.n, a: props.archie_a }),
+        (None, Some(props)) if matches!(model, SwModel::DualWaterNonlinear | SwModel::ArchieTotal) && reads_conductivity => Some(CondModel::DualWater { m: props.m, n: props.n, a: props.archie_a }),
         _ => None,
     };
     let dual_water_inside = matches!(cond_model, Some(CondModel::DualWater { .. }));
+    let archie_inside = dual_water_inside && model == SwModel::ArchieTotal;
     // With the Indonesia equation inside the inversion there is nothing left to apply afterwards.
     let post_solve = model.is_post_solve() && indonesia_wet.is_none();
     let tools: Vec<&ToolSpec> = req.tools.iter().filter(|t| !t.curve.trim().is_empty()).collect();
@@ -2519,6 +2521,9 @@ pub fn run_sandimin(
     // fluid means no invasion (Sxo = Sw), so leaving the X split as solved is already correct.
     let post_zones_disjoint = zs.x_water.iter().all(|i| !zs.u_water.contains(i))
         && zs.x_hc.iter().all(|i| !zs.u_hc.contains(i));
+    if archie_inside && cxo_tool_idx.is_some() && !zs.x_spc.is_empty() {
+        return fail("the model has a special fluid and reads the flushed resistivity (CXO) with the Archie equation - this run has no rule for how a special fluid conducts there and will not make one up. Choose dual_water_nonlinear in Sw equation, where a special fluid is a water that does not conduct, or untick Special Sxo");
+    }
     if post_solve {
         if ct_tool_idx.is_none() {
             return fail("the non-linear Sw models need the deep-resistivity tool (CT) — add it");
@@ -3110,6 +3115,9 @@ pub fn run_sandimin(
                         }
                         let fc_i = sample_fc.as_ref().or(fluid.as_ref()).unwrap();
                         let (c_water, c_bound, auto) = if is_ct { (fc_i.cw, fc_i.cbw_u, fc_i.u_ct) } else { (fc_i.cmf, fc_i.cbw_x, fc_i.u_cxo) };
+                        // Archie on total porosity: every water, bound water included, conducts
+                        // as the zone's free water (section E6).
+                        let c_bound = if archie_inside { c_water } else { c_bound };
                         let sig = if tools[t].sigma > 0.0 { tools[t].sigma } else { auto };
                         let weight = 1.0 / sig.max(1e-9);
                         let target = (1.0 / raw).powf(1.0 / w_exp);
@@ -8277,6 +8285,13 @@ mod tests {
     /// `oil` puts oil in both zones, `special` puts a special fluid in the flushed one, and
     /// `orthoclase_min` adds orthoclase - which the rock does not hold - with that minimum.
     fn dual_water_run(model: SwModel, oil: bool, special: bool, orthoclase_min: Option<f64>) -> (SandiminResult, HashMap<String, f32>) {
+        conductivity_run(model, oil, special, orthoclase_min, false)
+    }
+
+    /// The same rock. `archie_logs` builds the two resistivity logs with Archie on total porosity
+    /// instead - every water, bound water included, conducting as the zone's free water
+    /// (docs/multimin_ref_spec.md section E6).
+    fn conductivity_run(model: SwModel, oil: bool, special: bool, orthoclase_min: Option<f64>, archie_logs: bool) -> (SandiminResult, HashMap<String, f32>) {
         let props = FluidProps { m: 1.8, n: 2.0, ..live_oil_props("WATER") };
         let fc = fluid_calc(&props);
         let mut clay = lib_get("Kaolinite");
@@ -8310,8 +8325,9 @@ mod tests {
         let truth: Vec<f64> = rock.iter().map(|(_, v)| *v).collect();
         let zs = classify(&comps);
         let log = |key: &str| comps.iter().zip(&truth).filter(|(c, _)| c.zone != "U").map(|(c, v)| c.endpoints[&key.to_string()] * v).sum::<f64>() as f32;
-        let rt = 1.0 / dual_water_c(props.m, props.n, props.archie_a, &truth, &zs.u_fluids, &zs.u_water, &zs.u_bw, &[], fc.cw, fc.cbw_u);
-        let rxo = 1.0 / dual_water_c(props.m, props.n, props.archie_a, &truth, &zs.x_fluids, &zs.x_water, &zs.x_bw, &zs.x_spc, fc.cmf, fc.cbw_x);
+        let (cb_u, cb_x) = if archie_logs { (fc.cw, fc.cmf) } else { (fc.cbw_u, fc.cbw_x) };
+        let rt = 1.0 / dual_water_c(props.m, props.n, props.archie_a, &truth, &zs.u_fluids, &zs.u_water, &zs.u_bw, &[], fc.cw, cb_u);
+        let rxo = 1.0 / dual_water_c(props.m, props.n, props.archie_a, &truth, &zs.x_fluids, &zs.x_water, &zs.x_bw, &zs.x_spc, fc.cmf, cb_x);
         let n = 6usize;
         let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
         let conn = Connection::open_in_memory().unwrap();
@@ -8440,6 +8456,54 @@ mod tests {
         near(held["VOL_ORTHOCLASE"], 0.05, 1e-6, "orthoclase sits on its minimum");
         let (_, free) = dual_water_run(SwModel::DualWaterNonlinear, false, false, Some(0.0));
         near(free["VOL_ORTHOCLASE"], 0.0, 2e-3, "without a minimum the rock holds none");
+    }
+
+    /// Archie on total porosity is solved inside the inversion: Ct = PHIT^m x Swt^n x Cw / a,
+    /// with every water - bound water included - conducting as the zone's free water
+    /// (docs/multimin_ref_spec.md section E6). Pinned from both sides on logs built with that
+    /// equation written out by hand: the Archie model gets the rock back and rebuilds both
+    /// resistivities, with no hydrocarbon in the model (a run that used to be refused) and with
+    /// oil; the dual-water model, which gives the bound water its own conductivity, cannot
+    /// rebuild the same logs. And a special fluid under the Archie reading of the flushed zone
+    /// is refused by name, because nothing says how it conducts there.
+    #[test]
+    fn archie_on_total_porosity_is_solved_inside_the_inversion_with_bound_water_conducting_as_formation_water() {
+        let near = |got: f32, want: f32, tol: f32, what: &str| assert!((got - want).abs() < tol, "{what}: got {got}, want {want}");
+        // The logs the fixture builds are Archie's own: PHIT 0.25, all of it water.
+        let props = FluidProps { m: 1.8, n: 2.0, ..live_oil_props("WATER") };
+        let fc = fluid_calc(&props);
+        let by_hand = (1.0 / (0.25f64.powf(props.m) * fc.cw / props.archie_a)) as f32;
+
+        // 1. Water only.
+        let (res, out) = conductivity_run(SwModel::ArchieTotal, false, false, None, true);
+        assert!(res.error.is_none() && res.wells[0].error.is_none(), "a water-only Archie model runs: {:?} {:?}", res.error, res.wells[0].error);
+        near(out["RT"] / by_hand, 1.0, 1e-5, "the deep resistivity log is Archie on total porosity");
+        near(out["VOL_QUARTZ"], 0.55, 1e-3, "quartz");
+        near(out["VOL_KAOLINITE"], 0.20, 1e-3, "dry clay");
+        near(out["MM_PHIT"], 0.25, 1e-3, "total porosity");
+        near(out["MM_SWT"], 1.0, 1e-3, "water bearing");
+        assert!(out["MM_RECON"] < 0.02, "every log is rebuilt: misfit {}", out["MM_RECON"]);
+        near(out["MM_CT_REC"] / out["RT"], 1.0, 2e-3, "the rebuilt deep resistivity is the equation's");
+        near(out["MM_CXO_REC"] / out["RXO"], 1.0, 2e-3, "and so is the rebuilt flushed resistivity");
+
+        // 2. Oil in both zones: the saturations come back too.
+        let (res, out) = conductivity_run(SwModel::ArchieTotal, true, false, None, true);
+        assert!(res.error.is_none() && res.wells[0].error.is_none(), "{:?} {:?}", res.error, res.wells[0].error);
+        near(out["MM_PHIT"], 0.25, 2e-3, "total porosity with oil");
+        near(out["MM_SWT"], 0.17 / 0.25, 5e-3, "total water saturation");
+        near(out["MM_SXOT"], 0.21 / 0.25, 5e-3, "flushed total water saturation");
+        near(out["MM_CT_REC"] / out["RT"], 1.0, 5e-3, "rebuilt deep resistivity with oil");
+
+        // 3. The dual-water model gives the bound water its own conductivity and cannot rebuild
+        //    the same logs.
+        let (res, dual) = conductivity_run(SwModel::DualWaterNonlinear, false, false, None, true);
+        assert!(res.error.is_none() && res.wells[0].error.is_none(), "{:?} {:?}", res.error, res.wells[0].error);
+        assert!(dual["MM_RECON"] > 0.2 || (dual["MM_PHIT"] - 0.25).abs() > 0.003, "dual water is a different equation: misfit {}, PHIT {}", dual["MM_RECON"], dual["MM_PHIT"]);
+
+        // 4. A special fluid read by the flushed resistivity under Archie is refused by name.
+        let (res, _) = conductivity_run(SwModel::ArchieTotal, false, true, None, true);
+        let message = res.error.or_else(|| res.wells.first().and_then(|w| w.error.clone())).unwrap_or_default();
+        assert!(message.contains("special fluid") && message.contains("Archie equation") && message.contains("dual_water_nonlinear"), "{message}");
     }
 
     /// The 95 % chi-square values, against the standard table and the one closed form.

@@ -21906,3 +21906,37 @@ field study: 322 intervals, 288,396 samples.
       dual_water_nonlinear.** The volumes differ slightly; the two are different methods.
 - [ ] **Read the note under Sw equation on the Fluid tab.** It says the equation is
       solved inside the inversion.
+
+## SandiMin solves Archie inside the inversion (2026-12-29)
+
+With the Sw equation set to **archie_total**, SandiMin now fits Archie on total porosity together
+with the other logs: Ct = PHIT^m x Swt^n x Cw / a. Before, the minerals were solved with the
+linear dual-water row and Archie was only applied afterwards for the saturation.
+
+- Every water counts in Swt, bound water included, and all of it conducts as formation water
+  (filtrate in the flushed zone). That is what the reference interpretation's Archie method does.
+- A model with no hydrocarbon now runs under archie_total. It used to be refused.
+- With an unflushed hydrocarbon, the Archie saturation step still follows the solve.
+- A special fluid together with a flushed resistivity (CXO) is refused under archie_total: there
+  is no result to read its rule from. The message says to use dual_water_nonlinear or to untick
+  Special Sxo.
+- archie_effective is unchanged.
+
+Checked on real data against the reference interpretation, every saved Archie interval of one
+field study: 27 run, 26 with a reference result, 24,128 samples.
+- Interval mean within 0.005 of the reference, old solve to new solve: PHIT 23 to 26 (worst now
+  0.0006), PHIE 24 to 26, SWT 21 to 21 of 25 (within 0.010: 23 to 24).
+- Rebuilt deep resistivity, median within 0.005 (log10): 6 to 23 intervals. The other three are
+  within 0.0061.
+- Rebuilt flushed-zone resistivity: 4 to 20 intervals.
+- Quality curve, median within 0.02: 21 to 26 intervals.
+- No sample failed to converge, and no interval moved away by more than 0.005.
+
+- [ ] **Run a basement interval with archie_total and no hydrocarbon ticked.** It runs, and
+      SM_CT_REC lies on the deep resistivity.
+- [ ] **Run an oil-bearing interval with archie_total.** SM_CT_REC lies on the deep resistivity
+      and the saturation is the Archie one.
+- [ ] **Tick Special Sxo, keep a CXO log, and run with archie_total.** The run stops and names
+      dual_water_nonlinear and Special Sxo.
+- [ ] **Read the note under Sw equation with archie_total chosen.** It says the equation is
+      solved inside the inversion.

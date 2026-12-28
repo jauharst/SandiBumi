@@ -346,6 +346,18 @@ conductivity against the reference has to use each depth's own temperature** - w
 temperature per interval the right equation shows a 3 % scatter and looks wrong. Pinned by
 `the_dual_water_equation_is_solved_inside_the_inversion_and_a_water_only_model_runs`.
 
+SandiMin Archie inside the inversion (2026-12-29) — `docs/multimin_ref_spec.md` E6. `archie_total`
+solves Archie on total porosity as part of the inversion, and **it is the dual-water reading with
+the bound water conducting as the zone's free water** (`archie_inside` sets `c_bound = c_water`),
+not a second equation: every water counts in the saturation and all of it conducts at Cw. That
+was read off the reference's 27 Archie model files and its rebuilt resistivity, where Archie on
+effective porosity, on free water only, and dual water all miss. A water-only model runs.
+**A special fluid read by the flushed resistivity under Archie is REFUSED, not given a rule**: no
+reference model holds one, and the two rules that were read off results (Indonesia, dual water)
+already disagree - do not pick one for Archie without a result to read it from.
+`archie_effective` stays a saturation step after the solve. Pinned by
+`archie_on_total_porosity_is_solved_inside_the_inversion_with_bound_water_conducting_as_formation_water`.
+
 SandiMin quality curve (2026-12-28) — `<prefix>_QUALITY` is the SAME squared misfit as
 `<prefix>_RECON` on a different scale: divided by the 95 % chi-square value for (live tools + ties
 - 3) instead of by the number of tools (`docs/multimin_ref_spec.md` K2, checked sample by sample
