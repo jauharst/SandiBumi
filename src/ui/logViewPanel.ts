@@ -32,7 +32,7 @@ import { openLayoutPropsDialog, type PointSuggestion } from "./layoutPropsDialog
 import type { CurveSuggestion } from "./layoutPropsDialog";
 import { trackCurveKey, type TrackCurveRequest } from "../trackCurveRequest";
 import { formRow, openModal } from "./modal";
-import { canvasFont, readTheme, scaleHasPositions, valueFrac } from "./plotCanvas";
+import { canvasFont, isClassDisplay, readTheme, scaleHasPositions, valueFrac } from "./plotCanvas";
 import { coreOverlayItem, loadCurveUnits } from "./plotCommon";
 import { HighlightsOverlay } from "./highlightsOverlay";
 import { TopsEditor } from "./topsEditor";
@@ -628,7 +628,7 @@ export class LogViewPanel {
     if (!track) return [];
     // The curve editor writes current/computed values by mnemonic. An explicit imported set
     // has a different identity, so its value-edit route remains the Curve Catalog.
-    const editable = track.curves.filter((c) => c.fill !== "blocks" && !c.set_name);
+    const editable = track.curves.filter((c) => !isClassDisplay(c.fill) && !c.set_name);
     if (editable.length === 0) return [];
     const [top, bottom] = this.renderer.getVisibleDepthRange();
     const depth = top + ((e.clientY - rect.top) / (rect.height || 1)) * (bottom - top);
@@ -729,7 +729,7 @@ export class LogViewPanel {
       const request: TrackCurveRequest = {
         curve_name: style.curve_name,
         set_name: style.set_name,
-        class_curve: style.fill === "blocks",
+        class_curve: isClassDisplay(style.fill),
       };
       const key = trackCurveKey(request);
       // The key is the curve's IDENTITY, so one curve drawn both as blocks and as a line in the

@@ -10,6 +10,10 @@ use serde::{Deserialize, Serialize};
 /// mineral or fluid volume column. Every layer is positioned with the FIRST layer's min/max,
 /// because a running total is one quantity and has one scale. A layer that is missing at a
 /// depth adds nothing there and draws nothing; where every layer is missing the column is a gap.
+/// "flag" draws a yes/no curve as a full-width block wherever it is not zero, in `fill_color`
+/// (the curve colour when none is given). Where it IS zero nothing is drawn unless `fill_color2`
+/// names an off colour, and a missing sample is never painted either way - "not evaluated" must
+/// not read as "evaluated and off".
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CurveStyle {
     pub curve_name: String,
@@ -43,6 +47,14 @@ pub struct CurveStyle {
     pub fill_color2: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_opacity: Option<f32>,
+}
+
+impl CurveStyle {
+    /// A curve drawn by CLASS rather than by value - facies blocks or a flag. It has no value
+    /// axis, is never decimated, and never lends its scale to a track header.
+    pub fn is_class_display(&self) -> bool {
+        matches!(self.fill.as_deref(), Some("blocks" | "flag"))
+    }
 }
 
 /// Plain curve line, no shading.

@@ -408,8 +408,10 @@ export interface CurveStyle {
   /** Edge shading, "curve" for crossover shading against `fill_to`, "blocks" for discrete
    *  class curves (facies) rendered as full-track-width colored intervals, or "stack" for one
    *  layer of the track's stack: drawn at the running total of the stack layers before it plus
-   *  itself, on the FIRST layer's min/max, and shaded back to the total below. */
-  fill?: "none" | "left" | "right" | "curve" | "blocks" | "stack";
+   *  itself, on the FIRST layer's min/max, and shaded back to the total below. "flag" draws a
+   *  yes/no curve as a full-width block wherever it is not zero, in `fill_color`; zero is left
+   *  unpainted unless `fill_color2` names an off colour, and a missing sample is never painted. */
+  fill?: "none" | "left" | "right" | "curve" | "blocks" | "stack" | "flag";
   /** `fill: "curve"` — the reference curve to shade against. It must be another curve in the
    *  SAME track, and it is positioned with ITS OWN min/max (compatible scaling). */
   fill_to?: string;

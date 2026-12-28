@@ -1,5 +1,5 @@
 import type { CurveStyle, Layout, Track, TrackCurveSeries } from "./ipc";
-import { classRuns, faciesColor, valueFrac } from "./ui/plotCanvas";
+import { classRuns, faciesColor, flagColor, isClassDisplay, valueFrac } from "./ui/plotCanvas";
 import { appState } from "./state";
 import { pxPerUnitAt1to1 } from "./units";
 import { trackCurveKey } from "./trackCurveRequest";
@@ -269,8 +269,12 @@ export class LogCanvasRenderer {
         const seriesKey = trackCurveKey(curveStyle);
         const s = this.seriesByName.get(seriesKey);
         if (!s) continue;
-        if (curveStyle.fill === "blocks") {
-          for (const geometry of this.buildBlockGeometries(s, curveStyle, trackLeftNdc, trackRightNdc, seriesKey)) {
+        if (isClassDisplay(curveStyle.fill)) {
+          // Facies blocks take the palette colour of each class; a flag takes one colour where
+          // it is not zero. Both cut their intervals with the same run rule.
+          const colourOf =
+            curveStyle.fill === "flag" ? (cls: number) => flagColor(curveStyle, cls) : (cls: number) => faciesColor(cls);
+          for (const geometry of this.buildBlockGeometries(s, curveStyle, colourOf, trackLeftNdc, trackRightNdc, seriesKey)) {
             geometry.hidden = previousHidden.get(geometry.curveName) ?? false;
             this.curves.push(geometry);
           }
@@ -358,7 +362,7 @@ export class LogCanvasRenderer {
       // "blocks" never reaches here — loadLayout routes it to buildBlockGeometries.
       // "curve" draws its line here and its shading in buildCrossoverGeometries. "stack"
       // arrives as "none": loadLayout hands this the running total and shades it itself.
-      fill?: "none" | "left" | "right" | "curve" | "blocks" | "stack";
+      fill?: "none" | "left" | "right" | "curve" | "blocks" | "stack" | "flag";
       fill_color?: string;
       fill_opacity?: number;
     },
@@ -501,6 +505,7 @@ export class LogCanvasRenderer {
   private buildBlockGeometries(
     series: TrackCurveSeries,
     style: { curve_name: string; fill_opacity?: number },
+    colourOf: (cls: number) => string | null,
     trackLeftNdc: number,
     trackRightNdc: number,
     seriesKey: string,
@@ -525,6 +530,9 @@ export class LogCanvasRenderer {
     const alpha = Math.max(0, Math.min(1, style.fill_opacity ?? 0.85));
     const out: CurveGeometry[] = [];
     for (const [cls, tris] of trisByClass) {
+      // A class with no colour is one this display does not paint - a flag that is off.
+      const colour = colourOf(cls);
+      if (colour == null) continue;
       const fillData = new Float32Array(tris);
       const fillVertexBuffer = this.device.createBuffer({
         size: fillData.byteLength,
@@ -532,7 +540,7 @@ export class LogCanvasRenderer {
       });
       this.device.queue.writeBuffer(fillVertexBuffer, 0, fillData);
 
-      const rgba = hexToRgba(faciesColor(cls));
+      const rgba = hexToRgba(colour);
       rgba[3] = alpha;
       const colorBuffer = this.device.createBuffer({
         size: 16,
