@@ -167,7 +167,75 @@ bound-water component; a wet clay/shale with a saturation equation other than In
 
 **Not included.** The shale porosity derived from grain density per depth (the reference offers
 it; SandiMin uses the typed value, which moves total porosity by up to 0.002); a custom exponent
-with a other than 2; several wet clays/shales; the special fluid; user constraints.
+with a other than 2; several wet clays/shales. The special fluid and the minimum volume followed
+on 2026-12-28 (E3 and E4).
+
+### E3. The special fluid (2026-12-28)
+
+A special fluid is pore space filled with something that is neither water nor hydrocarbon. The
+reference suite's own use is whole-mud invasion: barite in the flushed zone, which raises the
+density and the photoelectric logs. What it does in each equation is not all stated in the help,
+so it was read off the reference suite's own stored results: its volumes of the 24 intervals that
+hold a special fluid were put through each candidate relation and compared with its own outputs
+and predicted logs. The data stays outside this repository.
+
+| Question | What the results show | Evidence |
+|---|---|---|
+| Do the nuclear tools see it? | Yes, linearly, with its typed responses | Regressing the predicted-log residual on the special-fluid volume over 21,307 samples returns its typed photoelectric response to 0.02 % (1065.2 against 1065) and its density to 3 % |
+| Is it pore volume? | Yes. The flushed fluids including it equal the unflushed fluids, and the rock closes on either zone | Exact in all 24 intervals |
+| Is it in the conductivity equation? | No. It adds neither conductivity nor pore volume there: the flushed term is the equation on the flushed water alone | 12 wet-shale intervals, 2,137 samples: leaving it out matches the predicted flushed conductivity to 0.00002 in sqrt(C), the precision of the unflushed-side control. Counting it as conducting water misses by 0.002, as pore volume that is not water by 0.008 |
+| Is it water for the saturation outputs? | Yes. The flushed water volume includes it and the flushed saturation stays 1 where it is present | Sample by sample |
+| Are its responses computed? | Never. They are always the typed ones | Stated in the help |
+| Is it water for the mud rule? | Yes | Stated in the help; the results cannot separate it |
+
+SandiMin implements exactly these, for a special fluid in the FLUSHED zone:
+
+- a fluid with `fluid_type: "special"`. Its responses are the typed ones; computed fluid responses
+  skip it.
+- it is in the flushed pore volume: in the tie that makes the two zones hold the same pore volume,
+  and in the flushed-zone saturation, where it counts as water.
+- the conductivity rows give it no coefficient, and the Indonesia term for the flushed zone is
+  built on the flushed fluids without it (`ZoneSets::x_cond`).
+- the mud rule counts it with the flushed waters.
+
+**No response is shipped for it.** The library row `Special Sxo` has every slot empty (provenance
+code `N`). The reference suite's default is barite; those numbers are not copied here, and the
+model types its own. **Refused by name:** a special fluid with no density when a density log is
+in the model; a special fluid outside the flushed zone, because nothing above establishes what
+one would do there. A special fluid that conducts is not offered at all: a fluid's conductivity
+is never typed in SandiMin, and the 24 intervals all carry a conductivity of 0.
+
+Pinned by
+`a_special_fluid_fills_flushed_pore_space_is_left_out_of_the_conductivity_equation_and_counts_as_water`.
+
+### E4. A minimum volume (2026-12-28)
+
+The reference suite's user constraints are rows of the constraint table: a coefficient per volume,
+a type and a value. The 19 intervals here that use one all hold the same row: coefficient 1 on
+one mineral, type `<=`, value 0.05.
+
+**The stored type reads the other way round from how it looks.** A row is stored as
+`value <= sum(coefficient x volume)`. So this one is a MINIMUM: the mineral is at least 0.05 of
+the rock. Read from the reference suite's own results, not from the notation: over 18 intervals
+and 18,265 samples that mineral is never below 0.0500, is exactly 0.0500 in 11,223 samples, and
+rises to 0.86 elsewhere. The built-in mud rule is stored the same way (`<=`, value 0, flushed
+waters +1), and the help states it as flushed waters minus unflushed waters at least zero.
+
+SandiMin has this as `Component.min_vol`, the Min column beside Max: a hard lower bound on one
+mineral or clay. It is solved, not clipped: with v = lo + s u and s = 1 - (sum of the minimums on
+the unity plane), u is on the unity plane inside 0 <= u <= (hi - lo)/s, and the residual is
+(sA)u - (b - A lo), which is the problem the bounded solver already solves (`solve_boxed_lsq`).
+With every minimum at zero it is the same call as before.
+
+**Refused by name:** a minimum on a fluid (the saturation equations move the fluids after the
+solve); a minimum above the component's maximum; minimums that add up to the whole rock; a
+minimum in a model with a wet clay/shale (that search starts from points that do not honour one).
+
+**Not included.** A general constraint over several volumes, a constraint read from a log, and a
+tool-type constraint with an uncertainty. None of the 543 models here uses one.
+
+Pinned by `a_minimum_volume_is_held_and_the_rest_of_the_rock_is_solved_around_it` and
+`a_minimum_volume_that_cannot_be_honoured_is_refused_by_name`.
 
 ## F. Fluid properties tab
 

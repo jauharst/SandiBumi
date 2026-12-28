@@ -66,7 +66,7 @@ research folders.
 
 | | |
 |---|---|
-| **Assets** | `src-tauri/src/sandimin.rs` (renamed from `multimin2.rs`, 2026-08-20) — the 27-entry component `LIB` and its endpoint matrix across 14 tool keys (RHOB, NPHI, DT, GR, PEF, U, THOR, POTA, URAN, VP, VS, EPT, EATT, SIGMA) |
+| **Assets** | `src-tauri/src/sandimin.rs` (renamed from `multimin2.rs`, 2026-08-20) — the 28-entry component `LIB` (27 seeded entries plus `Special Sxo`, added 2026-12-28 with every slot EMPTY - provenance code `N`, no vendor value copied) and its endpoint matrix across 14 tool keys (RHOB, NPHI, DT, GR, PEF, U, THOR, POTA, URAN, VP, VS, EPT, EATT, SIGMA) |
 | **Source** | Endpoint defaults merged from two vendor installs, in Interactive Petrophysics' mineral-dropdown order. Specs extracted to `docs/multimin_ref_spec.md` and `docs/multimin_ip_spec.md`. |
 | **In-code note** | `multimin2.rs:2048` (historical; the file is `sandimin.rs` since 2026-08-20 and the string was replaced under DEC-078) — "Merged reference/IP default library, in IP's mineral-dropdown order". |
 | **Tier as recorded** | A (published mineral physical properties — grain density, neutron response, Pe and so on are measured facts appearing in many public sources). |

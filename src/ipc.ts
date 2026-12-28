@@ -2638,6 +2638,9 @@ export interface SmComponent {
   wet_clay_porosity: number;
   /** Upper volume bound (1.0 minerals, 0.5 fluids by default). */
   max_vol: number;
+  /** Lower volume bound, minerals and clays only: the rock holds at least this much of the
+   *  component at every depth. Absent or 0 = no minimum. */
+  min_vol?: number;
   /** Clays: a WET clay/shale. Its endpoints include its bound water, the model carries no
    *  bound-water component for it, and `wet_clay_porosity` is its own total porosity. */
   wet?: boolean;

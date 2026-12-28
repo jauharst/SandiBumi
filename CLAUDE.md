@@ -295,7 +295,7 @@ Solver-style optimizer, SEPARATE from the fixed 4-component `multimin.rs` (untou
 extracted from the local the reference install helpset + IP2018 install: `docs/multimin_ref_spec.md` and
 `docs/multimin_ip_spec.md` — consult those before touching the physics. Architecture:
 `Component{name, kind: mineral|clay|fluid, zone: ""|X|U, fluid_type, endpoints, cec, max_vol}`;
-27-entry `LIB` (IP dropdown order; merged the reference suite/IP endpoint defaults over 14 tool keys — RHOB,
+28-entry `LIB` (the 27 of the IP dropdown, in its order, plus the empty `Special Sxo` row of 2026-12-28; merged the reference suite/IP endpoint defaults over 14 tool keys — RHOB,
 NPHI, DT, GR, PEF, U, THOR, POTA, URAN, VP, VS, EPT, EATT, SIGMA). Zone convention: only CT (deep
 conductivity) sees U-zone fluids, everything else sees X-zone; CT/CXO tools take a RESISTIVITY
 curve, converted per sample to conductivity and entered as the DUAL WATER LINEAR row
@@ -311,6 +311,24 @@ with three states (free / at-0 / at-hi), fixed-at-hi folded into KKT RHS. Output
 (Advance-tab `#multimin-btn`): grouped component picker, 16 input logs + "+ Add user-defined input"
 (custom endpoint column, σ 0.015), editable endpoints matrix (U-zone fluid cells "—", CT/CXO
 "auto"), CEC + Max columns, fluid-properties panel with live `multiminFluidCalc` preview.
+
+SandiMin minimum volume and special fluid (2026-12-28) — `docs/multimin_ref_spec.md` E3 and E4 hold
+the evidence; read them before touching either. **A minimum volume (`Component.min_vol`, the Min
+column) is SOLVED, never clipped**: `solve_boxed_lsq` solves the same problem measured from the
+minimums, so the rest of the rock is the best fit around a held mineral, and with every minimum at
+zero it is the old call to the last bit. Minerals and clays only; a fluid, a minimum above the
+maximum, minimums that fill the rock, and a wet clay/shale model are refused by name. It is what
+the reference suite's user constraint turned out to be: **a stored constraint row reads
+`value <= sum`, so `<= 0.05` on one mineral is AT LEAST 0.05** - read off its own results, where
+the first reading (a maximum) was mine and wrong. **A special fluid (`fluid_type: "special"`,
+flushed zone only) is pore volume the nuclear tools see with TYPED responses, counts as water in
+the flushed saturation and the mud rule, and is LEFT OUT of the conductivity equation** - it adds
+neither conductivity nor pore volume there (`ZoneSets::x_cond`). Its responses are never computed
+and none is shipped: the library row `Special Sxo` is empty by design (provenance `N`), and a
+density log with no typed density is refused. Do not seed it from a vendor default table. Pinned
+by `a_minimum_volume_is_held_and_the_rest_of_the_rock_is_solved_around_it`,
+`a_minimum_volume_that_cannot_be_honoured_is_refused_by_name` and
+`a_special_fluid_fills_flushed_pore_space_is_left_out_of_the_conductivity_equation_and_counts_as_water`.
 
 FACIES block track shipped (2026-07-19) — `CurveStyle.fill: "blocks"` marks a discrete
 class curve (electrofacies) to render as full-track-width colored interval blocks instead
