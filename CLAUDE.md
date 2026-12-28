@@ -358,6 +358,21 @@ Same-session fix: `composite.rs` used to treat ANY `fill` string other than "rig
 left-edge fill, so a style saved with `fill: "none"` printed shaded while the screen showed
 it clean — the match is explicit now (`left`/`right` only).
 
+Stacked column (2026-12-28) — `fill: "stack"` makes a curve one LAYER of its track's stack: it is
+drawn at the running total of the stack layers listed before it in the track plus itself, and
+shaded back to the total below (zero for the first) in its own fill colour - the mineral or fluid
+volume column. No new field, so every older layout loads. Three rules. **Every layer is placed on
+the FIRST layer's min/max**: a running total is one quantity and has one scale, and a layer on
+its own scale is a column that looks right and adds up to nothing; a reversed scale grows the
+column from the right. **A layer missing at a depth adds nothing and draws nothing there, and a
+depth where every layer is missing is a gap** - otherwise the column vanishes in every zone whose
+model lacks one mineral, which on a zone-by-zone well is most of it. **The readout shows each
+curve's own value**, never the total: the stored series is not touched. Both renderers build a
+layer from the same two pieces - `stack_layer_bounds` / `stackLayerBounds` (in `stackLayers.ts`,
+which also holds the sampler the crossover uses) and then the crossover shading with one colour
+- so there is no second fill routine to keep in agreement. Pinned from both sides, in both
+languages, by `a_stack_layer_sits_on_the_layers_before_it_and_a_missing_layer_adds_nothing`.
+
 Point-data tracks (2026-07-30) — `TrackKind::PointData` + `Track.points: Vec<PointStyle>`
 (both `#[serde(default)]`, so every older layout loads). A point series is deliberately NOT
 a `CurveStyle`: a curve has a value at every depth, a point series only where somebody

@@ -373,10 +373,13 @@ export function openLayoutPropsDialog(
             ["left", "To left edge"],
             ["right", "To right edge"],
             ["curve", "Crossover to curve"],
+            ["stack", "Stack on curves above"],
             ["blocks", "Facies blocks"],
           ],
           (v) => {
             c.fill = v;
+            // A stack layer is recognised by its shading, so it starts in the curve's own colour.
+            if (v === "stack" && !c.fill_color) c.fill_color = c.color;
             // Crossover needs a reference curve and a second colour, so the row's controls
             // change shape — rebuild it rather than leaving dead inputs behind. Seed the two
             // sides with the two curves' OWN colours: that reads immediately (each side is

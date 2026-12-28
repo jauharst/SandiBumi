@@ -77,6 +77,9 @@ function buildCurveRow(
   const wrapper = document.createElement("div");
   wrapper.className = "curve-entry";
   const isBlocks = curve.fill === "blocks";
+  // Position in the track's stack, or -1. Every layer is placed on the FIRST layer's scale, so
+  // only that one shows (and edits) a scale; the others say what they are.
+  const stackIndex = curve.fill === "stack" ? track.curves.filter((c) => c.fill === "stack").indexOf(curve) : -1;
   const curveKey = trackCurveKey(curve);
 
   const row = document.createElement("div");
@@ -96,6 +99,10 @@ function buildCurveRow(
       .map((c, i) => `${c} ${(i / 6) * 100}%, ${c} ${((i + 1) / 6) * 100}%`)
       .join(", ");
     swatch.style.background = `linear-gradient(90deg, ${stops})`;
+  } else if (stackIndex >= 0) {
+    // A stack layer is read by its shading, not its line.
+    swatch.classList.add("blocks");
+    swatch.style.background = curve.fill_color ?? curve.color;
   } else {
     swatch.style.borderTopColor = curve.color;
   }
@@ -124,6 +131,12 @@ function buildCurveRow(
     // Class index has no meaningful min/max scale — blocks always span the track.
     const label = document.createElement("span");
     label.textContent = "class blocks";
+    label.style.cursor = "default";
+    scaleLine.appendChild(label);
+  } else if (stackIndex > 0) {
+    const label = document.createElement("span");
+    label.textContent = "stacked";
+    label.title = "Placed on the scale of the first stacked curve in this track";
     label.style.cursor = "default";
     scaleLine.appendChild(label);
   } else {

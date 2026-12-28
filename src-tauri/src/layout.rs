@@ -3,8 +3,13 @@ use serde::{Deserialize, Serialize};
 /// One curve's display style + scale within a track (curves in the same track can have
 /// independent min/max, e.g. an NPHI/RHOB porosity overlay). Optional fill fields shade
 /// the area between the curve and a track edge ("left" | "right"), between the curve and
-/// another curve in the same track ("curve" — crossover), or draw a discrete class curve
-/// as full-width blocks ("blocks").
+/// another curve in the same track ("curve" — crossover), draw a discrete class curve
+/// as full-width blocks ("blocks"), or make the curve one layer of the track's stack
+/// ("stack"): it is drawn at the running total of the stack layers listed before it in the
+/// track plus itself, and shaded back to the layer before (to zero for the first) - the
+/// mineral or fluid volume column. Every layer is positioned with the FIRST layer's min/max,
+/// because a running total is one quantity and has one scale. A layer that is missing at a
+/// depth adds nothing there and draws nothing; where every layer is missing the column is a gap.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CurveStyle {
     pub curve_name: String,
