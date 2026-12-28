@@ -21799,3 +21799,48 @@ six wells that had no TVD at any depth now have one at every logged depth.
       file's own, and the warning names that one MD.
 - [ ] **Import a vertical well's MD, INC survey.** It imports with no warning, as before.
 - [ ] **Blank one INC cell and import.** That station is still left out and named, as before.
+
+## SandiMin takes a minimum volume and a special fluid (2026-12-28)
+
+Two things the reference interpretation's models use that SandiMin could not run.
+
+**Minimum volume.** The endpoints table has a **Min** column beside Max. A mineral or clay with a
+Min is held at or above it at every depth, and the rest of the rock is solved around it. Example
+from the baseline: biotite at least 0.05 in the basement zones. Min is for minerals and clays only.
+
+The run stops and says which box to change when:
+- a fluid has a Min;
+- Min is above Max;
+- the minimums add up to the whole rock;
+- the model has a wet clay/shale.
+
+**Special fluid.** The fluid list has **Special Sxo**: pore space in the flushed zone filled with
+mud solids such as barite. It has no default responses, so type its density, neutron, U and gamma
+ray in the endpoints table. In the solve:
+- the density, neutron, U and gamma-ray logs see it;
+- it is part of the flushed pore volume, which still balances the unflushed pore volume;
+- the resistivity equation leaves it out;
+- it counts as water in SXOT;
+- "Compute fluid responses" never overwrites what you typed for it.
+
+A run with a density log and no density typed for the special fluid stops and says so.
+
+Checked on real data against the reference interpretation, zone means:
+- 24 intervals with a special fluid, 21,211 samples: total porosity within 0.005 in all 24 (worst
+  0.0024), effective porosity within 0.010 in all 24, and the special fluid volume within 0.0001
+  in all 24.
+- 18 intervals with a minimum, 18,265 samples: total porosity within 0.005 in 17 and within 0.010
+  in all 18. The held mineral is never below 0.0500, and its volume is within 0.002 in 16.
+
+- [ ] **Open SandiMin, Minerals tab. Type 0.05 in Min for a mineral and run.** That mineral's
+      volume is never below 0.05, and the volumes still add up to 1.
+- [ ] **Type a Min above the mineral's Max and run.** The run stops and names Min and Max.
+- [ ] **Tick Special Sxo in the fluid list.** Its row in the endpoints table is empty, and its
+      CT and CXO cells show a dash.
+- [ ] **Run with Special Sxo ticked, a density log, and no RHOB typed for it.** The run stops and
+      asks for its RHOB.
+- [ ] **Type its responses (for barite: your own values) and run an interval drilled with
+      heavy mud.** VOL_SPECIAL_SXO appears, SXOT stays 1 in water-bearing rock, and the density
+      and U logs are rebuilt.
+- [ ] **Save the model as a parameter set and load it back.** Min and the special fluid's
+      responses come back.

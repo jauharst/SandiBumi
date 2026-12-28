@@ -42,7 +42,7 @@ import {
 
 /** Generalized Multimin dialog — commercial mineral-solver style.
  *
- *  - 27-component library (minerals, clays with CEC, zone-typed fluids: Sxo = flushed,
+ *  - 28-component library (minerals, clays with CEC, zone-typed fluids: Sxo = flushed,
  *    Sw = unflushed) with editable endpoints and per-component max-volume bounds.
  *  - 16 input logs + user-defined inputs, each with a curve mnemonic and uncertainty σ
  *    (weight = 1/σ²). CT/CXO take a RESISTIVITY curve; the backend converts it to
@@ -192,6 +192,7 @@ export async function buildSandiminContent(
   const cecMap = new Map<string, number>();
   const wcpMap = new Map<string, number>();
   const maxMap = new Map<string, number>();
+  const minMap = new Map<string, number>();
   for (const c of library) {
     overrides.set(c.name, new Map(Object.entries(c.endpoints)));
     cecMap.set(c.name, c.cec);
@@ -1278,7 +1279,7 @@ export async function buildSandiminContent(
     table.className = "sm-endpoints";
     const thead = document.createElement("thead");
     const hr = document.createElement("tr");
-    for (const h of ["Component", ...active.map((t) => t.key), "CEC", "Max"]) {
+    for (const h of ["Component", ...active.map((t) => t.key), "CEC", "Min", "Max"]) {
       const th = document.createElement("th");
       th.textContent = h;
       if (h === "CEC")
@@ -1286,6 +1287,8 @@ export async function buildSandiminContent(
           "Cation exchange capacity (meq/g, clays) — drives the bound-water constraint. " +
           "A converter-derived CEC_eq is paired to the clay's RHOB endpoint — re-Apply after editing either.";
       if (h === "Max") th.title = "Upper volume bound (hard)";
+      if (h === "Min")
+        th.title = "Lower volume bound (hard): the rock holds at least this much of the component at every depth. Minerals and clays only. 0 = no minimum.";
       hr.appendChild(th);
     }
     thead.appendChild(hr);
@@ -1304,7 +1307,8 @@ export async function buildSandiminContent(
         const uZoneFluid = c.kind === "fluid" && c.zone === "U";
         if (t.cond) {
           const inZone = c.kind === "fluid" && (t.key === "CT" ? c.zone !== "X" : c.zone !== "U");
-          td.textContent = inZone && c.fluid_type !== "oil" && c.fluid_type !== "gas" ? "auto" : "—";
+          // A special fluid adds no conductivity: it is left out of the conductivity equations.
+          td.textContent = inZone && c.fluid_type !== "oil" && c.fluid_type !== "gas" && c.fluid_type !== "special" ? "auto" : "—";
           td.classList.add("sm-cell-auto");
         } else if (uZoneFluid && !t.custom) {
           td.textContent = "—";
@@ -1332,6 +1336,19 @@ export async function buildSandiminContent(
         cecTd.classList.add("sm-cell-auto");
       }
       tr.appendChild(cecTd);
+      const minTd = document.createElement("td");
+      minTd.className = "sm-cell";
+      if (c.kind === "fluid") {
+        minTd.textContent = "—";
+        minTd.classList.add("sm-cell-auto");
+        minTd.title = "A minimum volume is held on minerals and clays only";
+      } else {
+        const minInp = numInput(minMap.get(c.name) ?? 0, 48);
+        minInp.setAttribute("aria-label", `Minimum volume of ${c.name}`);
+        minInp.addEventListener("input", () => minMap.set(c.name, Number(minInp.value)));
+        minTd.appendChild(minInp);
+      }
+      tr.appendChild(minTd);
       const maxTd = document.createElement("td");
       maxTd.className = "sm-cell";
       const maxInp = numInput(maxMap.get(c.name) ?? 1, 48);
@@ -1445,6 +1462,8 @@ export async function buildSandiminContent(
         cec: cecMap.get(c.name) ?? 0,
         wet_clay_porosity: wcpMap.get(c.name) ?? 0,
         max_vol: maxMap.get(c.name) ?? 1,
+        // Sent only where one is typed, so a model without a minimum is the request it always was.
+        ...(c.kind !== "fluid" && minMap.get(c.name) ? { min_vol: minMap.get(c.name) } : {}),
         // A blank resistivity stays ABSENT so the run refuses it by name, never a silent zero.
         ...(c.kind === "clay" && wetMap.get(c.name)
           ? {
@@ -1494,6 +1513,7 @@ export async function buildSandiminContent(
       cecMap.set(c.name, c.cec ?? 0);
       wcpMap.set(c.name, c.wet_clay_porosity ?? 0);
       maxMap.set(c.name, c.max_vol ?? 1);
+      minMap.set(c.name, c.min_vol ?? 0);
       const wcp = wcpInputs.get(c.name);
       if (wcp) wcp.value = String(c.wet_clay_porosity ?? 0);
     }

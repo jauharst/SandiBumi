@@ -58,7 +58,10 @@ pub struct Component {
     /// Fluids only: "X" (flushed / Sxo), "U" (unflushed / Sw), or "" (seen by both zones).
     #[serde(default)]
     pub zone: String,
-    /// Fluids only: "water" | "bound_water" | "oil" | "gas".
+    /// Fluids only: "water" | "bound_water" | "oil" | "gas" | "special". A SPECIAL fluid is pore
+    /// space filled with something that is neither water nor hydrocarbon - whole-mud solids such
+    /// as barite in the flushed zone. Its responses are always the typed ones, and what it does
+    /// in each equation is in docs/multimin_ref_spec.md section E3.
     #[serde(default)]
     pub fluid_type: String,
     /// Tool-key → endpoint response, in display units (g/cc, v/v, us/ft, API, ...).
@@ -81,6 +84,11 @@ pub struct Component {
     /// Upper volume bound (default: 1.0 minerals, 0.5 fluids).
     #[serde(default = "default_one")]
     pub max_vol: f64,
+    /// Lower volume bound, minerals and clays only: the rock holds at least this much of the
+    /// component at every depth. Default 0, which is the solver as it always was
+    /// (docs/multimin_ref_spec.md section E4).
+    #[serde(default)]
+    pub min_vol: f64,
     /// Clays only. A WET clay/shale: its endpoints are those of the shale as it sits in the
     /// ground, bound water included, so the model carries no bound-water component for it and
     /// `wet_clay_porosity` is its own total porosity. Absent = a dry clay, as before
@@ -1232,7 +1240,12 @@ fn seen_fluids(comps: &[Component], has_split: bool) -> Vec<(usize, SeenFluid)> 
     comps
         .iter()
         .enumerate()
-        .filter(|(_, c)| c.kind.eq_ignore_ascii_case("fluid") && !c.zone.trim().eq_ignore_ascii_case("U"))
+        // A special fluid's responses are always the typed ones: there is no fluid to compute.
+        .filter(|(_, c)| {
+            c.kind.eq_ignore_ascii_case("fluid")
+                && !c.zone.trim().eq_ignore_ascii_case("U")
+                && !c.fluid_type.trim().eq_ignore_ascii_case("special")
+        })
         .map(|(i, c)| {
             let kind = match c.fluid_type.trim().to_lowercase().as_str() {
                 "oil" => SeenFluid::Oil,
@@ -1836,6 +1849,12 @@ struct ZoneSets {
     u_bw: Vec<usize>,
     x_fluids: Vec<usize>,
     u_fluids: Vec<usize>,
+    /// Special fluids. Flushed zone only (a run refuses one anywhere else). They are in
+    /// `x_fluids` too: pore volume, and part of the tie between the two zones.
+    x_spc: Vec<usize>,
+    /// The pore fluids the flushed-zone conductivity equation sees: every flushed fluid EXCEPT a
+    /// special one, which adds neither conductivity nor pore volume there (section E3).
+    x_cond: Vec<usize>,
     has_split: bool,
 }
 
@@ -1852,6 +1871,8 @@ fn classify(comps: &[Component]) -> ZoneSets {
         u_bw: vec![],
         x_fluids: vec![],
         u_fluids: vec![],
+        x_spc: vec![],
+        x_cond: vec![],
         has_split: false,
     };
     for (i, c) in comps.iter().enumerate() {
@@ -1873,7 +1894,16 @@ fn classify(comps: &[Component]) -> ZoneSets {
         if in_x {
             z.x_fluids.push(i);
         }
+        let special = c.fluid_type.trim().eq_ignore_ascii_case("special");
+        if in_x && !special {
+            z.x_cond.push(i);
+        }
         match c.fluid_type.trim().to_lowercase().as_str() {
+            "special" => {
+                if in_x {
+                    z.x_spc.push(i);
+                }
+            }
             "bound_water" => {
                 if in_x {
                     z.x_bw.push(i);
@@ -1979,7 +2009,7 @@ impl IndonesiaReading {
         if self.is_ct {
             indonesia_root_c(p, v, &zs.u_fluids, &zs.u_water, self.c_water)
         } else {
-            indonesia_root_c(p, v, &zs.x_fluids, &zs.x_water, self.c_water)
+            indonesia_root_c(p, v, &zs.x_cond, &zs.x_water, self.c_water)
         }
     }
 }
@@ -2560,7 +2590,8 @@ pub fn run_sandimin(
         && (!oil_mud_rule || !zs.x_water.is_empty())
     {
         let mut row = vec![0.0f64; n];
-        for &i in zs.x_water.iter().chain(&zs.x_bw) {
+        // A special fluid is water-based for this rule (section E3).
+        for &i in zs.x_water.iter().chain(&zs.x_bw).chain(&zs.x_spc) {
             row[i] += 1.0;
         }
         for &i in zs.u_water.iter().chain(&zs.u_bw) {
@@ -2573,6 +2604,44 @@ pub fn run_sandimin(
 
     let hi: Vec<f64> = req.components.iter().map(|c| if c.max_vol > 0.0 { c.max_vol.min(1.0) } else { 1.0 }).collect();
     let unity_c = if req.unity { Some(zs.unity.clone()) } else { None };
+    // Minimum volumes (docs/multimin_ref_spec.md section E4). Each refusal names the component
+    // and the box to change; nothing is clipped to make a request runnable.
+    let lo: Vec<f64> = req.components.iter().map(|c| c.min_vol).collect();
+    for (i, c) in req.components.iter().enumerate() {
+        if c.min_vol == 0.0 {
+            continue;
+        }
+        if !(c.min_vol.is_finite() && c.min_vol > 0.0) {
+            return fail(&format!("{} has a minimum volume of {} - a minimum is a fraction of the rock between 0 and 1. Correct Min for {}, or clear it", c.name, c.min_vol, c.name));
+        }
+        if c.kind.eq_ignore_ascii_case("fluid") {
+            return fail(&format!("{} is a fluid and has a minimum volume - a minimum is held on minerals and clays only, because the saturation equations move the fluids after the solve. Clear Min for {}", c.name, c.name));
+        }
+        if c.min_vol > hi[i] {
+            return fail(&format!("{} has a minimum volume of {} above its maximum of {} - no volume satisfies both. Lower Min or raise Max for {}", c.name, c.min_vol, hi[i], c.name));
+        }
+        if indonesia_wet.is_some() {
+            return fail(&format!("{} has a minimum volume and the model has a wet clay/shale - the wet-shale search starts from points that do not honour a minimum, so this run would not be the answer it claims. Clear Min for {}, or untick Wet on the clay", c.name, c.name));
+        }
+    }
+    if req.unity {
+        let held: f64 = lo.iter().zip(&zs.unity).map(|(l, c)| l * c).sum();
+        if held >= 1.0 {
+            return fail(&format!("the minimum volumes add up to {held:.3} of the rock, which leaves no room for anything else. Lower Min on the minerals"));
+        }
+    }
+    // A special fluid is modelled in the flushed zone only, and it has no computed response and
+    // no default: a density tool cannot use one whose density was never typed.
+    let density_in_model = tools.iter().any(|t| t.key.trim().eq_ignore_ascii_case("RHOB"));
+    for c in req.components.iter().filter(|c| c.kind.eq_ignore_ascii_case("fluid") && c.fluid_type.trim().eq_ignore_ascii_case("special")) {
+        if !c.zone.trim().eq_ignore_ascii_case("X") {
+            return fail(&format!("{} is a special fluid outside the flushed zone - a special fluid is whole-mud solids that invaded the rock, which is the flushed zone, and what one would do anywhere else has not been established. Use Special Sxo, the flushed-zone special fluid, or remove {}", c.name, c.name));
+        }
+        let typed = c.endpoints.get("RHOB").copied().unwrap_or(0.0);
+        if density_in_model && !(typed.is_finite() && typed > 0.0) {
+            return fail(&format!("{} is a special fluid with no density - its responses are never computed, and the density log needs one. Type its RHOB in the endpoints table (barite is the usual special fluid)", c.name));
+        }
+    }
 
     // Minimum live tool rows per sample: volumes minus unity/soft-constraint degrees of freedom. The
     // BNDWAT row COUNT is temperature-independent, so `bndwat_static` gives the right count for every
@@ -3007,7 +3076,7 @@ pub fn run_sandimin(
                         let starts = indonesia_starts(a, b, p, &zs, unity_c.as_deref(), &hi, n);
                         solve_with_indonesia_from(a, b, &indonesia_readings, p, &zs, unity_c.as_deref(), &hi, n, &starts)
                     }
-                    _ => solve_bounded_lsq(a, b, unity_c.as_deref(), &hi, n),
+                    _ => solve_boxed_lsq(a, b, unity_c.as_deref(), &lo, &hi, n),
                 }
             };
             let first = match solve_rows(&a, &b) {
@@ -3427,8 +3496,9 @@ pub fn run_sandimin(
         if zs.has_split {
             let sxot = make(&|i| {
                 let shale_water = shale_free(i) + shale_bound(i);
-                let p = sum_over(&zs.x_water, i) + sum_over(&zs.x_hc, i) + sum_over(&zs.x_bw, i) + shale_water;
-                if p > 1e-6 { (sum_over(&zs.x_water, i) + sum_over(&zs.x_bw, i) + shale_water) / p } else { f32::NAN }
+                // A special fluid is flushed pore volume and counts as water here (section E3).
+                let p = sum_over(&zs.x_water, i) + sum_over(&zs.x_spc, i) + sum_over(&zs.x_hc, i) + sum_over(&zs.x_bw, i) + shale_water;
+                if p > 1e-6 { (sum_over(&zs.x_water, i) + sum_over(&zs.x_spc, i) + sum_over(&zs.x_bw, i) + shale_water) / p } else { f32::NAN }
             });
             curves.push((format!("{prefix}_SXOT"), sxot));
             if let Some(token) = model.diagnostic_token().filter(|_| post_solve) {
@@ -3812,6 +3882,37 @@ fn solve_bounded_lsq(
     solve_bounded_lsq_within(a, b, unity_c, hi, n, active_set_passes(n))
 }
 
+/// min‖Av−b‖² s.t. lo ≤ v ≤ hi and (optionally) cᵀv = 1 - the zero-based problem in another
+/// variable. Write v = lo + s·u with s = 1 − cᵀlo, the room the minimums leave on the unity plane
+/// (s = 1 without unity). Then cᵀu = 1 and 0 ≤ u ≤ (hi − lo)/s, and the residual is
+/// (sA)u − (b − A·lo): exactly what `solve_bounded_lsq` solves. With every minimum at zero this
+/// IS that call, so a model without minimums is solved by the same arithmetic as before.
+/// The caller refuses a request whose minimums leave no room (s ≤ 0) before any sample is read.
+fn solve_boxed_lsq(
+    a: &[Vec<f64>],
+    b: &[f64],
+    unity_c: Option<&[f64]>,
+    lo: &[f64],
+    hi: &[f64],
+    n: usize,
+) -> Option<BoundedSolve> {
+    if lo.iter().all(|l| *l == 0.0) {
+        return solve_bounded_lsq(a, b, unity_c, hi, n);
+    }
+    let room = match unity_c {
+        Some(c) => 1.0 - c.iter().zip(lo).map(|(c, l)| c * l).sum::<f64>(),
+        None => 1.0,
+    };
+    if !(room > 0.0) {
+        return None;
+    }
+    let scaled: Vec<Vec<f64>> = a.iter().map(|row| row.iter().map(|x| x * room).collect()).collect();
+    let moved: Vec<f64> = a.iter().zip(b).map(|(row, bi)| bi - row.iter().zip(lo).map(|(x, l)| x * l).sum::<f64>()).collect();
+    let span: Vec<f64> = hi.iter().zip(lo).map(|(h, l)| (h - l) / room).collect();
+    let solved = solve_bounded_lsq(&scaled, &moved, unity_c, &span, n)?;
+    Some(BoundedSolve { v: solved.v.iter().zip(lo).map(|(u, l)| l + room * u).collect(), converged: solved.converged })
+}
+
 /// How many active-set passes a model of `n` components is allowed. Each pass either frees one
 /// bound component or pins at least one, so a run of them terminates - unless the model is
 /// degenerate enough to cycle, which is the case this budget exists to stop and PL-1's flag exists
@@ -4063,6 +4164,7 @@ struct LibRow {
     /// `C` = stated in Appendix C p. 281; `A` = Appendix B states it as an approximate value;
     /// `W` = carried from chart Por-1 p. 212's stated fluid velocity (5,300 ft/s = 188.7 µs/ft);
     /// `J` = Jauhar's default (owner adjudication DEC-078) — the book does not state this number.
+    /// `N` = no default at all: the slot is empty and the model types it (the special fluid).
     /// A `B`/`C` code is only legal where the printed page states the exact library value; the
     /// owned test pins the complete matrix and spot-checks cited cells against the printed numbers.
     src: &'static str,
@@ -4089,6 +4191,8 @@ const SRC_POR1_FLUID: &str =
     "Schlumberger Log Interpretation Charts (2013 ed.), chart Por-1 p. 212 stated fluid velocity 5,300 ft/s (= 188.7 us/ft, carried as 189)";
 const SRC_OWNER: &str =
     "Jauhar default endpoint library, owner adjudication DEC-078 (2026-08-19); docs/takeover/DECISIONS.md";
+const SRC_NONE: &str =
+    "No default: a special fluid's responses are typed for the model that uses it (docs/multimin_ref_spec.md section E3)";
 const SRC_DERIVED_FROM_DT: &str =
     "derived at library build: VP = 304.8/DT, VS = VP/1.7 for non-fluids (0 for fluids); provenance follows DT";
 
@@ -4098,6 +4202,7 @@ fn endpoint_source_text(code: u8) -> &'static str {
         b'C' => SRC_APPENDIX_C,
         b'A' => SRC_APPENDIX_B_APPROX,
         b'W' => SRC_POR1_FLUID,
+        b'N' => SRC_NONE,
         _ => SRC_OWNER,
     }
 }
@@ -4135,6 +4240,9 @@ const LIB: &[LibRow] = &[
     fl("Oil Sw",    "U", "oil",         [0.80, 1.00, 189.0, 0.0, 0.12, 0.11, 0.0, 0.0, 0.0,  5.0, 21.0], "JJJJJJJJJJJ"),
     fl("Gas Sxo",   "X", "gas",         [0.20, 0.44, 250.0, 0.0, 0.09, 0.02, 0.0, 0.0, 0.0,  3.3,  5.0], "JJJJJJJJJJJ"),
     fl("Gas Sw",    "U", "gas",         [0.20, 0.44, 250.0, 0.0, 0.09, 0.02, 0.0, 0.0, 0.0,  3.3,  5.0], "JJJJJJJJJJJ"),
+    // Pore space filled with mud solids, in the flushed zone. EVERY slot is empty on purpose: no
+    // response is shipped for it, the model types them, and a run refuses a density log without one.
+    fl("Special Sxo", "X", "special",   [0.00, 0.00,   0.0, 0.0, 0.00, 0.00, 0.0, 0.0, 0.0,  0.0,  0.0], "NNNNNNNNNNN"),
 ];
 
 pub fn sandimin_library() -> Vec<Component> {
@@ -4192,6 +4300,7 @@ pub fn sandimin_library() -> Vec<Component> {
                 cec: r.cec,
                 wet_clay_porosity: r.wcp,
                 max_vol: r.max_vol,
+                min_vol: 0.0,
                 wet: false,
                 resistivity: 0.0,
                 bound_fraction: 1.0,
@@ -4314,6 +4423,7 @@ mod tests {
             ("Oil Sw", "JJJJJJJJJJJ"),
             ("Gas Sxo", "JJJJJJJJJJJ"),
             ("Gas Sw", "JJJJJJJJJJJ"),
+            ("Special Sxo", "NNNNNNNNNNN"),
         ]
         .into_iter()
         .collect();
@@ -5369,14 +5479,20 @@ mod tests {
     #[test]
     fn library_has_expected_shape() {
         let lib = sandimin_library();
-        assert_eq!(lib.len(), 27, "IP mineral-dropdown parity");
+        assert_eq!(lib.len(), 28, "the 27 of the IP mineral dropdown, and the special fluid");
         for c in &lib {
             for k in TOOL_KEYS {
                 assert!(c.endpoints.contains_key(k), "{} missing {k}", c.name);
             }
         }
         assert_eq!(lib.iter().filter(|c| c.kind == "clay").count(), 6);
-        assert_eq!(lib.iter().filter(|c| c.kind == "fluid").count(), 7);
+        assert_eq!(lib.iter().filter(|c| c.kind == "fluid").count(), 8);
+        // The special fluid ships with no response at all: every slot is empty and says so.
+        let special = lib.iter().find(|c| c.name == "Special Sxo").unwrap();
+        assert_eq!((special.zone.as_str(), special.fluid_type.as_str()), ("X", "special"));
+        assert!(TOOL_KEYS.iter().all(|k| special.endpoints[*k] == 0.0), "no response is shipped for it");
+        assert!(special.endpoint_sources["RHOB"].starts_with("No default"), "{}", special.endpoint_sources["RHOB"]);
+        assert!(lib.iter().all(|c| c.min_vol == 0.0), "no component ships with a minimum volume");
         let ill = lib.iter().find(|c| c.name == "Illite").unwrap();
         assert!((ill.cec - 0.25).abs() < 1e-9);
         assert!((ill.wet_clay_porosity - 0.104).abs() < 1e-9, "Illite Techlog WCLP");
@@ -7938,6 +8054,215 @@ mod tests {
         assert!(kept.v[3] > 0.10, "the answer kept has porosity: {:?}", kept.v);
         assert!(misfit(&alone.v) > 1.5 * misfit(&kept.v), "and fits far better: {} against {}", misfit(&kept.v), misfit(&alone.v));
         assert!((kept.v.iter().zip(&unity).map(|(v, c)| v * c).sum::<f64>() - 1.0).abs() < 1e-9, "unity holds");
+    }
+
+    /// A minimum volume is a hard lower bound, held by solving the same problem measured from the
+    /// minimums (docs/multimin_ref_spec.md section E4). Pinned from both sides: where the logs
+    /// ask for less than the minimum the component sits exactly on it and the rest of the rock is
+    /// the best fit around it - checked against the one-variable problem solved by hand - and
+    /// where the logs ask for more the minimum changes nothing. A solve that clipped the volume up
+    /// afterwards would hold the minimum and miss the best fit; one that ignored the minimum
+    /// would pass the second half alone.
+    #[test]
+    fn a_minimum_volume_is_held_and_the_rest_of_the_rock_is_solved_around_it() {
+        // Three minerals on the unity plane and two logs: density-like and gamma-ray-like rows.
+        let a = vec![vec![2.65 / 0.02, 2.55 / 0.02, 3.00 / 0.02], vec![20.0 / 5.0, 180.0 / 5.0, 90.0 / 5.0]];
+        let logs = |v: [f64; 3]| -> Vec<f64> { a.iter().map(|row| row.iter().zip(v).map(|(x, y)| x * y).sum()).collect() };
+        let (unity, hi) = (vec![1.0; 3], vec![1.0; 3]);
+        let lo = [0.0, 0.0, 0.05];
+
+        // 1. The logs come from a rock with 1 % of the third mineral; the minimum is 5 %.
+        let b = logs([0.59, 0.40, 0.01]);
+        let held = solve_boxed_lsq(&a, &b, Some(&unity), &lo, &hi, 3).unwrap();
+        assert!(held.converged);
+        assert!((held.v[2] - 0.05).abs() < 1e-12, "the mineral sits on its minimum: {}", held.v[2]);
+        assert!((held.v.iter().sum::<f64>() - 1.0).abs() < 1e-12, "unity holds: {:?}", held.v);
+        // With v2 = 0.05 and v0 + v1 = 0.95 the misfit is a parabola in v0; its minimum by hand.
+        let (d, c): (Vec<f64>, Vec<f64>) = a.iter().zip(&b).map(|(row, bi)| (row[0] - row[1], bi - 0.95 * row[1] - 0.05 * row[2])).unzip();
+        let by_hand = d.iter().zip(&c).map(|(d, c)| d * c).sum::<f64>() / d.iter().map(|d| d * d).sum::<f64>();
+        assert!((held.v[0] - by_hand).abs() < 1e-9, "the rest is the best fit around the minimum: {} against {by_hand}", held.v[0]);
+        let free = solve_bounded_lsq(&a, &b, Some(&unity), &hi, 3).unwrap();
+        assert!((free.v[2] - 0.01).abs() < 1e-9, "without the minimum the logs give 1 %: {}", free.v[2]);
+
+        // 2. The logs ask for 20 %: the minimum is not reached and the answer is the free one.
+        let b = logs([0.40, 0.40, 0.20]);
+        let above = solve_boxed_lsq(&a, &b, Some(&unity), &lo, &hi, 3).unwrap();
+        let free = solve_bounded_lsq(&a, &b, Some(&unity), &hi, 3).unwrap();
+        for (x, y) in above.v.iter().zip(&free.v) {
+            assert!((x - y).abs() < 1e-9, "a minimum the rock already exceeds changes nothing: {:?} against {:?}", above.v, free.v);
+        }
+        assert!((above.v[2] - 0.20).abs() < 1e-9);
+
+        // 3. A maximum on another mineral still binds at its own value while the minimum is held:
+        // the box is measured from the minimums, and its far side has to move with it.
+        let capped = [1.0, 0.30, 1.0];
+        let b_cap = logs([0.25, 0.70, 0.05]);
+        let both = solve_boxed_lsq(&a, &b_cap, Some(&unity), &lo, &capped, 3).unwrap();
+        assert!((both.v[1] - 0.30).abs() < 1e-9, "the capped mineral sits on its maximum, not short of it: {}", both.v[1]);
+        assert!(both.v[2] >= 0.05 - 1e-12 && (both.v.iter().sum::<f64>() - 1.0).abs() < 1e-12, "{:?}", both.v);
+
+        // 4. With no minimum at all this is the same call, to the last bit.
+        let same = solve_boxed_lsq(&a, &b, Some(&unity), &[0.0; 3], &hi, 3).unwrap();
+        assert_eq!(same.v.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), free.v.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+    }
+
+    /// A minimum that cannot be honoured stops the run and names the component and the box.
+    #[test]
+    fn a_minimum_volume_that_cannot_be_honoured_is_refused_by_name() {
+        let dry = || vec![lib_get("Quartz"), lib_get("Orthoclase"), lib_get("Water Sxo"), lib_get("Water Sw")];
+        let refused = |comps: Vec<Component>, model: SwModel, phrase: &str| {
+            let (res, _) = wet_shale_run(comps, 0.0, model, 0.30, 0.20);
+            let message = res.error.clone().unwrap_or_default();
+            assert!(message.contains(phrase), "expected a refusal naming '{phrase}', got: {message}");
+            assert!(message.contains("Min"), "the refusal names the box to change: {message}");
+        };
+        let with = |index: usize, min: f64, max: Option<f64>| {
+            let mut comps = dry();
+            comps[index].min_vol = min;
+            if let Some(max) = max {
+                comps[index].max_vol = max;
+            }
+            comps
+        };
+        refused(with(2, 0.05, None), SwModel::LinearDw, "is a fluid and has a minimum volume");
+        refused(with(1, 0.30, Some(0.20)), SwModel::LinearDw, "above its maximum");
+        refused(with(1, -0.10, None), SwModel::LinearDw, "between 0 and 1");
+        let mut two = dry();
+        two[0].min_vol = 0.60;
+        two[1].min_vol = 0.40;
+        refused(two, SwModel::LinearDw, "leaves no room");
+        let mut wet = wet_shale_parts(5.0);
+        wet[0].min_vol = 0.05;
+        refused(wet, SwModel::Indonesia, "the model has a wet clay/shale");
+    }
+
+    /// One rock for the special-fluid test: quartz 0.50, wet shale 0.30, pore volume 0.20. The
+    /// unflushed zone holds water; in the flushed zone 0.03 of the pore volume is a special fluid
+    /// with round, heavy responses. The logs are built the way the reference's own results show
+    /// (docs/multimin_ref_spec.md section E3): the nuclear logs see the special fluid, and the
+    /// flushed-zone resistivity is the equation with the special fluid LEFT OUT. `in_model` puts
+    /// the special fluid in the model or leaves it out; `density` is its typed density.
+    fn special_fluid_run(in_model: bool, density: f64) -> (SandiminResult, HashMap<String, f32>) {
+        let props = FluidProps { m: 1.8, n: 1.8, ..live_oil_props("WATER") };
+        let fc = fluid_calc(&props);
+        let mut special = lib_get("Special Sxo");
+        for (key, value) in [("RHOB", 4.0), ("NPHI", 0.0), ("GR", 0.0), ("DT", 189.0), ("U", 1000.0)] {
+            special.endpoints.insert(key.to_string(), value);
+        }
+        let mut parts = wet_shale_parts(5.0);
+        parts.insert(3, special);
+        // [quartz, wet shale, flushed water, special, unflushed water]
+        let truth = [0.50, 0.30, 0.17, 0.03, 0.20];
+        let log = |key: &str| parts.iter().zip(truth).filter(|(c, _)| c.zone != "U").map(|(c, v)| c.endpoints[&key.to_string()] * v).sum::<f64>() as f32;
+        let reference = IndonesiaWet { shale: 1, rsh: 5.0, k: 1.0, m: 1.8, n: 1.8, a: 1.0 };
+        let rt = indonesia_root_c(&reference, &truth, &[4], &[4], fc.cw).powi(-2) as f32;
+        let rxo = indonesia_root_c(&reference, &truth, &[2], &[2], fc.cmf).powi(-2) as f32;
+        let n = 6usize;
+        let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let wid = uuid::Uuid::new_v4();
+        let well = wid.to_string();
+        crate::db::insert_well(&conn, wid, "MM-SPECIAL", None, None, None).unwrap();
+        crate::db::insert_standard_curves_as_opened_project(&conn, wid, depth.clone(), vec![log("GR"); n], vec![rt; n], vec![log("NPHI"); n], vec![log("RHOB"); n], vec![log("DT"); n], vec![f32::NAN; n]).unwrap();
+        crate::equations::write_computed_curves_batch(&conn, &well, &depth, &[("RXO_SPC", &vec![rxo; n][..])]).unwrap();
+        let db = Mutex::new(conn);
+        let mut comps = parts.clone();
+        comps[3].endpoints.insert("RHOB".to_string(), density);
+        if !in_model {
+            comps.remove(3);
+        }
+        let res = run_sandimin(
+            &db,
+            &SandiminRequest {
+                input_set: None,
+                output_set: None,
+                custody: crate::workflow::test_run_custody(),
+                components: comps,
+                tools: vec![
+                    ToolSpec { key: "RHOB".into(), curve: "RHOB".into(), sigma: 0.0264 },
+                    ToolSpec { key: "NPHI".into(), curve: "NPHI".into(), sigma: 0.014 },
+                    ToolSpec { key: "GR".into(), curve: "GR".into(), sigma: 6.0 },
+                    ToolSpec { key: "CT".into(), curve: "RES_DEEP".into(), sigma: 0.0 },
+                    ToolSpec { key: "CXO".into(), curve: "RXO_SPC".into(), sigma: 0.0 },
+                ],
+                apply_well_ids: vec![well.clone()],
+                output_prefix: "MM".into(),
+                unity: true,
+                fluid: Some(props),
+                ftemp_curve: None,
+                recon_qc: false,
+                sw_model: SwModel::Indonesia,
+                porosity_source: PorositySource::WetClayPorosity,
+                enforce_porosity: true,
+                enforce_bndwat: true,
+                enforce_water_mud: true,
+                sigma_constraint: 1e-4,
+                zone: None,
+                fluid_responses: None,
+            },
+            None,
+        );
+        let mut means = HashMap::new();
+        if res.error.is_none() {
+            let c = db.lock().unwrap();
+            let mut names: Vec<String> = ["MM_PHIE", "MM_PHIT", "MM_SWT", "MM_SXOT", "MM_VSH", "MM_RECON", "VOL_QUARTZ", "VOL_WATER_SXO"].iter().map(|s| s.to_string()).collect();
+            if in_model {
+                names.push("VOL_SPECIAL_SXO".to_string());
+            }
+            let cols = fetch_curve_frame(&c, &well, &names).unwrap().1;
+            for name in names {
+                let v: Vec<f32> = cols[&name].iter().copied().filter(|x| x.is_finite()).collect();
+                means.insert(name, if v.is_empty() { f32::NAN } else { v.iter().sum::<f32>() / v.len() as f32 });
+            }
+        }
+        (res, means)
+    }
+
+    /// A special fluid is pore space filled with something that is neither water nor
+    /// hydrocarbon. What it does in each equation was read off the reference's own results
+    /// (docs/multimin_ref_spec.md section E3), and each rule is in this one rock: the nuclear logs
+    /// see it with its typed responses; it is part of the flushed pore volume that balances the
+    /// unflushed one; the conductivity equation leaves it out; it counts as water for the mud rule
+    /// and for the flushed-zone saturation; and its responses are never computed. Pinned from both
+    /// sides: with the special fluid in the model the rock comes back and the logs are rebuilt, and
+    /// with it left out of the model the same logs cannot be rebuilt.
+    #[test]
+    fn a_special_fluid_fills_flushed_pore_space_is_left_out_of_the_conductivity_equation_and_counts_as_water() {
+        let near = |got: f32, want: f32, what: &str| assert!((got - want).abs() < 2e-3, "{what}: got {got}, want {want}");
+        let (res, out) = special_fluid_run(true, 4.0);
+        assert!(res.error.is_none() && res.wells[0].error.is_none(), "{:?} {:?}", res.error, res.wells[0].error);
+        near(out["VOL_QUARTZ"], 0.50, "quartz");
+        near(out["MM_VSH"], 0.30, "wet shale");
+        near(out["VOL_SPECIAL_SXO"], 0.03, "the special fluid");
+        near(out["VOL_WATER_SXO"], 0.17, "flushed-zone water");
+        near(out["MM_PHIE"], 0.20, "effective porosity is the unflushed pore volume");
+        near(out["MM_PHIT"], 0.20 + 0.30 * 0.30, "total porosity adds the shale's own");
+        near(out["MM_SWT"], 1.0, "a water-bearing rock");
+        near(out["MM_SXOT"], 1.0, "the special fluid counts as water in the flushed zone");
+        assert!(out["MM_RECON"] < 0.01, "every log is rebuilt, the flushed resistivity included: misfit {}", out["MM_RECON"]);
+
+        let (_, without) = special_fluid_run(false, 4.0);
+        assert!(without["MM_RECON"] > 0.1, "without the special fluid in the model the logs cannot be rebuilt: misfit {}", without["MM_RECON"]);
+
+        // Its responses are typed, never computed, and no density typed is a refusal.
+        let mut special = lib_get("Special Sxo");
+        special.endpoints.insert("RHOB".to_string(), 4.0);
+        let comps = vec![lib_get("Quartz"), lib_get("Water Sxo"), special, lib_get("Water Sw")];
+        assert!(seen_fluids(&comps, true).iter().all(|(i, _)| *i != 2), "a special fluid is never given a computed response");
+        let zs = classify(&comps);
+        assert_eq!((zs.x_fluids.clone(), zs.x_cond.clone(), zs.x_spc.clone()), (vec![1, 2], vec![1], vec![2]), "pore volume, but not in the conductivity equation");
+        let (refused, _) = special_fluid_run(true, 0.0);
+        let message = refused.error.clone().unwrap_or_default();
+        assert!(message.contains("special fluid with no density") && message.contains("RHOB"), "{message}");
+        let mut unflushed = lib_get("Special Sxo");
+        unflushed.zone = "U".into();
+        unflushed.endpoints.insert("RHOB".to_string(), 4.0);
+        let mut parts = wet_shale_parts(5.0);
+        parts.push(unflushed);
+        let (refused, _) = wet_shale_run(parts, 0.0, SwModel::Indonesia, 0.30, 0.20);
+        let message = refused.error.clone().unwrap_or_default();
+        assert!(message.contains("special fluid outside the flushed zone") && message.contains("Special Sxo"), "{message}");
     }
 
     /// A wet-shale rock run through the whole solver. `oil` is the oil fraction of the pore space
