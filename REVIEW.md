@@ -21844,3 +21844,27 @@ Checked on real data against the reference interpretation, zone means:
       and U logs are rebuilt.
 - [ ] **Save the model as a parameter set and load it back.** Min and the special fluid's
       responses come back.
+
+## SandiMin writes a quality curve (2026-12-28)
+
+Every SandiMin run now writes **SM_QUALITY** beside SM_RECON. It is the same misfit on the scale
+the reference interpretation's QUALITY curve uses: below 1 the logs are rebuilt within their
+uncertainties, above 1 they are not.
+
+- SM_RECON divides the squared misfit by the number of tools.
+- SM_QUALITY divides it by the 95 % chi-square value for (tools + ties - 3). The ties are unity,
+  the pore-volume tie, and one bound-water tie for each zone that has bound water.
+- At a depth with three equations or fewer the curve is empty.
+
+Checked on real data against the reference interpretation, one well, 12 intervals:
+- 6 wet-shale intervals, 4,859 samples: the median difference per interval is 0.0003 or less, and
+  the 95th percentile is 0.0004 or less.
+- 6 dual-water intervals, 3,569 samples: the median difference per interval is 0.03 or less. The
+  volumes themselves differ slightly there, so the misfit does too.
+
+- [ ] **Run SandiMin on a well and plot SM_QUALITY beside SM_RECON.** They have the same shape;
+      SM_QUALITY is lower by a constant factor inside one zone.
+- [ ] **Compare SM_QUALITY with the reference QUALITY curve in a zone where the volumes agree.**
+      The two curves lie on each other.
+- [ ] **Open Results QC on the same well.** The recon check still reads SM_RECON and gives the
+      same result as before.
