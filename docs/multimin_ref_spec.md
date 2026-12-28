@@ -261,6 +261,50 @@ Pinned by
 `the_dual_water_equation_is_solved_inside_the_inversion_and_a_water_only_model_runs` and
 `inside_the_dual_water_solve_a_special_fluid_does_not_conduct_and_a_minimum_volume_is_held`.
 
+### E6. Archie inside the inversion (2026-12-29)
+
+The reference suite's non-linear Archie method is Archie on TOTAL porosity and TOTAL water
+saturation, solved as part of the inversion:
+
+    C = phit^m Swt^n Cw / a
+
+`Swt` counts every water of the zone, bound water included, and all of it conducts as the zone's
+free water (formation water in the unflushed zone, filtrate in the flushed one). That makes it the
+E5 equation with `Cbw = Cw`, fitted in the same domain, C^(1/w) with w = 0.75 m + 0.25 n.
+
+**Read off the reference suite's own model files and results** (data outside this repository).
+
+- The model files: in all 27 Archie models the bound water's flushed-zone conductivity is typed
+  equal to the free water's, and the resistivity uncertainty is 0.03 Cw^(1/w) with
+  w = 0.75 m + 0.25 n. That holds for all three (m, n) pairs in use, including one model whose
+  Archie exponents differ from its dual-water ones: the Archie pair is the one that counts.
+- The results, at the reference's own volumes and each depth's own temperature:
+
+| Candidate | Intervals within 0.0003 (log10, 95th percentile), of 25 (19,854 samples) |
+|---|---|
+| Total porosity, total water saturation, all water at Cw | 25, deep and flushed |
+| Effective porosity, free water only | 3 |
+| Total porosity, free water only | 3 |
+| Dual water, bound water at its own conductivity | 3 |
+
+The three intervals the other candidates also fit hold almost no bound water, so nothing separates
+the candidates there. Elsewhere they miss by 0.04 to more than one decade.
+
+**SandiMin:** `archie_total` now solves this equation inside the inversion. It is the E5 reading
+(`CondModel::DualWater`) with the bound-water conductivity set to the zone's free-water
+conductivity, so the search, the starting points, the bounds and the minimums are E5's.
+
+- A model with no unflushed hydrocarbon runs. It used to be refused.
+- With a hydrocarbon, the closed-form Archie saturation still runs after the inversion, as in E5.
+- **A special fluid read by the flushed resistivity is refused.** None of the 27 models holds one,
+  so how it conducts under this method has not been read off anything; E3's two answers (left out
+  under Indonesia, a water of zero conductivity under dual water) already disagree, and a third is
+  not assumed. The refusal names `dual_water_nonlinear` as the way through.
+- `archie_effective` is unchanged: it is a saturation step after the solve, on effective porosity.
+
+Pinned by
+`archie_on_total_porosity_is_solved_inside_the_inversion_with_bound_water_conducting_as_formation_water`.
+
 ### E4. A minimum volume (2026-12-28)
 
 The reference suite's user constraints are rows of the constraint table: a coefficient per volume,

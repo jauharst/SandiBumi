@@ -519,9 +519,11 @@ export async function buildSandiminContent(
         "conductivity comes from formation temperature unless you type one.";
     } else if (val === "archie_total") {
       swNote.textContent =
-        "Post-solve archie_total: Sw = (a·Rw/(φt^m·Rt))^(1/n), with no shale term. It ignores clay " +
-        "conductivity, so on shaly sand it reads optimistically high (that's the baseline the shaly-sand " +
-        "forms correct). Needs a CT tool + a U-zone hydrocarbon component. PHIE/PHIT stay exactly as solved.";
+        "Solved inside the inversion: Ct = φt^m·Swt^n·Cw/a on total porosity, fitted together with the " +
+        "other logs. Every water counts in Swt and all of it, bound water included, conducts as formation " +
+        "water; there is no shale term, so on shaly sand it reads optimistically high (the baseline the " +
+        "shaly-sand forms correct). A water-only model runs. With a U-zone hydrocarbon component the " +
+        "closed-form saturation step still follows. Needs a CT tool. A special fluid read by CXO is refused.";
     } else if (indonesia) {
       swNote.textContent =
         "Post-solve indonesia: 1/√Rt = [Vsh^(1−k·Vsh/2)/√Rsh + √(φe^m/(a·Rw))]·Sw^(n/2). " +
