@@ -417,6 +417,7 @@
     "UI polish #9B inc 1: shared colour-bar + scatter hover tooltip (2026-07-23)",
     "Cross-feature fix: survey TVD/TVDSS must not shadow an imported one (2026-07-22)",
     "TVD/TVDSS as fetchable curves (2026-07-22)",
+    "A survey station with no azimuth is kept for TVD (2026-12-28)",
     "P1 — reliability (frontend state) (2026-07-20)",
     "Polish — UX (veteran-interpreter friction) (2026-07-20)",
     "Reference-library correctness fixes (2026-07-20)",
