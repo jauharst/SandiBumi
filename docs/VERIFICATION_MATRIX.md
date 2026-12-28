@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **1 / 55**.
 
-Review sections counted toward no capability: **191** of 783,
+Review sections counted toward no capability: **191** of 784,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -39,7 +39,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `rock-typing` | Rock typing and flow units | Not exercised | 0 / 51 | — | 10 |
 | `saturation-height` | Saturation-height interpretation | Not exercised | 0 / 18 | — | 6 |
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
-| `sandimin` | SandiMin mineral solver | Not exercised | 0 / 94 | — | 33 |
+| `sandimin` | SandiMin mineral solver | Not exercised | 0 / 97 | — | 34 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
 | `machine-learning` | Machine-learning models | Partially exercised | 7 / 206 | 2026-07-19 | 35 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 40 | 2026-08-13 | 10 |
@@ -67,6 +67,6 @@ this table, so every figure above reads low by whatever those sections cover.
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
 | `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 83 | 2026-07-19 | 19 |
 | `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 76 | — | 14 |
-| `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 299 | 2026-08-13 | 79 |
+| `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 302 | 2026-08-13 | 80 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 249 | 2026-08-13 | 65 |
 | `installation-deployment` | Installation, offline runtime and recovery on a clean machine | Not exercised | 0 / 15 | — | 4 |

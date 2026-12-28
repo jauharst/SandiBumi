@@ -330,6 +330,17 @@ by `a_minimum_volume_is_held_and_the_rest_of_the_rock_is_solved_around_it`,
 `a_minimum_volume_that_cannot_be_honoured_is_refused_by_name` and
 `a_special_fluid_fills_flushed_pore_space_is_left_out_of_the_conductivity_equation_and_counts_as_water`.
 
+SandiMin quality curve (2026-12-28) — `<prefix>_QUALITY` is the SAME squared misfit as
+`<prefix>_RECON` on a different scale: divided by the 95 % chi-square value for (live tools + ties
+- 3) instead of by the number of tools (`docs/multimin_ref_spec.md` K2, checked sample by sample
+on the reference suite's own results). **The ties counted are unity, the pore-volume tie, and one
+bound-water tie per ZONE that has bound water - a bound-water volume shared by both zones counts
+twice**, because it stands for the reference's two; counting SandiMin's own rows instead reads 5 %
+high on every dual-water model. The 3 is the reference's convention, not the number of unknowns -
+do not replace it with one. Three equations or fewer give NO value, never 0 or infinity. RECON is
+kept: the Results QC panel reads it. Pinned by
+`quality_is_the_misfit_on_the_chi_square_scale_of_tools_plus_ties_less_three`.
+
 FACIES block track shipped (2026-07-19) — `CurveStyle.fill: "blocks"` marks a discrete
 class curve (electrofacies) to render as full-track-width colored interval blocks instead
 of a value line. Both renderers implement it: `LogCanvasRenderer.buildBlockGeometries`

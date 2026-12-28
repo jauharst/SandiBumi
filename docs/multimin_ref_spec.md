@@ -458,6 +458,42 @@ VOL_MOVEDHC, VOL_WETCLAY, VOL_UWAT/VOL_XWAT; predicted log per equation + CT_PRE
 QUALITY, CONDNUM, NFUN; lithology (dominant mineral); optional per-volume uncertainty logs; synthetic <LOG>_SYNTH,
 wet <log>_WET; normalized VOL_<min>_NORM; extra saturations SO_XT/SG_XT/SO_UT/SG_UT etc.
 
+### K2. The quality curve (2026-12-28)
+
+The reference suite's QUALITY is the squared misfit on a chi-square scale:
+
+    QUALITY = sqrt( D2 / X95(N - 3) )
+
+- D2 is the sum over the live tools of ((measured - rebuilt) / uncertainty)^2.
+- N is the number of live tools plus the number of ties held as tool-type constraints.
+- X95(k) is the value a chi-square variable with k degrees of freedom stays under 95 % of the time.
+- Below 1, the logs are rebuilt within their uncertainties at the 95 % level.
+
+**Checked on the reference suite's own results** (data outside this repository). SandiMin's misfit
+curve is sqrt(D2 / tools), so where the two solve the same volumes (RECON / QUALITY)^2 has to be
+X95(N - 3) / tools:
+
+| Models | Tools | Tool-type ties | N - 3 | X95 / tools | Measured, sample by sample |
+|---|---|---|---|---|---|
+| Wet shale, Indonesia (6 intervals, 4,843 samples) | 6 | unity, pore volume | 5 | 1.8451 | median 1.844 to 1.846, 5th to 95th percentile 1.843 to 1.848 |
+| Dual water (6 intervals) | 6 | unity, pore volume, flushed and unflushed bound water | 7 | 2.3445 | median 2.33 to 2.45 (the volumes differ slightly there) |
+
+The subtraction is 3 in models of 4 components and of 5 alike, so it is not the number of
+unknowns. It is the reference suite's convention and is kept as it is.
+
+**SandiMin writes `<prefix>_QUALITY`** beside `<prefix>_RECON`, from the same squared misfit. The
+ties it counts are the ones the reference counts: unity, the pore-volume tie, and one bound-water
+tie for each zone that has bound water. A bound-water volume shared by both zones stands for the
+reference's two and counts twice. With three equations or fewer there is no chi-square value and
+the curve is empty at that depth. X95 is computed (`chi_square_95`), not tabulated.
+
+**Not written:** the condition number and the iteration count. The first needs a decomposition
+the solver does not do; the second belongs to the reference suite's own search and has no
+counterpart here.
+
+Pinned by `quality_is_the_misfit_on_the_chi_square_scale_of_tools_plus_ties_less_three` and
+`the_chi_square_limit_matches_the_standard_table`.
+
 ## L. Solver notes for reimplementation (from PT07/RF04 deep pass)
 
 - The DUAL WATER LINEAR trick: with w = 0.75m + 0.25n, the CT row becomes LINEAR in volumes:

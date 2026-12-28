@@ -2604,6 +2604,14 @@ pub fn run_sandimin(
 
     let hi: Vec<f64> = req.components.iter().map(|c| if c.max_vol > 0.0 { c.max_vol.min(1.0) } else { 1.0 }).collect();
     let unity_c = if req.unity { Some(zs.unity.clone()) } else { None };
+    // QUALITY counts equations the way the reference suite does (docs/multimin_ref_spec.md section
+    // K2): every live tool, and every tie held as a tool-type constraint - unity, the pore-volume
+    // tie, and one bound-water tie for each zone that has bound water. A bound-water volume shared
+    // by both zones stands for the reference's two, so it counts twice.
+    let quality_ties = req.unity as usize
+        + soft.len()
+        + if bndwat_static.is_empty() { 0 } else { !zs.x_bw.is_empty() as usize + !zs.u_bw.is_empty() as usize };
+    let chi2_95: Vec<f64> = (0..=tools.len() + quality_ties).map(chi_square_95).collect();
     // Minimum volumes (docs/multimin_ref_spec.md section E4). Each refusal names the component
     // and the box to change; nothing is clipped to make a request runnable.
     let lo: Vec<f64> = req.components.iter().map(|c| c.min_vol).collect();
@@ -2866,6 +2874,7 @@ pub fn run_sandimin(
 
         let mut vol: Vec<Vec<f32>> = vec![vec![f32::NAN; ns]; n];
         let mut recon = vec![f32::NAN; ns];
+        let mut quality = vec![f32::NAN; ns];
         let mut solved = 0usize;
         // PL-1: samples whose volumes came from a solve that never reached the KKT optimum. They
         // are written like any other - they are feasible - and counted so the run can say so.
@@ -3323,6 +3332,14 @@ pub fn run_sandimin(
                 }
             }
             let rerr = (sse / (n_tool_rows + indonesia_readings.len()).max(1) as f64).sqrt();
+            // The same squared misfit on the reference suite's scale: divided by the value a
+            // chi-square variable with (tools + ties - 3) degrees of freedom stays under 95 % of
+            // the time. With three equations or fewer there is no such value and no quality.
+            let freedom = (n_tool_rows + indonesia_readings.len() + quality_ties).saturating_sub(3);
+            if freedom >= 1 {
+                let limit = chi2_95.get(freedom).copied().unwrap_or_else(|| chi_square_95(freedom));
+                quality[i] = (sse / limit).sqrt() as f32;
+            }
 
             for c in 0..n {
                 vol[c][i] = x[c] as f32;
@@ -3515,6 +3532,9 @@ pub fn run_sandimin(
         }
         // RECON = the incoherence (σ-weighted RMS residual over live tool rows; Quanti.Elan Eq 79).
         curves.push((format!("{prefix}_RECON"), recon));
+        // QUALITY = the same misfit on the chi-square scale (section K2): below 1 the logs are
+        // rebuilt within their uncertainties at the 95 % level.
+        curves.push((format!("{prefix}_QUALITY"), quality));
         // Per-tool reconstruction QC decomposition (opt-in): rebuilt reading + σ-unit residual.
         if recon_qc {
             for (t, tool) in tools.iter().enumerate() {
@@ -3888,6 +3908,48 @@ fn solve_bounded_lsq(
 /// (sA)u − (b − A·lo): exactly what `solve_bounded_lsq` solves. With every minimum at zero this
 /// IS that call, so a model without minimums is solved by the same arithmetic as before.
 /// The caller refuses a request whose minimums leave no room (s ≤ 0) before any sample is read.
+/// The value a chi-square variable with `k` degrees of freedom stays under 95 % of the time.
+/// Computed, not tabulated: the series for the regularized lower incomplete gamma function
+/// P(k/2, x/2), with ln Gamma(k/2 + 1) climbed from Gamma(1) = 1 or Gamma(1/2) = sqrt(pi), and
+/// solved for P = 0.95 by bisection. `k = 0` has no such value.
+fn chi_square_95(k: usize) -> f64 {
+    if k == 0 {
+        return f64::NAN;
+    }
+    let a = k as f64 / 2.0;
+    let (mut ln_gamma, mut t) = if k % 2 == 0 { (0.0, 1.0) } else { (std::f64::consts::PI.sqrt().ln(), 0.5) };
+    while t < a + 0.75 {
+        ln_gamma += f64::ln(t);
+        t += 1.0;
+    }
+    // ln_gamma is now ln Gamma(a + 1).
+    let below = |x: f64| -> f64 {
+        let h = x / 2.0;
+        if h <= 0.0 {
+            return 0.0;
+        }
+        let (mut term, mut sum) = (1.0f64, 1.0f64);
+        for j in 1..2000 {
+            term *= h / (a + j as f64);
+            sum += term;
+            if term < sum * 1e-17 {
+                break;
+            }
+        }
+        (a * h.ln() - h - ln_gamma).exp() * sum
+    };
+    let (mut lo, mut hi) = (0.0f64, k as f64 + 20.0 * (k as f64).sqrt() + 20.0);
+    for _ in 0..100 {
+        let mid = 0.5 * (lo + hi);
+        if below(mid) < 0.95 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
 fn solve_boxed_lsq(
     a: &[Vec<f64>],
     b: &[f64],
@@ -8054,6 +8116,105 @@ mod tests {
         assert!(kept.v[3] > 0.10, "the answer kept has porosity: {:?}", kept.v);
         assert!(misfit(&alone.v) > 1.5 * misfit(&kept.v), "and fits far better: {} against {}", misfit(&kept.v), misfit(&alone.v));
         assert!((kept.v.iter().zip(&unity).map(|(v, c)| v * c).sum::<f64>() - 1.0).abs() < 1e-9, "unity holds");
+    }
+
+    /// The 95 % chi-square values, against the standard table and the one closed form.
+    #[test]
+    fn the_chi_square_limit_matches_the_standard_table() {
+        for (k, want) in [(1, 3.841459), (2, 5.991465), (3, 7.814728), (4, 9.487729), (5, 11.070498), (6, 12.591587), (7, 14.067140), (8, 15.507313), (10, 18.307038), (20, 31.410433)] {
+            assert!((chi_square_95(k) - want).abs() < 2e-6, "k = {k}: {} against {want}", chi_square_95(k));
+        }
+        // Two degrees of freedom is an exponential: the limit is -2 ln(0.05) exactly.
+        assert!((chi_square_95(2) + 2.0 * 0.05f64.ln()).abs() < 1e-12);
+        assert!(chi_square_95(0).is_nan());
+    }
+
+    /// QUALITY is the squared misfit divided by the 95 % chi-square value for (tools + ties - 3),
+    /// the scale the reference suite's quality curve is on (docs/multimin_ref_spec.md section K2).
+    /// Pinned from both sides: a model whose only tie is unity and a model that also holds the
+    /// pore-volume tie and bound water in both zones give different divisors for the same four
+    /// tools, so a fixed divisor, or one that counted only the tools, would pass one and fail the
+    /// other; and with three equations there is no quality value, never a zero or an infinity.
+    #[test]
+    fn quality_is_the_misfit_on_the_chi_square_scale_of_tools_plus_ties_less_three() {
+        let run = |comps: Vec<Component>, keys: &[&str]| -> (Vec<f32>, Vec<f32>) {
+            let n = 12usize;
+            let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+            let conn = Connection::open_in_memory().unwrap();
+            crate::db::create_schema(&conn).unwrap();
+            let wid = uuid::Uuid::new_v4();
+            let well = wid.to_string();
+            crate::db::insert_well(&conn, wid, "MM-QUALITY", None, None, None).unwrap();
+            // Logs no rock in the model can rebuild exactly, and different at every depth.
+            let ramp = |lo: f32, hi: f32| -> Vec<f32> { (0..n).map(|i| lo + (hi - lo) * i as f32 / (n - 1) as f32).collect() };
+            crate::db::insert_standard_curves_as_opened_project(&conn, wid, depth, ramp(40.0, 110.0), vec![2.0; n], ramp(0.30, 0.12), ramp(2.20, 2.62), ramp(70.0, 95.0), vec![f32::NAN; n]).unwrap();
+            let db = Mutex::new(conn);
+            let sigma = |k: &str| match k {
+                "RHOB" => 0.03,
+                "NPHI" => 0.03,
+                "DT" => 2.0,
+                _ => 6.0,
+            };
+            let res = run_sandimin(
+                &db,
+                &SandiminRequest {
+                    input_set: None,
+                    output_set: None,
+                    custody: crate::workflow::test_run_custody(),
+                    components: comps,
+                    tools: keys.iter().map(|k| ToolSpec { key: k.to_string(), curve: k.to_string(), sigma: sigma(k) }).collect(),
+                    apply_well_ids: vec![well.clone()],
+                    output_prefix: "MM".into(),
+                    unity: true,
+                    fluid: None,
+                    ftemp_curve: None,
+                    recon_qc: false,
+                    sw_model: SwModel::LinearDw,
+                    porosity_source: PorositySource::Cec,
+                    enforce_porosity: true,
+                    enforce_bndwat: true,
+                    enforce_water_mud: true,
+                    sigma_constraint: 0.01,
+                    zone: None,
+                    fluid_responses: None,
+                },
+                None,
+            );
+            assert!(res.error.is_none() && res.wells[0].error.is_none(), "{:?} {:?}", res.error, res.wells[0].error);
+            assert!(res.outputs.iter().any(|o| o == "MM_QUALITY"), "{:?}", res.outputs);
+            let c = db.lock().unwrap();
+            let cols = fetch_curve_frame(&c, &well, &["MM_RECON".to_string(), "MM_QUALITY".to_string()]).unwrap().1;
+            (cols["MM_RECON"].clone(), cols["MM_QUALITY"].clone())
+        };
+        let mut shared = lib_get("Water Sxo");
+        shared.zone = String::new();
+        let four = ["RHOB", "NPHI", "DT", "GR"];
+        let on_scale = |recon: &[f32], quality: &[f32], tools: f64, freedom: usize, what: &str| {
+            let factor = (tools / chi_square_95(freedom)).sqrt();
+            let mut checked = 0;
+            for (r, q) in recon.iter().zip(quality) {
+                assert_eq!(r.is_finite(), q.is_finite(), "{what}: a solved depth has both");
+                if r.is_finite() {
+                    assert!(*r > 0.05, "{what}: the fixture has a real misfit: {r}");
+                    assert!((*q as f64 - *r as f64 * factor).abs() < 1e-4 * (1.0 + *q as f64), "{what}: quality {q}, misfit {r}, factor {factor}");
+                    checked += 1;
+                }
+            }
+            assert!(checked >= 6, "{what}: {checked} depths checked");
+        };
+
+        // 1. Unity is the only tie: 4 tools + 1 tie - 3 = 2.
+        let (recon, quality) = run(vec![lib_get("Quartz"), lib_get("Illite"), shared.clone()], &four);
+        on_scale(&recon, &quality, 4.0, 2, "unity only");
+
+        // 2. Unity, the pore-volume tie, and bound water in both zones: 4 tools + 4 ties - 3 = 5.
+        let (recon, quality) = run(vec![lib_get("Quartz"), lib_get("Illite"), lib_get("Water Sxo"), lib_get("Water Sw"), lib_get("BoundWater")], &four);
+        on_scale(&recon, &quality, 4.0, 5, "unity, pore volume and two bound-water ties");
+
+        // 3. Two tools and unity are three equations: a misfit, and no quality value.
+        let (recon, quality) = run(vec![lib_get("Quartz"), shared], &["RHOB", "NPHI"]);
+        assert!(recon.iter().any(|r| r.is_finite()), "the run still solves");
+        assert!(quality.iter().all(|q| q.is_nan()), "three equations give no quality value: {quality:?}");
     }
 
     /// A minimum volume is a hard lower bound, held by solving the same problem measured from the
