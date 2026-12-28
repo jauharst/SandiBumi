@@ -3,6 +3,7 @@ import { classRuns, faciesColor, valueFrac } from "./ui/plotCanvas";
 import { appState } from "./state";
 import { pxPerUnitAt1to1 } from "./units";
 import { trackCurveKey } from "./trackCurveRequest";
+import { STACK_OPACITY, makeSampler, stackLayerBounds } from "./stackLayers";
 
 /** Where a value sits across a track, in NDC, or null when it has no position at all. The
  *  question is the print's (`composite.rs::value_frac`) and is asked through `valueFrac`, so the
@@ -263,6 +264,7 @@ export class LogCanvasRenderer {
       const trackLeftNdc = -1 + 2 * trackLeftFrac;
       const trackRightNdc = -1 + 2 * trackRightFrac;
 
+      const stack = track.curves.filter((c) => c.fill === "stack");
       for (const curveStyle of track.curves) {
         const seriesKey = trackCurveKey(curveStyle);
         const s = this.seriesByName.get(seriesKey);
@@ -271,6 +273,37 @@ export class LogCanvasRenderer {
           for (const geometry of this.buildBlockGeometries(s, curveStyle, trackLeftNdc, trackRightNdc, seriesKey)) {
             geometry.hidden = previousHidden.get(geometry.curveName) ?? false;
             this.curves.push(geometry);
+          }
+          continue;
+        }
+        // A stack layer is drawn at the running total of the layers before it plus itself, on
+        // the FIRST layer's scale, and shaded back to the total below - the crossover shading
+        // with one colour, so the print (`composite.rs::draw_stack_layer`) and the screen build
+        // it from the same two pieces. The series the readout reads is untouched.
+        const layerIndex = stack.indexOf(curveStyle);
+        if (layerIndex >= 0) {
+          const below = stack
+            .slice(0, layerIndex)
+            .map((c) => this.seriesByName.get(trackCurveKey(c)))
+            .filter((b): b is TrackCurveSeries => !!b);
+          const { lower, upper } = stackLayerBounds(below, s);
+          const scale = { min: stack[0].min, max: stack[0].max };
+          const layerStyle: CurveStyle = {
+            ...curveStyle,
+            ...scale,
+            fill: "none",
+            fill_color2: undefined,
+            fill_opacity: curveStyle.fill_opacity ?? STACK_OPACITY,
+          };
+          const total: TrackCurveSeries = { curve_name: s.curve_name, depth: s.depth, value: upper };
+          const base: TrackCurveSeries = { curve_name: s.curve_name, depth: s.depth, value: lower };
+          const shading = this.buildCrossoverGeometries(
+            total, layerStyle, { series: base, ...scale }, track.scale_type, trackLeftNdc, trackRightNdc, seriesKey,
+          );
+          const line = this.buildCurveGeometry(total, layerStyle, track.scale_type, trackLeftNdc, trackRightNdc, seriesKey);
+          for (const g of line ? [...shading, line] : shading) {
+            g.hidden = previousHidden.get(g.curveName) ?? false;
+            this.curves.push(g);
           }
           continue;
         }
@@ -323,8 +356,9 @@ export class LogCanvasRenderer {
       max: number;
       draw_style?: "line" | "step";
       // "blocks" never reaches here — loadLayout routes it to buildBlockGeometries.
-      // "curve" draws its line here and its shading in buildCrossoverGeometries.
-      fill?: "none" | "left" | "right" | "curve" | "blocks";
+      // "curve" draws its line here and its shading in buildCrossoverGeometries. "stack"
+      // arrives as "none": loadLayout hands this the running total and shades it itself.
+      fill?: "none" | "left" | "right" | "curve" | "blocks" | "stack";
       fill_color?: string;
       fill_opacity?: number;
     },
@@ -917,30 +951,6 @@ export class LogCanvasRenderer {
     pass.end();
     this.device.queue.submit([encoder.finish()]);
   }
-}
-
-/** Interpolates a series onto arbitrary depths for crossover shading. Two curves in one
- *  track need not share a sampling — a 0.1 m image-derived curve and a 0.5 m wireline curve
- *  routinely do not — so the reference is read at the styled curve's own depths. Returns NaN
- *  outside the reference's depth range or across a NaN gap, so shading stops where the
- *  reference genuinely stops rather than being extrapolated. The cursor walks forward and
- *  only restarts when the caller sweeps backwards, keeping a full pass linear. */
-function makeSampler(series: TrackCurveSeries): (depth: number) => number {
-  const d = series.depth;
-  const v = series.value;
-  const n = Math.min(d.length, v.length);
-  let i = 0;
-  return (depth: number): number => {
-    if (n === 0 || depth < d[0] || depth > d[n - 1]) return NaN;
-    if (i > n - 2 || d[i] > depth) i = 0;
-    while (i < n - 2 && d[i + 1] < depth) i++;
-    const d0 = d[i];
-    const d1 = d[i + 1];
-    const v0 = v[i];
-    const v1 = v[i + 1];
-    if (Number.isNaN(v0) || Number.isNaN(v1)) return NaN;
-    return d1 === d0 ? v0 : v0 + ((v1 - v0) * (depth - d0)) / (d1 - d0);
-  };
 }
 
 function nearestValue(series: TrackCurveSeries, depth: number): number {

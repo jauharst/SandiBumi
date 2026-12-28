@@ -21710,3 +21710,35 @@ the imported set chosen it solved all 523.
       longer exists; the other zones still run.
 - [ ] **Open the Input log set list in SandiMin or any module dialog.** Imported sets are listed
       under "Imported sets"; choosing one runs on that set's own depths.
+
+## A log track can stack curves into a volume column (2026-12-28)
+
+A mineral or fluid volume column could not be drawn: every curve in a track was placed on its own,
+so quartz, clay and porosity overlapped instead of adding up.
+
+A curve's **Fill** in the layout properties now has **Stack on curves above**. A stacked curve is
+drawn at the running total of the stacked curves listed before it in the same track plus itself,
+and shaded back to the total below it in its fill colour. The first stacked curve starts from
+zero.
+
+- Every stacked curve is placed on the scale of the FIRST stacked curve in the track, because a
+  running total is one quantity. The others show "stacked" where their scale would be.
+- On a reversed scale (0.6 on the left, 0 on the right) the column grows from the right, which is
+  the usual porosity and fluids display.
+- A curve that is missing at a depth adds nothing there and draws nothing, so a column stays whole
+  through a zone whose model has no calcite. Where every stacked curve is missing the column is a
+  gap.
+- The value readout still shows each curve's own value, not the running total.
+- Screen and print (Composite, PDF, SVG) draw the same column.
+
+Not included: a pattern fill (the lithology hatches), and colouring a fill by a second curve.
+
+- [ ] **Open the layout properties, put two volume curves in one track, set Fill to "Stack on
+      curves above" on both.** The second sits on top of the first, each in its own colour.
+- [ ] **Hover the track.** The readout gives each curve's own value.
+- [ ] **Set the first stacked curve's scale to 0.6 .. 0.** The column grows from the right edge.
+- [ ] **Scroll to a zone where one of the stacked curves has no value.** The other layers carry on
+      without a hole.
+- [ ] **Hide one stacked curve from the track header.** Its line and shading go; the layers above
+      it stay where they were.
+- [ ] **Print the same track through Composite.** The page shows the same column as the screen.

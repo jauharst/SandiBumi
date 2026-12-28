@@ -890,6 +890,15 @@ fn build_page(
             draw_well_diagram(&mut ops, completion, perforations, tx0, tx1, page_top, page_bot, &y_of);
         } else {
             draw_vgrid(&mut ops, track, tx0, tx1, grid_top, grid_bot);
+            let frame_of = |style: &crate::layout::CurveStyle| {
+                curve_frames.get(&equations::track_curve_key(&equations::TrackCurveRequest {
+                    curve_name: style.curve_name.clone(),
+                    set_name: style.set_name.clone(),
+                    class_curve: style.fill.as_deref() == Some("blocks"),
+                }))
+            };
+            let stack: Vec<&crate::layout::CurveStyle> =
+                track.curves.iter().filter(|style| style.fill.as_deref() == Some("stack")).collect();
             for cs in &track.curves {
                 let request = equations::TrackCurveRequest {
                     curve_name: cs.curve_name.clone(),
@@ -898,6 +907,28 @@ fn build_page(
                 };
                 let Some(frame) = curve_frames.get(&equations::track_curve_key(&request)) else { continue;
                 };
+                if let Some(position) = stack.iter().position(|layer| std::ptr::eq(*layer, cs)) {
+                    let below: Vec<(&[f32], &[f32])> = stack[..position]
+                        .iter()
+                        .filter_map(|layer| frame_of(layer))
+                        .map(|below| (below.depth.as_slice(), below.value.as_slice()))
+                        .collect();
+                    draw_stack_layer(
+                        &mut ops,
+                        cs,
+                        (stack[0].min, stack[0].max),
+                        track.scale_type,
+                        &below,
+                        &frame.depth,
+                        &frame.value,
+                        tx0,
+                        tx1,
+                        page_top,
+                        page_bot,
+                        &y_of,
+                    );
+                    continue;
+                }
                 // Crossover shading needs the reference curve's samples AND its own min/max,
                 // taken from the same track — compatible scaling is the whole point.
                 let xover = cs.fill_to.as_deref().and_then(|to| {
@@ -1419,6 +1450,61 @@ fn draw_crossover(
             });
         }
     }
+}
+
+/// Opacity of a stack layer when its style names none: a volume column is read as solid
+/// colour, unlike an edge fill that has to let the grid show through. Same value on screen
+/// (`STACK_OPACITY` in `stackLayers.ts`).
+const STACK_OPACITY: f32 = 0.85;
+
+/// Where one layer of a stack sits: `lower` is the running total of the layers below it,
+/// `upper` is that plus the layer itself, both on the layer's OWN depths. A layer below that
+/// is missing at a depth adds nothing there, so the layers above carry on from the last total
+/// instead of the whole column vanishing in every zone whose model lacks one mineral. The
+/// layer's own missing sample stays missing - it draws nothing there. Mirrored by
+/// `stackLayerBounds` in `stackLayers.ts`; the two are pinned to the same numbers.
+pub(crate) fn stack_layer_bounds(below: &[(&[f32], &[f32])], depth: &[f32], vals: &[f32]) -> (Vec<f32>, Vec<f32>) {
+    let n = depth.len().min(vals.len());
+    let mut lower = vec![0.0f32; n];
+    for (below_depth, below_value) in below {
+        let aligned = interpolate_display_series(below_depth, below_value, &depth[..n]);
+        for (total, value) in lower.iter_mut().zip(aligned) {
+            if value.is_finite() {
+                *total += value;
+            }
+        }
+    }
+    let upper = (0..n).map(|i| if vals[i].is_finite() { lower[i] + vals[i] } else { f32::NAN }).collect();
+    (lower, upper)
+}
+
+/// `fill = "stack"`: draws one layer between the running total below it and its own. It is the
+/// crossover shading with the layer's line as one side and the total below as the other, in one
+/// colour, so page clipping and the step display are the code that already draws a separation.
+#[allow(clippy::too_many_arguments)]
+fn draw_stack_layer(
+    ops: &mut Vec<DrawOp>,
+    cs: &crate::layout::CurveStyle,
+    stack_scale: (f32, f32),
+    scale: ScaleType,
+    below: &[(&[f32], &[f32])],
+    depth: &[f32],
+    vals: &[f32],
+    tx0: f64,
+    tx1: f64,
+    page_top: f32,
+    page_bot: f32,
+    y_of: &dyn Fn(f32) -> f64,
+) {
+    let (lower, upper) = stack_layer_bounds(below, depth, vals);
+    let mut layer = cs.clone();
+    layer.min = stack_scale.0;
+    layer.max = stack_scale.1;
+    layer.fill = Some("curve".into());
+    layer.fill_color2 = None;
+    layer.fill_opacity = Some(cs.fill_opacity.unwrap_or(STACK_OPACITY));
+    let reference = (lower.as_slice(), &depth[..lower.len()], stack_scale.0, stack_scale.1);
+    draw_curve(ops, &layer, scale, &upper, &depth[..upper.len()], Some(reference), tx0, tx1, page_top, page_bot, y_of);
 }
 
 /// Display-only linear interpolation mirrored by `LogCanvasRenderer.makeSampler`. It never
@@ -3335,6 +3421,46 @@ mod tests {
         // colour bleeding a whole sample past it.
         assert_eq!(f[0].1.last().copied(), Some((5.0, 101.0)));
         assert_eq!(f[1].1[0], (5.0, 101.0));
+    }
+
+    /// A stack layer sits on the layers before it, in its own colour, on the FIRST layer's
+    /// scale. Pinned from both sides: a layer that is missing at a depth adds nothing and draws
+    /// nothing there while the layer above carries on from the last total, and a depth where
+    /// every layer is missing draws nothing at all. Treating a missing layer as a gap for the
+    /// whole column would pass the second half alone; treating every missing value as zero would
+    /// pass the first. Same numbers as the screen's
+    /// `a_stack_layer_sits_on_the_layers_before_it_and_a_missing_layer_adds_nothing`.
+    #[test]
+    fn a_stack_layer_sits_on_the_layers_before_it_and_a_missing_layer_adds_nothing() {
+        let depth = [100.0f32, 101.0, 102.0, 103.0];
+        let quartz = [0.2f32, 0.2, f32::NAN, f32::NAN];
+        let clay = [0.3f32, 0.3, 0.3, f32::NAN];
+
+        let (lower, upper) = stack_layer_bounds(&[], &depth, &quartz);
+        assert_eq!(lower, vec![0.0; 4]);
+        assert_eq!(&upper[..2], &[0.2, 0.2]);
+        assert!(upper[2].is_nan() && upper[3].is_nan(), "the layer's own missing sample stays missing");
+
+        let (lower, upper) = stack_layer_bounds(&[(&depth, &quartz)], &depth, &clay);
+        assert_eq!(lower, vec![0.2, 0.2, 0.0, 0.0], "a missing layer below adds nothing");
+        assert_eq!(&upper[..3], &[0.5, 0.5, 0.3]);
+        assert!(upper[3].is_nan(), "where every layer is missing there is no total");
+
+        // Drawn: the clay layer's own scale (0..2) is NOT what places it - the stack's scale is.
+        let mut cs = saved_style("VOL_CLAY");
+        cs.fill = Some("stack".into());
+        cs.fill_color = Some("#777777".into());
+        cs.min = 0.0;
+        cs.max = 2.0;
+        let y = |d: f32| d as f64;
+        let mut ops = Vec::new();
+        draw_stack_layer(&mut ops, &cs, (0.0, 1.0), ScaleType::Linear, &[(&depth, &quartz)], &depth, &clay, 0.0, 10.0, 0.0, 1000.0, &y);
+        let f = fills(&ops);
+        assert!(f.iter().all(|(colour, _)| colour == "#777777"), "one colour on both sides of the layer below");
+        assert_eq!(f[0].1, vec![(5.0, 100.0), (2.0, 100.0), (2.0, 101.0), (5.0, 101.0)], "between the quartz total and the clay total");
+        let deepest = f.iter().flat_map(|(_, pts)| pts.iter().map(|p| p.1)).fold(f64::MIN, f64::max);
+        assert_eq!(deepest, 102.0, "nothing is shaded into the depth where every layer is missing");
+        assert_eq!(line_pts(&ops), vec![(5.0, 100.0), (5.0, 101.0), (3.0, 102.0)], "the line is the running total");
     }
 
     #[test]

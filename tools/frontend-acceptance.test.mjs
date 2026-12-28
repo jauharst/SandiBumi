@@ -3382,3 +3382,33 @@ test("a_zone_plan_runs_each_planned_zone_from_the_shallowest_down_and_names_a_zo
   assert.deepEqual(parsePlan("[1, 2]"), {});
   assert.deepEqual(parsePlan("broken"), {});
 });
+
+test("a_stack_layer_sits_on_the_layers_before_it_and_a_missing_layer_adds_nothing", async () => {
+  // Twin of composite.rs's test of the same name - same fixtures, same expectations. A stack
+  // layer is drawn between the running total below it and its own. Pinned from both sides: a
+  // layer missing at a depth adds nothing while the layer above carries on, and a depth where
+  // every layer is missing has no total at all.
+  const { stackLayerBounds, makeSampler, STACK_OPACITY } = await load("/src/stackLayers.ts");
+  const depth = [100, 101, 102, 103];
+  const quartz = { depth, value: [0.2, 0.2, NaN, NaN] };
+  const clay = { depth, value: [0.3, 0.3, 0.3, NaN] };
+  const f = Math.fround;
+
+  const first = stackLayerBounds([], quartz);
+  assert.deepEqual(Array.from(first.lower), [0, 0, 0, 0]);
+  assert.deepEqual(Array.from(first.upper.slice(0, 2)), [f(0.2), f(0.2)]);
+  assert.ok(Number.isNaN(first.upper[2]) && Number.isNaN(first.upper[3]), "the layer's own missing sample stays missing");
+
+  const second = stackLayerBounds([quartz], clay);
+  assert.deepEqual(Array.from(second.lower), [f(0.2), f(0.2), 0, 0], "a missing layer below adds nothing");
+  assert.deepEqual(Array.from(second.upper.slice(0, 3)), [f(f(0.2) + f(0.3)), f(f(0.2) + f(0.3)), f(0.3)]);
+  assert.equal(second.upper[0], 0.5, "the same total the print computes");
+  assert.ok(Number.isNaN(second.upper[3]), "where every layer is missing there is no total");
+
+  // A layer below on a coarser sampling is read at this layer's depths, never extrapolated.
+  const coarse = stackLayerBounds([{ depth: [100, 102], value: [0.1, 0.3] }], { depth: [99, 101, 103], value: [0.5, 0.5, 0.5] });
+  assert.deepEqual(Array.from(coarse.lower), [0, f(0.2), 0]);
+  const at = makeSampler({ depth: [100], value: [0.4] });
+  assert.ok(Number.isNaN(at(100)), "one sample has no interval to read between, as in the print");
+  assert.equal(STACK_OPACITY, 0.85);
+});
