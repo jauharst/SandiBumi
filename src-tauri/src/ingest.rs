@@ -1595,7 +1595,7 @@ pub fn import_deviation_csv(
     // dropping one is not a guess (minimum curvature simply draws its arc between the neighbours
     // that WERE measured, which reproduces a constant build exactly), but it does widen the span
     // that arc has to cover, and a survey that quietly got shorter is its own silent failure.
-    let warnings: Vec<String> = if survey.dropped.is_empty() {
+    let mut warnings: Vec<String> = if survey.dropped.is_empty() {
         Vec::new()
     } else {
         let listed = survey
@@ -1615,6 +1615,17 @@ pub fn import_deviation_csv(
             survey.dropped.len()
         )]
     };
+    // Deviated stations kept without an azimuth. Reported for the same reason: the survey is
+    // whole and its TVD is stated, but the direction of the hole at those stations is not.
+    if !survey.no_azimuth.is_empty() {
+        let listed = survey.no_azimuth.iter().take(10).map(|md| format!("MD {md}")).collect::<Vec<_>>().join(", ");
+        let more = survey.no_azimuth.len().saturating_sub(10);
+        let tail = if more > 0 { format!(" and {more} more") } else { String::new() };
+        warnings.push(format!(
+            "{} deviated survey station(s) carry an inclination but no azimuth: {listed}{tail}. They are kept, and TVD is computed with their azimuth read as 0 deg. Their azimuth is stored as missing, because the direction of the hole there is not known. Fill those cells in and re-import if the survey has them.",
+            survey.no_azimuth.len()
+        ));
+    }
 
     // The file's MD column, brought onto the project's declared depth scale before any geometry
     // is computed — the same one-line discipline `import_core_table` already follows. Done here
@@ -5208,6 +5219,44 @@ GR.API :
         for (t, ss) in tvd.iter().zip(tvdss.iter()) {
             assert!((ss - (t - 25.0)).abs() < 1e-1, "TVDSS = TVD - 25: {ss} vs {}", t - 25.0);
         }
+    }
+
+    /// The whole path of the 2026-12-28 ruling, end to end: an inclination-only survey of a
+    /// deviated well imports with every station, the well gets a TVD at every logged depth
+    /// (under the old rule it kept one station and had none), the stored azimuth is missing and
+    /// not north, and the import SAYS which stations have no azimuth. From the other side, a
+    /// survey that states every azimuth carries no such warning.
+    #[test]
+    fn an_inclination_only_survey_imports_whole_gives_tvd_at_every_depth_and_names_the_stations_without_azimuth() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let wid = uuid::Uuid::new_v4();
+        crate::db::insert_well(&conn, wid, "SANDI-INC-ONLY", None, None, None).unwrap();
+        crate::units::set_project_depth_unit(&conn, crate::units::DepthUnit::Metres).unwrap();
+        let ids = wid.to_string();
+        let depth = vec![0.0f32, 500.0, 1000.0, 1500.0, 2000.0];
+        let f = vec![1.0f32; depth.len()];
+        crate::db::insert_standard_curves(&conn, wid, depth.clone(), vec![50.0f32; depth.len()], f.clone(), f.clone(), f.clone(), f.clone(), f.clone()).unwrap();
+
+        let dev = std::env::temp_dir().join(format!("sandibumi_inc_only_{ids}.csv"));
+        std::fs::write(&dev, "MD,INC\n0,0\n1000,2\n2000,3\n").unwrap();
+        let res = import_deviation_csv(&conn, &ids, dev.to_str().unwrap(), Some(25.0), None, None);
+        assert!(res.error.is_none(), "{:?}", res.error);
+        assert_eq!(res.rows, 3, "every station is kept");
+        assert_eq!(res.warnings.len(), 1, "one line says what was kept without a direction: {:?}", res.warnings);
+        assert!(res.warnings[0].contains("no azimuth") && res.warnings[0].contains("MD 1000") && res.warnings[0].contains("MD 2000"), "{}", res.warnings[0]);
+        assert!(!res.warnings[0].contains("MD 0,") && res.warnings[0].starts_with("2 "), "the vertical station is not listed: {}", res.warnings[0]);
+
+        let path = crate::db::get_well_path(&conn, &ids).unwrap();
+        assert!(path[1].azi.is_nan() && path[2].azi.is_nan(), "the direction is stored as missing: {path:?}");
+        let (_grid, cols) = crate::equations::fetch_curve_frame(&conn, &ids, &["TVD".to_string()]).unwrap();
+        assert!(cols["TVD"].iter().all(|t| t.is_finite()), "the well has a TVD at every logged depth: {:?}", cols["TVD"]);
+        assert!(cols["TVD"][4] < 2000.0 && cols["TVD"][4] > 1998.0, "a few degrees of inclination shorten TVD a little: {}", cols["TVD"][4]);
+
+        std::fs::write(&dev, "MD,INC,AZI\n0,0,0\n1000,2,90\n2000,3,90\n").unwrap();
+        let measured = import_deviation_csv(&conn, &ids, dev.to_str().unwrap(), Some(25.0), None, None);
+        std::fs::remove_file(&dev).ok();
+        assert!(measured.error.is_none() && measured.warnings.is_empty(), "a survey that states every azimuth has nothing to report: {:?}", measured.warnings);
     }
 
     /// Survey versioning (T-IMP-12): a second survey lands beside the first instead of

@@ -919,14 +919,23 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
 - **A missing inclination is not a vertical station — the station is DROPPED and reported, never
   substituted.** Reading a blank INC as 0° asserted a vertical station and moved every TVD below it
   (173 m on a three-station survey); leaving the station out instead lets minimum curvature draw its
-  arc between the neighbours that *were* measured, which reproduces a constant build exactly. A
-  blank AZIMUTH costs its station only where the station is not exactly vertical — the dogleg term
-  reaches azimuth through `sin(inc)`, so a vertical `MD,INC` survey with no azimuth column imports
-  whole. No verticality tolerance is invented; a threshold would be the same class of silent
-  decision. Refusal survives only where there is nothing to draw between: no INC column at all, or
-  not one station carrying a usable inclination. Dropped stations ride out on
-  `CoreImportResult.warnings` and the import pane stays open showing them — a survey that quietly
-  got shorter is its own silent failure.
+  arc between the neighbours that *were* measured, which reproduces a constant build exactly.
+  Refusal survives only where there is nothing to draw between: no INC column at all, or not one
+  station carrying a usable inclination. Dropped stations ride out on `CoreImportResult.warnings`
+  and the import pane stays open showing them — a survey that quietly got shorter is its own
+  silent failure.
+- **A missing AZIMUTH never costs a station** (Jauhar, 2026-12-28, reversing the 2026-08-20 rule
+  that dropped a deviated station without one). An inclination-only survey is a real delivery, and
+  dropping left six wells of one field with no TVD at all. The station is kept, its azimuth is
+  STORED AS MISSING (NaN - never 0, which would be a hole pointing north that nobody measured), and
+  `deviation::minimum_curvature` reads a missing azimuth as 0 deg in the dogleg term only. That
+  convention is the reference suite's and was identified, not assumed: it reproduces its TVD on 11
+  real surveys within 0.007 ft, while holding or interpolating a neighbouring azimuth misses by up
+  to 0.39 ft. A deviated station kept this way is reported (`DeviationSurvey.no_azimuth`); a
+  station declared exactly vertical is not, because `sin(inc) = 0` multiplies its azimuth out of
+  the answer, and no verticality tolerance is invented. Anything that ever draws a plan view from
+  `well_path.azi` must treat NaN as unknown. Pinned by
+  `a_station_with_no_azimuth_is_kept_for_tvd_and_its_azimuth_stays_missing`.
 
 ### `docs/record_fixes.md` — findings that moved numbers
 

@@ -21769,3 +21769,33 @@ uses when none is stored (0.85 for a stack, a flag and facies blocks; it showed 
 - [ ] **Look at the track header.** The curve's row shows a colour block and the word "flag", no
       scale.
 - [ ] **Print the track through Composite.** The bands sit at the same depths as on screen.
+
+## A survey station with no azimuth is kept for TVD (2026-12-28)
+
+This reverses part of the 2026-08-20 survey rule. Until now a deviated station with an inclination
+but no azimuth was left out of the survey. An inclination-only survey lost almost every station
+that way, and the well then had no TVD at all.
+
+Now the station is kept:
+
+- TVD is computed with the missing azimuth read as 0 degrees. This is the convention that
+  reproduces the reference interpretation's own TVD: on 11 real surveys it agrees within 0.007 ft,
+  while holding or interpolating the neighbouring azimuth is off by up to 0.39 ft.
+- The station's azimuth is stored as missing, not as 0, because the direction of the hole there
+  is not known.
+- The import still tells you: the pane stays open with a line naming the stations that have no
+  azimuth. A station that is exactly vertical is not listed, since its azimuth cannot change
+  anything.
+- A station with no INCLINATION is still left out and reported, as before.
+
+Checked on real data: 11 surveys that had lost 79 stations between them were loaded again. All
+151 stations are kept, and TVD at every station agrees with the reference within 0.007 ft. The
+six wells that had no TVD at any depth now have one at every logged depth.
+
+- [ ] **Import a survey with MD and INC columns only, of a well that is not vertical.** Every
+      station is kept, TVD is computed, and the pane stays open naming the stations without
+      azimuth.
+- [ ] **Import a survey where one deviated station has a blank azimuth.** The station count is the
+      file's own, and the warning names that one MD.
+- [ ] **Import a vertical well's MD, INC survey.** It imports with no warning, as before.
+- [ ] **Blank one INC cell and import.** That station is still left out and named, as before.

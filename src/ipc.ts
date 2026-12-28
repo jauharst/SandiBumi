@@ -5915,7 +5915,9 @@ export function getGenericCurveSamples(curveId: string): Promise<CurveSamplePoin
 export interface WellPathStation {
   md: number;
   inc: number;
-  azi: number;
+  /** Null where the survey gave this station no azimuth. The station is kept and its TVD is
+   *  computed with the azimuth read as 0 deg, but the direction of the hole there is not known. */
+  azi: number | null;
   tvd: number;
   tvdss: number;
 }

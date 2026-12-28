@@ -502,18 +502,39 @@ silent failure. The warning also lands in the process history, so it is still fi
 pane is dismissed. Two refusals survive, both because there is nothing to draw an arc between: an
 absent INC COLUMN, and a file where not one station carries a usable inclination.
 
-**The azimuth half is deliberately narrower, and the narrowness is algebra rather than leniency.**
-`minimum_curvature` reaches azimuth only through `sin(i1)*sin(i2)*cos(a2-a1)` in the dogleg term,
-so a station declared exactly vertical multiplies its own azimuth by zero and the value cannot
-reach the answer. That is what keeps the commonest survey there is - a vertical well delivered as
-`MD,INC` with no azimuth column at all - importable whole. A blank azimuth at a station that is
-actually deviated is missing geometry and costs that station. **No tolerance is invented**:
-exactly-zero is the declared-vertical case, because a threshold would be a silent decision about
-how vertical counts as vertical, which is the same class of decision this whole fix exists to stop.
+**The azimuth half was reversed on 2026-12-28 (Jauhar's ruling): a missing azimuth never costs a
+station.** The 2026-08-20 rule kept a blank azimuth only at a station declared exactly vertical
+and dropped it anywhere else, on the argument that a deviated station without a direction is
+missing geometry. For the horizontal position that is true. For TVD it threw away the
+inclination, which WAS measured, and an inclination-only survey is a real and common delivery:
+loading one field's 52 surveys left out 79 stations in 11 of them, and six wells kept a single
+station and so had no TVD at any depth.
 
-Pinned by `a_survey_station_with_no_inclination_is_dropped_and_reported_never_read_as_vertical`,
-which carries all six arms plus both TVD figures computed rather than quoted, so neither can
-quietly move without the test saying the survey geometry changed.
+What the kept station does to TVD is a convention, and the convention was identified rather than
+assumed. The reference suite's own stations were put through five candidate rules and compared
+with its own TVD:
+
+| Rule for a station without azimuth | Worst TVD difference over 11 surveys |
+|---|---|
+| read the azimuth as 0 deg | 0.007 ft |
+| hold the last measured azimuth | 0.39 ft |
+| take the next measured azimuth | 0.39 ft |
+| interpolate between the neighbours | 0.39 ft |
+| drop the station (the old rule) | 0.79 ft |
+
+So `deviation::minimum_curvature` reads a missing azimuth as 0 deg **inside the dogleg term and
+nowhere else**. The station's azimuth is passed through and stored as MISSING (NaN): writing 0
+into `well_path.azi` would be a hole pointing north that nobody measured, and nothing later could
+tell it from a real reading. A deviated station kept this way is listed in
+`DeviationSurvey.no_azimuth` and reported in the import warning. A station declared exactly
+vertical is kept too and not reported, because there `sin(inc) = 0` multiplies the azimuth out of
+the answer; **no tolerance is invented** for "nearly vertical", since a threshold would be a
+silent decision about how vertical counts as vertical.
+
+Pinned by `a_survey_station_with_no_inclination_is_dropped_and_reported_never_read_as_vertical`
+(the parser: inclination dropped, azimuth kept, both sides of the vertical case) and by
+`a_station_with_no_azimuth_is_kept_for_tvd_and_its_azimuth_stays_missing` (the trajectory: the
+TVD is the 0 deg reading and not the held one, and the azimuth comes back missing).
 
 ## A percent column is percent because the file says so (2026-08-20)
 

@@ -24,6 +24,16 @@ pub struct Station {
 /// The first station anchors the path: its TVD is taken as its own MD (i.e. the survey is
 /// assumed to start vertical at surface). Inputs must be sorted by MD ascending and equal
 /// length; a survey with fewer than one station returns empty.
+///
+/// **A station with no azimuth is kept, and its azimuth reads as 0 deg inside this calculation
+/// only** (Jauhar's ruling, 2026-12-28, reversing the 2026-08-20 rule that dropped it). An
+/// inclination-only survey is a real and common delivery, and dropping such a station left six
+/// wells of one field with no TVD at all. The convention is the reference suite's, identified
+/// from its own stations and not assumed: reading the missing azimuth as 0 deg reproduces its
+/// TVD on 11 real surveys within 0.007 ft, while holding or interpolating a neighbouring azimuth
+/// misses by up to 0.39 ft. It is a convention, not a measurement - the direction of the hole at
+/// that station is unknown - so the station's azimuth is passed through and STORED as missing
+/// (NaN). Nothing downstream can mistake it for a hole pointing north.
 pub fn minimum_curvature(md: &[f32], inc_deg: &[f32], azi_deg: &[f32], datum_elevation: f32) -> Vec<Station> {
     let n = md.len();
     if n == 0 || inc_deg.len() != n || azi_deg.len() != n {
@@ -46,8 +56,8 @@ pub fn minimum_curvature(md: &[f32], inc_deg: &[f32], azi_deg: &[f32], datum_ele
         let d_md = md[i] - md[i - 1];
         let i1 = inc_deg[i - 1].to_radians();
         let i2 = inc_deg[i].to_radians();
-        let a1 = azi_deg[i - 1].to_radians();
-        let a2 = azi_deg[i].to_radians();
+        let a1 = azimuth_for_tvd(azi_deg[i - 1]).to_radians();
+        let a2 = azimuth_for_tvd(azi_deg[i]).to_radians();
 
         // Dogleg angle between the two tool orientations.
         let cos_dl = (i1.cos() * i2.cos()) + (i1.sin() * i2.sin() * (a2 - a1).cos());
@@ -70,6 +80,16 @@ pub fn minimum_curvature(md: &[f32], inc_deg: &[f32], azi_deg: &[f32], datum_ele
         });
     }
     out
+}
+
+/// The azimuth the dogleg term uses for one station: the measured value, or 0 deg where the
+/// station carries none. See [`minimum_curvature`] for the source of the convention.
+fn azimuth_for_tvd(azi_deg: f32) -> f32 {
+    if azi_deg.is_finite() {
+        azi_deg
+    } else {
+        0.0
+    }
 }
 
 /// Linearly interpolates `(TVD, TVDSS)` at an arbitrary MD from a computed survey — for
@@ -139,6 +159,38 @@ mod tests {
         }
         // F-17 / SB-DBM-031: TVDSS is positive down; elevation is positive up.
         assert!((s[1].tvdss - (1000.0 - 30.0)).abs() < 1e-3);
+    }
+
+    /// A station with an inclination but no azimuth is kept and used. Pinned from both sides:
+    /// its TVD is the one minimum curvature gives with the missing azimuth read as 0 deg - and
+    /// NOT the one holding the previous station's azimuth gives, which is the other natural
+    /// reading and a different number - while the station's own azimuth comes back MISSING, so a
+    /// version that simply wrote 0 into the survey would pass the TVD half and fail this one.
+    #[test]
+    fn a_station_with_no_azimuth_is_kept_for_tvd_and_its_azimuth_stays_missing() {
+        let md = [0.0, 1000.0, 2000.0, 3000.0];
+        let inc = [0.0, 30.0, 45.0, 60.0];
+        let measured = [90.0, 90.0, 90.0, 90.0];
+        let missing = [90.0, f32::NAN, 90.0, 90.0];
+
+        let kept = minimum_curvature(&md, &inc, &missing, 0.0);
+        assert_eq!(kept.len(), 4, "the station is kept");
+        assert!(kept.iter().all(|s| s.tvd.is_finite()), "and every TVD below it is still stated: {kept:?}");
+        assert!(kept[1].azi.is_nan(), "its azimuth is passed through as missing, not written as north");
+        assert_eq!(kept[2].azi, 90.0, "a measured azimuth is untouched");
+
+        let as_zero = minimum_curvature(&md, &inc, &[90.0, 0.0, 90.0, 90.0], 0.0);
+        let held = minimum_curvature(&md, &inc, &measured, 0.0);
+        for (k, z) in kept.iter().zip(&as_zero) {
+            assert_eq!(k.tvd, z.tvd, "the missing azimuth reads as 0 deg in the dogleg term");
+        }
+        // The two readings are different trajectories, so the choice between them is real.
+        assert!(
+            (kept[3].tvd - held[3].tvd).abs() > 1.0,
+            "reading 0 deg and holding 90 deg must differ here, or this test pins nothing: {} vs {}",
+            kept[3].tvd,
+            held[3].tvd
+        );
     }
 
     #[test]

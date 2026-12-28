@@ -3612,12 +3612,16 @@ SAMPLE,DEPTH,PERM,PORO,PC,SW\n\
 /// `dropped` names the stations that carried no usable geometry and were left out, with the
 /// reason — the import turns them into a warning rather than swallowing them, because a
 /// silently shortened survey is its own quiet failure.
+///
+/// `no_azimuth` names the DEVIATED stations that were kept without an azimuth (their `azi` is
+/// NaN). They are reported too: the station is real, its direction is not known.
 #[derive(Debug, Clone, Default)]
 pub struct DeviationSurvey {
     pub md: Vec<f32>,
     pub inc: Vec<f32>,
     pub azi: Vec<f32>,
     pub dropped: Vec<(f32, &'static str)>,
+    pub no_azimuth: Vec<f32>,
 }
 
 // Source: `docs/takeover/DRAFT_DIO011_dev_md_aliases.md`, SIGNED per DEC-076 (2026-08-19).
@@ -3650,11 +3654,13 @@ const DEV_AZI_ALIASES: [&str; 5] = ["AZI", "AZIM", "AZIMUTH", "HAZI", "AZM"];
 /// essentially always. An absent INC COLUMN is still refused: there are no neighbours to draw
 /// between.
 ///
-/// **A missing AZIMUTH costs a station only where it can change the answer.** `minimum_curvature`
-/// reaches azimuth solely through `sin(i1)·sin(i2)·cos(a2−a1)` in the dogleg term, so a station
-/// declared exactly vertical multiplies its own azimuth by zero — which is what keeps a vertical
-/// well surveyed as `MD,INC` with no azimuth column importable, the common case. A blank azimuth
-/// at a station that is actually deviated is missing geometry and that station drops too.
+/// **A missing AZIMUTH never costs a station** (Jauhar's ruling, 2026-12-28; until then a
+/// deviated station without one was dropped). An inclination-only survey is a real delivery, and
+/// dropping left wells with no TVD at all. The station is kept with its azimuth MISSING (NaN),
+/// and `deviation::minimum_curvature` reads a missing azimuth as 0 deg in the dogleg term - the
+/// reference suite's convention, identified from its own stations (see that function). A deviated
+/// station kept this way is listed in `no_azimuth` and reported; a station declared exactly
+/// vertical is not, because `sin(inc) = 0` multiplies its azimuth out of the answer entirely.
 pub fn parse_deviation_csv<P: AsRef<Path>>(path: P) -> ParseResult<DeviationSurvey> {
     let path = path.as_ref();
     parse_deviation_csv_unnamed(path).map_err(|error| error.named(path))
@@ -3678,6 +3684,7 @@ fn parse_deviation_csv_unnamed<P: AsRef<Path>>(path: P) -> ParseResult<Deviation
 
     let mut rows: Vec<(f32, f32, f32)> = Vec::new();
     let mut dropped: Vec<(f32, &'static str)> = Vec::new();
+    let mut no_azimuth: Vec<f32> = Vec::new();
     for result in rdr.records() {
         let record = result?;
         let get = |idx: Option<usize>| -> f32 {
@@ -3697,18 +3704,19 @@ fn parse_deviation_csv_unnamed<P: AsRef<Path>>(path: P) -> ParseResult<Deviation
             dropped.push((md, "no inclination"));
             continue;
         }
-        // Exactly-zero is the DECLARED vertical station, where minimum curvature multiplies the
-        // azimuth by sin(inc) = 0 and the value cannot reach the answer. Anywhere else a blank
-        // azimuth is missing data. No tolerance is invented here: a threshold would be a silent
-        // decision about how vertical counts as vertical.
+        // A missing azimuth stays MISSING in the survey and the station is kept. Exactly-zero
+        // inclination is the DECLARED vertical station, where minimum curvature multiplies the
+        // azimuth by sin(inc) = 0 and it cannot reach the answer, so only a deviated station is
+        // worth reporting. No tolerance is invented here: a threshold would be a silent decision
+        // about how vertical counts as vertical.
         if azi.is_nan() && inc != 0.0 {
-            dropped.push((md, "no azimuth at a deviated station"));
-            continue;
+            no_azimuth.push(md);
         }
-        rows.push((md, inc, if azi.is_nan() { 0.0 } else { azi }));
+        rows.push((md, inc, azi));
     }
     rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     dropped.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    no_azimuth.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     if rows.is_empty() && !dropped.is_empty() {
         // Every station lost its geometry, so there is nothing to draw an arc between. Said by
         // name rather than left to surface as the generic "no survey stations found", which
@@ -3720,7 +3728,7 @@ fn parse_deviation_csv_unnamed<P: AsRef<Path>>(path: P) -> ParseResult<Deviation
         )));
     }
 
-    let mut survey = DeviationSurvey { dropped, ..Default::default() };
+    let mut survey = DeviationSurvey { dropped, no_azimuth, ..Default::default() };
     for (md, inc, azi) in rows {
         survey.md.push(md);
         survey.inc.push(inc);
@@ -5494,11 +5502,13 @@ mod las_depth_tests {
     /// (e) proves the point numerically: on a constant build the survey WITHOUT the middle station
     /// reproduces the full survey's TVD exactly, while substituting 0° misses it by 173 m.
     ///
-    /// The azimuth half is pinned from BOTH sides deliberately, because the blanket fix breaks a
-    /// real and common delivery: a vertical well surveyed as `MD,INC` with no azimuth column at
-    /// all. `minimum_curvature` reaches azimuth only through `sin(i1)·sin(i2)·cos(a2−a1)`, so at a
-    /// station declared exactly vertical the value cannot affect the answer — that one must still
-    /// import, while a blank azimuth at a deviated station costs that station.
+    /// The azimuth half changed on 2026-12-28 (Jauhar's ruling): a blank azimuth no longer costs
+    /// a station anywhere. It is pinned from BOTH sides here - the station is kept and reported
+    /// where it is deviated, and kept and NOT reported where it is exactly vertical, because
+    /// there `sin(inc) = 0` multiplies the azimuth out of the answer. Either way the azimuth
+    /// comes back missing, never as a direction nobody measured. What the kept station does to
+    /// TVD is pinned in `deviation.rs` by
+    /// `a_station_with_no_azimuth_is_kept_for_tvd_and_its_azimuth_stays_missing`.
     #[test]
     fn a_survey_station_with_no_inclination_is_dropped_and_reported_never_read_as_vertical() {
         let write = |name: &str, body: &str| {
@@ -5536,27 +5546,27 @@ mod las_depth_tests {
             "the refusal must name the missing column: {no_inc}"
         );
 
-        // (c) A VERTICAL well surveyed with no azimuth column must still import. This is the arm
-        // the blanket fix would break, and it is the commonest survey there is.
+        // (c) A VERTICAL well surveyed with no azimuth column must still import, whole and with
+        // nothing to report: at a declared-vertical station the azimuth cannot reach the answer.
         let vertical = run("vertical_no_azi", "MD,INC\n0,0\n1000,0\n2000,0\n")
             .expect("a vertical survey carries no azimuth and must still import");
         assert_eq!(vertical.md.len(), 3, "every station must survive");
-        assert!(
-            vertical.azi.iter().all(|a| *a == 0.0),
-            "an unused azimuth at a vertical station reads 0: {:?}",
-            vertical.azi
-        );
+        assert!(vertical.azi.iter().all(|a| a.is_nan()), "an azimuth nobody measured stays missing: {:?}", vertical.azi);
+        assert!(vertical.no_azimuth.is_empty() && vertical.dropped.is_empty(), "and a vertical station is not worth a warning");
 
-        // (d) The same blank azimuth where the station is actually deviated IS missing geometry,
-        // so that station drops too — and the file still imports.
+        // (d) The same blank azimuth where the station is deviated: the station is KEPT, its
+        // azimuth stays missing, and it is named so the import can say so.
         let deviated = run("deviated_no_azi", "MD,INC,AZI\n0,0,90\n1000,30,\n2000,60,90\n")
-            .expect("a blank azimuth costs its station, not the delivery");
-        assert_eq!(
-            deviated.dropped,
-            vec![(1000.0, "no azimuth at a deviated station")],
-            "the reason must distinguish it from the inclination case: {:?}",
-            deviated.dropped
-        );
+            .expect("a blank azimuth costs nothing");
+        assert_eq!(deviated.md, vec![0.0, 1000.0, 2000.0], "the station is kept");
+        assert!(deviated.dropped.is_empty(), "nothing is dropped for a missing azimuth: {:?}", deviated.dropped);
+        assert_eq!(deviated.no_azimuth, vec![1000.0], "and the deviated station without a direction is named");
+        assert!(deviated.azi[1].is_nan() && deviated.azi[2] == 90.0, "missing stays missing; measured is untouched: {:?}", deviated.azi);
+
+        // (d2) An inclination-only survey of a deviated well - the delivery the old rule lost.
+        let inc_only = run("inc_only", "MD,INC\n0,0\n1000,2\n2000,3\n").expect("an inclination-only survey imports");
+        assert_eq!(inc_only.md.len(), 3, "every station is kept");
+        assert_eq!(inc_only.no_azimuth, vec![1000.0, 2000.0]);
 
         // (f) Dropping has a floor: if NOTHING carries geometry there are no neighbours to draw
         // an arc between, so the file is refused by name rather than importing as an empty survey.
