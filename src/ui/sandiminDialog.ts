@@ -488,7 +488,7 @@ export async function buildSandiminContent(
     const shalySand = indonesia || bardonPied || modifiedSlb;
     const juhasz = val === "juhasz";
     const waxman = val === "waxman_smits";
-    // Every model except linear dual-water runs post-solve and shares the note.
+    // Every model except linear dual-water shows a note.
     const post = val !== "linear_dw";
     rshCell.style.display = shalySand || juhasz ? "" : "none";
     archieACell.style.display = shalySand ? "" : "none";
@@ -512,10 +512,11 @@ export async function buildSandiminContent(
         "hydrocarbon component; set Rsh from a shale pick and φ_sh (wet-clay porosity). PHIE/PHIT stay as solved.";
     } else if (val === "dual_water_nonlinear") {
       swNote.textContent =
-        "Post-solve: the mineral solve runs as usual, then the exact Clavier dual-water equation is solved " +
-        "for Sw honouring m and n separately (not folded into w). The bound-water saturation comes from the " +
-        "solved bound-water volume and the clay-bound-water conductivity from formation temperature, so it " +
-        "needs a CT tool + a U-zone hydrocarbon component (bound water optional). PHIE/PHIT stay exactly as solved.";
+        "Solved inside the inversion: the dual-water equation Ct = φt^m·Swt^n/a·[Cw + (Swb/Swt)·(Cbw − Cw)] " +
+        "is fitted together with the other logs, honouring m and n separately (not folded into w), so the " +
+        "volumes and the rebuilt resistivity follow it. A water-only model runs. With a U-zone hydrocarbon " +
+        "component the closed-form saturation step still follows. Needs a CT tool; the bound-water " +
+        "conductivity comes from formation temperature unless you type one.";
     } else if (val === "archie_total") {
       swNote.textContent =
         "Post-solve archie_total: Sw = (a·Rw/(φt^m·Rt))^(1/n), with no shale term. It ignores clay " +

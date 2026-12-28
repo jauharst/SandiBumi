@@ -2696,9 +2696,11 @@ export interface SmFluidProps {
 }
 
 /** Saturation model for the conductivity tools. `linear_dw` (default) is the in-inversion linearised
- *  dual-water; the rest are post-solve forms (Sw from Rt + the solved volumes): `dual_water_nonlinear`
- *  and `archie_total` (total-porosity), `indonesia`, the two typed Simandoux equations,
- *  `juhasz`, and `waxman_smits` (shaly-sand). */
+ *  dual-water. `dual_water_nonlinear` solves the dual-water equation itself inside the inversion (a
+ *  different mixing law from the linear row), then the closed-form saturation where the model holds
+ *  an unflushed hydrocarbon. The rest are post-solve forms (Sw from Rt + the solved volumes):
+ *  `archie_total` (total-porosity), `indonesia`, the two typed Simandoux equations, `juhasz`, and
+ *  `waxman_smits` (shaly-sand). */
 export type SwModel =
   | "linear_dw"
   | "dual_water_nonlinear"
