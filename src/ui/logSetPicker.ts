@@ -1,4 +1,4 @@
-import { listLogSetNames } from "../ipc";
+import { listLogSetNames, listReadableImportSetNames } from "../ipc";
 import { formRow } from "./modal";
 
 /** The ONE input/output log-set control, shared by every tool that reads or writes a curve.
@@ -56,7 +56,8 @@ export interface LogSetPickerOptions {
 
 const READ_HINT =
   "Read inputs from this log set's stored values (latest version per well). Curves it never " +
-  "wrote fall back to the usual sources. Blank = whatever the current values are.";
+  "wrote fall back to the usual sources. Blank = whatever the current values are. " +
+  "An imported set is read on its own depths, so it can reach deeper than the well's own frame.";
 const WRITE_HINT =
   "Outputs are versioned into this log set — a re-run becomes version N+1 and never overwrites. " +
   "Pick an existing one or type a new name. Manage versions in the Curve Catalog.";
@@ -107,19 +108,30 @@ export function buildLogSetPicker(opts: LogSetPickerOptions = {}): LogSetPicker 
 
   const refresh = (): void => {
     if (disposed || (!wantRead && !wantWrite)) return;
-    void listLogSetNames()
-      .then((names) => {
+    // Imported sets are offered for READING only. They never seed the output list: a computed set
+    // given a delivery's name would shadow that delivery for every later read of the name.
+    void Promise.all([listLogSetNames(), wantRead ? listReadableImportSetNames().catch(() => [] as string[]) : Promise.resolve([] as string[])])
+      .then(([names, imported]) => {
         if (disposed) return;
         if (wantRead) {
           // Keep the user's choice across a refresh — a run finishing must not silently move a
           // pane back to "current values" after they deliberately picked a version.
           const keep = inSelect.value;
-          while (inSelect.options.length > 1) inSelect.remove(1);
-          for (const n of names) {
+          while (inSelect.children.length > 1) inSelect.lastChild!.remove();
+          const add = (parent: HTMLElement, n: string): void => {
             const o = document.createElement("option");
             o.value = n;
             o.textContent = n;
-            inSelect.appendChild(o);
+            parent.appendChild(o);
+          };
+          for (const n of names) add(inSelect, n);
+          const computed = new Set(names.map((n) => n.toUpperCase()));
+          const delivered = imported.filter((n) => !computed.has(n.toUpperCase()));
+          if (delivered.length > 0) {
+            const group = document.createElement("optgroup");
+            group.label = "Imported sets";
+            for (const n of delivered) add(group, n);
+            inSelect.appendChild(group);
           }
           if ([...inSelect.options].some((o) => o.value === keep)) inSelect.value = keep;
         }

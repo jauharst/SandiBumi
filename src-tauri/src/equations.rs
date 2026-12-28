@@ -1221,6 +1221,32 @@ pub(crate) fn delete_computed_curve(conn: &Connection, well_id: &str, name: &str
     Ok(())
 }
 
+/// The imported sets a run can name as its input set: exactly the ones
+/// `fetch_verified_import_set_frame` will read - sampling verified, and not POINT. The input
+/// picker lists these beside the computed log sets, so a delivery can be read on its own depth
+/// frame from a pane and not only by a caller that already knows its name. A set the read would
+/// refuse is left out rather than offered and refused after the click.
+pub(crate) fn list_readable_import_set_names(conn: &Connection) -> duckdb::Result<Vec<String>> {
+    let mut statement = conn.prepare(
+        "SELECT DISTINCT set_name, effective_sampling_style FROM import_sets WHERE sampling_verified ORDER BY set_name",
+    )?;
+    let rows = statement.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+    let mut names: Vec<String> = Vec::new();
+    for row in rows {
+        let (name, style) = row?;
+        let continuous = matches!(
+            crate::schema_vocab::SamplingStyle::parse(&style),
+            Some(crate::schema_vocab::SamplingStyle::ContinuousRegular | crate::schema_vocab::SamplingStyle::ContinuousIrregular)
+        );
+        // One name can be verified on one well and a point delivery on another; it is offered
+        // once, and the read still refuses by name on the well where it cannot be framed.
+        if continuous && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    Ok(names)
+}
+
 fn fetch_verified_import_set_frame(
     conn: &Connection,
     well_id: &str,
@@ -2404,6 +2430,59 @@ mod tests {
         let absent = "99999999-9999-9999-9999-999999999999";
         let missing = get_applied_steps(&conn, absent).expect_err("must refuse").to_string();
         assert!(missing.contains("no log-set version"), "{missing}");
+    }
+
+    /// The Input log set picker offers an imported set only when a run could read it, and the
+    /// two are held to each other here: every name listed is read on the set's OWN depths, and
+    /// every name left out is one the read refuses. A list that offered everything would pass the
+    /// first half alone; a list that offered nothing would pass the second.
+    #[test]
+    fn the_input_set_list_offers_exactly_the_imported_sets_a_run_can_read() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let well = uuid::Uuid::new_v4();
+        crate::db::insert_well(&conn, well, "SANDI-INPUT-SET", None, None, None).unwrap();
+        let wid = well.to_string();
+        // The well's own frame stops at 1001; the delivery goes on to 1003.
+        crate::db::insert_standard_curves_as_opened_project(
+            &conn,
+            well,
+            vec![1000.0, 1001.0],
+            vec![50.0, 60.0],
+            vec![f32::NAN; 2],
+            vec![f32::NAN; 2],
+            vec![f32::NAN; 2],
+            vec![f32::NAN; 2],
+            vec![f32::NAN; 2],
+        )
+        .unwrap();
+        for (set, style, verified) in [
+            ("DELIVERED", "CONTINUOUS_REGULAR", true),
+            ("UNCHECKED", "CONTINUOUS_REGULAR", false),
+            ("PLUGS", "POINT", true),
+        ] {
+            let curve = crate::db::upsert_curve_meta(&conn, &wid, set, "PEF", Some("B/E"), Some("PEF"), Some("fixture"), None).unwrap();
+            crate::db::insert_curve_samples(&conn, &curve, &[1000.0, 1001.0, 1002.0, 1003.0], &[2.0, 2.1, 2.2, 2.3]).unwrap();
+            conn.execute(
+                "INSERT INTO import_sets (well_id, set_name, declared_sampling_style, effective_sampling_style, sampling_verified) VALUES (?1, ?2, ?3, ?3, ?4)",
+                params![wid, set, style, verified],
+            )
+            .unwrap();
+        }
+
+        let offered = list_readable_import_set_names(&conn).unwrap();
+        assert_eq!(offered, vec!["DELIVERED".to_string()], "only the verified continuous delivery is offered");
+
+        let names = vec!["PEF".to_string()];
+        let (depth, columns) = fetch_curve_frame_from_set(&conn, &wid, &names, Some("DELIVERED"), None).unwrap();
+        assert_eq!(depth, vec![1000.0, 1001.0, 1002.0, 1003.0], "an offered set is read on its own depths, past the well frame");
+        assert_eq!(columns["PEF"], vec![2.0, 2.1, 2.2, 2.3]);
+        for left_out in ["UNCHECKED", "PLUGS"] {
+            let refusal = fetch_curve_frame_from_set(&conn, &wid, &names, Some(left_out), None)
+                .expect_err("a set the list leaves out is one the read refuses")
+                .to_string();
+            assert!(refusal.contains("frame-indexed read refused"), "{left_out}: {refusal}");
+        }
     }
 
     /// The batched `fetch_curve_frame` must return byte-for-byte what the old per-curve path

@@ -3316,3 +3316,69 @@ test("a temperature is stored once: it is shown in the chosen unit and a typed s
   assert.equal(storedTemp(2.65, "g/cc", "degF"), 2.65);
   assert.deepEqual(shownTemp(75, undefined, "degF"), { value: 75, unit: undefined });
 });
+
+test("a_parameter_set_is_the_model_without_the_wells_the_zone_the_log_sets_or_the_custody", async () => {
+  // A saved SandiMin parameter set must be runnable on any well and zone, so it carries the model
+  // and nothing that belongs to one run. Pinned from both sides: the five run fields are gone,
+  // and every other field of the request survives - a set that dropped the fluid properties or
+  // the constraints would satisfy the first half alone.
+  const { paramsOf, requestFor, parseParams } = await load("/src/ui/sandiminParams.ts");
+  const request = {
+    components: [{ name: "Quartz", kind: "mineral", zone: "", fluid_type: "", endpoints: { RHOB: 2.65 }, cec: 0, wet_clay_porosity: 0, max_vol: 1 }],
+    tools: [{ key: "RHOB", curve: "RHOB", sigma: 0.0264 }],
+    apply_well_ids: ["well-a"],
+    output_prefix: "SM",
+    input_set: "LQC",
+    output_set: "SANDIMIN",
+    unity: true,
+    fluid: { rw: 0.1, rw_temp_f: 77, rmf: 0.1, rmf_temp_f: 62, ftemp_f: 150, m: 2, n: 2, mud_type: "OIL", archie_a: 1 },
+    ftemp_curve: "FTEMP",
+    fluid_responses: { pressure_psi: 2000, oil_api: 30, gas_sg: 0.65 },
+    recon_qc: false,
+    sw_model: "indonesia",
+    porosity_source: "wet_clay_porosity",
+    enforce_porosity: true,
+    enforce_bndwat: true,
+    enforce_water_mud: true,
+    sigma_constraint: 0.0001,
+    zone: "Upper Sand",
+    custody: { actor: { kind: "HUMAN", identity: "tester" } },
+  };
+  const params = paramsOf(request);
+  const runOnly = ["apply_well_ids", "custody", "zone", "input_set", "output_set"];
+  for (const key of runOnly) assert.equal(key in params, false, `${key} belongs to a run, not to a parameter set`);
+  assert.deepEqual(Object.keys(params).sort(), Object.keys(request).filter((k) => !runOnly.includes(k)).sort(), "every model field is kept");
+
+  // Saved and read back, then given another well and zone, it is the same model on a new run.
+  const reread = parseParams(JSON.stringify(params));
+  const rerun = requestFor(reread, { wellId: "well-b", zone: "Lower Sand", inputSet: "RAW", outputSet: "FINAL", custody: request.custody });
+  assert.deepEqual(rerun, { ...request, apply_well_ids: ["well-b"], zone: "Lower Sand", input_set: "RAW", output_set: "FINAL" });
+  assert.equal(parseParams("{\"components\": 3}"), null, "text that is not a parameter set is refused, not loaded");
+  assert.equal(parseParams("not json"), null);
+});
+
+test("a_zone_plan_runs_each_planned_zone_from_the_shallowest_down_and_names_a_zone_whose_set_is_gone", async () => {
+  // Running a plan is one zone run per planned zone. Order matters only for reading the result,
+  // but it must be the well's own order; a zone with no set is left alone; and a zone whose set
+  // was deleted is reported, never silently skipped inside a run that said it ran the plan.
+  const { planRuns, parsePlan } = await load("/src/ui/sandiminParams.ts");
+  const zones = [
+    { zone_name: "Deep", top_depth: 3000 },
+    { zone_name: "Shallow", top_depth: 1000 },
+    { zone_name: "Middle", top_depth: 2000 },
+    { zone_name: "Unplanned", top_depth: 1500 },
+  ];
+  const sand = { components: [], tools: [] };
+  const shale = { components: [], tools: [] };
+  const plan = parsePlan(JSON.stringify({ Deep: "sand", Shallow: "shale", Middle: "gone", Stray: 7, Empty: " " }));
+  assert.deepEqual(plan, { Deep: "sand", Shallow: "shale", Middle: "gone" }, "only zone-to-set text is a plan entry");
+  const runs = planRuns(zones, plan, new Map([["sand", sand], ["shale", shale]]));
+  assert.deepEqual(runs.map((r) => r.zone), ["Shallow", "Middle", "Deep"], "shallowest first, and the unplanned zone is not run");
+  assert.equal(runs[0].params, shale);
+  assert.equal(runs[2].params, sand);
+  assert.equal(runs[1].params, null, "a zone whose set no longer exists is kept so it can be named");
+  assert.equal(runs[1].set, "gone");
+  assert.deepEqual(planRuns(zones, {}, new Map()), [], "an empty plan runs nothing");
+  assert.deepEqual(parsePlan("[1, 2]"), {});
+  assert.deepEqual(parsePlan("broken"), {});
+});

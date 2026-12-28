@@ -8679,6 +8679,34 @@ input[type="number"].num-editing:focus {
 }
 
 /* SandiMin pane: the Zone choice sits on its own line above Run. */
+/* The saved-parameter-set row: a select, a name and two buttons that wrap on a narrow pane. */
+.sm-params-row {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.sm-params-row > select {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 320px;
+}
+.sm-params-name {
+  flex: 1 1 140px;
+  min-width: 120px;
+  max-width: 260px;
+}
+/* The zone plan's Run button keeps its own width, and its result table scrolls sideways inside
+   the pane: a long refusal in the Note column must not push the numbers off the edge. */
+.sm-plan-run {
+  margin: 10px 0 6px;
+}
+.sm-plan-result {
+  overflow-x: auto;
+}
+.sm-plan-result td:last-child {
+  white-space: normal;
+  text-align: left;
+  min-width: 180px;
+}
 .sm-run-zone {
   display: flex;
   align-items: center;
