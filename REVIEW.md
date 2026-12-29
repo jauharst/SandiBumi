@@ -21976,3 +21976,30 @@ whose model holds oil or gas: 68 intervals, 74,281 samples, 38 wells.
       writes no SM_SWT_ARCH.
 - [ ] **Read the note under Sw equation for both models.** Each says the split is the
       inversion's own.
+
+## SandiMin runs a slow search to its minimum (2026-12-29)
+
+With a wet clay and the Indonesia equation, a few samples used to come back counted as **not
+converged** in the run summary. They were searches cut short at 200 steps, not searches that
+failed. The limit is now 20,000 steps. dual_water_nonlinear and archie_total use the same search
+and the same limit; no sample of theirs was seen cut short.
+
+- The samples are the ones the model fits worst, mostly shale whose resistivity the equation
+  cannot reach. There each step still improves the fit but gains little.
+- Cut short, such a sample sat up to 0.003 of a volume away from the answer it was moving to.
+- Nothing else about the search changed: same starting points, same stopping rule. A search that
+  finished before ends at the same answer.
+- A search still moving at the new limit is counted as not converged, as before.
+
+Checked on real data, every interval of one field study solved with the Indonesia equation:
+179 intervals, 161,622 samples.
+- Not converged, before to after: 756 samples in 132 intervals, to none.
+- The slowest search needed 6,214 steps; 99 in 100 of the slow ones needed 1,770 or fewer.
+- No interval mean of PHIT, PHIE or SWT moved by more than 0.000005, and no interval's misfit
+  rose. The change is at single depths.
+- Run time is the same: one well's intervals took 211 s against 210 s.
+
+- [ ] **Run a shaly interval with a wet clay and the Indonesia equation.** The run summary shows
+      the solved count with no "not converged" beside it.
+- [ ] **Run the same interval twice.** Both runs give the same curves.
+- [ ] **Time a run you have timed before.** It takes about as long as it did.
