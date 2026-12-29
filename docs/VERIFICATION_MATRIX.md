@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **1 / 55**.
 
-Review sections counted toward no capability: **191** of 795,
+Review sections counted toward no capability: **191** of 796,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -32,14 +32,14 @@ this table, so every figure above reads low by whatever those sections cover.
 | `core-imaging` | Core-photo conditioning and traces | Not exercised | 0 / 72 | — | 9 |
 | `petrography` | Petrography measurement and QC | Not exercised | 0 / 123 | — | 20 |
 | `shale-volume` | Shale-volume interpretation | Not exercised | 0 / 86 | — | 17 |
-| `porosity` | Porosity interpretation | Not exercised | 0 / 123 | — | 30 |
+| `porosity` | Porosity interpretation | Not exercised | 0 / 129 | — | 31 |
 | `saturation` | Water-saturation interpretation | Partially exercised | 3 / 254 | 2026-08-13 | 61 |
 | `permeability` | Permeability interpretation | Not exercised | 0 / 52 | — | 8 |
 | `thin-beds` | Thin-bed and sand-silt-clay interpretation | Not exercised | 0 / 20 | — | 4 |
 | `rock-typing` | Rock typing and flow units | Not exercised | 0 / 51 | — | 10 |
 | `saturation-height` | Saturation-height interpretation | Not exercised | 0 / 18 | — | 6 |
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
-| `sandimin` | SandiMin mineral solver | Not exercised | 0 / 122 | — | 40 |
+| `sandimin` | SandiMin mineral solver | Not exercised | 0 / 128 | — | 41 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
 | `machine-learning` | Machine-learning models | Partially exercised | 7 / 206 | 2026-07-19 | 35 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 44 | 2026-08-13 | 11 |
@@ -67,6 +67,6 @@ this table, so every figure above reads low by whatever those sections cover.
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
 | `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 83 | 2026-07-19 | 19 |
 | `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 85 | — | 15 |
-| `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 302 | 2026-08-13 | 80 |
+| `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 308 | 2026-08-13 | 81 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 249 | 2026-08-13 | 65 |
 | `installation-deployment` | Installation, offline runtime and recovery on a clean machine | Not exercised | 0 / 15 | — | 4 |

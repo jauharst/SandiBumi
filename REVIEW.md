@@ -22224,3 +22224,34 @@ reads high, or a clay volume shaded by the gamma ray.
 - [ ] **Read the track header.** The ramp is shown beside the curve's name.
 - [ ] **Print the same interval** (Plot, Composite). The colours match the screen.
 - [ ] **Open a layout saved before today.** It opens and draws exactly as it did.
+
+## SandiMin writes normalised volumes, normalised clay and grain density (2026-12-30)
+
+SandiMin can now write three more outputs the reference suite has: each mineral's and clay's
+share of the solids, the clays' share, and the grain density.
+
+- **Where**: the SandiMin pane, beside Reconstruction QC, a new tick box **Normalised volumes and
+  grain density**. Off by default; a saved parameter set without it loads with it off.
+- **Normalised volumes** (`VOL_<COMPONENT>_NORM`): the component's volume divided by the sum of
+  the model's minerals and clays. They add up to one at every solved depth. A fluid has none.
+- **Normalised clay** (`<prefix>_VSH_NORM`): the clays' share of the solids. In a dual-water model
+  this is the DRY clay's share, so it is lower than VSH, which includes the bound water.
+- **Grain density** (`<prefix>_RHOG`): the dry solids' densities weighted by their volumes.
+- **A model with a wet clay/shale writes no grain density.** The result says which component
+  stands in the way. The normalised volumes are still written, with the wet clay counted whole.
+- The comparison with core grain density follows the same rule: a wet-clay model is no longer
+  compared with core grain density, and that well's cell says "not compared" with the reason.
+- **Re-running a whole well** clears the normalised volumes and the grain density of an earlier
+  run where the new run does not write them, so an old grain density never sits beside new
+  volumes.
+
+- [ ] **Tick Normalised volumes and grain density and run a dual-water model.** The outputs list
+      gains a `_NORM` curve for each mineral and clay, `_VSH_NORM` and `_RHOG`.
+- [ ] **Add the `_NORM` curves of one well in a stacked track with a 0 to 1 scale.** The stack
+      fills the track at every solved depth.
+- [ ] **Compare `_RHOG` with core grain density** where the well has core.
+- [ ] **Run a model with a wet clay/shale.** The normalised volumes are written, there is no
+      `_RHOG`, and the result says why.
+- [ ] **Run with the box unticked.** The outputs are the ones the model always wrote.
+- [ ] **Run a dual-water model with the box ticked, then the same well with a wet clay/shale.**
+      The grain density curve of the first run is empty after the second.

@@ -1140,6 +1140,11 @@ pub struct SandiminRequest {
     /// to keep the curve set lean.
     #[serde(default)]
     pub recon_qc: bool,
+    /// Also write the normalised volumes (`VOL_<COMPONENT>_NORM`), the normalised clay
+    /// (`<prefix>_VSH_NORM`) and the grain density (`<prefix>_RHOG`) - docs/multimin_ref_spec.md
+    /// section K3. Off by default, so a run writes the curves it always wrote.
+    #[serde(default)]
+    pub normalized: bool,
     /// Saturation model for the conductivity tools. Default `linear_dw` = the current in-inversion
     /// linearised dual-water (nothing moves). `indonesia`/`simandoux` are post-solve shaly-sand forms.
     #[serde(default)]
@@ -1438,6 +1443,10 @@ pub struct SandiminWellResult {
     /// mean "this well has no core" without it, and a cross-datum delivery is the opposite —
     /// core exists and cannot be compared. (`dof_note`'s shape, one level down.)
     pub core_note: Option<String>,
+    /// Why the solved grain density was not compared with core grain density, when the well has
+    /// such plugs and the model states no grain density (a wet clay/shale, a solid with no
+    /// density). The porosity fits stand; only this one comparison was not made.
+    pub core_gd_note: Option<String>,
     pub error: Option<String>,
 }
 
@@ -1473,11 +1482,14 @@ pub struct SandiminResult {
     /// density, neutron and U, and a result that did not say so would show an endpoints table the
     /// run never read.
     pub fluid_response_note: Option<String>,
+    /// Set when the normalised outputs were asked for and no grain density was written: which
+    /// component stands in the way, and why. The normalised volumes are written all the same.
+    pub grain_density_note: Option<String>,
     pub error: Option<String>,
 }
 
 fn fail(msg: &str) -> SandiminResult {
-    SandiminResult { swb_rule: None, outputs: vec![], wells: vec![], dof: 0, dof_note: None, alpha_note: None, convergence_note: None, zone_note: None, fluid_response_note: None, error: Some(msg.to_string()) }
+    SandiminResult { swb_rule: None, outputs: vec![], wells: vec![], dof: 0, dof_note: None, alpha_note: None, convergence_note: None, zone_note: None, fluid_response_note: None, grain_density_note: None, error: Some(msg.to_string()) }
 }
 
 /// DEC-095: name the diffuse-layer ceiling when it bound. The reference spec's alpha is uncapped
@@ -1497,6 +1509,54 @@ fn alpha_ceiling_note(fc: &FluidCalc, cap: f64) -> Option<String> {
         return None;
     }
     Some(format!("Diffuse-layer expansion held at ALPHA_MAX {:.2} ({}). The reference spec writes this factor with no ceiling, so this run carries less clay-bound water than the spec would; raise ALPHA_MAX to follow the spec, or leave it and read the bound water as deliberately limited.", cap, hit.join("; ")))
+}
+
+/// The solid part of a model, read once from its components (docs/multimin_ref_spec.md
+/// section K3).
+struct SolidPart {
+    /// Every non-fluid component: what a normalised volume is a share of. A wet clay/shale
+    /// counts WHOLE, its own water included, exactly as it does in the unity equation - so the
+    /// shares are of 1 - PHIE in a wet-clay model and of 1 - PHIT in a dry-clay one, and
+    /// neither porosity is the rule.
+    solids: Vec<usize>,
+    /// Which of the solids are clays.
+    clays: Vec<usize>,
+    /// The dry density of each solid, in `solids` order - or why no grain density is stated.
+    grain: Result<Vec<f64>, String>,
+}
+
+fn solid_part(components: &[Component]) -> SolidPart {
+    let solids: Vec<usize> =
+        components.iter().enumerate().filter(|(_, c)| !c.kind.eq_ignore_ascii_case("fluid")).map(|(i, _)| i).collect();
+    let clays = solids.iter().copied().filter(|&i| components[i].kind.eq_ignore_ascii_case("clay")).collect();
+    let density = |c: &Component| c.endpoints.get("RHOB").copied().filter(|r| r.is_finite() && *r > 0.0);
+    // A grain density is the density of the DRY solids. A wet clay/shale is given by its
+    // density as it sits in the ground, water included, and the model holds no dry density
+    // for it - so the answer is refused, never worked out from the wet one.
+    let grain = if solids.is_empty() {
+        Err("the model holds no mineral or clay".to_string())
+    } else if let Some(wet) = solids.iter().map(|&i| &components[i]).find(|c| c.wet) {
+        Err(format!("{} is a wet clay/shale, given by its density as it sits in the ground; a grain density needs its dry density, which the model does not hold", wet.name))
+    } else if let Some(bare) = solids.iter().map(|&i| &components[i]).find(|c| density(c).is_none()) {
+        Err(format!("{} has no density response", bare.name))
+    } else {
+        Ok(solids.iter().filter_map(|&i| density(&components[i])).collect())
+    };
+    SolidPart { solids, clays, grain }
+}
+
+/// One depth of the solid part: each solid's share of the solids (in `solids` order), the
+/// clays' share, and the grain density where the model states one. `None` where the rock holds
+/// no solid at that depth. A volume below zero counts as zero.
+fn normalise_solids(part: &SolidPart, volume: &dyn Fn(usize) -> f64) -> Option<(Vec<f64>, f64, Option<f64>)> {
+    let held: Vec<f64> = part.solids.iter().map(|&c| volume(c).max(0.0)).collect();
+    let total: f64 = held.iter().sum();
+    if !(total > 1e-6) {
+        return None;
+    }
+    let clay: f64 = part.solids.iter().zip(&held).filter(|(c, _)| part.clays.contains(c)).map(|(_, v)| *v).sum();
+    let grain = part.grain.as_ref().ok().map(|rho| held.iter().zip(rho).map(|(v, r)| v * r).sum::<f64>() / total);
+    Some((held.iter().map(|v| v / total).collect(), clay / total, grain))
 }
 
 /// Curve-safe token for a component name: uppercase, non-alphanumeric → '_'.
@@ -2929,6 +2989,12 @@ pub fn run_sandimin(
         )
     });
     let recon_qc = req.recon_qc;
+    // No grain density is a fact about the MODEL, so it is said once for the run, not per well.
+    let grain_density_note = if req.normalized {
+        solid_part(&req.components).grain.err().map(|why| format!("Grain density was not written: {why}. The normalised volumes were written."))
+    } else {
+        None
+    };
 
     let comp_tokens: Vec<String> = req.components.iter().map(|c| curve_token(&c.name)).collect();
     let vol_names: Vec<String> = comp_tokens.iter().map(|t| format!("VOL_{t}")).collect();
@@ -2937,6 +3003,22 @@ pub fn run_sandimin(
     // append writer deletes by exact curve_name. Matches curve_token()'s uppercasing of components.
     let prefix_upper = req.output_prefix.trim().to_uppercase();
     let prefix = if prefix_upper.is_empty() { "SM" } else { prefix_upper.as_str() };
+    // A share is named after its component's volume, so it must not land on a name another
+    // output already has: a component called "Quartz Norm" beside Quartz, or a prefix of VOL.
+    // Both curves would be stored and a reader would get whichever came last.
+    if req.normalized {
+        let part = solid_part(&req.components);
+        let mut taken: Vec<String> = vol_names.clone();
+        let mut wanted: Vec<String> = part.solids.iter().map(|&c| format!("{}_NORM", vol_names[c])).collect();
+        wanted.push(format!("{prefix}_VSH_NORM"));
+        wanted.push(format!("{prefix}_RHOG"));
+        for name in wanted {
+            if taken.iter().any(|other| other.eq_ignore_ascii_case(&name)) {
+                return fail(&format!("normalised volumes cannot be written: two outputs would both be named {name} - a share is named after its component, so no component or prefix may produce that name already. Rename the component or change Prefix"));
+            }
+            taken.push(name);
+        }
+    }
 
     let fetch_names: Vec<String> = tools.iter().map(|t| t.curve.trim().to_uppercase()).collect();
     // PEF→U conversion needs the density curve even when RHOB is not itself a tool.
@@ -3017,6 +3099,7 @@ pub fn run_sandimin(
                     core_phit: None,
                     core_gd: None,
                     core_note: None,
+                    core_gd_note: None,
                     error: Some(e.to_string()),
                 });
                 continue;
@@ -3054,6 +3137,7 @@ pub fn run_sandimin(
                             core_phit: None,
                             core_gd: None,
                             core_note: None,
+                            core_gd_note: None,
                             error: Some(message),
                         });
                         continue;
@@ -3086,6 +3170,7 @@ pub fn run_sandimin(
                             core_phit: None,
                             core_gd: None,
                             core_note: None,
+                            core_gd_note: None,
                             error: Some(message),
                         });
                         continue;
@@ -3117,6 +3202,7 @@ pub fn run_sandimin(
                             core_phit: None,
                             core_gd: None,
                             core_note: None,
+                            core_gd_note: None,
                             error: Some(message),
                         });
                         continue;
@@ -3748,36 +3834,18 @@ pub fn run_sandimin(
         let mut core_phit = None;
         let mut core_gd = None;
 
-        // Grain density implied by the solved SOLID volumes: ρg = Σ v·ρ / Σ v over the non-fluid
-        // components (the same "fluid" test `zone_sets` uses). Routine core analysis measures ρg on
-        // a cleaned, DRIED plug, so clay-bound water — a fluid component here — is correctly outside
-        // the sum and the clay term is the dry-clay endpoint SandiMin already carries.
-        if !gd_plugs.is_empty() {
-            let solids: Vec<(usize, f64)> = req
-                .components
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| !c.kind.eq_ignore_ascii_case("fluid"))
-                .map(|(i, c)| (i, c.endpoints.get("RHOB").copied().unwrap_or(f64::NAN)))
-                .collect();
-            // Every solid needs a usable density endpoint, else the mixture density is undefined
-            // and a partial sum would quietly bias ρg toward whichever minerals happened to have one.
-            if !solids.is_empty() && solids.iter().all(|(_, r)| r.is_finite() && *r > 0.0) {
-                let gd = make(&|i| {
-                    let (mut num, mut den) = (0.0f64, 0.0f64);
-                    for &(c, r) in &solids {
-                        let v = (vol[c][i] as f64).max(0.0);
-                        num += v * r;
-                        den += v;
-                    }
-                    if den > 1e-6 {
-                        (num / den) as f32
-                    } else {
-                        f32::NAN
-                    }
-                });
-                core_gd = core_fit(&depth, &gd, &gd_plugs, core_tol);
-            }
+        // Grain density of the solved DRY solids (section K3): routine core analysis measures it
+        // on a cleaned, dried plug, so clay-bound water - a fluid component here - is outside the
+        // sum and a dry clay enters by the dry density SandiMin carries for it. A model that
+        // cannot state a grain density (a wet clay/shale, a solid with no density) is not
+        // compared with core at all: a mixture weighted with a wet density is not one.
+        let solid = solid_part(&req.components);
+        let mut core_gd_note = None;
+        if !gd_plugs.is_empty() && solid.grain.is_ok() {
+            let gd = make(&|i| normalise_solids(&solid, &|c| vol[c][i] as f64).and_then(|(_, _, grain)| grain).map_or(f32::NAN, |g| g as f32));
+            core_gd = core_fit(&depth, &gd, &gd_plugs, core_tol);
+        } else if let (false, Err(why)) = (gd_plugs.is_empty(), &solid.grain) {
+            core_gd_note = Some(format!("Core grain density was not compared: {why}."));
         }
 
         let mut curves: Vec<(String, Vec<f32>)> = Vec::with_capacity(n + 10);
@@ -3866,6 +3934,20 @@ pub fn run_sandimin(
             let vsh = make(&|i| sum_over(&zs.clays, i) + sum_over(&zs.u_bw, i));
             curves.push((format!("{prefix}_VSH"), vsh));
         }
+        // Normalised volumes, normalised clay and grain density (section K3), when asked for.
+        if req.normalized {
+            let shares: Vec<Option<(Vec<f64>, f64, Option<f64>)>> =
+                (0..ns).map(|i| if vol[0][i].is_finite() { normalise_solids(&solid, &|c| vol[c][i] as f64) } else { None }).collect();
+            for (k, &c) in solid.solids.iter().enumerate() {
+                curves.push((format!("{}_NORM", vol_names[c]), shares.iter().map(|s| s.as_ref().map_or(f32::NAN, |s| s.0[k] as f32)).collect()));
+            }
+            if !solid.clays.is_empty() {
+                curves.push((format!("{prefix}_VSH_NORM"), shares.iter().map(|s| s.as_ref().map_or(f32::NAN, |s| s.1 as f32)).collect()));
+            }
+            if solid.grain.is_ok() {
+                curves.push((format!("{prefix}_RHOG"), shares.iter().map(|s| s.as_ref().and_then(|s| s.2).map_or(f32::NAN, |g| g as f32)).collect()));
+            }
+        }
         // RECON = the incoherence (σ-weighted RMS residual over live tool rows; Quanti.Elan Eq 79).
         curves.push((format!("{prefix}_RECON"), recon));
         // QUALITY = the same misfit on the chi-square scale (section K2): below 1 the logs are
@@ -3933,8 +4015,28 @@ pub fn run_sandimin(
                 Err(e) => zone_error = Some(e),
             }
         }
-        // The names this well's write carries: the run's own outputs plus, on a zone run, any
-        // earlier curve it cleared inside the zone.
+        // A whole-well run that does not produce a normalised volume, the normalised clay or the
+        // grain density an EARLIER run wrote - the box unticked, a component dropped, a clay made
+        // wet - must not leave that curve beside its new volumes: shares that no longer match
+        // them, a grain density of another model under a note that none was written. Such a
+        // curve is cleared over the well. (Plain volumes of a dropped component stay as they
+        // always did on a whole-well run; that is a wider question than this output.)
+        if zone_run.is_none() {
+            match sandimin_curves_of_earlier_runs(&conn, well_id, &prefix) {
+                Ok(earlier) => {
+                    let rhog = format!("{prefix}_RHOG");
+                    for name in earlier {
+                        let derived = name.ends_with("_NORM") || name.eq_ignore_ascii_case(&rhog);
+                        if derived && !curves.iter().any(|(n, _)| n.eq_ignore_ascii_case(&name)) {
+                            curves.push((name, vec![f32::NAN; ns]));
+                        }
+                    }
+                }
+                Err(e) => zone_error = Some(e),
+            }
+        }
+        // The names this well's write carries: the run's own outputs plus any earlier curve it
+        // cleared - inside the zone on a zone run, over the well for the shares above.
         let well_out_names: Vec<String> = curves.iter().map(|(n, _)| n.clone()).collect();
         let refs: Vec<(&str, &[f32])> = curves.iter().map(|(n, v)| (n.as_str(), v.as_slice())).collect();
         let set_name= req
@@ -3967,6 +4069,7 @@ pub fn run_sandimin(
             "fluid": req.fluid.as_ref().map(serde_json::to_value).transpose().ok().flatten().unwrap_or_else(|| serde_json::json!("ABSENT")),
             "ftemp_curve": req.ftemp_curve.clone().unwrap_or_else(|| "ABSENT".into()),
             "recon_qc": req.recon_qc,
+            "normalized": req.normalized,
                 "sw_model": req.sw_model,
             "porosity_source": req.porosity_source,
             "enforce_porosity": req.enforce_porosity,
@@ -4033,6 +4136,7 @@ pub fn run_sandimin(
             core_phie,
             core_phit,
             core_gd,
+            core_gd_note,
             core_note,
             error: write_err.or_else(|| (solved == 0).then(|| "no solvable samples (too few live input logs)".to_string())),
         });
@@ -4050,6 +4154,7 @@ pub fn run_sandimin(
         alpha_note,
         convergence_note,
         fluid_response_note,
+        grain_density_note,
         zone_note: req.zone.as_deref().map(str::trim).filter(|z| !z.is_empty()).map(|zone| {
             let mut note = format!(
                 "Zone run on '{zone}': only samples inside the zone were solved, and every other sample of each output curve kept the value it already had."
@@ -4978,6 +5083,7 @@ mod tests {
                     fluid: None,
                     ftemp_curve: None,
                     recon_qc: false,
+                    normalized: false,
                     sw_model: SwModel::LinearDw,
                     porosity_source: PorositySource::Cec,
                     enforce_porosity: true,
@@ -5120,6 +5226,7 @@ mod tests {
                     fluid: None,
                     ftemp_curve: None,
                     recon_qc: true,
+                    normalized: false,
                     sw_model: SwModel::LinearDw,
                     porosity_source: PorositySource::Cec,
                     enforce_porosity: true,
@@ -5255,6 +5362,7 @@ mod tests {
             core_phit: None,
             core_gd: None,
             core_note: None,
+            core_gd_note: None,
             error: None,
         };
         let note = convergence_note(&[well("SANDI-1", 900, 90), well("SANDI-2", 100, 1)])
@@ -5306,6 +5414,7 @@ mod tests {
                 fluid: None,
                 ftemp_curve: None,
                 recon_qc: false,
+                normalized: false,
                 sw_model: SwModel::LinearDw,
                 porosity_source: PorositySource::Cec,
                 enforce_porosity: true,
@@ -5387,6 +5496,7 @@ mod tests {
                     fluid: None,
                     ftemp_curve: None,
                     recon_qc: false,
+                    normalized: false,
                     sw_model: SwModel::LinearDw,
                     porosity_source: PorositySource::Cec,
                     enforce_porosity: true,
@@ -5970,6 +6080,7 @@ mod tests {
             fluid: None,
             ftemp_curve: None,
             recon_qc: false,
+            normalized: false,
             sw_model: SwModel::LinearDw,
             porosity_source: PorositySource::Cec,
             enforce_porosity: true,
@@ -6036,6 +6147,7 @@ mod tests {
             fluid: Some(props),
             ftemp_curve: None,
             recon_qc: false,
+            normalized: false,
             sw_model: SwModel::LinearDw,
             porosity_source: PorositySource::Cec,
             enforce_porosity: true,
@@ -6214,6 +6326,7 @@ mod tests {
                 fluid: None,
                 ftemp_curve: None,
                 recon_qc: false,
+                normalized: false,
                 sw_model: SwModel::LinearDw,
                 porosity_source: PorositySource::Cec,
                 enforce_porosity: true,
@@ -6581,6 +6694,7 @@ mod tests {
             fluid: Some(props),
             ftemp_curve: None,
             recon_qc: false,
+            normalized: false,
             sw_model: SwModel::Indonesia,
             porosity_source: PorositySource::Cec,
             enforce_porosity: true,
@@ -6703,6 +6817,7 @@ mod tests {
                 fluid: Some(props),
                 ftemp_curve: None,
                 recon_qc: false,
+                normalized: false,
                 sw_model: SwModel::Indonesia,
                 porosity_source: PorositySource::Cec,
                 enforce_porosity: true,
@@ -6908,6 +7023,7 @@ mod tests {
             fluid: None,
             ftemp_curve: None,
             recon_qc: false,
+            normalized: false,
             sw_model: SwModel::LinearDw,
             porosity_source: PorositySource::Cec,
             enforce_porosity: true,
@@ -7222,6 +7338,7 @@ mod tests {
             fluid: Some(props),
             ftemp_curve: None,
             recon_qc: false,
+            normalized: false,
             sw_model: SwModel::DualWaterNonlinear,
             porosity_source: PorositySource::Cec,
             enforce_porosity: true,
@@ -7324,6 +7441,7 @@ mod tests {
             fluid: Some(props),
             ftemp_curve: None,
             recon_qc: false,
+            normalized: false,
             sw_model: SwModel::WaxmanSmits,
             porosity_source: PorositySource::Cec,
             enforce_porosity: true,
@@ -7437,6 +7555,7 @@ mod tests {
             fluid: Some(props),
             ftemp_curve: None,
             recon_qc: false,
+            normalized: false,
             sw_model: SwModel::WaxmanSmits,
             porosity_source: PorositySource::Cec,
             enforce_porosity: true,
@@ -7599,6 +7718,7 @@ mod tests {
             fluid: Some(props),
             ftemp_curve,
             recon_qc: false,
+            normalized: false,
             sw_model: SwModel::ArchieTotal,
             porosity_source: PorositySource::Cec,
             enforce_porosity: true,
@@ -7844,6 +7964,7 @@ mod tests {
                     fluid: Some(props.clone()),
                     ftemp_curve: curve.map(str::to_string),
                     recon_qc: false,
+                    normalized: false,
                     sw_model: SwModel::Indonesia,
                     porosity_source: PorositySource::Cec,
                     enforce_porosity: true,
@@ -7963,6 +8084,7 @@ mod tests {
                 }),
                 ftemp_curve: None,
                 recon_qc: false,
+                normalized: false,
                 sw_model: SwModel::LinearDw,
                 porosity_source: PorositySource::Cec,
                 enforce_porosity: true,
@@ -8088,6 +8210,7 @@ mod tests {
                     fluid: None,
                     ftemp_curve: None,
                     recon_qc: false,
+                    normalized: false,
                     sw_model: SwModel::LinearDw,
                     porosity_source: PorositySource::Cec,
                     enforce_porosity: true,
@@ -8253,6 +8376,7 @@ mod tests {
                 fluid: Some(props),
                 ftemp_curve: None,
                 recon_qc: false,
+                normalized: false,
                 sw_model: SwModel::LinearDw,
                 porosity_source: PorositySource::Cec,
                 enforce_porosity: true,
@@ -8517,6 +8641,161 @@ mod tests {
         assert!(SEARCH_STEPS >= 20_000, "the limit stays above the slowest search measured");
     }
 
+    /// Normalised volumes, normalised clay and grain density (docs/multimin_ref_spec.md section
+    /// K3). Pinned from both sides: a rule that divided by 1 - PHIT passes every dry-clay model
+    /// and gives a wet-clay model shares that do not add up to one, and a rule that divided by
+    /// 1 - PHIE passes the wet-clay model and fails the dry one. And a wet clay/shale states no
+    /// grain density: weighting it with its density as it sits in the ground is a number that
+    /// computes, plots and is not a grain density.
+    #[test]
+    fn normalised_volumes_are_shares_of_the_models_solids_and_a_wet_clay_states_no_grain_density() {
+        let near = |got: f64, want: f64, what: &str| assert!((got - want).abs() < 1e-9, "{what}: got {got}, want {want}");
+        let (quartz, illite) = (lib_get("Quartz"), lib_get("Illite"));
+        let mut water = lib_get("Water Sxo");
+        water.name = "Water".into();
+        water.zone = String::new();
+        let rho = |c: &Component| c.endpoints["RHOB"];
+
+        // A dry-clay rock: quartz 0.5, illite 0.3, water 0.2. The solids are 0.8 of it.
+        let part = solid_part(&[quartz.clone(), illite.clone(), water.clone()]);
+        assert_eq!((part.solids.clone(), part.clays.clone()), (vec![0, 1], vec![1]));
+        let (shares, clay, grain) = normalise_solids(&part, &|c| [0.5, 0.3, 0.2][c]).unwrap();
+        near(shares[0], 0.625, "quartz share");
+        near(shares[1], 0.375, "illite share");
+        near(clay, 0.375, "the normalised clay is the clay's own share, not VSH over anything");
+        near(grain.unwrap(), (0.5 * rho(&quartz) + 0.3 * rho(&illite)) / 0.8, "grain density of the dry solids");
+        near(shares.iter().sum(), 1.0, "the shares add up to one");
+
+        // A wet clay/shale counts WHOLE: quartz 0.4, shale 0.4 (0.3 of it its own water), free
+        // water 0.2. The shares are of 0.8 - which is 1 - PHIE here, where 1 - PHIT is 0.68.
+        let mut shale = illite.clone();
+        shale.name = "Shale".into();
+        shale.wet = true;
+        shale.wet_clay_porosity = 0.3;
+        let wet = solid_part(&[quartz.clone(), shale.clone(), water.clone()]);
+        let (shares, clay, grain) = normalise_solids(&wet, &|c| [0.4, 0.4, 0.2][c]).unwrap();
+        near(shares[0], 0.5, "quartz share beside a wet shale");
+        near(clay, 0.5, "the wet shale's share");
+        assert!(grain.is_none(), "a wet clay/shale states no grain density");
+        let why = wet.grain.clone().unwrap_err();
+        assert!(why.contains("Shale") && why.contains("dry density"), "the refusal names the component and what is missing: {why}");
+
+        // Nothing solid at a depth is no answer, a negative volume counts as zero, and a solid
+        // with no density is named.
+        assert!(normalise_solids(&part, &|_| 0.0).is_none());
+        near(normalise_solids(&part, &|c| [0.5, -0.1, 0.6][c]).unwrap().0[0], 1.0, "a negative volume is not a share");
+        let mut bare = quartz.clone();
+        bare.endpoints.remove("RHOB");
+        assert!(solid_part(&[bare, water.clone()]).grain.unwrap_err().contains("Quartz"));
+        assert!(solid_part(&[water.clone()]).grain.is_err(), "a model of fluids only has no grain");
+
+        // Through the whole solver: a rock of quartz 0.6, illite 0.2, water 0.2 on three logs,
+        // with one core plug carrying a grain density.
+        let truth = [0.6, 0.2, 0.2];
+        let project = || -> (Mutex<Connection>, String) {
+            let comps = [quartz.clone(), illite.clone(), water.clone()];
+            let log = |key: &str| comps.iter().zip(truth).map(|(c, v)| c.endpoints[key] * v).sum::<f64>() as f32;
+            let n = 6usize;
+            let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+            let conn = Connection::open_in_memory().unwrap();
+            crate::db::create_schema(&conn).unwrap();
+            let wid = uuid::Uuid::new_v4();
+            crate::db::insert_well(&conn, wid, "MM-NORM", None, None, None).unwrap();
+            crate::db::insert_standard_curves_as_opened_project(&conn, wid, depth, vec![log("GR"); n], vec![10.0; n], vec![log("NPHI"); n], vec![log("RHOB"); n], vec![80.0; n], vec![f32::NAN; n]).unwrap();
+            crate::db::insert_core_data(&conn, &wid.to_string(), "RAW", None, &[2001.0f32], &[0.2f32], &[f32::NAN], &[2.68f32], &[f32::NAN]).unwrap();
+            (Mutex::new(conn), wid.to_string())
+        };
+        let run = |db: &Mutex<Connection>, well: &str, clay: &Component, normalized: bool, prefix: &str| -> SandiminResult {
+            run_sandimin(
+                db,
+                &SandiminRequest {
+                    input_set: None,
+                    output_set: None,
+                    custody: crate::workflow::test_run_custody(),
+                    components: vec![quartz.clone(), clay.clone(), water.clone()],
+                    tools: [("RHOB", 0.0264), ("NPHI", 0.014), ("GR", 6.0)].iter().map(|(key, sigma)| ToolSpec { key: key.to_string(), curve: key.to_string(), sigma: *sigma }).collect(),
+                    apply_well_ids: vec![well.to_string()],
+                    output_prefix: prefix.into(),
+                    unity: true,
+                    fluid: None,
+                    ftemp_curve: None,
+                    recon_qc: false,
+                    normalized,
+                    sw_model: SwModel::default(),
+                    porosity_source: PorositySource::default(),
+                    enforce_porosity: true,
+                    enforce_bndwat: true,
+                    enforce_water_mud: true,
+                    sigma_constraint: 0.01,
+                    zone: None,
+                    fluid_responses: None,
+                    neutron_excavation: false,
+                },
+                None,
+            )
+        };
+        let ran = |res: &SandiminResult| assert!(res.error.is_none() && res.wells[0].error.is_none(), "the run failed: {:?} {:?}", res.error, res.wells.first().and_then(|w| w.error.clone()));
+        // The mean of a stored curve over its solved samples, or None where every sample is missing.
+        let mean = |db: &Mutex<Connection>, well: &str, name: &str| -> Option<f64> {
+            let c = db.lock().unwrap();
+            let v: Vec<f32> = fetch_curve_frame(&c, well, &[name.to_string()]).unwrap().1[name].iter().copied().filter(|x| x.is_finite()).collect();
+            (!v.is_empty()).then(|| v.iter().sum::<f32>() as f64 / v.len() as f64)
+        };
+        let close = |got: Option<f64>, want: f64, what: &str| assert!(got.is_some_and(|g| (g - want).abs() < 2e-3), "{what}: got {got:?}, want {want}");
+        let grain = (0.6 * rho(&quartz) + 0.2 * rho(&illite)) / 0.8;
+
+        let (db, well) = project();
+        let dry = run(&db, &well, &illite, true, "MM");
+        ran(&dry);
+        close(mean(&db, &well, "VOL_QUARTZ_NORM"), 0.75, "quartz share through the solver");
+        close(mean(&db, &well, "VOL_ILLITE_NORM"), 0.25, "illite share through the solver");
+        close(mean(&db, &well, "MM_VSH_NORM"), 0.25, "normalised clay through the solver");
+        close(mean(&db, &well, "MM_RHOG"), grain, "grain density through the solver");
+        assert!(!dry.outputs.iter().any(|name| name == "VOL_WATER_NORM"), "a fluid has no share of the solids: {:?}", dry.outputs);
+        assert!(dry.grain_density_note.is_none());
+        // The core plug is compared with that grain density.
+        let fit = dry.wells[0].core_gd.as_ref().expect("the grain density is compared with core");
+        assert!((fit.bias as f64 - (grain - 2.68)).abs() < 2e-3 && dry.wells[0].core_gd_note.is_none(), "bias {}", fit.bias);
+
+        // The same well re-run with a wet shale: its shares are written, and the grain density
+        // and the illite share of the EARLIER run are cleared, not left beside the new volumes.
+        let wet_run = run(&db, &well, &shale, true, "MM");
+        ran(&wet_run);
+        assert!(wet_run.outputs.iter().any(|n| n == "VOL_SHALE_NORM") && wet_run.outputs.iter().any(|n| n == "MM_VSH_NORM") && !wet_run.outputs.iter().any(|n| n == "MM_RHOG"), "{:?}", wet_run.outputs);
+        assert!(mean(&db, &well, "VOL_SHALE_NORM").is_some());
+        assert_eq!((mean(&db, &well, "MM_RHOG"), mean(&db, &well, "VOL_ILLITE_NORM")), (None, None), "an earlier model's grain density and share stayed on the well");
+        assert!(mean(&db, &well, "VOL_ILLITE").is_some(), "only the shares and the grain density are cleared; a plain volume stays as it always did");
+        let note = wet_run.grain_density_note.clone().unwrap_or_default();
+        assert!(note.starts_with("Grain density was not written") && note.contains("Shale"), "{note}");
+        // ... and the core plug is not compared with a density that is not a grain density.
+        let why = wet_run.wells[0].core_gd_note.clone().unwrap_or_default();
+        assert!(wet_run.wells[0].core_gd.is_none() && why.starts_with("Core grain density was not compared") && why.contains("Shale"), "{why}");
+
+        // With the box unticked the run writes the curves it always wrote, and clears the shares
+        // an earlier run left: they would no longer match its volumes.
+        let plain = run(&db, &well, &illite, false, "MM");
+        ran(&plain);
+        assert!(!plain.outputs.iter().any(|name| name.ends_with("_NORM") || name.ends_with("_RHOG")), "{:?}", plain.outputs);
+        assert_eq!((mean(&db, &well, "VOL_SHALE_NORM"), mean(&db, &well, "MM_VSH_NORM")), (None, None));
+        assert!(plain.grain_density_note.is_none() && mean(&db, &well, "VOL_QUARTZ").is_some());
+        // On a fresh well, unticked, nothing of the kind exists at all.
+        let (fresh, fresh_well) = project();
+        ran(&run(&fresh, &fresh_well, &illite, false, "MM"));
+        let stored: i64 = fresh.lock().unwrap().query_row("SELECT count(*) FROM computed_curves WHERE curve_name LIKE '%\\_NORM' ESCAPE '\\' OR curve_name LIKE '%\\_RHOG' ESCAPE '\\'", [], |row| row.get(0)).unwrap();
+        assert_eq!(stored, 0);
+
+        // Two outputs never share a name: with the prefix VOL, a clay named VSH would make its
+        // own volume share land on the normalised clay's name.
+        let mut vsh = illite.clone();
+        vsh.name = "VSH".into();
+        let clash = run(&fresh, &fresh_well, &vsh, true, "VOL");
+        assert!(clash.error.as_deref().is_some_and(|e| e.contains("VOL_VSH_NORM") && e.contains("Prefix")), "{:?}", clash.error);
+
+        // The comparison with core grain density reads the same rule.
+        let production = crate::core_ancestry_tests::production_rust(include_str!("sandimin.rs"));
+        assert!(production.contains("if !gd_plugs.is_empty() && solid.grain.is_ok()"), "a wet-clay model is compared with core grain density again");
+    }
+
     /// A rock of quartz, water and gas run through the whole solver on a density and a neutron
     /// log. With `gas` the neutron log carries the excavation effect; `dolomite` adds that mineral
     /// to the MODEL only. Returns the result and the mean of each volume and of the rebuilt neutron.
@@ -8572,6 +8851,7 @@ mod tests {
                 fluid: None,
                 ftemp_curve: None,
                 recon_qc: true,
+                normalized: false,
                 sw_model: SwModel::default(),
                 porosity_source: PorositySource::default(),
                 enforce_porosity: true,
@@ -8786,6 +9066,7 @@ mod tests {
                 fluid: Some(props),
                 ftemp_curve: None,
                 recon_qc: true,
+                normalized: false,
                 sw_model: model,
                 porosity_source: PorositySource::WetClayPorosity,
                 enforce_porosity: true,
@@ -9012,6 +9293,7 @@ mod tests {
                     fluid: None,
                     ftemp_curve: None,
                     recon_qc: false,
+                    normalized: false,
                     sw_model: SwModel::LinearDw,
                     porosity_source: PorositySource::Cec,
                     enforce_porosity: true,
@@ -9197,6 +9479,7 @@ mod tests {
                 fluid: Some(props),
                 ftemp_curve: None,
                 recon_qc: false,
+                normalized: false,
                 sw_model: SwModel::Indonesia,
                 porosity_source: PorositySource::WetClayPorosity,
                 enforce_porosity: true,
@@ -9323,6 +9606,7 @@ mod tests {
                 fluid: Some(props),
                 ftemp_curve: None,
                 recon_qc: false,
+                normalized: false,
                 sw_model: model,
                 porosity_source: PorositySource::WetClayPorosity,
                 enforce_porosity: true,

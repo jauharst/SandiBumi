@@ -40,6 +40,7 @@ export function paramsOf(req: SandiminRequest): SandiminParams {
     ftemp_curve: req.ftemp_curve,
     fluid_responses: req.fluid_responses,
     recon_qc: req.recon_qc,
+    normalized: req.normalized,
     sw_model: req.sw_model,
     porosity_source: req.porosity_source,
     enforce_porosity: req.enforce_porosity,

@@ -1461,6 +1461,15 @@ export async function buildSandiminContent(
   reconLab.appendChild(reconCb);
   reconLab.appendChild(document.createTextNode(" Reconstruction QC"));
   runRow.appendChild(reconLab);
+  const normLab = document.createElement("label");
+  normLab.className = "sm-run-check";
+  const normCb = document.createElement("input");
+  normCb.type = "checkbox";
+  normLab.title =
+    "Also write each mineral's and clay's share of the solids (VOL_<COMPONENT>_NORM), the clays' share (<prefix>_VSH_NORM) and the grain density of the dry solids (<prefix>_RHOG). A model with a wet clay/shale writes no grain density.";
+  normLab.appendChild(normCb);
+  normLab.appendChild(document.createTextNode(" Normalised volumes and grain density"));
+  runRow.appendChild(normLab);
   const resultBox = document.createElement("div");
   runSection.appendChild(runRow);
   runSection.appendChild(resultBox);
@@ -1525,6 +1534,7 @@ export async function buildSandiminContent(
       ftemp_curve: ftempCurveInp.value.trim() || undefined,
       fluid_responses: readFluidResponses(),
       recon_qc: reconCb.checked,
+      normalized: normCb.checked,
       sw_model: swModelSel.value as SwModel,
       porosity_source: psWcpRadio.checked ? "wet_clay_porosity" : "cec",
       enforce_porosity: porosityCb.checked,
@@ -1630,6 +1640,7 @@ export async function buildSandiminContent(
     excavCb.checked = p.neutron_excavation ?? false;
     prefixInp.value = p.output_prefix || "SM";
     reconCb.checked = !!p.recon_qc;
+    normCb.checked = !!p.normalized;
     updateFluidVisibility();
     renderTable();
     refreshBothPreviews();
@@ -1904,7 +1915,7 @@ export async function buildSandiminContent(
             line([wellName, run.zone, run.set, "—", "—", failed], true);
           } else {
             solvedZones += 1;
-            const notes = [w.unconverged > 0 ? `${w.unconverged} not converged` : "", res.fluid_response_note ? "fluid responses computed" : ""].filter(Boolean);
+            const notes = [w.unconverged > 0 ? `${w.unconverged} not converged` : "", res.fluid_response_note ? "fluid responses computed" : "", res.grain_density_note ? "no grain density" : ""].filter(Boolean);
             line([wellName, run.zone, run.set, String(w.rows_solved), Number.isFinite(w.mean_recon) ? w.mean_recon.toFixed(3) : "—", notes.join("; ")]);
           }
         } catch (e) {
@@ -1988,6 +1999,14 @@ export async function buildSandiminContent(
       resultBox.appendChild(zoneLine);
     }
 
+    // The normalised outputs were asked for and the model can state no grain density.
+    if (res.grain_density_note) {
+      const grainLine = document.createElement("div");
+      grainLine.className = "mc-chain-note";
+      grainLine.textContent = res.grain_density_note;
+      resultBox.appendChild(grainLine);
+    }
+
     // The run computed its fluid endpoints, so the typed ones in the table were not what it read.
     if (res.fluid_response_note) {
       const respLine = document.createElement("div");
@@ -2037,7 +2056,7 @@ export async function buildSandiminContent(
     // can tell you the endpoints are wrong.
     // A well whose core could not be READ is shown too, with the reason in place of the fits —
     // otherwise a cross-datum delivery hides this whole section and reads as "no core here".
-    if (res.wells.some((w) => w.core_phie || w.core_phit || w.core_gd || w.core_note)) {
+    if (res.wells.some((w) => w.core_phie || w.core_phit || w.core_gd || w.core_note || w.core_gd_note)) {
       const coreCap = document.createElement("div");
       coreCap.className = "mc-chain-note";
       coreCap.textContent =
@@ -2055,7 +2074,7 @@ export async function buildSandiminContent(
       const fitCell = (f: SmCoreFit | null): string =>
         f ? `${f.rms.toFixed(3)}  (bias ${f.bias >= 0 ? "+" : ""}${f.bias.toFixed(3)}, n=${f.n})` : "—";
       for (const w of res.wells) {
-        if (!w.core_phie && !w.core_phit && !w.core_gd && !w.core_note) continue;
+        if (!w.core_phie && !w.core_phit && !w.core_gd && !w.core_note && !w.core_gd_note) continue;
         const tr = document.createElement("tr");
         const name = wells.find((x) => x.well_id === w.well_id)?.well_name || w.well_id;
         if (w.core_note) {
@@ -2071,10 +2090,13 @@ export async function buildSandiminContent(
           coreBody.appendChild(tr);
           continue;
         }
-        for (const cell of [name, fitCell(w.core_phie), fitCell(w.core_phit), fitCell(w.core_gd)]) {
+        // A grain density that could not be compared says so in its own cell; the porosity fits stand.
+        const grainCell = w.core_gd ? fitCell(w.core_gd) : w.core_gd_note ? "not compared" : "—";
+        for (const cell of [name, fitCell(w.core_phie), fitCell(w.core_phit), grainCell]) {
           const td = document.createElement("td");
           td.className = "sm-cell";
           td.textContent = cell;
+          if (cell === "not compared" && w.core_gd_note) td.title = w.core_gd_note;
           tr.appendChild(td);
         }
         coreBody.appendChild(tr);
