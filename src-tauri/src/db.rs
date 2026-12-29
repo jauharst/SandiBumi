@@ -5303,6 +5303,12 @@ pub fn delete_document(conn: &Connection, doc_type: &str, name: &str) -> DbResul
 
 /// Builds zones from the well's tops: each top starts a zone named after it, ending at the
 /// next top (or the deepest curve sample for the last one). Existing zones are replaced.
+///
+/// **A top with nothing below it starts NO zone.** A marker at the base of the logs ("Bottom
+/// Logs", "TD") ends the zone above it and holds no rock of its own; so does a top that shares
+/// its depth with the next one. Such a zone used to be written with its base on its own top,
+/// and one zone of no thickness is enough for every module run on the well to be refused,
+/// because a run records every zone of the well.
 pub fn zones_from_tops(conn: &Connection, well_id: &str) -> DbResult<Vec<ZoneEntry>> {
     let tops = list_tops(conn, well_id)?;
     if tops.is_empty() {
@@ -5321,6 +5327,9 @@ pub fn zones_from_tops(conn: &Connection, well_id: &str) -> DbResult<Vec<ZoneEnt
         let mut zones = Vec::new();
         for (i, top) in tops.iter().enumerate() {
             let bottom = tops.get(i + 1).map(|t| t.depth).unwrap_or_else(|| max_depth.max(top.depth));
+            if !(bottom > top.depth) {
+                continue;
+            }
             upsert_md_zone(conn, well_id, &top.top_name, top.depth, bottom)?;
             zones.push(ZoneEntry {
                 zone_name: top.top_name.clone(),
@@ -7665,11 +7674,12 @@ mod inspector_tests {
         assert_eq!(stored.len(), 2, "the zones TABLE must be rebuilt, not accumulated");
     }
 
-    /// A top deeper than anything logged must not produce an INVERTED zone. `max_depth.max(top)`
-    /// is what prevents it, and a base above its own top would make every thickness negative —
-    /// net pay would come out negative and sum against the other zones.
+    /// A top with nothing logged below it starts no zone: not an inverted one, whose negative
+    /// thickness would be summed against the others, and not one of NO thickness either. This
+    /// test used to accept the second (`bottom >= top`), and that one zone was enough for every
+    /// module run on the well to be refused. The marker still ends the zone above it.
     #[test]
-    fn a_top_below_the_logged_interval_never_makes_an_inverted_zone() {
+    fn a_top_with_nothing_below_it_makes_no_zone_and_still_ends_the_one_above() {
         let conn = mem_db();
         let id = Uuid::new_v4();
         insert_well(&conn, id, "SANDI-ZD", None, None, None).unwrap();
@@ -7678,29 +7688,24 @@ mod inspector_tests {
         let n = 11usize;
         let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32).collect();
         let nan = vec![f32::NAN; n];
-        insert_standard_curves(
-            &conn,
-            id,
-            depth,
-            vec![50.0; n],
-            nan.clone(),
-            nan.clone(),
-            nan.clone(),
-            nan.clone(),
-            nan,
-        )
-        .unwrap();
+        insert_standard_curves(&conn, id, depth, vec![50.0; n], nan.clone(), nan.clone(), nan.clone(), nan.clone(), nan).unwrap();
 
-        // Logged to 2010; this top is below every sample.
+        // Logged to 2010; this top is below every sample, and alone it makes nothing.
         upsert_top(&conn, &well, "DEEP", 2099.0, None).unwrap();
+        assert!(zones_from_tops(&conn, &well).unwrap().is_empty(), "a top with no rock below it is not a zone");
+
+        // With a top above it, the marker is that zone's base and still no zone of its own.
+        // Two tops at one depth: the first has nothing between itself and the next.
+        upsert_top(&conn, &well, "SAND", 2002.0, None).unwrap();
+        upsert_top(&conn, &well, "TWIN_A", 2005.0, None).unwrap();
+        upsert_top(&conn, &well, "TWIN_B", 2005.0, None).unwrap();
         let zones = zones_from_tops(&conn, &well).unwrap();
-        assert_eq!(zones.len(), 1);
-        assert!(
-            zones[0].bottom_depth >= zones[0].top_depth,
-            "a zone's base must never sit above its own top (got {} above {})",
-            zones[0].bottom_depth,
-            zones[0].top_depth,
-        );
+        let spans: Vec<(&str, f32, f32)> = zones.iter().map(|z| (z.zone_name.as_str(), z.top_depth, z.bottom_depth)).collect();
+        assert_eq!(spans.len(), 2, "{spans:?}");
+        assert_eq!((spans[0].1, spans[0].2), (2002.0, 2005.0));
+        assert_eq!((spans[1].1, spans[1].2), (2005.0, 2099.0), "the twin that has rock below it runs to the marker");
+        assert!(zones.iter().all(|z| z.bottom_depth > z.top_depth) && !zones.iter().any(|z| z.zone_name == "DEEP"));
+        assert_eq!(list_zones(&conn, &well).unwrap().len(), 2, "and none is left in the table");
     }
 
     /// The SQL panel is the one place a user types raw SQL, and rule 6 says it is read-only.

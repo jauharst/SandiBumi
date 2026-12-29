@@ -1257,6 +1257,20 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   `curve_meta`/`curve_samples` rows is an IMPORTED project, so it must NOT be back-filled or the
   repair invents a competing identity for a curve that already has one.
 
+- **A top with nothing below it starts no zone.** `zones_from_tops` used to give a marker at the
+  base of the logs ("Bottom Logs", "TD") a zone whose base was its own top, and a run records
+  every zone of the well - so that one zone refused every module run on the well, in fifty wells
+  of one field study, with a message that named neither the well nor the zone. The marker still
+  ends the zone above it. A zone of no thickness that reaches a run some other way is refused BY
+  NAME, with the fix (`ancestry.rs`), and a chain says which well. Do not relax the refusal into
+  skipping the zone: what a run records as "every zone of the well" is a data-integrity statement.
+- **A chain knows a step's outputs by the names the run WRITES** - the rename and the run's
+  prefix (`workflow::prefixed_output`), as every other reader of a step's outputs takes them.
+  Known without the prefix, a later step that read the prefixed curve found no producer for it
+  and the chain refused, and the chain's own record named a curve that was never written.
+  Pinned, with the zone refusal, by
+  `a_prefixed_step_feeds_the_next_step_and_a_zone_of_no_thickness_is_refused_by_name`.
+
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 
 Worktree lanes, proven 2026-08-08 on the seven remaining PRD v2 chapters (7,355 lines, one PR,
