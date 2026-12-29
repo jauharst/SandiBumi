@@ -6726,12 +6726,13 @@ textarea {
   flex: 0 0 74px;
   width: 74px;
 }
+/* Wide enough for a four-decimal uncertainty: at 60px 0.0264 showed as 0.026. */
 .sm-tool-sigma {
-  flex: 0 0 60px;
-  width: 60px;
+  flex: 0 0 72px;
+  width: 72px;
 }
 .sm-table-wrap {
-  max-height: 260px;
+  max-height: 420px;
   overflow: auto;
 }
 .sm-endpoints th,
@@ -6799,19 +6800,68 @@ textarea {
   padding: 6px 10px 8px;
   margin-top: 8px;
 }
+/* Fields sit in COLUMNS, label above value, so a tab of twenty numbers reads as a table at any
+   pane width instead of as wrapped text. The cell, not a pixel width on the field, sets the size. */
 .sm-fluid-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 8px 14px;
+  align-items: end;
 }
 .sm-fluid-cell {
   display: flex;
-  gap: 6px;
-  align-items: center;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   font-size: var(--fs-md);
+}
+.sm-fluid-cell[hidden] {
+  display: none;
 }
 .sm-fluid-cell span {
   color: var(--text-dim);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sm-fluid-cell > input,
+.sm-fluid-cell > select {
+  width: 100%;
+  box-sizing: border-box;
+}
+/* A button the pane builds without a class of its own (Read, Apply to clay) takes the app's
+   secondary pill, not the browser's square grey one. */
+.sm-dialog button:not([class]) {
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  padding: 4px 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--text);
+  cursor: pointer;
+}
+.sm-dialog button:not([class]):hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+/* A list in a labelled row shrinks with the pane; left at its natural width, the longest
+   equation name pushed it past the pane's edge. */
+.sm-dialog .sm-tool-row > select {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+/* Guidance under a group head. Dim, not the accent: the accent is for what needs attention, and
+   a pane where every explanation is coloured has no way left to say that something is wrong. */
+.sm-hint {
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-dim);
+  margin: 2px 0 8px;
+  max-width: 92ch;
 }
 .sm-resp-toggle {
   display: flex;
@@ -6938,16 +6988,51 @@ textarea {
   padding: 8px 10px 10px;
   margin-bottom: 12px;
 }
+/* The run's own settings in one row of labelled cells: read from, write to, zone, prefix. */
+.sm-run-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 14px;
+  align-items: end;
+  margin: 8px 0 10px;
+}
+.sm-run-grid .form-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+}
+.sm-run-grid .form-label {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+.sm-run-grid .form-row > input,
+.sm-run-grid .form-row > select {
+  width: 100%;
+  box-sizing: border-box;
+}
+.sm-run-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-md);
+}
 /* Run follows the standard module button (Jauhar field review, image 1): a tidy left-aligned
    button in the theme accent, matching every other module's Run across the client-brand skins. */
 .sm-run-section .mc-run-row {
   flex-direction: row;
   align-items: center;
+  gap: 16px;
 }
 .sm-run-section .mc-run-row .sm-run-btn {
   width: auto;
-  align-self: flex-start;
-  padding: 6px 24px;
+  align-self: center;
+  padding: 6px 22px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-pill);
+  cursor: pointer;
 }
 .sm-dialog button.sm-run-btn {
   background: var(--accent);
@@ -8696,6 +8781,31 @@ input[type="number"].num-editing:focus {
 }
 /* The zone plan's Run button keeps its own width, and its result table scrolls sideways inside
    the pane: a long refusal in the Note column must not push the numbers off the edge. */
+/* The plan table takes the pane's width up to a readable limit, and its parameter-set list takes
+   what the zone name and top leave: a long set name must not push the list past the pane's edge. */
+.sm-plan-table {
+  width: 100%;
+  max-width: 720px;
+  table-layout: fixed;
+}
+.sm-plan-table th:nth-child(1),
+.sm-plan-table td:nth-child(1) {
+  width: 32%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sm-plan-table th:nth-child(2),
+.sm-plan-table td:nth-child(2) {
+  width: 78px;
+}
+.sm-plan-table td.sm-cell {
+  width: auto;
+}
+.sm-plan-table select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
 .sm-plan-run {
   margin: 10px 0 6px;
 }

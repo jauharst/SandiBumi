@@ -399,6 +399,17 @@ off, or in a water-only model, the solve is unchanged to the last bit. On for a 
 pane; a saved set without the field loads with it off. Pinned from both sides by
 `the_neutron_log_is_read_with_the_excavation_effect_only_where_the_model_holds_a_hydrocarbon`.
 
+SandiMin pane proportions (2026-12-29) — measured, not eyeballed: the pane was captured at 760 and
+430 px and changed where it wasted room or cut content. Three conventions to keep. **The run's
+own settings share ONE row of labelled cells** (`.sm-run-grid`: input set, output set, zone,
+prefix) under Run on, still ABOVE the tabs as the 2026-07-23 field review asked; stacked one per
+line they took 310 px, 43 % of the pane, before the model began. **Guidance is `.sm-hint` (dim),
+never `.mc-chain-note` (accent)**: the accent is for what needs attention after a run, and a pane
+where every explanation is coloured cannot say that something is wrong. **A field's size comes
+from its grid cell** (`.sm-fluid-grid` is a CSS grid, label above value), not from a pixel width
+on the input, so `numInput`'s width is cleared for cells; a pixel width is right only for a dense
+table cell. A list in a row and the zone plan's lists must shrink with the pane.
+
 SandiMin quality curve (2026-12-28) — `<prefix>_QUALITY` is the SAME squared misfit as
 `<prefix>_RECON` on a different scale: divided by the 95 % chi-square value for (live tools + ties
 - 3) instead of by the number of tools (`docs/multimin_ref_spec.md` K2, checked sample by sample

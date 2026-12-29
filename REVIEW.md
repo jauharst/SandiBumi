@@ -22039,3 +22039,30 @@ whose model holds oil or gas: 71 intervals, 76,471 samples, 38 wells, box off an
 - [ ] **Load a parameter set saved before today.** The box comes up unticked.
 - [ ] **Add Dolomite to a model that holds gas and run with the box ticked.** The run is refused
       and names Dolomite and the box; unticked, it runs.
+
+## SandiMin pane is easier to read and better proportioned (2026-12-29)
+
+The SandiMin pane was measured on a 1600 by 900 screen with the pane 760 px wide, and again at
+430 px, then changed where it wasted room or cut things off. Nothing about the solve changes.
+
+- **The run block above the tabs is shorter**: 310 px to about 220 px. Input log set, Output log
+  set, Zone and Output prefix now share one row of labelled boxes. The Minerals tab shows seven
+  endpoint rows where it showed four.
+- **Run is one clear button**, "Run SandiMin", with Reconstruction QC beside it.
+- **Guidance text is grey, not orange.** The notes under each group explain; they are not
+  warnings. Orange stays for what needs attention after a run.
+- **Fields line up in columns** on the Fluid and Clay tabs, label above value, at any pane width.
+- **Numbers are no longer cut**: the uncertainty boxes on Log inputs show 0.0264 in full (it
+  showed 0.026), and the constraint tolerance shows 0.0001.
+- **A narrow pane no longer cuts anything off**: the zone plan's parameter-set list and the Sw
+  equation list stay inside the pane. Measured at 430 px: nothing past the edge on any tab.
+- The endpoints table can grow to 420 px tall before it scrolls (it was 260).
+- Read and Apply to clay are styled like the app's other buttons.
+
+- [ ] **Open SandiMin and look at the top block.** Parameter set, Run on, one row of four boxes,
+      then Run SandiMin. No "Apply to wells" heading is needed above Run on.
+- [ ] **Open the Fluid tab.** The fields sit in columns and the notes are grey.
+- [ ] **Drag the pane narrow, then wide.** Nothing is cut off at the right edge on any tab, and
+      the columns re-flow.
+- [ ] **Open the Zones tab on a narrow pane.** Each parameter-set list ends inside the pane.
+- [ ] **Run a model as before.** The result and its notes appear under Run SandiMin.
