@@ -514,16 +514,17 @@ export async function buildSandiminContent(
       swNote.textContent =
         "Solved inside the inversion: the dual-water equation Ct = φt^m·Swt^n/a·[Cw + (Swb/Swt)·(Cbw − Cw)] " +
         "is fitted together with the other logs, honouring m and n separately (not folded into w), so the " +
-        "volumes and the rebuilt resistivity follow it. A water-only model runs. With a U-zone hydrocarbon " +
-        "component the closed-form saturation step still follows. Needs a CT tool; the bound-water " +
-        "conductivity comes from formation temperature unless you type one.";
+        "volumes and the rebuilt resistivity follow it. A water-only model runs. The water/hydrocarbon " +
+        "split is the inversion's own, inside every Max; nothing is recomputed from the resistivity " +
+        "afterwards. Needs a CT tool; the bound-water conductivity comes from formation temperature " +
+        "unless you type one.";
     } else if (val === "archie_total") {
       swNote.textContent =
         "Solved inside the inversion: Ct = φt^m·Swt^n·Cw/a on total porosity, fitted together with the " +
         "other logs. Every water counts in Swt and all of it, bound water included, conducts as formation " +
         "water; there is no shale term, so on shaly sand it reads optimistically high (the baseline the " +
-        "shaly-sand forms correct). A water-only model runs. With a U-zone hydrocarbon component the " +
-        "closed-form saturation step still follows. Needs a CT tool. A special fluid read by CXO is refused.";
+        "shaly-sand forms correct). A water-only model runs. The water/hydrocarbon split is the " +
+        "inversion's own, inside every Max. Needs a CT tool. A special fluid read by CXO is refused.";
     } else if (indonesia) {
       swNote.textContent =
         "Post-solve indonesia: 1/√Rt = [Vsh^(1−k·Vsh/2)/√Rsh + √(φe^m/(a·Rw))]·Sw^(n/2). " +

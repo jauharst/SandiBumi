@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **1 / 55**.
 
-Review sections counted toward no capability: **191** of 786,
+Review sections counted toward no capability: **191** of 787,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -33,13 +33,13 @@ this table, so every figure above reads low by whatever those sections cover.
 | `petrography` | Petrography measurement and QC | Not exercised | 0 / 123 | — | 20 |
 | `shale-volume` | Shale-volume interpretation | Not exercised | 0 / 86 | — | 17 |
 | `porosity` | Porosity interpretation | Not exercised | 0 / 123 | — | 30 |
-| `saturation` | Water-saturation interpretation | Partially exercised | 3 / 250 | 2026-08-13 | 60 |
+| `saturation` | Water-saturation interpretation | Partially exercised | 3 / 254 | 2026-08-13 | 61 |
 | `permeability` | Permeability interpretation | Not exercised | 0 / 52 | — | 8 |
 | `thin-beds` | Thin-bed and sand-silt-clay interpretation | Not exercised | 0 / 20 | — | 4 |
 | `rock-typing` | Rock typing and flow units | Not exercised | 0 / 51 | — | 10 |
 | `saturation-height` | Saturation-height interpretation | Not exercised | 0 / 18 | — | 6 |
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
-| `sandimin` | SandiMin mineral solver | Not exercised | 0 / 105 | — | 36 |
+| `sandimin` | SandiMin mineral solver | Not exercised | 0 / 109 | — | 37 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
 | `machine-learning` | Machine-learning models | Partially exercised | 7 / 206 | 2026-07-19 | 35 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 44 | 2026-08-13 | 11 |

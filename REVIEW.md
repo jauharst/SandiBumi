@@ -21879,8 +21879,8 @@ resistivity followed a different mixing law from the one the reference interpret
 - The equation is Ct = PHIT^m x Swt^n / a x [Cw + (Swb / Swt) x (Cbw - Cw)], fitted in Ct^(1/w)
   with w = 0.75 m + 0.25 n. Cw and Cbw are taken at each depth's own temperature.
 - A model with no hydrocarbon now runs under this model. It used to be refused.
-- Where the model holds an unflushed hydrocarbon, the saturation step still follows the solve, so
-  the working saturation and its unlimited twin are written as before.
+- Where the model holds an unflushed hydrocarbon, the split is the inversion's own too (changed
+  the same day; see "SandiMin keeps the inversion's own saturation" below).
 - A special fluid counts here as a water that does not conduct: it is pore volume and it is water
   in the total saturation, but it adds no conductivity. The Indonesia equation still leaves it out
   altogether.
@@ -21916,7 +21916,8 @@ linear dual-water row and Archie was only applied afterwards for the saturation.
 - Every water counts in Swt, bound water included, and all of it conducts as formation water
   (filtrate in the flushed zone). That is what the reference interpretation's Archie method does.
 - A model with no hydrocarbon now runs under archie_total. It used to be refused.
-- With an unflushed hydrocarbon, the Archie saturation step still follows the solve.
+- With an unflushed hydrocarbon, the split is the inversion's own (changed the same day; see
+  "SandiMin keeps the inversion's own saturation" below).
 - A special fluid together with a flushed resistivity (CXO) is refused under archie_total: there
   is no result to read its rule from. The message says to use dual_water_nonlinear or to untick
   Special Sxo.
@@ -21934,9 +21935,44 @@ field study: 27 run, 26 with a reference result, 24,128 samples.
 
 - [ ] **Run a basement interval with archie_total and no hydrocarbon ticked.** It runs, and
       SM_CT_REC lies on the deep resistivity.
-- [ ] **Run an oil-bearing interval with archie_total.** SM_CT_REC lies on the deep resistivity
-      and the saturation is the Archie one.
+- [ ] **Run an oil-bearing interval with archie_total.** SM_CT_REC follows the deep resistivity
+      and the saturation is the one the volumes give.
 - [ ] **Tick Special Sxo, keep a CXO log, and run with archie_total.** The run stops and names
       dual_water_nonlinear and Special Sxo.
 - [ ] **Read the note under Sw equation with archie_total chosen.** It says the equation is
       solved inside the inversion.
+
+## SandiMin keeps the inversion's own saturation (2026-12-29)
+
+With the Sw equation set to **dual_water_nonlinear** or **archie_total**, the water and
+hydrocarbon volumes are now the ones the inversion finds. Before, when the model held oil or gas,
+the saturation was computed again from the deep resistivity after the solve and the pore volume
+was split with it.
+
+- That second step gave the resistivity the last word over density and neutron, and it could put
+  a fluid above its own Max. In coal it put oil at 0.75 to 0.90 of the rock against a Max of 0.5.
+- The reference interpretation keeps the inversion's split: its stored saturation is the one its
+  own stored volumes give, and its oil stops at the Max.
+- The rebuilt resistivity (SM_CT_REC) no longer lies exactly on the log where the other logs
+  disagree with it. That gap is the inversion's own misfit, and SM_QUALITY shows it.
+- The unlimited twins of these two models (SM_SWT_DW, SM_SWT_ARCH and the SWE and SXOT ones) are
+  no longer written when the model reads a resistivity: nothing is clipped, so there is no
+  unclipped value to show.
+- archie_effective, the Simandoux equations, juhasz and waxman_smits are unchanged.
+
+Checked on real data against the reference interpretation, every interval of one field study
+whose model holds oil or gas: 68 intervals, 74,281 samples, 38 wells.
+- SWT, interval mean within 0.005 of the reference, before to after: 59 to 62; within 0.010: 64
+  to 68. The largest difference went from 0.0136 to 0.0080.
+- Rebuilt deep resistivity, median within 0.005 (log10): 63 to 66 intervals. Flushed: 54 to 59.
+- Oil volumes above 0.5: none in 78,595 samples.
+- No sample failed to converge, and no interval moved away by more than 0.005.
+
+- [ ] **Run an oil-bearing interval with dual_water_nonlinear.** VOL_OIL_SW and VOL_OIL_SXO never
+      go above the Max typed for the oil, and SM_SWT is (water + bound water) over SM_PHIT.
+- [ ] **Run an interval that holds coal with an oil in the model.** The oil stops at its Max in
+      the coal, SM_CT_REC reads below the deep resistivity there, and SM_QUALITY is high.
+- [ ] **Run an oil-bearing basement interval with archie_total.** The same holds, and the run
+      writes no SM_SWT_ARCH.
+- [ ] **Read the note under Sw equation for both models.** Each says the split is the
+      inversion's own.

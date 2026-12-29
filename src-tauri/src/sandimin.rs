@@ -220,9 +220,9 @@ impl SwModel {
 
     /// Every model except the default linearised dual-water replaces the in-inversion conductivity row
     /// with a post-solve Sw computed from the solved volumes.
-    /// The non-linear dual-water model and Archie on total porosity do both: the equation is
-    /// solved inside the inversion (docs/multimin_ref_spec.md sections E5 and E6), and where the
-    /// model holds an unflushed hydrocarbon the closed-form saturation still follows.
+    /// The non-linear dual-water model and Archie on total porosity are the exception when they
+    /// read a conductivity: the equation is solved inside the inversion (docs/multimin_ref_spec.md
+    /// sections E5 and E6) and the water/hydrocarbon split it finds is kept - nothing follows.
     fn is_post_solve(self) -> bool {
         !matches!(self, SwModel::LinearDw)
     }
@@ -2473,9 +2473,11 @@ pub fn run_sandimin(
         .and_then(|(fc, p)| alpha_ceiling_note(fc, p.alpha_max));
 
     let zs = classify(&req.components);
-    // A dual-water model with no unflushed hydrocarbon has no water/hydrocarbon split to apply
-    // afterwards: the inversion has already solved the equation, so the model runs as it is.
-    let post_solve = post_solve && !(dual_water_inside && zs.u_hc.is_empty());
+    // With the dual-water or Archie equation inside the inversion there is nothing to apply
+    // afterwards either, with or without a hydrocarbon: the inversion has already split the pore
+    // volume against every log at once and inside every maximum. A saturation recomputed from the
+    // resistivity alone would overrule both (docs/multimin_ref_spec.md section E7).
+    let post_solve = post_solve && !dual_water_inside;
     if has_cond && zs.x_water.is_empty() && zs.u_water.is_empty() && zs.x_bw.is_empty() && zs.u_bw.is_empty() {
         return fail("CT/CXO selected but no water component is in the model");
     }
@@ -3418,10 +3420,7 @@ pub fn run_sandimin(
                 }
                 // X zone (flushed): Rxo against Rmf — only with a real, zone-disjoint X/U split and an
                 // X-zone HC (post_zones_disjoint keeps a shared-zone fluid from being scaled twice).
-                // With dual water inside the inversion and a special fluid in the model, the
-                // flushed zone stays as solved: the inversion counted the special fluid as a
-                // water of zero conductivity, and the closed form below does not know it.
-                if zs.has_split && post_zones_disjoint && !zs.x_hc.is_empty() && !(dual_water_inside && !zs.x_spc.is_empty()) {
+                if zs.has_split && post_zones_disjoint && !zs.x_hc.is_empty() {
                     let phie_x = zs.x_water.iter().chain(&zs.x_hc).map(|&c| x[c]).sum::<f64>();
                     if phie_x > 1e-6 {
                         if let Some(rxo) = read_res(cxo_tool_idx) {
@@ -6828,13 +6827,18 @@ mod tests {
         // F. The rule is recorded ON THE RESULT of a real run, not merely derivable — this is the
         //    "record which rule was applied" clause, and it survives to the UI.
         let (db, wid, _phie) = ftemp_test_well("MM-SWBRULE", 100.0, 0.40);
-        let res = run_sandimin(&db, &ftemp_req(wid, 100.0, None), None);
+        let res = run_sandimin(&db, &SandiminRequest { sw_model: SwModel::WaxmanSmits, ..ftemp_req(wid, 100.0, None) }, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
         assert_eq!(
             res.swb_rule.as_deref(),
             Some("porosity_volume_1_minus_phie_over_phit"),
             "a post-solve run must state its effective back-out rule"
         );
+        // And a run whose equation is solved inside the inversion applies no back-out, so it
+        // states none (docs/multimin_ref_spec.md section E7).
+        let inside = run_sandimin(&db, &ftemp_req(wid, 100.0, None), None);
+        assert!(inside.error.is_none(), "err={:?}", inside.error);
+        assert_eq!(inside.swb_rule, None, "the inversion's own split has no back-out rule to state");
     }
 
     #[test]
@@ -8292,6 +8296,14 @@ mod tests {
     /// instead - every water, bound water included, conducting as the zone's free water
     /// (docs/multimin_ref_spec.md section E6).
     fn conductivity_run(model: SwModel, oil: bool, special: bool, orthoclase_min: Option<f64>, archie_logs: bool) -> (SandiminResult, HashMap<String, f32>) {
+        conductivity_run_squeezed(model, oil, special, orthoclase_min, archie_logs, None)
+    }
+
+    /// The same rock again. `squeeze` is (the oil maximum, a factor on both resistivity logs): a
+    /// resistivity far above what the rock gives asks for more oil than the maximum allows.
+    fn conductivity_run_squeezed(model: SwModel, oil: bool, special: bool, orthoclase_min: Option<f64>, archie_logs: bool, squeeze: Option<(f64, f64)>) -> (SandiminResult, HashMap<String, f32>) {
+        let (oil_max, resistivity_factor) = squeeze.unwrap_or((0.5, 1.0));
+        let capped_oil = |name: &str| Component { max_vol: oil_max, ..lib_get(name) };
         let props = FluidProps { m: 1.8, n: 2.0, ..live_oil_props("WATER") };
         let fc = fluid_calc(&props);
         let mut clay = lib_get("Kaolinite");
@@ -8314,11 +8326,11 @@ mod tests {
             rock.push((spc, xs));
         }
         if oil {
-            rock.push((lib_get("Oil Sxo"), xo));
+            rock.push((capped_oil("Oil Sxo"), xo));
         }
         rock.push((lib_get("Water Sw"), uw));
         if oil {
-            rock.push((lib_get("Oil Sw"), uo));
+            rock.push((capped_oil("Oil Sw"), uo));
         }
         rock.push((lib_get("BoundWater"), 0.05));
         let comps: Vec<Component> = rock.iter().map(|(c, _)| c.clone()).collect();
@@ -8326,8 +8338,8 @@ mod tests {
         let zs = classify(&comps);
         let log = |key: &str| comps.iter().zip(&truth).filter(|(c, _)| c.zone != "U").map(|(c, v)| c.endpoints[&key.to_string()] * v).sum::<f64>() as f32;
         let (cb_u, cb_x) = if archie_logs { (fc.cw, fc.cmf) } else { (fc.cbw_u, fc.cbw_x) };
-        let rt = 1.0 / dual_water_c(props.m, props.n, props.archie_a, &truth, &zs.u_fluids, &zs.u_water, &zs.u_bw, &[], fc.cw, cb_u);
-        let rxo = 1.0 / dual_water_c(props.m, props.n, props.archie_a, &truth, &zs.x_fluids, &zs.x_water, &zs.x_bw, &zs.x_spc, fc.cmf, cb_x);
+        let rt = resistivity_factor / dual_water_c(props.m, props.n, props.archie_a, &truth, &zs.u_fluids, &zs.u_water, &zs.u_bw, &[], fc.cw, cb_u);
+        let rxo = resistivity_factor / dual_water_c(props.m, props.n, props.archie_a, &truth, &zs.x_fluids, &zs.x_water, &zs.x_bw, &zs.x_spc, fc.cmf, cb_x);
         let n = 6usize;
         let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
         let conn = Connection::open_in_memory().unwrap();
@@ -8379,6 +8391,9 @@ mod tests {
             }
             if orthoclase_min.is_some() {
                 names.push("VOL_ORTHOCLASE".to_string());
+            }
+            if oil {
+                names.extend(["VOL_OIL_SW", "VOL_OIL_SXO"].map(String::from));
             }
             let cols = fetch_curve_frame(&c, &well, &names).unwrap().1;
             for name in names {
@@ -8443,8 +8458,7 @@ mod tests {
         near(out["MM_CXO_REC"] / out["RXO"], 1.0, 3e-3, "the flushed resistivity is rebuilt with the special fluid not conducting");
         assert!(out["MM_RECON"] < 0.05, "misfit {}", out["MM_RECON"]);
 
-        // With oil as well, the flushed zone stays as the inversion solved it: the closed form
-        // applied afterwards does not know the special fluid, so it is not applied there.
+        // With oil as well, both zones stay as the inversion solved them.
         let (res, out) = dual_water_run(SwModel::DualWaterNonlinear, true, true, None);
         assert!(res.error.is_none() && res.wells[0].error.is_none(), "{:?} {:?}", res.error, res.wells[0].error);
         near(out["VOL_SPECIAL_SXO"], 0.03, 3e-3, "the special fluid beside oil");
@@ -8504,6 +8518,31 @@ mod tests {
         let (res, _) = conductivity_run(SwModel::ArchieTotal, false, true, None, true);
         let message = res.error.or_else(|| res.wells.first().and_then(|w| w.error.clone())).unwrap_or_default();
         assert!(message.contains("special fluid") && message.contains("Archie equation") && message.contains("dual_water_nonlinear"), "{message}");
+    }
+
+    /// With the dual-water or the Archie equation inside the inversion, the water/hydrocarbon split
+    /// is the inversion's own (docs/multimin_ref_spec.md section E7): no saturation is recomputed
+    /// from the resistivity afterwards. Pinned from both sides. A resistivity twenty times what
+    /// the rock gives asks for more oil than a 0.05 maximum allows: the oil stays inside its
+    /// maximum in both zones, and the run publishes no unlimited twin, because no root was
+    /// clipped. With the rock's own logs and the same low maximum out of the way, the saturations
+    /// come back - so a version that simply held the oil down would fail the second half, and a
+    /// version that recomputed the split from the resistivity would fail the first.
+    #[test]
+    fn with_the_equation_inside_the_inversion_the_split_is_the_inversions_own_and_a_fluid_keeps_its_maximum() {
+        for (model, archie_logs, twin) in [(SwModel::DualWaterNonlinear, false, "MM_SWT_DW"), (SwModel::ArchieTotal, true, "MM_SWT_ARCH")] {
+            let (res, out) = conductivity_run_squeezed(model, true, false, None, archie_logs, Some((0.05, 20.0)));
+            assert!(res.error.is_none() && res.wells[0].error.is_none(), "{model:?}: {:?} {:?}", res.error, res.wells[0].error);
+            assert!(out["VOL_OIL_SW"] <= 0.05 + 1e-6, "{model:?}: unflushed oil {} is above its maximum 0.05", out["VOL_OIL_SW"]);
+            assert!(out["VOL_OIL_SXO"] <= 0.05 + 1e-6, "{model:?}: flushed oil {} is above its maximum 0.05", out["VOL_OIL_SXO"]);
+            assert!(out["VOL_OIL_SW"] > 0.04, "{model:?}: the resistivity asks for all the oil the maximum allows, got {}", out["VOL_OIL_SW"]);
+            assert!(!res.outputs.iter().any(|name| name == twin), "{model:?}: {twin} was published, but no root was clipped: {:?}", res.outputs);
+
+            let (res, out) = conductivity_run_squeezed(model, true, false, None, archie_logs, Some((0.5, 1.0)));
+            assert!(res.error.is_none() && res.wells[0].error.is_none(), "{model:?}: {:?} {:?}", res.error, res.wells[0].error);
+            assert!((out["MM_SWT"] - 0.17 / 0.25).abs() < 5e-3, "{model:?}: total water saturation {}", out["MM_SWT"]);
+            assert!((out["VOL_OIL_SW"] - 0.08).abs() < 3e-3, "{model:?}: unflushed oil {}", out["VOL_OIL_SW"]);
+        }
     }
 
     /// The 95 % chi-square values, against the standard table and the one closed form.
