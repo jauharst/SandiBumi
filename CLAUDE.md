@@ -534,6 +534,30 @@ depth of its frame with a missing sample as NULL; a writer that skipped those ro
 holes joined by a line here, so do not add one. Pinned from both sides by
 `a_computed_curve_is_drawn_on_its_own_stored_depths_past_the_standard_frame`.
 
+Curve axis, thickness and dash (2026-12-30) — `CurveStyle` gained three optional fields, all
+`#[serde(default)]` and left out of the saved layout when unset, so every older layout loads and
+saves as it did: `scale` (`"linear"` | `"log"`, the curve's OWN axis; left out it follows the
+track), `line_width` (a multiple of the standard line, kept between 0.25 and 8) and `line_dash`
+(`"dash"` | `"dot"`). It is what lets a resistivity share a track with linear curves, and a
+second curve of one colour be told from the first. Four rules. **Which axis a curve is on is
+asked through ONE function per language** - `CurveStyle::scale_in` / `curveIsLog` - never by
+reading `track.scale_type` at a call site: a curve drawn by one and read by the other sits in the
+wrong place with nothing to say so. A crossover reference goes on its own axis as well as its own
+min/max; a stack is one quantity and every layer takes the FIRST layer's axis; the grid, the point
+series and the "(log)" in a track's title stay the track's. **A dash is stated once, in screen
+pixels** (`dash_px` / `lineDashPx`: 6 drawn 4 gap, or 1.5 drawn 3 gap, lengthened with the
+thickness) and the print converts it through `MM_PER_CSS_PX`, so the two cannot drift. **The
+standard solid line keeps its own code path on both sides**: the one-pixel line-list on screen,
+and the same SVG and PDF bytes in print. Only a line that asks for a thickness or a dash becomes
+rectangles (`styledLineVertices`, widened in the vertex shader so a pan or a zoom still rebuilds
+nothing). **The screen cuts its dash by sideways run plus depth run**, which is exact on a
+vertical or a horizontal stretch and up to 0.71 as long on a diagonal; the print's dashes are
+true lengths. Do not "fix" the screen by rebuilding geometry on zoom. In the PDF a dash is
+graphics state: it is set for the one path and cleared after it, or every later line on the page
+is dashed. Pinned from both sides, in both languages, by
+`a_curve_is_placed_on_its_own_axis_when_it_names_one_and_on_the_tracks_when_it_does_not` and
+`a_curve_line_is_the_standard_solid_line_unless_it_asks_for_a_thickness_or_a_dash`.
+
 **`distribution.rs` + `distribution.ts` are the shared statistics core and must stay in
 agreement** (percentile = R type 7 / NumPy / Excel; Tukey whiskers land on a real sample,
 never the fence; a percentile whisker rule reports no outliers; histogram DROPS out-of-range

@@ -152,8 +152,8 @@ pub(crate) enum DrawOp {
     /// clipping to the box rather than by squashing the image.
     Image { x: f64, y: f64, w: f64, h: f64, img: std::sync::Arc<PrintImage>, cover: bool },
     Line { x1: f64, y1: f64, x2: f64, y2: f64, stroke: String, sw: f64 },
-    /// Open polyline (a curve run).
-    Poly { pts: Vec<(f64, f64)>, stroke: String, sw: f64 },
+    /// Open polyline (a curve run). `dash` is (drawn, gap) in millimetres; None is solid.
+    Poly { pts: Vec<(f64, f64)>, stroke: String, sw: f64, dash: Option<(f64, f64)> },
     /// Closed filled polygon (a curve edge fill / shading).
     Fill { pts: Vec<(f64, f64)>, fill: String, opacity: f64 },
     Text { x: f64, y: f64, size: f64, anchor: Anchor, color: String, bold: bool, s: String },
@@ -913,7 +913,7 @@ fn build_page(
                         &mut ops,
                         cs,
                         (stack[0].min, stack[0].max),
-                        track.scale_type,
+                        stack[0].scale_in(track.scale_type),
                         &below,
                         &frame.depth,
                         &frame.value,
@@ -948,12 +948,18 @@ fn build_page(
                         class_curve: rs.is_class_display(),
                     };
                     let reference = curve_frames.get(&equations::track_curve_key(&request))?;
-                    Some((reference.value.as_slice(), reference.depth.as_slice(), rs.min, rs.max))
+                    Some((
+                        reference.value.as_slice(),
+                        reference.depth.as_slice(),
+                        rs.min,
+                        rs.max,
+                        rs.scale_in(track.scale_type),
+                    ))
                 });
                 draw_curve(
                     &mut ops,
                     cs,
-                    track.scale_type,
+                    cs.scale_in(track.scale_type),
                     &frame.value,
                     &frame.depth,
                     xover,
@@ -1303,6 +1309,9 @@ fn page_clipped_runs(
     out
 }
 
+/// The standard curve line on paper, in millimetres. A curve's own `line_width` multiplies it.
+const CURVE_LINE_MM: f64 = 0.35;
+
 #[allow(clippy::too_many_arguments)]
 fn draw_curve(
     ops: &mut Vec<DrawOp>,
@@ -1310,7 +1319,7 @@ fn draw_curve(
     scale: ScaleType,
     vals: &[f32],
     depth: &[f32],
-    xover: Option<(&[f32], &[f32], f32, f32)>,
+    xover: Option<(&[f32], &[f32], f32, f32, ScaleType)>,
     tx0: f64,
     tx1: f64,
     page_top: f32,
@@ -1366,8 +1375,12 @@ fn draw_curve(
     }
 
     // Curve line: contiguous runs, breaking at NaN and carried to the page edge at a page break.
+    // Rounded to a tenth of a micron so the file reads 1.05, not 1.0499999999999998; the
+    // standard line stays exactly the number it always was.
+    let sw = (CURVE_LINE_MM * cs.line_width_factor() * 1e4).round() / 1e4;
+    let dash = cs.dash_px().map(|(on, off)| (on * crate::layout::MM_PER_CSS_PX, off * crate::layout::MM_PER_CSS_PX));
     for run in page_clipped_runs(vals, depth, &x_at, step, page_top, page_bot, y_of) {
-        ops.push(DrawOp::Poly { pts: run, stroke: cs.color.clone(), sw: 0.35 });
+        ops.push(DrawOp::Poly { pts: run, stroke: cs.color.clone(), sw, dash });
     }
 }
 
@@ -1384,17 +1397,18 @@ fn draw_crossover(
     scale: ScaleType,
     vals: &[f32],
     depth: &[f32],
-    reference: (&[f32], &[f32], f32, f32),
+    reference: (&[f32], &[f32], f32, f32, ScaleType),
     tx0: f64,
     tx1: f64,
     page_top: f32,
     page_bot: f32,
     y_of: &dyn Fn(f32) -> f64,
 ) {
-    let (rvals, rdepth, rmin, rmax) = reference;
+    // The reference is placed on ITS OWN min, max and axis, exactly as its own line is drawn.
+    let (rvals, rdepth, rmin, rmax, rscale) = reference;
     let tw = tx1 - tx0;
     let x_a = |v: f32| value_frac(v, cs.min, cs.max, scale).map(|f| tx0 + f.clamp(0.0, 1.0) * tw);
-    let x_b = |v: f32| value_frac(v, rmin, rmax, scale).map(|f| tx0 + f.clamp(0.0, 1.0) * tw);
+    let x_b = |v: f32| value_frac(v, rmin, rmax, rscale).map(|f| tx0 + f.clamp(0.0, 1.0) * tw);
     let left = cs.fill_color.clone().unwrap_or_else(|| cs.color.clone());
     let right = cs.fill_color2.clone().unwrap_or_else(|| left.clone());
     let opacity = cs.fill_opacity.unwrap_or(0.3) as f64;
@@ -1509,7 +1523,7 @@ fn draw_stack_layer(
     layer.fill = Some("curve".into());
     layer.fill_color2 = None;
     layer.fill_opacity = Some(cs.fill_opacity.unwrap_or(STACK_OPACITY));
-    let reference = (lower.as_slice(), &depth[..lower.len()], stack_scale.0, stack_scale.1);
+    let reference = (lower.as_slice(), &depth[..lower.len()], stack_scale.0, stack_scale.1, scale);
     draw_curve(ops, &layer, scale, &upper, &depth[..upper.len()], Some(reference), tx0, tx1, page_top, page_bot, y_of);
 }
 
@@ -2084,6 +2098,7 @@ fn draw_array_series(
                                     pts: std::mem::take(&mut run),
                                     stroke: color.clone(),
                                     sw: 0.08,
+                                    dash: None,
                                 });
                             } else {
                                 run.clear();
@@ -2092,7 +2107,7 @@ fn draw_array_series(
                     }
                 }
                 if run.len() > 1 {
-                    ops.push(DrawOp::Poly { pts: run, stroke: color.clone(), sw: 0.08 });
+                    ops.push(DrawOp::Poly { pts: run, stroke: color.clone(), sw: 0.08, dash: None });
                 }
             }
             ops.push(DrawOp::Text {
@@ -2191,6 +2206,7 @@ fn draw_array_series(
                         pts: r.iter().map(|(y, _, xm, _)| (*xm, *y)).collect(),
                         stroke: color.clone(),
                         sw: 0.25,
+                        dash: None,
                     });
                 }
             }
@@ -2351,7 +2367,7 @@ fn draw_track_header(
         });
     }
     if let Some(c) = scale_curve {
-        let tag = if track.scale_type == ScaleType::Log { " (log)" } else { "" };
+        let tag = if c.scale_in(track.scale_type) == ScaleType::Log { " (log)" } else { "" };
         ops.push(DrawOp::Text {
             x: tx0 + 0.8,
             y: bot - 1.2,
@@ -2425,14 +2441,16 @@ pub(crate) fn svg_page(ops: &[DrawOp], pw: f64, ph: f64) -> String {
                     esc(&img.mime),
                 );
             }
-            DrawOp::Poly { pts, stroke, sw } => {
+            DrawOp::Poly { pts, stroke, sw, dash } => {
                 let mut d = String::new();
                 for (i, (x, y)) in pts.iter().enumerate() {
                     let _ = write!(d, "{}{x:.2},{y:.2}", if i == 0 { "M" } else { " L" });
                 }
+                // A solid line writes exactly what it always did; the dash is one more attribute.
+                let dashed = dash.map(|(on, off)| format!(r##" stroke-dasharray="{on:.2} {off:.2}""##)).unwrap_or_default();
                 let _ = write!(
                     s,
-                    r##"<path d="{d}" fill="none" stroke="{}" stroke-width="{sw}" stroke-linejoin="round"/>"##,
+                    r##"<path d="{d}" fill="none" stroke="{}" stroke-width="{sw}" stroke-linejoin="round"{dashed}/>"##,
                     esc(stroke),
                 );
             }
@@ -2604,16 +2622,24 @@ pub(crate) fn pdf_content(ops: &[DrawOp], _pw: f64, ph: f64) -> String {
                 };
                 let _ = write!(s, "{dw:.2} 0 0 {dh:.2} {dx:.2} {dy:.2} cm\n/Im{} Do\nQ\n", img.id);
             }
-            DrawOp::Poly { pts, stroke, sw } => {
+            DrawOp::Poly { pts, stroke, sw, dash } => {
                 if pts.len() < 2 {
                     continue;
                 }
                 let (r, g, b) = hex_rgb(stroke);
                 let _ = write!(s, "{r:.3} {g:.3} {b:.3} RG\n{:.3} w\n1 j\n", sw * PT_PER_MM);
+                // The dash is graphics state, so it is set for this path and cleared after it;
+                // a solid line writes neither operator and the page is what it always was.
+                if let Some((on, off)) = dash {
+                    let _ = write!(s, "[{:.2} {:.2}] 0 d\n", on * PT_PER_MM, off * PT_PER_MM);
+                }
                 for (i, (x, y)) in pts.iter().enumerate() {
                     let _ = write!(s, "{:.2} {:.2} {}\n", tx(*x), ty(*y), if i == 0 { "m" } else { "l" });
                 }
                 s.push_str("S\n");
+                if dash.is_some() {
+                    s.push_str("[] 0 d\n");
+                }
             }
             DrawOp::Fill { pts, fill, opacity } => {
                 if pts.len() < 3 {
@@ -2970,7 +2996,9 @@ mod tests {
             let rest = &src[at..];
             // A class method closes at two-space indent; the first such brace after the
             // declaration is the builder's own, so the window is the builder and nothing past it.
-            let end = rest.find("\n  }\n").map(|e| e + 5).unwrap_or(rest.len());
+            // The needle is a line holding only a closing brace. It is built from a character so this
+            // test module keeps its braces balanced for `core_ancestry_tests::production_rust`.
+            let end = rest.find(&format!("\n  {}\n", '}')).map(|e| e + 5).unwrap_or(rest.len());
             let body = &rest[..end];
             assert!(
                 body.contains("valueFrac(") || body.contains("ndcX("),
@@ -3468,7 +3496,7 @@ mod tests {
         let mut ops = Vec::new();
         let y = |d: f32| d as f64;
         draw_curve(
-            &mut ops, &cs, ScaleType::Linear, &vals, &depth, Some((&refv, &depth, 0.0, 1.0)),
+            &mut ops, &cs, ScaleType::Linear, &vals, &depth, Some((&refv, &depth, 0.0, 1.0, ScaleType::Linear)),
             0.0, 10.0, 0.0, 1000.0, &y,
         );
         let f = fills(&ops);
@@ -3677,7 +3705,7 @@ mod tests {
         let mut ops = Vec::new();
         draw_curve(
             &mut ops, &cs, ScaleType::Linear, &[0.2f32, 0.2], &span,
-            Some((&[0.8f32, 0.8], &span, 0.0, 1.0)), 0.0, 10.0, page_top, page_bot, &y,
+            Some((&[0.8f32, 0.8], &span, 0.0, 1.0, ScaleType::Linear)), 0.0, 10.0, page_top, page_bot, &y,
         );
         assert_eq!(
             fills(&ops),
@@ -4132,6 +4160,135 @@ mod tests {
         let panel = include_str!("../../src/ui/logViewPanel.ts");
         assert!(panel.contains("trackDrawsPoints(t.kind)") && panel.contains("pointDisplayIn(track.kind, style.display)"), "the log view no longer asks which tracks draw points, or how");
         assert!(!panel.contains(r#"=== "point_data""#), "the log view decides by track kind on its own again");
+    }
+
+    /// A curve that names its own axis is placed on it whatever the track's axis is, and a curve
+    /// that names none follows the track - so a resistivity can share a track with linear curves.
+    /// Pinned from both sides: a renderer that always took the track's axis passes the second
+    /// half alone, and one that always took the curve's would have nothing to follow when the
+    /// curve names none. The crossover reference and the header are held to the same question.
+    #[test]
+    fn a_curve_is_placed_on_its_own_axis_when_it_names_one_and_on_the_tracks_when_it_does_not() {
+        use crate::layout::ScaleType::{Linear, Log};
+        let style = |scale: Option<&str>| -> crate::layout::CurveStyle {
+            let mut v = serde_json::json!({ "curve_name": "RT", "color": "#000000", "min": 0.1, "max": 1000.0 });
+            if let Some(s) = scale {
+                v["scale"] = s.into();
+            }
+            serde_json::from_value(v).unwrap()
+        };
+        assert_eq!(style(None).scale_in(Linear), Linear, "a curve with no axis of its own takes the track's");
+        assert_eq!(style(None).scale_in(Log), Log);
+        assert_eq!(style(Some("log")).scale_in(Linear), Log, "its own axis wins over the track's");
+        assert_eq!(style(Some("linear")).scale_in(Log), Linear);
+        assert_eq!(style(Some("semilog")).scale_in(Linear), Linear, "a word that names no axis is not one");
+
+        // Where the line lands. 10 on a 0.1 to 1000 scale is mid-track on a log axis and hard
+        // against the left edge on a linear one.
+        let x_of = |cs: &crate::layout::CurveStyle, track: ScaleType| -> f64 {
+            let mut ops = Vec::new();
+            let y = |x: f32| x as f64;
+            draw_curve(&mut ops, cs, cs.scale_in(track), &[10.0, 10.0], &[1000.0, 1001.0], None, 0.0, 10.0, 990.0, 1020.0, &y);
+            ops.iter()
+                .find_map(|o| match o {
+                    DrawOp::Poly { pts, .. } => Some(pts[0].0),
+                    _ => None,
+                })
+                .expect("a line")
+        };
+        assert!((x_of(&style(Some("log")), Linear) - 5.0).abs() < 1e-6, "a log curve in a linear track is drawn log");
+        assert!(x_of(&style(None), Linear) < 0.2, "and the same curve naming no axis is drawn linear there");
+        assert!((x_of(&style(None), Log) - 5.0).abs() < 1e-6);
+        assert!(x_of(&style(Some("linear")), Log) < 0.2, "a linear curve in a log track is drawn linear");
+
+        // A crossover reference is placed on ITS axis, as its own line is: shading between a
+        // linear curve at the left edge and a log reference at mid-track reaches mid-track.
+        let phi: crate::layout::CurveStyle = serde_json::from_value(serde_json::json!({
+            "curve_name": "PHI", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "curve", "fill_to": "RT"
+        }))
+        .unwrap();
+        let mut ops = Vec::new();
+        let y = |x: f32| x as f64;
+        let reference = (&[10.0f32, 10.0][..], &[1000.0f32, 1001.0][..], 0.1f32, 1000.0f32, Log);
+        draw_curve(&mut ops, &phi, Linear, &[0.0, 0.0], &[1000.0, 1001.0], Some(reference), 0.0, 10.0, 990.0, 1020.0, &y);
+        let reach = fills(&ops).iter().flat_map(|(_, pts)| pts.iter().map(|p| p.0)).fold(0.0f64, f64::max);
+        assert!((reach - 5.0).abs() < 1e-6, "the shading must reach the reference on its own log axis, reached {reach}");
+
+        // The header says which axis the curve it quotes is on.
+        let track: crate::layout::Track = serde_json::from_value(serde_json::json!({
+            "title": "Mixed", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [{ "curve_name": "RT", "color": "#000000", "min": 0.1, "max": 1000.0, "scale": "log" }]
+        }))
+        .unwrap();
+        let mut ops = Vec::new();
+        draw_track_header(&mut ops, &track, 0.0, 10.0, 0.0, 8.0, None);
+        assert!(
+            ops.iter().any(|o| matches!(o, DrawOp::Text { s, .. } if s.ends_with(" (log)"))),
+            "a log curve quoted in a linear track's header is marked log"
+        );
+
+        // Both renderers ask the one question and never read the track's axis for a curve.
+        let print = crate::core_ancestry_tests::production_rust(include_str!("composite.rs"));
+        for asked in ["cs.scale_in(track.scale_type)", "rs.scale_in(track.scale_type)", "stack[0].scale_in(track.scale_type)"] {
+            assert!(print.contains(asked), "the print no longer asks {asked}");
+        }
+        let screen = include_str!("../../src/LogCanvasRenderer.ts");
+        assert_eq!(
+            screen.matches("track.scale_type").count(),
+            screen.matches("curveIsLog(track.scale_type").count(),
+            "the log view places a curve by the track's axis without asking the curve"
+        );
+    }
+
+    /// A curve line is the standard solid line unless its style asks otherwise, and then the
+    /// thickness multiplies the standard line and the dash is the screen's own, converted to
+    /// millimetres. From both sides: a layout that asks for nothing prints the bytes it always
+    /// did, and one that asks gets it in the SVG and in the PDF.
+    #[test]
+    fn a_curve_line_is_the_standard_solid_line_unless_it_asks_for_a_thickness_or_a_dash() {
+        let style = |extra: serde_json::Value| -> crate::layout::CurveStyle {
+            let mut v = serde_json::json!({ "curve_name": "GR", "color": "#000000", "min": 0.0, "max": 1.0 });
+            for (k, x) in extra.as_object().unwrap() {
+                v[k.as_str()] = x.clone();
+            }
+            serde_json::from_value(v).unwrap()
+        };
+        let line = |cs: &crate::layout::CurveStyle| -> (f64, Option<(f64, f64)>, String, String) {
+            let mut ops = Vec::new();
+            let y = |x: f32| x as f64;
+            draw_curve(&mut ops, cs, ScaleType::Linear, &[0.2, 0.4], &[1000.0, 1001.0], None, 0.0, 10.0, 990.0, 1020.0, &y);
+            let (sw, dash) = ops
+                .iter()
+                .find_map(|o| match o {
+                    DrawOp::Poly { sw, dash, .. } => Some((*sw, *dash)),
+                    _ => None,
+                })
+                .expect("a line");
+            (sw, dash, svg_page(&ops, 100.0, 100.0), pdf_content(&ops, 100.0, 100.0))
+        };
+        let mm = crate::layout::MM_PER_CSS_PX;
+
+        let (sw, dash, svg, pdf) = line(&style(serde_json::json!({})));
+        assert_eq!((sw, dash), (0.35, None), "a style that asks for nothing is the standard solid line");
+        assert!(!svg.contains("stroke-dasharray") && !pdf.contains("] 0 d"), "and writes no dash to either file");
+
+        // Dashed and twice as thick: the 6-on 4-off pixel dash doubles with the line.
+        let (sw, dash, svg, pdf) = line(&style(serde_json::json!({ "line_dash": "dash", "line_width": 2.0 })));
+        assert!((sw - 0.70).abs() < 1e-12, "twice the standard line, got {sw}");
+        let (on, off) = dash.expect("a dash");
+        assert!((on - 12.0 * mm).abs() < 1e-9 && (off - 8.0 * mm).abs() < 1e-9, "12 px drawn, 8 px gap, in mm: {on} {off}");
+        assert!(svg.contains("stroke-dasharray="), "the SVG carries the dash");
+        assert!(pdf.contains("[9.00 6.00] 0 d") && pdf.contains("[] 0 d"), "the PDF sets the dash and clears it after the line");
+
+        let (sw, dash, _, _) = line(&style(serde_json::json!({ "line_dash": "dot" })));
+        assert_eq!(sw, 0.35);
+        assert_eq!(dash.map(|(on, off)| ((on / mm).round() as i64 * 2, (off / mm).round() as i64)), Some((4, 3)), "a dot is 1.5 px drawn, 3 px gap");
+
+        // A thin dashed line keeps the standard dash; a word or a number that says nothing is ignored.
+        assert_eq!(style(serde_json::json!({ "line_dash": "dash", "line_width": 0.5 })).dash_px(), Some((6.0, 4.0)));
+        assert_eq!(style(serde_json::json!({ "line_dash": "wavy" })).dash_px(), None);
+        let factor = |w: f64| style(serde_json::json!({ "line_width": w })).line_width_factor();
+        assert_eq!((factor(-3.0), factor(0.0), factor(100.0), factor(0.01), factor(2.0)), (1.0, 1.0, 8.0, 0.25, 2.0));
     }
 
     #[test]

@@ -322,7 +322,7 @@ export function openLayoutPropsDialog(
     const table = document.createElement("table");
     table.className = "lp-curvetable";
     table.innerHTML = `<thead><tr>
-      <th>Curve</th><th>Set</th><th>Style</th><th>Color</th><th>Min</th><th>Max</th>
+      <th>Curve</th><th>Set</th><th>Style</th><th>Line</th><th>Color</th><th>Min</th><th>Max</th><th>Axis</th>
       <th>Fill</th><th>To curve</th><th>Shading</th><th>Opacity</th><th></th>
     </tr></thead>`;
     const tbody = document.createElement("tbody");
@@ -362,9 +362,28 @@ export function openLayoutPropsDialog(
           c.draw_style = v;
         }),
       );
+      // The line itself: solid, dashed or dotted, and how thick. Stored only when it is not the
+      // standard solid line, so an untouched curve saves exactly what it always did.
+      const line = document.createElement("span");
+      line.className = "lp-line";
+      line.appendChild(
+        selectInput(c.line_dash ?? "solid", [["solid", "Solid"], ["dash", "Dashed"], ["dot", "Dotted"]], (v) => {
+          c.line_dash = v === "dash" || v === "dot" ? v : undefined;
+        }),
+      );
+      const width = numInput(c.line_width ?? 1, (v) => (c.line_width = v > 0 && v !== 1 ? Math.min(8, Math.max(0.25, v)) : undefined), "0.5");
+      width.title = "Line thickness, as a multiple of the standard line";
+      line.appendChild(width);
+      cell(line);
       cell(colorInput(c.color, (v) => (c.color = v)), "lp-tiny");
       cell(numInput(c.min, (v) => (c.min = v)), "lp-num");
       cell(numInput(c.max, (v) => (c.max = v)), "lp-num");
+      // The curve's own axis. "Track" stores nothing, so the curve follows the track's choice.
+      const axis = selectInput(c.scale ?? "", [["", "Track"], ["linear", "Linear"], ["log", "Log"]], (v) => {
+        c.scale = v === "linear" || v === "log" ? v : undefined;
+      });
+      axis.title = "The axis this curve is placed on. Track follows the track's own scale; Linear or Log lets it differ from the other curves here.";
+      cell(axis);
       const isCrossover = c.fill === "curve";
       cell(
         selectInput(
@@ -459,7 +478,12 @@ export function openLayoutPropsDialog(
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
-    detail.appendChild(table);
+    // The table keeps a readable width; on a narrow screen it scrolls sideways inside its own
+    // box instead of squeezing every choice down to one letter.
+    const tableWrap = document.createElement("div");
+    tableWrap.className = "lp-tablewrap";
+    tableWrap.appendChild(table);
+    detail.appendChild(tableWrap);
 
     const addBtn = document.createElement("button");
     addBtn.className = "lp-btn";
@@ -871,7 +895,7 @@ export function openLayoutPropsDialog(
   wrapper.className = "lp-wrapper";
   wrapper.appendChild(content);
   wrapper.appendChild(foot);
-  const close = openModal(`Layout Properties — ${working.name}`, wrapper, 980);
+  const close = openModal(`Layout Properties — ${working.name}`, wrapper, 1240);
 
   const footBtn = (label: string, primary: boolean, onClick: () => void): void => {
     const b = document.createElement("button");

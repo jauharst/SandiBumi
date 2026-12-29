@@ -1,5 +1,7 @@
 import type { CurveStyle, Layout, Track, TrackCurveSeries } from "./ipc";
-import { classRuns, faciesColor, flagColor, isClassDisplay, valueFrac } from "./ui/plotCanvas";
+import {
+  classRuns, curveIsLog, faciesColor, flagColor, isClassDisplay, lineDashPx, lineWidthFactor, valueFrac,
+} from "./ui/plotCanvas";
 import { appState } from "./state";
 import { pxPerUnitAt1to1 } from "./units";
 import { trackCurveKey } from "./trackCurveRequest";
@@ -44,6 +46,112 @@ fn main() -> @location(0) vec4<f32> {
 }
 `;
 
+// A curve line that is thicker than the standard one, or dashed. A WebGPU line primitive is one
+// pixel wide and has no dash, so such a line is drawn as a thin rectangle per segment, widened
+// in SCREEN pixels by the vertex shader. Each vertex carries both ends of its segment, so the
+// widening follows the pan and the zoom without the geometry ever being rebuilt - the same
+// bargain the plain line makes by carrying its raw depth.
+//
+// The dash is cut by distance along the line. That distance is the horizontal run (in pixels)
+// plus the depth run (in pixels): the horizontal part is carried per vertex as a running total
+// and the depth part is the depth itself, so the two scale separately with the pane width and
+// the depth zoom and the pattern stays continuous from one sample to the next.
+const STYLED_VERTEX_SHADER = /* wgsl */ `
+struct Transform {
+  topDepth: f32,
+  pxPerUnit: f32,
+  canvasHeightPx: f32,
+  canvasWidthPx: f32,
+};
+@group(0) @binding(0) var<uniform> transform: Transform;
+
+struct Out {
+  @builtin(position) position: vec4<f32>,
+  @location(0) along: f32,
+};
+
+fn toPx(p: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>((p.x + 1.0) * 0.5 * transform.canvasWidthPx, (p.y - transform.topDepth) * transform.pxPerUnit);
+}
+
+@vertex
+fn main(
+  @location(0) p0: vec2<f32>,
+  @location(1) p1: vec2<f32>,
+  @location(2) corner: vec2<f32>,
+  @location(3) run: f32,
+) -> Out {
+  let a = toPx(p0);
+  let b = toPx(p1);
+  var dir = b - a;
+  let len = length(dir);
+  if (len > 1e-6) { dir = dir / len; } else { dir = vec2<f32>(0.0, 1.0); }
+  let normal = vec2<f32>(-dir.y, dir.x);
+  // corner.x picks the end (0 or 1), corner.y is the signed half width. Each end is carried
+  // half a width past the sample, so a blocky curve's corners close instead of notching.
+  let here = mix(a, b, corner.x) + normal * corner.y + dir * (corner.x * 2.0 - 1.0) * abs(corner.y);
+  var out: Out;
+  out.position = vec4<f32>(
+    here.x / transform.canvasWidthPx * 2.0 - 1.0,
+    1.0 - 2.0 * here.y / transform.canvasHeightPx,
+    0.0,
+    1.0,
+  );
+  out.along = 0.5 * transform.canvasWidthPx * run + mix(p0.y, p1.y, corner.x) * transform.pxPerUnit;
+  return out;
+}
+`;
+
+const STYLED_FRAGMENT_SHADER = /* wgsl */ `
+struct LineUniform {
+  color: vec4<f32>,
+  // x: drawn length, y: gap, both in pixels. Zero for a solid line.
+  dash: vec4<f32>,
+};
+@group(0) @binding(1) var<uniform> lineU: LineUniform;
+
+@fragment
+fn main(@location(0) along: f32) -> @location(0) vec4<f32> {
+  let period = lineU.dash.x + lineU.dash.y;
+  if (period > 0.0 && (along - floor(along / period) * period) > lineU.dash.x) {
+    discard;
+  }
+  return lineU.color;
+}
+`;
+
+/** Floats per vertex of a styled line: both segment ends, the corner, the running total. */
+const STYLED_STRIDE = 7;
+/** The six corners of one segment's rectangle, as [which end, which side]. */
+const STYLED_QUAD: [number, number][] = [[0, -1], [0, 1], [1, 1], [0, -1], [1, 1], [1, -1]];
+
+/** Expands a line-list (x0, depth0, x1, depth1 per segment) into the styled line's rectangles.
+ *  `halfWidthPx` is half the line's thickness in CSS pixels. Exported for the test. */
+export function styledLineVertices(segments: ArrayLike<number>, halfWidthPx: number): Float32Array {
+  const count = Math.floor(segments.length / 4);
+  const out = new Float32Array(count * 6 * STYLED_STRIDE);
+  let run = 0;
+  let o = 0;
+  for (let s = 0; s < count; s++) {
+    const x0 = segments[s * 4];
+    const d0 = segments[s * 4 + 1];
+    const x1 = segments[s * 4 + 2];
+    const d1 = segments[s * 4 + 3];
+    const run0 = run;
+    run += Math.abs(x1 - x0);
+    for (const [end, side] of STYLED_QUAD) {
+      out[o++] = x0;
+      out[o++] = d0;
+      out[o++] = x1;
+      out[o++] = d1;
+      out[o++] = end;
+      out[o++] = side * halfWidthPx;
+      out[o++] = end ? run : run0;
+    }
+  }
+  return out;
+}
+
 interface ViewState {
   topDepth: number;
   pxPerUnit: number;
@@ -59,6 +167,9 @@ interface CurveGeometry {
   // encoder, so reusing a single buffer across draws in a loop makes every draw see only
   // the last-written color once the GPU actually executes them.
   bindGroup: GPUBindGroup;
+  /** The line is thicker than standard or dashed: `vertexBuffer` holds rectangles for the
+   *  styled pipeline instead of a line-list. */
+  styled?: boolean;
   /** Optional shading between the curve and a track edge (triangle-list, alpha-blended). */
   fillVertexBuffer?: GPUBuffer;
   fillVertexCount?: number;
@@ -102,6 +213,7 @@ export class LogCanvasRenderer {
   private context!: GPUCanvasContext;
   private pipeline!: GPURenderPipeline;
   private fillPipeline!: GPURenderPipeline;
+  private styledPipeline!: GPURenderPipeline;
   private uniformBuffer!: GPUBuffer;
   private bindGroupLayout!: GPUBindGroupLayout;
 
@@ -203,6 +315,32 @@ export class LogCanvasRenderer {
       primitive: { topology: "triangle-list" },
     });
 
+    // Thick or dashed curve lines: rectangles widened in the vertex shader.
+    this.styledPipeline = this.device.createRenderPipeline({
+      layout: pipelineLayout,
+      vertex: {
+        module: this.device.createShaderModule({ code: STYLED_VERTEX_SHADER }),
+        entryPoint: "main",
+        buffers: [
+          {
+            arrayStride: STYLED_STRIDE * 4,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: "float32x2" },
+              { shaderLocation: 1, offset: 8, format: "float32x2" },
+              { shaderLocation: 2, offset: 16, format: "float32x2" },
+              { shaderLocation: 3, offset: 24, format: "float32" },
+            ],
+          },
+        ],
+      },
+      fragment: {
+        module: this.device.createShaderModule({ code: STYLED_FRAGMENT_SHADER }),
+        entryPoint: "main",
+        targets: [{ format }],
+      },
+      primitive: { topology: "triangle-list" },
+    });
+
     this.attachPanHandlers();
     this.attachCursorHandler();
     this.startLoop();
@@ -265,6 +403,8 @@ export class LogCanvasRenderer {
       const trackRightNdc = -1 + 2 * trackRightFrac;
 
       const stack = track.curves.filter((c) => c.fill === "stack");
+      // A curve is placed on its own axis when it names one, otherwise on the track's.
+      const axisOf = (c: CurveStyle): "linear" | "log" => (curveIsLog(track.scale_type, c.scale) ? "log" : "linear");
       for (const curveStyle of track.curves) {
         const seriesKey = trackCurveKey(curveStyle);
         const s = this.seriesByName.get(seriesKey);
@@ -301,10 +441,13 @@ export class LogCanvasRenderer {
           };
           const total: TrackCurveSeries = { curve_name: s.curve_name, depth: s.depth, value: upper };
           const base: TrackCurveSeries = { curve_name: s.curve_name, depth: s.depth, value: lower };
+          // The whole stack is one quantity: every layer goes on the FIRST layer's axis too.
+          const stackAxis = axisOf(stack[0]);
           const shading = this.buildCrossoverGeometries(
-            total, layerStyle, { series: base, ...scale }, track.scale_type, trackLeftNdc, trackRightNdc, seriesKey,
+            total, layerStyle, { series: base, ...scale, log: stackAxis === "log" }, stackAxis,
+            trackLeftNdc, trackRightNdc, seriesKey,
           );
-          const line = this.buildCurveGeometry(total, layerStyle, track.scale_type, trackLeftNdc, trackRightNdc, seriesKey);
+          const line = this.buildCurveGeometry(total, layerStyle, stackAxis, trackLeftNdc, trackRightNdc, seriesKey);
           for (const g of line ? [...shading, line] : shading) {
             g.hidden = previousHidden.get(g.curveName) ?? false;
             this.curves.push(g);
@@ -314,7 +457,7 @@ export class LogCanvasRenderer {
         const geometry = this.buildCurveGeometry(
           s,
           curveStyle,
-          track.scale_type,
+          axisOf(curveStyle),
           trackLeftNdc,
           trackRightNdc,
           seriesKey,
@@ -330,7 +473,7 @@ export class LogCanvasRenderer {
           const reference = this.resolveCrossover(track, curveStyle);
           if (reference) {
             for (const g of this.buildCrossoverGeometries(
-              s, curveStyle, reference, track.scale_type, trackLeftNdc, trackRightNdc, seriesKey,
+              s, curveStyle, reference, axisOf(curveStyle), trackLeftNdc, trackRightNdc, seriesKey,
             )) {
               g.hidden = previousHidden.get(g.curveName) ?? false;
               this.curves.push(g);
@@ -365,6 +508,8 @@ export class LogCanvasRenderer {
       fill?: "none" | "left" | "right" | "curve" | "blocks" | "stack" | "flag";
       fill_color?: string;
       fill_opacity?: number;
+      line_width?: number;
+      line_dash?: "dash" | "dot";
     },
     scaleType: "linear" | "log",
     trackLeftNdc: number,
@@ -415,18 +560,27 @@ export class LogCanvasRenderer {
 
     if (positions.length === 0) return null;
 
-    const data = new Float32Array(positions);
+    // The standard solid line stays the one-pixel line-list it has always been. Only a line
+    // that asks for a thickness or a dash becomes rectangles for the styled pipeline.
+    const widthPx = lineWidthFactor(style.line_width);
+    const dash = lineDashPx(style.line_dash, style.line_width);
+    const styled = widthPx !== 1 || dash !== null;
+    const data = styled ? styledLineVertices(positions, widthPx / 2) : new Float32Array(positions);
     const vertexBuffer = this.device.createBuffer({
       size: data.byteLength,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
     this.device.queue.writeBuffer(vertexBuffer, 0, data);
 
+    // A styled line's uniform carries its dash after the colour.
+    const colorData = styled
+      ? new Float32Array([...hexToRgba(style.color), dash?.[0] ?? 0, dash?.[1] ?? 0, 0, 0])
+      : new Float32Array(hexToRgba(style.color));
     const colorBuffer = this.device.createBuffer({
-      size: 16,
+      size: colorData.byteLength,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    this.device.queue.writeBuffer(colorBuffer, 0, new Float32Array(hexToRgba(style.color)));
+    this.device.queue.writeBuffer(colorBuffer, 0, colorData);
 
     const bindGroup = this.device.createBindGroup({
       layout: this.bindGroupLayout,
@@ -439,9 +593,10 @@ export class LogCanvasRenderer {
     const geometry: CurveGeometry = {
       curveName: seriesKey,
       vertexBuffer,
-      vertexCount: data.length / 2,
+      vertexCount: styled ? data.length / STYLED_STRIDE : data.length / 2,
       hidden: false,
       bindGroup,
+      styled,
     };
 
     // Shading between the curve and a track edge: two triangles per sample segment,
@@ -577,7 +732,7 @@ export class LogCanvasRenderer {
   private resolveCrossover(
     track: Track,
     style: CurveStyle,
-  ): { series: TrackCurveSeries; min: number; max: number } | null {
+  ): { series: TrackCurveSeries; min: number; max: number; log: boolean } | null {
     const to = style.fill_to?.trim().toUpperCase();
     if (!to) return null;
     const matches = track.curves.filter((c) => c.curve_name.trim().toUpperCase() === to);
@@ -587,7 +742,7 @@ export class LogCanvasRenderer {
     if (!refStyle) return null;
     const series = this.seriesByName.get(trackCurveKey(refStyle));
     if (!series) return null;
-    return { series, min: refStyle.min, max: refStyle.max };
+    return { series, min: refStyle.min, max: refStyle.max, log: curveIsLog(track.scale_type, refStyle.scale) };
   }
 
   /** Crossover shading (fill: "curve"): the area between this curve and a reference curve,
@@ -599,7 +754,7 @@ export class LogCanvasRenderer {
   private buildCrossoverGeometries(
     series: TrackCurveSeries,
     style: CurveStyle,
-    reference: { series: TrackCurveSeries; min: number; max: number },
+    reference: { series: TrackCurveSeries; min: number; max: number; log: boolean },
     scaleType: "linear" | "log",
     trackLeftNdc: number,
     trackRightNdc: number,
@@ -608,8 +763,9 @@ export class LogCanvasRenderer {
     // Shared with the print (`composite.rs::draw_crossover`, through `value_frac`), like the
     // curve line above: a non-positive value or scale end on a log axis has NO position, so the
     // interval is left unshaded rather than shaded against a floor the data never had.
-    const toNdc = (v: number, min: number, max: number): number | null =>
-      ndcX(v, min, max, scaleType === "log", trackLeftNdc, trackRightNdc);
+    // Each curve of the pair is placed on its OWN min, max and axis, as its own line is drawn.
+    const toNdc = (v: number, min: number, max: number, log = scaleType === "log"): number | null =>
+      ndcX(v, min, max, log, trackLeftNdc, trackRightNdc);
 
     const sampleRef = makeSampler(reference.series);
     const step = style.draw_style === "step";
@@ -630,7 +786,7 @@ export class LogCanvasRenderer {
       // A NaN on either curve, or a value with no position, leaves the interval unshaded - a
       // crossover is never inferred across a gap.
       const a0 = toNdc(series.value[i], style.min, style.max);
-      const b0 = toNdc(sampleRef(d0), reference.min, reference.max);
+      const b0 = toNdc(sampleRef(d0), reference.min, reference.max, reference.log);
       if (a0 == null || b0 == null) continue;
       let a1 = a0;
       let b1 = b0;
@@ -638,7 +794,7 @@ export class LogCanvasRenderer {
         // A stepped curve holds its value across the interval, so both edges stay vertical
         // and the pair can never cross inside one interval.
         const na1 = toNdc(series.value[i + 1], style.min, style.max);
-        const nb1 = toNdc(sampleRef(d1), reference.min, reference.max);
+        const nb1 = toNdc(sampleRef(d1), reference.min, reference.max, reference.log);
         if (na1 == null || nb1 == null) continue;
         a1 = na1;
         b1 = nb1;
@@ -916,7 +1072,8 @@ export class LogCanvasRenderer {
 
   private render(): void {
     const heightPx = this.canvas.clientHeight || 1;
-    const uniformData = new Float32Array([this.view.topDepth, this.view.pxPerUnit, heightPx, 0]);
+    // The fourth value is the pane width, read only by the styled-line shader.
+    const uniformData = new Float32Array([this.view.topDepth, this.view.pxPerUnit, heightPx, this.canvas.clientWidth || 1]);
     this.device.queue.writeBuffer(this.uniformBuffer, 0, uniformData);
 
     const encoder = this.device.createCommandEncoder();
@@ -948,12 +1105,14 @@ export class LogCanvasRenderer {
       pass.draw(curve.fillVertexCount!);
     }
 
-    pass.setPipeline(this.pipeline);
-    for (const curve of this.curves) {
-      if (curve.hidden) continue;
-      pass.setBindGroup(0, curve.bindGroup);
-      pass.setVertexBuffer(0, curve.vertexBuffer);
-      pass.draw(curve.vertexCount);
+    for (const styled of [false, true]) {
+      pass.setPipeline(styled ? this.styledPipeline : this.pipeline);
+      for (const curve of this.curves) {
+        if (curve.hidden || !!curve.styled !== styled) continue;
+        pass.setBindGroup(0, curve.bindGroup);
+        pass.setVertexBuffer(0, curve.vertexBuffer);
+        pass.draw(curve.vertexCount);
+      }
     }
 
     pass.end();

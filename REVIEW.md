@@ -22113,3 +22113,37 @@ solved.
 - [ ] **Print the same interval** (Plot, Composite). The print reaches the same depth.
 - [ ] **Look at an interval with unsolved samples.** They are gaps, not straight lines.
 - [ ] **Open a well where everything shares one depth range.** It looks exactly as it did.
+
+## A curve in the log view can have its own axis, line thickness and dash (2026-12-30)
+
+Until now every curve in a track shared the track's axis, and every line was the same thin solid
+line. A resistivity could not sit in a track with linear curves, and two curves of one colour
+could not be told apart.
+
+- **Axis.** In Layout properties each curve has an Axis choice: Track, Linear or Log. Track is
+  the default and means what it always did. Linear or Log puts that one curve on its own axis
+  while the others stay on the track's.
+- **Line.** Each curve has a Line choice (Solid, Dashed, Dotted) and a thickness, where 1 is the
+  standard line and 2 is twice as thick.
+- The track header shows it: the mark beside the curve name is dashed, dotted or thicker as the
+  line is, and a curve on an axis that is not the track's shows "log" or "lin" between its two
+  scale ends.
+- The print draws the same axis, thickness and dash.
+- The Layout properties dialog is wider, and each choice in the curve table keeps enough width
+  to be read. Before, a choice could shrink to one letter and a large Max (100000) showed as
+  1000. On a narrow screen the table scrolls sideways inside its own box.
+- A shading between two curves places each curve on its own axis. A stacked column is one
+  quantity, so all its layers follow the first layer's axis.
+- The track's grid lines and its core points still follow the track's own axis.
+- On screen a dash on a steep diagonal is a little shorter than on a vertical stretch. In the
+  print the dashes are all the same length.
+
+- [ ] **Open Layout properties on a linear track and set one curve's Axis to Log** (give it a
+      scale such as 0.2 to 2000). That curve is drawn on a log axis; the others do not move.
+- [ ] **Set a curve's Line to Dashed, then Dotted.** The line and its mark in the header change.
+- [ ] **Set a thickness of 2 or 3.** The line is thicker on screen and in the header mark.
+- [ ] **Pan and zoom the depth.** The dashes stay on the curve and keep their length.
+- [ ] **Print the same interval** (Plot, Composite). Axis, thickness and dash match the screen.
+- [ ] **Read the curve table in Layout properties.** Every choice shows its word, and a Max of
+      100000 shows all six digits.
+- [ ] **Open a layout saved before today.** It opens and draws exactly as it did.
