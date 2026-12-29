@@ -241,11 +241,25 @@ pub(crate) fn fetch_track_frames(
     depth_min: Option<f32>,
     depth_max: Option<f32>,
 ) -> duckdb::Result<Vec<TrackCurveFrame>> {
-    let current_names: Vec<String> = curve_requests
+    let unqualified: Vec<String> = curve_requests
         .iter()
         .filter(|request| request.set_name.as_deref().map(str::trim).filter(|set| !set.is_empty()).is_none())
         .map(|request| request.curve_name.trim().to_uppercase())
         .collect();
+    // A computed curve is drawn on its OWN stored depths, the rule a set-qualified imported curve
+    // already follows. Aligned onto the well's standard frame, a result computed from a log set
+    // that reaches deeper than that frame was cut off where the frame ends, on screen and in
+    // print, with nothing to say so. A standard column keeps the standard frame, and a name with
+    // no computed value resolves as it always did.
+    let mut own_names: Vec<String> = unqualified
+        .iter()
+        .filter(|name| !crate::schema_vocab::STANDARD_COLUMNS.iter().any(|column| column.mnemonic == name.as_str()))
+        .cloned()
+        .collect();
+    own_names.sort();
+    own_names.dedup();
+    let own = if own_names.is_empty() { HashMap::new() } else { fetch_computed_curves_native(conn, well_id, &own_names)? };
+    let current_names: Vec<String> = unqualified.into_iter().filter(|name| !own.contains_key(name)).collect();
     let (current_depth, current_columns) = if current_names.is_empty() {
         (Vec::new(), HashMap::new())
     } else {
@@ -258,10 +272,13 @@ pub(crate) fn fetch_track_frames(
             let upper = request.curve_name.trim().to_uppercase();
             let (depth, values) = match request.set_name.as_deref().map(str::trim).filter(|set| !set.is_empty()) {
                 Some(set) => fetch_generic_curve_native(conn, well_id, set, &upper, depth_min, depth_max)?,
-                None => {
-                    let values = current_columns.get(&upper).cloned().unwrap_or_default();
-                    filter_curve_interval(&current_depth, &values, depth_min, depth_max)
-                }
+                None => match own.get(&upper) {
+                    Some((depth, values)) => filter_curve_interval(depth, values, depth_min, depth_max),
+                    None => {
+                        let values = current_columns.get(&upper).cloned().unwrap_or_default();
+                        filter_curve_interval(&current_depth, &values, depth_min, depth_max)
+                    }
+                },
             };
             Ok(TrackCurveFrame {
                 curve_name: track_curve_key(request),
@@ -270,6 +287,38 @@ pub(crate) fn fetch_track_frames(
             })
         })
         .collect()
+}
+
+/// The current computed curves of one well on their OWN stored depths, in depth order, for
+/// display. One query for every name. A missing sample is a stored NULL and comes back as NaN,
+/// so a gap stays a gap: every write stores a row for each depth of its frame
+/// (`ancestry::write_versioned_rows_raw`). Only a name that holds at least one value is returned;
+/// any other is left to the standard, computed-then-generic resolution of [`fetch_curve_frame`].
+fn fetch_computed_curves_native(
+    conn: &Connection,
+    well_id: &str,
+    names_upper: &[String],
+) -> duckdb::Result<HashMap<String, (Vec<f32>, Vec<f32>)>> {
+    let placeholders = std::iter::repeat("?").take(names_upper.len()).collect::<Vec<_>>().join(", ");
+    let sql = format!("SELECT upper(curve_name), depth, value FROM computed_curves WHERE well_id = ? AND upper(curve_name) IN ({placeholders}) ORDER BY 1, depth");
+    let mut qp: Vec<&str> = Vec::with_capacity(names_upper.len() + 1);
+    qp.push(well_id);
+    for n in names_upper {
+        qp.push(n.as_str());
+    }
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params_from_iter(qp), |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, f32>(1)?, row.get::<_, Option<f32>>(2)?.unwrap_or(f32::NAN)))
+    })?;
+    let mut by_name: HashMap<String, (Vec<f32>, Vec<f32>)> = HashMap::new();
+    for r in rows {
+        let (name, depth, value) = r?;
+        let entry = by_name.entry(name).or_default();
+        entry.0.push(depth);
+        entry.1.push(value);
+    }
+    by_name.retain(|_, (_, values)| values.iter().any(|v| !v.is_nan()));
+    Ok(by_name)
 }
 
 fn filter_curve_interval(
@@ -2585,6 +2634,45 @@ mod tests {
         let standard_packed: &[f32] = bytemuck::cast_slice(&standard[0].data);
         assert_eq!(&standard_packed[..standard[0].point_count], &[1000.0, 1000.1524, 1000.3048]);
         assert_eq!(&standard_packed[standard[0].point_count..], &[10.0, 20.0, 30.0]);
+    }
+
+    /// A computed curve is drawn on its OWN stored depths, like a set-qualified imported curve. A
+    /// result computed from a log set that reaches deeper than the well's standard frame used to
+    /// be cut off where that frame ends. Pinned from both sides: the samples past the frame are
+    /// drawn and a missing one among them stays a gap, while what a MODULE reads is still the
+    /// standard frame, a standard column is still drawn on it, and a name with no computed value
+    /// still resolves from the import. A version that widened every read would fail the second
+    /// half; one that only removed the alignment would lose the gap.
+    #[test]
+    fn a_computed_curve_is_drawn_on_its_own_stored_depths_past_the_standard_frame() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let id = uuid::Uuid::new_v4();
+        let well = id.to_string();
+        crate::db::insert_well(&conn, id, "SANDI-DEEP", None, None, None).unwrap();
+        let frame = [1000.0f32, 1000.5, 1001.0];
+        let nan = vec![f32::NAN; 3];
+        crate::db::insert_standard_curves_as_opened_project(&conn, id, frame.to_vec(), vec![40.0, 50.0, 60.0], vec![2.0; 3], vec![0.2; 3], vec![2.35; 3], nan.clone(), nan).unwrap();
+        // Computed from a longer log set: six depths, one of them not solved.
+        let own: Vec<f32> = (0..6).map(|i| 1000.0 + i as f32 * 0.5).collect();
+        let values = [0.10f32, 0.11, 0.12, 0.13, f32::NAN, 0.15];
+        write_computed_curves_batch(&conn, &well, &own, &[("PHIE_DEEP", &values[..])]).unwrap();
+
+        let ask = |name: &str| TrackCurveRequest { curve_name: name.into(), set_name: None, class_curve: false };
+        let drawn = fetch_track_frames(&conn, &well, &[ask("phie_deep"), ask("GR"), ask("NOT_THERE")], None, None).unwrap();
+        assert_eq!(drawn[0].depth, own, "every stored depth is drawn, the three past the standard frame included");
+        assert_eq!(&drawn[0].value[..4], &values[..4]);
+        assert!(drawn[0].value[4].is_nan() && drawn[0].value[5] == 0.15, "a sample not solved stays a gap: {:?}", drawn[0].value);
+        assert_eq!((drawn[1].depth.as_slice(), drawn[1].value.as_slice()), (&frame[..], &[40.0f32, 50.0, 60.0][..]), "a standard column is drawn on the standard frame");
+        assert_eq!(drawn[2].depth, frame, "a name with no computed value resolves as before");
+        assert!(drawn[2].value.iter().all(|v| v.is_nan()));
+
+        let window = fetch_track_frames(&conn, &well, &[ask("PHIE_DEEP")], Some(1001.5), Some(1002.5)).unwrap();
+        assert_eq!(window[0].depth, [1001.5, 1002.0], "the visible window is cut from the curve's own depths");
+
+        // What a module reads is not widened: it is still the well's standard frame.
+        let (depth, columns) = fetch_curve_frame(&conn, &well, &["PHIE_DEEP".to_string()]).unwrap();
+        assert_eq!((depth.as_slice(), columns["PHIE_DEEP"].as_slice()), (&frame[..], &values[..3]));
     }
 
     /// A single-name request still works through the `IN (?)` builder (placeholder count 1).

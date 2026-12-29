@@ -22093,3 +22093,23 @@ the curves.
 - [ ] **Read the track header.** The point series is listed with a round mark and its scale.
 - [ ] **Print the same interval** (Plot, Composite). The points are over the curves as on screen.
 - [ ] **Load a layout saved before today.** It opens and draws as it did.
+
+## The log view draws results to the bottom of the logs they were computed from (2026-12-29)
+
+A result computed from a log set that reaches deeper than the well's standard logs was cut off in
+the log view and in the print, at the depth where the standard logs end. Nothing said so: the
+track simply went empty. On one real well that hid 204 ft of weathered basement that had been
+solved.
+
+- The log view and the composite now draw a computed curve on its own depths, top to bottom.
+- Missing samples inside it are still gaps. Nothing is joined across them.
+- **Only the drawing changed.** What the modules read is the same as before, so no result moves:
+  cut-offs, pay summary and crossplots still work on the well's standard depths. A result below
+  that depth is drawn, and is not yet counted in a summary. That is a separate question.
+- Standard logs (GR, resistivity, density, neutron, sonic) are drawn as before.
+
+- [ ] **Open a well whose results come from a log set longer than its standard logs** (a SandiMin
+      run on a set that goes deeper). The result tracks are filled to the bottom of that set.
+- [ ] **Print the same interval** (Plot, Composite). The print reaches the same depth.
+- [ ] **Look at an interval with unsolved samples.** They are gaps, not straight lines.
+- [ ] **Open a well where everything shares one depth range.** It looks exactly as it did.

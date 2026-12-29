@@ -521,6 +521,19 @@ lists every point series with its own scale (`buildPointRow`), in point-data tra
 used to show none. Pinned from both sides, in both languages, by
 `a_curve_track_draws_its_point_series_as_points_over_the_curves`.
 
+A computed curve is drawn on its own depths (2026-12-29) — `equations::fetch_track_frames`, the
+one read behind the log view AND the print, gives an unqualified computed curve its OWN stored
+depths (`fetch_computed_curves_native`), the rule a set-qualified imported curve already followed.
+Aligned onto the well's standard frame, a result computed from a log set that reaches deeper than
+that frame was cut off where the frame ends - 204 ft of basement on one real well - on screen and
+in print, with nothing to say so. Three things it does NOT do, each pinned. **What a module reads
+is not widened**: `fetch_curve_frame` is still the standard frame, so no interpretation changes.
+**A standard column keeps the standard frame**, and a name holding no computed value resolves
+computed-then-generic as before. **A gap stays a gap** because every write stores a row for each
+depth of its frame with a missing sample as NULL; a writer that skipped those rows would have its
+holes joined by a line here, so do not add one. Pinned from both sides by
+`a_computed_curve_is_drawn_on_its_own_stored_depths_past_the_standard_frame`.
+
 **`distribution.rs` + `distribution.ts` are the shared statistics core and must stay in
 agreement** (percentile = R type 7 / NumPy / Excel; Tukey whiskers land on a real sample,
 never the fence; a percentile whisker rule reports no outliers; histogram DROPS out-of-range
