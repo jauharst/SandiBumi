@@ -296,6 +296,77 @@ pub(crate) fn production_configuration_read_inventory() -> Vec<String> {
     inventory
 }
 
+/// The on-screen composite preview is the drawing only, and a written file still carries the
+/// complete record. Pinned from both sides: a preview that kept the record in every page passes
+/// every "the record is there" check and is what made one previewed page 156 million characters;
+/// a file writer that lost it would pass every "the preview is light" check.
+#[test]
+fn the_composite_preview_is_the_drawing_only_and_a_written_file_still_carries_the_ancestry_record() {
+    let conn = db::init_db(":memory:").unwrap();
+    crate::units::set_project_depth_unit(&conn, crate::units::DepthUnit::Metres).unwrap();
+    let well_id = "00000000-0000-0000-0000-000000000011";
+    insert_fixture_well(&conn, well_id);
+    db::insert_standard_curves(
+        &conn,
+        uuid::Uuid::parse_str(well_id).unwrap(),
+        vec![1000.0, 1000.5],
+        vec![50.0, 50.0],
+        vec![f32::NAN; 2],
+        vec![f32::NAN; 2],
+        vec![f32::NAN; 2],
+        vec![f32::NAN; 2],
+        vec![f32::NAN; 2],
+    )
+    .unwrap();
+    let spec = crate::ancestry::CompleteLogSetSpec::try_new("VALIDATION", complete_record()).unwrap();
+    let (set_id, _) = crate::ancestry::create_complete_log_set(&conn, well_id, &spec).unwrap();
+    crate::ancestry::write_computed_curves_with_ancestry(&conn, well_id, &[1000.0, 1000.5], &[("OUTPUT", &[0.25, 0.26])], &set_id).unwrap();
+    let mut layout = crate::layout::standard_layout();
+    layout.tracks[0].curves[0].curve_name = "OUTPUT".into();
+    let composite_spec = crate::composite::CompositeSpec {
+        well_id: well_id.to_string(),
+        layout,
+        depth_top: None,
+        depth_bottom: None,
+        scale: 500,
+        page_size: crate::composite::PageSize::A4,
+        temp_display: None,
+    };
+    const MARK: &str = "sandibumi-curve-ancestry-v1";
+
+    let preview = crate::composite::render_composite_preview(&conn, &composite_spec).unwrap();
+    assert!(!preview.pages.is_empty() && preview.ancestry.is_empty());
+    assert!(preview.pages.iter().all(|page| !page.svg.contains(MARK)), "a previewed page is the drawing only");
+
+    // What a file is written from carries the record in every page, and is otherwise the SAME
+    // drawing: take the record out and the two are equal to the last character.
+    let written = crate::composite::render_composite(&conn, &composite_spec).unwrap();
+    assert_eq!(written.ancestry.len(), 1);
+    assert_eq!(written.pages.len(), preview.pages.len());
+    for (file_page, shown) in written.pages.iter().zip(&preview.pages) {
+        let start = file_page.svg.find(&format!("<metadata id=\"{MARK}\">")).expect("a page written to a file carries the record");
+        let end = start + file_page.svg[start..].find("</metadata>").unwrap() + "</metadata>".len();
+        assert_eq!(format!("{}{}", &file_page.svg[..start], &file_page.svg[end..]), shown.svg);
+        assert_eq!((file_page.top_depth, file_page.bottom_depth, file_page.index), (shown.top_depth, shown.bottom_depth, shown.index));
+    }
+    let dir = std::env::temp_dir().join(format!("sandibumi-preview-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let dest = dir.join("page.svg");
+    let paths = crate::composite::export_svg_files(&written, dest.to_str().unwrap()).unwrap();
+    assert!(std::fs::read_to_string(&paths[0]).unwrap().contains(MARK), "the SVG file on disk carries it");
+    let pdf = crate::composite::render_composite_pdf(&conn, &composite_spec).unwrap();
+    assert!(pdf.windows(34).any(|window| window == b"SANDIBUMI_CURVE_ANCESTRY_V1_BASE64"), "and so does the PDF");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // The wiring is the fix: the pane's command shows the preview, and each of the two commands
+    // that write a file renders the form that carries the record.
+    let lib = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs")).unwrap();
+    let body_of = |command: &str| lib.split(command).nth(1).unwrap().split("#[tauri::command]").next().unwrap().to_string();
+    assert!(body_of("async fn render_composite(").contains("composite::render_composite_preview(&c, &spec)"));
+    assert!(body_of("async fn export_composite_svg(").contains("composite::render_composite(&c, &spec)"));
+    assert!(body_of("async fn export_composite_pdf(").contains("composite::render_composite_pdf(&c, &spec)"));
+}
+
 #[test]
 fn every_computed_curve_written_by_any_module_has_a_complete_ancestry_record() {
     // CORRECTNESS — required fields and refusal behavior are SB-CORE-010 / SB-CORE-T14.

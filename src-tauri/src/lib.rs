@@ -964,7 +964,9 @@ fn get_core_data(db: tauri::State<DbState>, well_id: String) -> Result<tauri::ip
 }
 
 /// Renders a composite log plot for one well at a true print scale, returning one vector
-/// SVG per depth page plus page metadata (Phase 8 deliverables).
+/// SVG per depth page plus page metadata (Phase 8 deliverables). This is the PREVIEW the pane
+/// shows: the drawing only. A file is written by `export_composite_svg` / `export_composite_pdf`,
+/// which render again and embed the ancestry record.
 #[tauri::command]
 async fn render_composite(
     db: tauri::State<'_, DbState>,
@@ -974,7 +976,7 @@ async fn render_composite(
     let conn = db.0.clone();
     jobs::run_simple_job(jobs_reg.inner().clone(), "Composite", "render composite", move || {
         let c = conn.lock().unwrap();
-        composite::render_composite(&c, &spec)
+        composite::render_composite_preview(&c, &spec)
     })
     .await
 }

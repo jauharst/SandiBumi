@@ -463,7 +463,27 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
     Ok((pages, pw, ph, header.name))
 }
 
-/// Renders the composite to one vector SVG per page.
+/// The on-screen preview of a composite: the same pages as [`render_composite`], as drawings
+/// only. No page carries the ancestry record and the result's `ancestry` is empty.
+///
+/// The record is what makes a FILE traceable once it has left the application, so every file is
+/// written through [`render_composite`] or [`render_composite_pdf`], which embed it. A preview
+/// never leaves the application - the pane shows it, and saving goes back through those two -
+/// and nothing on screen reads the record. It is not small: it holds the full run record of
+/// every computed curve of the well, once per page, so on a well carrying a long workflow one
+/// previewed page was 156 million characters against 4.5 million of drawing, and a whole well
+/// was past two gigabytes. `report::render_report` made the same choice for the same reason.
+pub fn render_composite_preview(conn: &Connection, spec: &CompositeSpec) -> Result<CompositeResult, String> {
+    let (pages, pw, ph, well_name) = render_pages(conn, spec)?;
+    let pages = pages
+        .into_iter()
+        .map(|p| CompositePage { svg: svg_page(&p.ops, pw, ph), top_depth: p.top, bottom_depth: p.bot, index: p.idx })
+        .collect();
+    Ok(CompositeResult { pages, page_width_mm: pw, page_height_mm: ph, scale: spec.scale, well_name, ancestry: Vec::new() })
+}
+
+/// Renders the composite to one vector SVG per page, each carrying the ancestry record: the
+/// form a file is written from. The on-screen preview is [`render_composite_preview`].
 pub fn render_composite(conn: &Connection, spec: &CompositeSpec) -> Result<CompositeResult, String> {
     let (pages, pw, ph, well_name) = render_pages(conn, spec)?;
     let ancestry =
