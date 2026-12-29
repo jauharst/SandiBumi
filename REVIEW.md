@@ -22147,3 +22147,45 @@ could not be told apart.
 - [ ] **Read the curve table in Layout properties.** Every choice shows its word, and a Max of
       100000 shows all six digits.
 - [ ] **Open a layout saved before today.** It opens and draws exactly as it did.
+
+## The log view can carry a second depth scale among the tracks (2026-12-30)
+
+A layout can now hold a depth scale as a track of its own, placed anywhere among the tracks, and
+more than one of them. Until now the only depth scale was the measured-depth column on the left,
+so a well could not be read in TVDSS beside its measured depth.
+
+- **Where to set it**: Layout properties, add or pick a track, and choose **Depth scale** under
+  Track type. A new part, **Depth scale**, has one choice, **Counts in**: Measured depth, TVD,
+  TVDSS, or Another curve.
+- **How TVD and TVDSS are placed**: the scale has a mark at each round value, and the mark sits
+  at the measured depth where the well reaches that value. In a deviated well the marks are
+  therefore further apart than on the measured-depth scale.
+- **Where the well has no TVD or TVDSS at all**, the track says so ("no TVDSS") and shows no
+  numbers. It never shows measured depth under a TVDSS title. Inside a well, a stretch with no
+  value has no marks, and nothing is carried past the last value: there the column is empty.
+- **A well that turns upward** reaches the same TVD twice. Both places are marked. Where the well
+  runs level, the value is marked once, where the well first gets there.
+- **A curve that is not a depth** (a gamma ray chosen under Another curve) is refused in the
+  column: it says "too many marks" and draws none.
+- **Units**: on screen TVD and TVDSS follow the depth unit chosen for display, like the scale on
+  the left, and the header says which. The print shows the curve's stored values and its header
+  states their unit.
+- **The readout**: with the cursor over the scale it shows the stored value at that depth.
+- **Print**: the composite and the report draw the same scale in the same place.
+- Changing a curve track into a depth scale sets its curves aside, because a depth scale reads
+  its first curve as what it counts in. Changing it back in the same dialog restores them.
+- A curve cannot be dragged onto a depth scale.
+
+- [ ] **Open Layout properties, add a track, set Track type to Depth scale and Counts in to
+      TVDSS.** A narrow column with TVDSS numbers appears where you placed it.
+- [ ] **Compare with the scale on the left on a deviated well.** The TVDSS marks are further
+      apart than the measured-depth ones, more so where the well is steeper.
+- [ ] **Hover the TVDSS column.** The readout shows TVDSS at that depth.
+- [ ] **Scroll below the last logged depth.** The TVDSS column is empty there; it does not say
+      "no TVDSS".
+- [ ] **Open a well with no survey.** The column says "no TVDSS" and shows no numbers.
+- [ ] **Set Counts in to Measured depth.** The column is numbered like the scale on the left.
+- [ ] **Switch the depth unit in the log view toolbar.** The numbers and the header change.
+- [ ] **Print the same interval** (Plot, Composite). The scale is there with the same numbers,
+      and its header states the unit.
+- [ ] **Open a layout saved before today.** It opens and draws exactly as it did.

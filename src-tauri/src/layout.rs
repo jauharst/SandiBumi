@@ -187,6 +187,10 @@ pub enum TrackKind {
     PointData,
     ArrayLog,
     Image,
+    /// A depth scale placed among the tracks: marks at round values of the track's FIRST curve
+    /// (TVD, TVDSS), each at the measured depth where the well reaches that value. With no
+    /// curve it counts in measured depth. See `Track::depth_reference`.
+    Depth,
 }
 
 /// One picture series drawn in an `image` track — a petrographic thin section, a core
@@ -421,6 +425,19 @@ pub struct Track {
     /// back-compatibility reason as `points`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<ImageStyle>,
+}
+
+impl Track {
+    /// What a depth-scale track counts in: its first curve that has a name, or `None` for
+    /// measured depth. The ONE place that question is answered (`depthReference` in
+    /// `depthScale.ts` on the screen side) - a reference read off `curves` at a call site is how
+    /// a scale ends up titled TVDSS and numbered in measured depth.
+    pub fn depth_reference(&self) -> Option<&CurveStyle> {
+        if self.kind != TrackKind::Depth {
+            return None;
+        }
+        self.curves.iter().find(|curve| !curve.curve_name.trim().is_empty())
+    }
 }
 
 /// A named, reusable track layout — SandiBumi's reusable track-layout registry.

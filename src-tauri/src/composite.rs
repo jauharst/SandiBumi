@@ -411,6 +411,29 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
             }
         }
     }
+    // The unit each depth scale is numbered in, by track title. The print shows a reference's
+    // values as stored, so the header has to say what they are: the unit the curve itself
+    // records (the resolver the module runner uses), or the project's for a survey-derived TVD
+    // or TVDSS and for measured depth. A reference that is not a depth states none.
+    let mut scale_units: HashMap<String, String> = HashMap::new();
+    for track in spec.layout.tracks.iter().filter(|t| t.kind == crate::layout::TrackKind::Depth) {
+        let unit = match track.depth_reference() {
+            None => Some(header.depth_unit.to_string()),
+            Some(reference) => crate::workflow::resolved_module_input_unit(
+                conn, &spec.well_id, &reference.curve_name, reference.set_name.as_deref(), None,
+            )
+            .ok()
+            .flatten()
+            .map(|unit| unit.trim().to_string())
+            .filter(|unit| !unit.is_empty())
+            .or_else(|| {
+                matches!(reference.curve_name.trim().to_uppercase().as_str(), "TVD" | "TVDSS").then(|| header.depth_unit.to_string())
+            }),
+        };
+        if let Some(unit) = unit {
+            scale_units.insert(track.title.clone(), unit);
+        }
+    }
     let mut idx = 0;
     while d0 < bottom - 1e-6 {
         let first = idx == 0;
@@ -418,7 +441,7 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
         let d1 = (d0 + span_this).min(bottom);
         let ops = build_page(
             spec, &header, &curve_frames, &tops, &zones, &completion, &perforations, &core, &aux,
-            &arrays, &images, pw, ph, mm_per_unit, first, d0 as f32, d1 as f32, idx, &shown_scales,
+            &arrays, &images, pw, ph, mm_per_unit, first, d0 as f32, d1 as f32, idx, &shown_scales, &scale_units,
         );
         pages.push(PageOps { ops, top: d0 as f32, bot: d1 as f32, idx });
         d0 = d1;
@@ -762,6 +785,7 @@ fn build_page(
     page_bot: f32,
     idx: usize,
     shown_scales: &HashMap<String, (f32, f32)>,
+    scale_units: &HashMap<String, String>,
 ) -> Vec<DrawOp> {
     let mut ops: Vec<DrawOp> = Vec::new();
 
@@ -884,6 +908,26 @@ fn build_page(
             draw_track_points(&mut ops, track, core, aux, tx0, tx1, page_top, page_bot, &y_of);
         } else if track.kind == crate::layout::TrackKind::WellDiagram {
             draw_well_diagram(&mut ops, completion, perforations, tx0, tx1, page_top, page_bot, &y_of);
+        } else if track.kind == crate::layout::TrackKind::Depth {
+            let reference = track.depth_reference().and_then(|style| {
+                curve_frames.get(&equations::track_curve_key(&equations::TrackCurveRequest {
+                    curve_name: style.curve_name.clone(),
+                    set_name: style.set_name.clone(),
+                    class_curve: false,
+                }))
+            });
+            draw_depth_scale(
+                &mut ops,
+                track,
+                reference.map(|frame| (frame.depth.as_slice(), frame.value.as_slice())),
+                tx0,
+                tx1,
+                grid_top,
+                grid_bot,
+                page_top,
+                page_bot,
+                &y_of,
+            );
         } else {
             draw_vgrid(&mut ops, track, tx0, tx1, grid_top, grid_bot);
             let frame_of = |style: &crate::layout::CurveStyle| {
@@ -973,7 +1017,16 @@ fn build_page(
             // Point series of a curve track go on last, so the marks sit over the curves.
             draw_track_points(&mut ops, track, core, aux, tx0, tx1, page_top, page_bot, &y_of);
         }
-        draw_track_header(&mut ops, track, tx0, tx1, track_top, grid_top, shown_scales.get(&track.title).copied());
+        draw_track_header(
+            &mut ops,
+            track,
+            tx0,
+            tx1,
+            track_top,
+            grid_top,
+            shown_scales.get(&track.title).copied(),
+            scale_units.get(&track.title).map(String::as_str),
+        );
     }
 
     // Formation tops.
@@ -1525,6 +1578,239 @@ fn draw_stack_layer(
     layer.fill_opacity = Some(cs.fill_opacity.unwrap_or(STACK_OPACITY));
     let reference = (lower.as_slice(), &depth[..lower.len()], stack_scale.0, stack_scale.1, scale);
     draw_curve(ops, &layer, scale, &upper, &depth[..upper.len()], Some(reference), tx0, tx1, page_top, page_bot, y_of);
+}
+
+/// One piece of a depth-scale reference inside a depth window: two neighbouring samples that are
+/// both present, cut at the window's edges.
+struct ScalePiece {
+    d0: f64,
+    v0: f64,
+    d1: f64,
+    v1: f64,
+    /// The two samples hold one value. Read off the samples themselves, before any cut, so a
+    /// sliver left by a window edge is never mistaken for a level stretch.
+    flat: bool,
+    /// This piece is the first of a run - nothing arrives at its near end - and the window's
+    /// top did not cut it, so its near end is the first sample the reference has there. (A
+    /// sample exactly on the window's top needs no case of its own: the piece above ends there,
+    /// is kept as a sliver, and marks it if it climbs or falls to it and not if it held it.)
+    starts: bool,
+    /// The window's top cut this piece, so its near end is a point INSIDE the piece.
+    cut: bool,
+}
+
+/// The pieces of a depth-scale reference that lie inside a depth window, edges included. A
+/// piece needs two neighbouring samples that are both present, so nothing here crosses a gap
+/// and nothing reaches past the first or last sample.
+fn depth_scale_pieces(depth: &[f32], value: &[f32], top: f64, bottom: f64) -> Vec<ScalePiece> {
+    let n = depth.len().min(value.len());
+    let whole = |i: usize| {
+        i + 1 < n
+            && depth[i].is_finite()
+            && depth[i + 1].is_finite()
+            && value[i].is_finite()
+            && value[i + 1].is_finite()
+            && depth[i + 1] > depth[i]
+    };
+    let mut pieces = Vec::new();
+    for i in 0..n.saturating_sub(1) {
+        if !whole(i) {
+            continue;
+        }
+        let (mut d0, mut d1) = (depth[i] as f64, depth[i + 1] as f64);
+        let (mut v0, mut v1) = (value[i] as f64, value[i + 1] as f64);
+        if d1 < top || d0 > bottom {
+            continue;
+        }
+        let slope = (v1 - v0) / (d1 - d0);
+        let flat = v1 == v0;
+        let cut = d0 < top;
+        let starts = !cut && (i == 0 || !whole(i - 1));
+        if cut {
+            v0 += slope * (top - d0);
+            d0 = top;
+        }
+        if d1 > bottom {
+            v1 -= slope * (d1 - bottom);
+            d1 = bottom;
+        }
+        pieces.push(ScalePiece { d0, v0, d1, v1, flat, starts, cut });
+    }
+    pieces
+}
+
+/// What a depth-scale reference covers inside a depth window: its smallest and largest value,
+/// and the first and last depth it has a value at - `(lo, hi, first, last)`. `None` where the
+/// window holds none of it. The step is taken over `first..last`, not over the whole window, so
+/// a reference that fills a tenth of the page is not marked ten times too finely. Mirrored by
+/// `depthScaleSpan` in `depthScale.ts`.
+pub(crate) fn depth_scale_span(depth: &[f32], value: &[f32], top: f64, bottom: f64) -> Option<(f64, f64, f64, f64)> {
+    let pieces = depth_scale_pieces(depth, value, top, bottom);
+    let (first, last) = (pieces.first()?.d0, pieces.last()?.d1);
+    let mut span = (f64::INFINITY, f64::NEG_INFINITY);
+    for piece in &pieces {
+        span = (span.0.min(piece.v0).min(piece.v1), span.1.max(piece.v0).max(piece.v1));
+    }
+    Some((span.0, span.1, first, last))
+}
+
+/// Most marks one depth scale may have. A reference that needs more is not a depth - a curve
+/// that goes up and down with the rock crosses every round value again and again - and the
+/// caller says so instead of drawing the part that fitted.
+pub(crate) const DEPTH_SCALE_MAX_TICKS: usize = 2000;
+
+/// Where a depth scale puts its marks: `(measured depth, value)` for every multiple of `step`
+/// the reference takes inside the window, in depth order - or `None` when there would be more
+/// than `DEPTH_SCALE_MAX_TICKS`. Each mark sits where the reference REACHES that value, by a
+/// straight line between two neighbouring samples. The rules, each pinned by
+/// `a_depth_scale_marks_the_depth_where_the_reference_reaches_each_round_value`:
+/// a mark is never placed across a gap or past the reference's first or last sample; a value
+/// the reference reaches more than once (a well that turns upward) is marked every time; a
+/// value that falls exactly on a sample is marked once; a value the reference HOLDS over
+/// several samples is marked where it first gets there, never where it leaves and never where
+/// a window happens to open inside the hold. The number of marks in a piece is counted before
+/// any is made, so a value too large to step through (an undeclared 1e30 null) ends the work
+/// instead of never ending it. Mirrored by `depthScaleTicks` in `depthScale.ts`, and the two
+/// are pinned to the same numbers.
+pub(crate) fn depth_scale_ticks(depth: &[f32], value: &[f32], top: f64, bottom: f64, step: f64) -> Option<Vec<(f64, f64)>> {
+    let mut ticks: Vec<(f64, f64)> = Vec::new();
+    if !(step.is_finite() && step > 0.0) {
+        return Some(ticks);
+    }
+    let tol = step * 1e-9;
+    for piece in depth_scale_pieces(depth, value, top, bottom) {
+        let ScalePiece { d0, v0, d1, v1, flat, starts, cut } = piece;
+        let (lo, hi) = (v0.min(v1), v0.max(v1));
+        let first = ((lo - tol) / step).ceil();
+        let count = ((hi + tol) / step).floor() - first + 1.0;
+        if !(count >= 1.0) {
+            continue;
+        }
+        if count > DEPTH_SCALE_MAX_TICKS as f64 {
+            return None;
+        }
+        for j in 0..count as usize {
+            let u = (first + j as f64) * step;
+            if flat || (u - v0).abs() <= tol {
+                // The near end. The piece that arrived here has marked it already, and a level
+                // piece only holds a value. It is marked here only when the reference gets to
+                // it at this very sample, or the window's top cut a sloping piece on the value.
+                if starts || (cut && !flat) {
+                    ticks.push((d0, u));
+                }
+            } else {
+                ticks.push(((d0 + (u - v0) / (v1 - v0) * (d1 - d0)).clamp(d0, d1), u));
+            }
+        }
+        if ticks.len() > DEPTH_SCALE_MAX_TICKS {
+            return None;
+        }
+    }
+    ticks.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    // A sample on the window's top is handed over by the sliver above it and, where a run
+    // starts there, by the piece below; two samples at one depth do the same.
+    ticks.dedup();
+    Some(ticks)
+}
+
+/// The step between labelled marks of a depth scale: round, and wide enough that two labels
+/// are at least `gap` apart on a scale `length` long (both in the same unit - millimetres in
+/// print, pixels on screen). Mirrored by `depthScaleStep` in `depthScale.ts`.
+pub(crate) fn depth_scale_step(span: f64, length: f64, gap: f64) -> f64 {
+    if !(span.is_finite() && span > 0.0 && length > 0.0) {
+        return 1.0;
+    }
+    nice_step(span * gap / length)
+}
+
+/// A depth-scale label: whole numbers for a step of one or more, and as many decimals as the
+/// step needs below that.
+fn depth_scale_label(value: f64, step: f64) -> String {
+    let decimals = if step >= 1.0 { 0 } else { (-step.log10().floor()) as usize };
+    // A mark at zero is "0", never "-0".
+    let value = if value.abs() < step * 1e-6 { 0.0 } else { value };
+    format!("{value:.decimals$}")
+}
+
+/// `kind = "depth"`: a depth scale among the tracks. Marks at round values of the reference,
+/// short ones between; a label on each labelled mark unless it would sit on the one before.
+/// A named reference with nothing to read prints "no" and its name, never measured depth under
+/// another title; one that is not a depth at all prints that it has too many marks.
+#[allow(clippy::too_many_arguments)]
+fn draw_depth_scale(
+    ops: &mut Vec<DrawOp>,
+    track: &crate::layout::Track,
+    reference: Option<(&[f32], &[f32])>,
+    tx0: f64,
+    tx1: f64,
+    grid_top: f64,
+    grid_bot: f64,
+    page_top: f32,
+    page_bot: f32,
+    y_of: &dyn Fn(f32) -> f64,
+) {
+    // The measured-depth grid of the page runs behind every track; on a scale that counts in
+    // something else those lines would read as its own marks, so the column is cleared first.
+    ops.push(DrawOp::Rect {
+        x: tx0,
+        y: grid_top,
+        w: tx1 - tx0,
+        h: grid_bot - grid_top,
+        fill: Some("#ffffff".into()),
+        stroke: Some("#333333".into()),
+        sw: 0.2,
+    });
+    // A note in place of the marks, sized down to stay inside a narrow column.
+    let note = |ops: &mut Vec<DrawOp>, s: String| {
+        let size = ((tx1 - tx0 - 0.6) / (s.chars().count() as f64 * 0.5)).clamp(1.2, 2.2);
+        ops.push(DrawOp::Text { x: (tx0 + tx1) / 2.0, y: grid_top + 4.0, size, anchor: Anchor::Middle, color: "#777777".into(), bold: false, s });
+    };
+    let measured = [page_top, page_bot];
+    let (depth, value): (&[f32], &[f32]) = match (track.depth_reference(), reference) {
+        (None, _) => (&measured, &measured),
+        (Some(_), Some(found)) if found.1.iter().any(|v| v.is_finite()) => found,
+        (Some(named), _) => {
+            note(ops, format!("no {}", named.curve_name.trim().to_uppercase()));
+            return;
+        }
+    };
+    let (top, bottom) = (page_top as f64, page_bot as f64);
+    let Some((lo, hi, first, last)) = depth_scale_span(depth, value, top, bottom) else {
+        return;
+    };
+    // The step comes from the length the reference covers, so a part-filled last page is
+    // marked as finely as a full one - and a measured-depth scale as the page's own column.
+    let major = depth_scale_step(hi - lo, (y_of(last as f32) - y_of(first as f32)).abs(), 22.0);
+    let minor = major / 5.0;
+    let Some(ticks) = depth_scale_ticks(depth, value, top, bottom, minor) else {
+        note(ops, "too many marks".into());
+        return;
+    };
+    // A long mark stops short of the digits: in a narrow column it takes the room the widest
+    // label leaves, so the two never run into each other. 0.556 of the size is a digit's width.
+    let widest = depth_scale_label(lo, major).chars().count().max(depth_scale_label(hi, major).chars().count());
+    let long = (((tx1 - tx0) - widest as f64 * 2.6 * 0.556) / 2.0 - 0.3).clamp(0.4, 1.6);
+    let mut last_label_y = f64::NEG_INFINITY;
+    for (md, u) in ticks {
+        let y = y_of(md as f32);
+        let is_major = ((u / major).round() * major - u).abs() < minor * 1e-6;
+        let reach = if is_major { long } else { long / 2.0 };
+        for (x1, x2) in [(tx0, tx0 + reach), (tx1 - reach, tx1)] {
+            ops.push(DrawOp::Line { x1, y1: y, x2, y2: y, stroke: "#333333".into(), sw: if is_major { 0.25 } else { 0.15 } });
+        }
+        if is_major && (y - last_label_y).abs() >= 3.2 {
+            last_label_y = y;
+            ops.push(DrawOp::Text {
+                x: (tx0 + tx1) / 2.0,
+                y: y + 0.9,
+                size: 2.6,
+                anchor: Anchor::Middle,
+                color: "#222222".into(),
+                bold: false,
+                s: depth_scale_label(u, major),
+            });
+        }
+    }
 }
 
 /// Display-only linear interpolation mirrored by `LogCanvasRenderer.makeSampler`. It never
@@ -2331,6 +2617,7 @@ fn draw_track_header(
     top: f64,
     bot: f64,
     shown_scale: Option<(f32, f32)>,
+    scale_unit: Option<&str>,
 ) {
     ops.push(DrawOp::Rect {
         x: tx0,
@@ -2350,6 +2637,23 @@ fn draw_track_header(
         bold: true,
         s: track.title.clone(),
     });
+    // A depth scale has no value axis either: its header names what it counts in, and the unit
+    // when it is known - the numbers below are the reference's stored values. The unit has a
+    // line of its own because a scale column is narrow and the two together do not fit one.
+    if track.kind == crate::layout::TrackKind::Depth {
+        let name = track.depth_reference().map_or_else(|| "MD".to_string(), |c| c.curve_name.trim().to_uppercase());
+        let mut line = |y: f64, s: String| {
+            ops.push(DrawOp::Text { x: (tx0 + tx1) / 2.0, y, size: 2.4, anchor: Anchor::Middle, color: "#555555".into(), bold: false, s });
+        };
+        match scale_unit {
+            Some(unit) => {
+                line(bot - 4.4, name);
+                line(bot - 1.2, format!("({unit})"));
+            }
+            None => line(bot - 1.2, name),
+        }
+        return;
+    }
     // A class-blocks curve has no value axis - the blocks always span the track - so it must
     // neither print one nor stand in for a real curve's scale. The screen gives every curve its
     // own scale line and writes "class blocks" on that one; the print header has a single line,
@@ -3422,7 +3726,7 @@ mod tests {
         };
         let header = |t: &crate::layout::Track| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, None);
+            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, None, None);
             ops.iter()
                 .filter_map(|o| match o {
                     DrawOp::Text { s, .. } => Some(s.clone()),
@@ -4162,6 +4466,137 @@ mod tests {
         assert!(!panel.contains(r#"=== "point_data""#), "the log view decides by track kind on its own again");
     }
 
+    /// A depth scale placed among the tracks marks each round value of its reference at the
+    /// measured depth where the well REACHES it. Pinned from both sides: a scale numbered in
+    /// measured depth under a TVDSS title passes every "there are marks" check, and a scale that
+    /// joins the reference across a gap or carries it past its last sample passes every check on
+    /// a complete curve.
+    #[test]
+    fn a_depth_scale_marks_the_depth_where_the_reference_reaches_each_round_value() {
+        // A well that builds angle: each 1000 of hole gains 1000, then 500, then 250 of TVD.
+        let depth = [1000.0f32, 2000.0, 3000.0, 4000.0];
+        let tvd = [1000.0f32, 2000.0, 2500.0, 2750.0];
+        let ticks = |depth: &[f32], value: &[f32], top: f64, bottom: f64, step: f64| depth_scale_ticks(depth, value, top, bottom, step).expect("few enough marks");
+        assert_eq!(
+            ticks(&depth, &tvd, 1000.0, 4000.0, 500.0),
+            vec![(1000.0, 1000.0), (1500.0, 1500.0), (2000.0, 2000.0), (3000.0, 2500.0)],
+            "2500 of TVD is reached at 3000 of hole, and a value on a sample is marked once",
+        );
+        // A window cuts the scale and nothing outside it is marked.
+        assert_eq!(ticks(&depth, &tvd, 1500.0, 3500.0, 500.0), vec![(1500.0, 1500.0), (2000.0, 2000.0), (3000.0, 2500.0)]);
+        assert_eq!(depth_scale_span(&depth, &tvd, 1500.0, 3500.0), Some((1500.0, 2625.0, 1500.0, 3500.0)));
+        assert_eq!(depth_scale_span(&depth, &tvd, 0.0, 9000.0), Some((1000.0, 2750.0, 1000.0, 4000.0)), "the reference covers 1000 to 4000 of a longer window");
+        // The last sample is marked when it sits on a round value.
+        assert_eq!(ticks(&depth, &[1000.0, 2000.0, 2500.0, 3000.0], 3000.0, 4000.0, 500.0), vec![(3000.0, 2500.0), (4000.0, 3000.0)]);
+
+        // A gap is not joined, and the reference is not carried past its ends.
+        let holed = [1000.0f32, f32::NAN, 3000.0, 4000.0];
+        let across = ticks(&depth, &holed, 0.0, 5000.0, 500.0);
+        assert_eq!(across, vec![(3000.0, 3000.0), (3500.0, 3500.0), (4000.0, 4000.0)], "no mark between 1000 and 3000, none above 1000, none below 4000");
+        assert_eq!(depth_scale_span(&depth, &holed, 0.0, 2500.0), None, "a window that holds only the gap has no scale at all");
+        assert_eq!(ticks(&depth, &tvd, 4500.0, 5000.0, 100.0), vec![], "below the last sample there is nothing to mark");
+
+        // A well that turns upward reaches 100 twice; both are marked, and the turn itself once.
+        let turned = ticks(&[0.0, 100.0, 200.0, 300.0], &[0.0, 100.0, 60.0, 160.0], 0.0, 300.0, 50.0);
+        assert_eq!(turned, vec![(0.0, 0.0), (50.0, 50.0), (100.0, 100.0), (240.0, 100.0), (290.0, 150.0)]);
+
+        // A value HELD over several samples is marked where the reference first gets there, not
+        // where it leaves - and a window that opens part way down a flat stretch marks nothing
+        // for it, because the reference did not reach that value inside the window.
+        let (held_depth, held) = ([0.0f32, 100.0, 200.0, 300.0], [0.0f32, 50.0, 50.0, 100.0]);
+        assert_eq!(ticks(&held_depth, &held, 0.0, 300.0, 50.0), vec![(0.0, 0.0), (100.0, 50.0), (300.0, 100.0)]);
+        assert_eq!(ticks(&held_depth, &held, 150.0, 300.0, 50.0), vec![(300.0, 100.0)]);
+        assert_eq!(ticks(&held_depth, &held, 100.0, 300.0, 50.0), vec![(100.0, 50.0), (300.0, 100.0)], "a sample on the window's top is the top's to mark");
+        // Marks come back in depth order, whichever way the reference runs.
+        let rising = ticks(&[0.0, 100.0], &[100.0, 0.0], 0.0, 100.0, 25.0);
+        assert_eq!(rising, vec![(0.0, 100.0), (25.0, 75.0), (50.0, 50.0), (75.0, 25.0), (100.0, 0.0)]);
+        // A curve that is not a depth crosses every round value again and again: the limit is
+        // reached and stated, not drawn as the part that fitted.
+        let wiggle: Vec<f32> = (0..3000).map(|i| if i % 2 == 0 { 0.0 } else { 100.0 }).collect();
+        let along: Vec<f32> = (0..3000).map(|i| i as f32).collect();
+        assert_eq!(depth_scale_ticks(&along, &wiggle, 0.0, 3000.0, 50.0), None);
+        assert!(depth_scale_ticks(&along[..900], &wiggle[..900], 0.0, 3000.0, 50.0).is_some(), "1,799 marks are still a scale");
+        // A hold is never marked where a window opens inside it or on its last sample - also
+        // when the hold is the very start of the curve - and the mark the reference climbs to
+        // on the window's top is kept.
+        assert_eq!(ticks(&[0.0, 100.0, 200.0], &[50.0, 50.0, 100.0], 50.0, 200.0, 50.0), vec![(200.0, 100.0)]);
+        assert_eq!(ticks(&held_depth, &[0.0, 50.0, 50.0, 50.0], 200.0, 300.0, 50.0), vec![]);
+        assert_eq!(ticks(&held_depth, &held, 200.0, 300.0, 50.0), vec![(300.0, 100.0)]);
+        // A value far too large to step through - an undeclared null of 1e30 held over a
+        // stretch, or climbing - ends the work: nothing to mark, or too many.
+        assert_eq!(ticks(&[0.0, 100.0, 200.0], &[1e30, 1e30, 1e30], 150.0, 200.0, 0.2), vec![]);
+        assert_eq!(depth_scale_ticks(&[0.0, 100.0], &[1e30, 1.1e30], 0.0, 100.0, 0.2), None);
+        // The window's edges are inside the window: a reference that ends on its top or starts
+        // on its base is marked there, and a top a hair above a sample still marks that sample.
+        assert_eq!(ticks(&[0.0, 100.0], &[0.0, 100.0], 100.0, 200.0, 50.0), vec![(100.0, 100.0)]);
+        assert_eq!(ticks(&[200.0, 300.0], &[200.0, 300.0], 100.0, 200.0, 100.0), vec![(200.0, 200.0)]);
+        let hair = 99.99999999;
+        assert_eq!(ticks(&[0.0, 50.0, 100.0, 200.0], &[0.0, 50.0, 100.0, 200.0], hair, 200.0, 100.0), vec![(hair, 100.0), (200.0, 200.0)]);
+        // Two samples at one depth hand over the same mark; it is returned once.
+        assert_eq!(ticks(&[0.0, 100.0, 100.0, 200.0], &[0.0, 100.0, 100.0, 200.0], 0.0, 200.0, 100.0), vec![(0.0, 0.0), (100.0, 100.0), (200.0, 200.0)]);
+
+        // The step leaves labelled marks a readable distance apart, and is round.
+        assert_eq!(depth_scale_step(1125.0, 180.0, 22.0), 100.0);
+        assert_eq!(depth_scale_step(0.0, 180.0, 22.0), 1.0, "a flat reference still has a step");
+        assert_eq!((depth_scale_label(2500.0, 100.0), depth_scale_label(-0.0, 100.0), depth_scale_label(12.5, 0.5)), ("2500".to_string(), "0".to_string(), "12.5".to_string()));
+
+        // On the page: the labels are the reference's values, at the depths where it reaches them.
+        let scale = |curves: serde_json::Value| -> crate::layout::Track {
+            serde_json::from_value(serde_json::json!({ "title": "TVDSS", "width_weight": 0.4, "scale_type": "linear", "kind": "depth", "curves": curves })).unwrap()
+        };
+        let labels = |track: &crate::layout::Track, reference: Option<(&[f32], &[f32])>| -> Vec<(String, f64)> {
+            let mut ops = Vec::new();
+            let y = |d: f32| d as f64 / 10.0;
+            draw_depth_scale(&mut ops, track, reference, 0.0, 10.0, 100.0, 400.0, 1000.0, 4000.0, &y);
+            ops.iter().filter_map(|op| match op { DrawOp::Text { s, y, .. } => Some((s.clone(), *y)), _ => None }).collect()
+        };
+        let tvdss = scale(serde_json::json!([{ "curve_name": "tvdss", "color": "#333333", "min": 0.0, "max": 1.0 }]));
+        assert_eq!(tvdss.depth_reference().map(|c| c.curve_name.as_str()), Some("tvdss"));
+        let drawn = labels(&tvdss, Some((&depth, &tvd)));
+        assert!(drawn.contains(&("2500".to_string(), 300.0 + 0.9)), "2500 is printed at 3000 of hole: {drawn:?}");
+        assert!(!drawn.iter().any(|(s, _)| s == "3000" || s == "4000"), "and the hole's own depths are not printed under this title: {drawn:?}");
+        // A reference this well does not carry is named, and no depth is printed in its place.
+        assert_eq!(labels(&tvdss, None).iter().map(|(s, _)| s.as_str()).collect::<Vec<_>>(), vec!["no TVDSS"]);
+        assert_eq!(labels(&tvdss, Some((&depth, &[f32::NAN; 4]))).iter().map(|(s, _)| s.as_str()).collect::<Vec<_>>(), vec!["no TVDSS"]);
+        // With no curve it counts in measured depth.
+        let md = scale(serde_json::json!([]));
+        assert!(md.depth_reference().is_none());
+        let drawn = labels(&md, None);
+        assert!(drawn.contains(&("3000".to_string(), 300.0 + 0.9)) && drawn.len() >= 3, "{drawn:?}");
+        // A page the well only part fills is marked as finely as a full one: 300 of hole on a
+        // page with room for 3000 keeps the step its 30 mm of paper call for, not a tenth of it.
+        let short = |bottom: f32| -> Vec<String> {
+            let mut ops = Vec::new();
+            let y = |d: f32| d as f64 / 10.0;
+            draw_depth_scale(&mut ops, &md, None, 0.0, 10.0, 100.0, 400.0, 1000.0, bottom, &y);
+            ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect()
+        };
+        assert_eq!(short(1300.0), vec!["1000", "1200"], "one label each 20 mm, as on a full page");
+        // A reference that is no depth is told so, and nothing is drawn from the part that fitted.
+        assert_eq!(labels(&tvdss, Some((&along, &wiggle))).iter().map(|(s, _)| s.as_str()).collect::<Vec<_>>(), vec!["too many marks"]);
+        // Only a depth-scale track has a reference: a curve track's first curve is a curve.
+        let curves: crate::layout::Track = serde_json::from_value(serde_json::json!({ "title": "GR", "width_weight": 1.0, "scale_type": "linear", "curves": [{ "curve_name": "TVDSS", "color": "#333333", "min": 0.0, "max": 1.0 }] })).unwrap();
+        assert!(curves.depth_reference().is_none());
+        // Its header names what it counts in and prints no value scale.
+        let header = |track: &crate::layout::Track, unit: Option<&str>| -> Vec<String> {
+            let mut ops = Vec::new();
+            draw_track_header(&mut ops, track, 0.0, 10.0, 0.0, 12.0, None, unit);
+            ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect()
+        };
+        assert_eq!(header(&tvdss, None), vec!["TVDSS".to_string(), "TVDSS".to_string()]);
+        assert_eq!(header(&tvdss, Some("m")), vec!["TVDSS".to_string(), "TVDSS".to_string(), "(m)".to_string()], "the numbers are the curve's own, so its unit is stated");
+        assert_eq!(header(&md, Some("ft")), vec!["TVDSS".to_string(), "MD".to_string(), "(ft)".to_string()]);
+
+        // The screen keeps the column and draws no line for the reference, and both sides ask
+        // what the scale counts in through one function.
+        let renderer = include_str!("../../src/LogCanvasRenderer.ts");
+        assert!(renderer.contains(r#"kind === "image" || kind === "depth") continue;"#), "the screen draws the reference of a depth scale as a curve");
+        let panel = include_str!("../../src/ui/logViewPanel.ts");
+        assert!(panel.contains("depthReference(track)") && panel.contains("depthScaleTicks(series, top, bottom, minor)"), "the log view no longer draws its depth scales from the shared arithmetic");
+        let production = crate::core_ancestry_tests::production_rust(include_str!("composite.rs"));
+        assert_eq!(production.matches("track.depth_reference()").count(), 4, "the print reads a depth scale's reference somewhere other than the fetch, the unit, the scale and the header");
+    }
+
     /// A curve that names its own axis is placed on it whatever the track's axis is, and a curve
     /// that names none follows the track - so a resistivity can share a track with linear curves.
     /// Pinned from both sides: a renderer that always took the track's axis passes the second
@@ -4221,7 +4656,7 @@ mod tests {
         }))
         .unwrap();
         let mut ops = Vec::new();
-        draw_track_header(&mut ops, &track, 0.0, 10.0, 0.0, 8.0, None);
+        draw_track_header(&mut ops, &track, 0.0, 10.0, 0.0, 8.0, None, None);
         assert!(
             ops.iter().any(|o| matches!(o, DrawOp::Text { s, .. } if s.ends_with(" (log)"))),
             "a log curve quoted in a linear track's header is marked log"

@@ -2564,6 +2564,11 @@ textarea {
   gap: 4px;
 }
 
+/* display: flex above would beat the hidden attribute. */
+.lp-field[hidden] {
+  display: none;
+}
+
 .lp-field label {
   font-size: var(--fs-xs);
   color: var(--text-dim);

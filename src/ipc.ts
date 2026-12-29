@@ -523,7 +523,7 @@ export interface Track {
    *  (measured samples — core plugs, XRD, CEC …), "array_log" (a distribution at every
    *  depth) or "image" (depth-registered pictures). Optional for backward compat with saved
    *  layouts; absent = "curves". */
-  kind?: "curves" | "well_diagram" | "point_data" | "array_log" | "image";
+  kind?: "curves" | "well_diagram" | "point_data" | "array_log" | "image" | "depth";
   curves: CurveStyle[];
   /** Drawn only when `kind: "point_data"`. Absent in every layout saved before point tracks. */
   points?: PointStyle[];
@@ -5870,6 +5870,13 @@ export function listGenericCurveCatalog(wellId: string): Promise<GenericCurveCat
 /** Metadata-only curve list for trees and set pickers; never scans sample rows. */
 export function listGenericCurveInventory(wellId: string): Promise<GenericCurveInventoryEntry[]> {
   return invoke<GenericCurveInventoryEntry[]>("list_generic_curve_inventory", { wellId });
+}
+
+/** The unit each of these curves is stored in for this well, in request order - the unit of the
+ *  curve the well actually serves, from the resolver the print uses. `null` where none is
+ *  recorded. */
+export function resolveTrackCurveUnits(wellId: string, requests: TrackCurveRequest[]): Promise<(string | null)[]> {
+  return invoke<(string | null)[]>("resolve_track_curve_units", { wellId, requests });
 }
 
 /** Deletes one generic-store curve (meta + samples) — removes a shadowing/duplicate import. */

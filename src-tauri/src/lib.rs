@@ -1799,6 +1799,29 @@ fn list_generic_curve_inventory(
     db::list_generic_curve_inventory(&conn, &well_id).map_err(|e| e.to_string())
 }
 
+/// The unit each of these curves is stored in for this well, in request order, by the resolver
+/// the module runner and the print use - so it is the unit of the curve the well actually
+/// serves (computed first, then set RAW, then the other sets), never a guess at which one that
+/// is. A depth scale on screen converts its reference with it. `None` where no unit is recorded.
+#[tauri::command]
+fn resolve_track_curve_units(
+    db: tauri::State<DbState>,
+    well_id: String,
+    requests: Vec<equations::TrackCurveRequest>,
+) -> Result<Vec<Option<String>>, String> {
+    let conn = db.0.lock().unwrap();
+    Ok(requests
+        .iter()
+        .map(|request| {
+            workflow::resolved_module_input_unit(&conn, &well_id, &request.curve_name, request.set_name.as_deref(), None)
+                .ok()
+                .flatten()
+                .map(|unit| unit.trim().to_string())
+                .filter(|unit| !unit.is_empty())
+        })
+        .collect())
+}
+
 /// Phase 6: reads every sample of one curve from the generic store, ordered by depth.
 #[tauri::command]
 fn get_generic_curve_samples(db: tauri::State<DbState>, curve_id: String) -> Result<Vec<db::CurveSamplePoint>, String> {
@@ -4769,6 +4792,7 @@ pub fn run() {
             list_computed_catalog,
             list_generic_curve_catalog,
             list_generic_curve_inventory,
+            resolve_track_curve_units,
             get_generic_curve_samples,
             delete_generic_curve,
             promote_generic_curve,

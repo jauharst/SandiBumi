@@ -2940,6 +2940,102 @@ test("a_curve_line_is_the_standard_solid_line_unless_it_asks_for_a_thickness_or_
   assert.deepEqual([...new Set(v.filter((_, i) => i % 7 === 5))].sort((a, b) => a - b), [-1.5, 1.5], "half the thickness each side");
 });
 
+test("a_depth_scale_marks_the_depth_where_the_reference_reaches_each_round_value", async () => {
+  // Same numbers as composite.rs (`depth_scale_ticks`, `depth_scale_span`, `depth_scale_step`),
+  // which draws the print's scale.
+  const { DEPTH_SCALE_MAX_TICKS, depthReference, depthScaleLabel, depthScaleSpan, depthScaleStep, depthScaleTicks, depthValueFactor } = await load("/src/depthScale.ts");
+  // A well that builds angle: each 1000 of hole gains 1000, then 500, then 250 of TVD.
+  const depth = [1000, 2000, 3000, 4000];
+  const tvd = { depth, value: [1000, 2000, 2500, 2750] };
+  assert.deepEqual(
+    depthScaleTicks(tvd, 1000, 4000, 500),
+    [[1000, 1000], [1500, 1500], [2000, 2000], [3000, 2500]],
+    "2500 of TVD is reached at 3000 of hole, and a value on a sample is marked once",
+  );
+  assert.deepEqual(depthScaleTicks(tvd, 1500, 3500, 500), [[1500, 1500], [2000, 2000], [3000, 2500]]);
+  assert.deepEqual(depthScaleSpan(tvd, 1500, 3500), [1500, 2625, 1500, 3500]);
+  assert.deepEqual(depthScaleSpan(tvd, 0, 9000), [1000, 2750, 1000, 4000], "the reference covers 1000 to 4000 of a longer window");
+  assert.deepEqual(depthScaleTicks({ depth, value: [1000, 2000, 2500, 3000] }, 3000, 4000, 500), [[3000, 2500], [4000, 3000]]);
+
+  // A gap is not joined, and the reference is not carried past its ends.
+  const holed = { depth, value: [1000, NaN, 3000, 4000] };
+  assert.deepEqual(depthScaleTicks(holed, 0, 5000, 500), [[3000, 3000], [3500, 3500], [4000, 4000]]);
+  assert.equal(depthScaleSpan(holed, 0, 2500), null, "a window that holds only the gap has no scale at all");
+  assert.deepEqual(depthScaleTicks(tvd, 4500, 5000, 100), []);
+
+  // A well that turns upward reaches 100 twice; both are marked, and the turn itself once.
+  assert.deepEqual(
+    depthScaleTicks({ depth: [0, 100, 200, 300], value: [0, 100, 60, 160] }, 0, 300, 50),
+    [[0, 0], [50, 50], [100, 100], [240, 100], [290, 150]],
+  );
+
+  // A value HELD over several samples is marked where the reference first gets there, not where
+  // it leaves; a window that opens part way down a flat stretch marks nothing for it.
+  const held = { depth: [0, 100, 200, 300], value: [0, 50, 50, 100] };
+  assert.deepEqual(depthScaleTicks(held, 0, 300, 50), [[0, 0], [100, 50], [300, 100]]);
+  assert.deepEqual(depthScaleTicks(held, 150, 300, 50), [[300, 100]]);
+  assert.deepEqual(depthScaleTicks(held, 100, 300, 50), [[100, 50], [300, 100]], "a sample on the window's top is the top's to mark");
+  // Marks come back in depth order, whichever way the reference runs.
+  assert.deepEqual(depthScaleTicks({ depth: [0, 100], value: [100, 0] }, 0, 100, 25), [[0, 100], [25, 75], [50, 50], [75, 25], [100, 0]]);
+  // A curve that is not a depth reaches the limit, which the caller states instead of drawing.
+  const along = Array.from({ length: 3000 }, (_, i) => i);
+  const wiggle = along.map((i) => (i % 2 === 0 ? 0 : 100));
+  assert.equal(depthScaleTicks({ depth: along, value: wiggle }, 0, 3000, 50), null);
+  assert.ok(depthScaleTicks({ depth: along.slice(0, 900), value: wiggle.slice(0, 900) }, 0, 3000, 50), "1,799 marks are still a scale");
+  // A hold is never marked where a window opens inside it or on its last sample - also when the
+  // hold is the very start of the curve - and the mark the reference climbs to on the window's
+  // top is kept.
+  assert.deepEqual(depthScaleTicks({ depth: [0, 100, 200], value: [50, 50, 100] }, 50, 200, 50), [[200, 100]]);
+  assert.deepEqual(depthScaleTicks({ depth: [0, 100, 200, 300], value: [0, 50, 50, 50] }, 200, 300, 50), []);
+  assert.deepEqual(depthScaleTicks(held, 200, 300, 50), [[300, 100]]);
+  // A value far too large to step through ends the work: nothing to mark, or too many.
+  assert.deepEqual(depthScaleTicks({ depth: [0, 100, 200], value: [1e30, 1e30, 1e30] }, 150, 200, 0.2), []);
+  assert.equal(depthScaleTicks({ depth: [0, 100], value: [1e30, 1.1e30] }, 0, 100, 0.2), null);
+  // The window's edges are inside the window, and a top a hair above a sample still marks it.
+  assert.deepEqual(depthScaleTicks({ depth: [0, 100], value: [0, 100] }, 100, 200, 50), [[100, 100]]);
+  assert.deepEqual(depthScaleTicks({ depth: [200, 300], value: [200, 300] }, 100, 200, 100), [[200, 200]]);
+  assert.deepEqual(depthScaleTicks({ depth: [0, 50, 100, 200], value: [0, 50, 100, 200] }, 99.99999999, 200, 100), [[99.99999999, 100], [200, 200]]);
+  // Two samples at one depth hand over the same mark; it is returned once.
+  assert.deepEqual(depthScaleTicks({ depth: [0, 100, 100, 200], value: [0, 100, 100, 200] }, 0, 200, 100), [[0, 0], [100, 100], [200, 200]]);
+  assert.equal(DEPTH_SCALE_MAX_TICKS, 2000, "the same limit as composite.rs");
+
+  assert.equal(depthScaleStep(1125, 180, 22), 100);
+  assert.equal(depthScaleStep(0, 180, 22), 1, "a flat reference still has a step");
+  assert.deepEqual([depthScaleLabel(2500, 100), depthScaleLabel(-0, 100), depthScaleLabel(12.5, 0.5)], ["2500", "0", "12.5"]);
+
+  // What a scale counts in: its first named curve, and only when the track is a depth scale.
+  const curve = { curve_name: " tvdss ", color: "#333333", min: 0, max: 1 };
+  assert.equal(depthReference({ kind: "depth", curves: [curve] }), curve);
+  assert.equal(depthReference({ kind: "depth", curves: [] }), null, "no curve is measured depth");
+  assert.equal(depthReference({ kind: "depth", curves: [{ ...curve, curve_name: "  " }] }), null);
+  assert.equal(depthReference({ kind: "curves", curves: [curve] }), null, "a curve track's first curve is a curve");
+  assert.equal(depthReference({ curves: [curve] }), null);
+
+  // Values go to the depth unit on display only when the reference is a depth.
+  assert.equal(depthValueFactor("TVDSS", undefined, "FT", "FT"), 1);
+  assert.equal(depthValueFactor("tvd", undefined, "FT", "M"), 0.3048, "TVD with no recorded unit is in the project's unit");
+  assert.equal(depthValueFactor("TVDSS", "m", "FT", "FT"), 1 / 0.3048, "a recorded unit wins over the project's");
+  assert.equal(depthValueFactor("TWT", "ms", "FT", "M"), 1, "a reference that is not a depth is shown as stored");
+  assert.equal(depthValueFactor("TWT", undefined, "FT", "M"), 1);
+
+  // The log view reads a scale's reference WHOLE, from the load of the well, never from the
+  // visible stretch - "no TVDSS" is a statement about the well - and takes its step from the
+  // length the reference covers.
+  const panel = await readFile(new URL("../src/ui/logViewPanel.ts", import.meta.url), "utf8");
+  assert.ok(panel.includes("const found = this.depthRefs.get(key);"), "the depth scale reads the visible stretch again");
+  assert.ok(panel.includes("depthScaleStep(hi - lo, Math.abs(yOf(last) - yOf(first)), 64)"), "the step is taken over the whole view again");
+  assert.ok(panel.includes("if (!ticks) {"), "a reference with too many marks is drawn in part");
+  // "No TVDSS" is said only of a reference that was asked for and came back empty - never of
+  // one whose load has not finished or has failed.
+  assert.ok(panel.includes("if (!this.depthRefsAsked.has(key)) continue;"), "a reference that is not loaded yet is called missing");
+  // Its unit comes from the resolver the print uses, not from a guess at which set serves it.
+  assert.ok(panel.includes("this.depthRefUnits.get(key)") && !panel.includes("units.delete(key)"), "the depth scale guesses its reference's unit again");
+  // A log dropped on a depth scale would become what it counts in.
+  const chrome = await readFile(new URL("../src/ui/viewerChrome.ts", import.meta.url), "utf8");
+  assert.ok(chrome.includes('if (track.kind === "depth") return;'), "a curve can be dropped on a depth scale");
+  assert.equal(depthValueFactor("BHT", "F", "FT", "M"), 1, "F alone is a temperature, never feet");
+});
+
 test("a value with no place on a log axis is drawn by neither the screen nor the print", async () => {
   const { valueFrac } = await load("/src/ui/plotCanvas.ts");
 
