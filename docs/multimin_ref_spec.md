@@ -249,11 +249,8 @@ throughout.
 - A model with no unflushed hydrocarbon runs. It used to be refused, because the saturation step
   that follows the inversion needs a hydrocarbon to split; with the equation inside the inversion
   there is nothing left to split.
-- With a hydrocarbon, the closed-form saturation step still runs after the inversion, so the
-  working saturation and its unlimited twin are what they were. On real data keeping it or
-  dropping it moves total water saturation by less than 0.004.
-- With a special fluid in the model, that step leaves the FLUSHED zone as solved: the closed form
-  does not know the special fluid.
+- With a hydrocarbon the split is the inversion's own as well: no saturation is recomputed from
+  the resistivity afterwards (section E7, which replaced the first version of this rule).
 - The linear dual-water model (`linear_dw`) is unchanged.
 
 Pinned by
@@ -295,7 +292,7 @@ the candidates there. Elsewhere they miss by 0.04 to more than one decade.
 conductivity, so the search, the starting points, the bounds and the minimums are E5's.
 
 - A model with no unflushed hydrocarbon runs. It used to be refused.
-- With a hydrocarbon, the closed-form Archie saturation still runs after the inversion, as in E5.
+- With a hydrocarbon the split is the inversion's own, as in E5 and E7.
 - **A special fluid read by the flushed resistivity is refused.** None of the 27 models holds one,
   so how it conducts under this method has not been read off anything; E3's two answers (left out
   under Indonesia, a water of zero conductivity under dual water) already disagree, and a third is
@@ -304,6 +301,52 @@ conductivity, so the search, the starting points, the bounds and the minimums ar
 
 Pinned by
 `archie_on_total_porosity_is_solved_inside_the_inversion_with_bound_water_conducting_as_formation_water`.
+
+### E7. The split is the inversion's own (2026-12-29)
+
+With the dual-water or the Archie equation inside the inversion (E5, E6), the water/hydrocarbon
+split the inversion finds is the answer. Nothing is recomputed from the resistivity afterwards.
+This replaces the first version of E5 and E6, which kept the closed-form saturation step for a
+model that holds an unflushed hydrocarbon.
+
+**Why the step had to go.** It took the pore volume the inversion solved and split it again with
+the saturation that reproduces the deep resistivity exactly. That overruled the inversion in two
+ways:
+
+- The other logs no longer had a say. Where density, neutron and resistivity disagree, the
+  inversion balances them; the step gave the resistivity the last word.
+- The maximum of a fluid no longer held. In coal, where the resistivity is very high, the step put
+  oil at 0.75 to 0.90 of the rock against a maximum of 0.5.
+
+**Read off the reference suite's own results** (data outside this repository). Its stored total
+water saturation is the saturation its own stored volumes give, sample for sample, and its
+hydrocarbon volumes stop at their maximum. In the coal samples above it holds oil at exactly 0.5
+and does not reproduce the resistivity, which is what an inversion does and a closed form cannot.
+
+| Every interval whose model holds oil or gas | Step kept | Step removed |
+|---|---|---|
+| Intervals, samples | 68, 74,281 | same |
+| Total water saturation, interval mean within 0.005 of the reference | 59 | 62 |
+| within 0.010 | 64 | 68 |
+| Largest interval difference | 0.0136 | 0.0080 |
+| Rebuilt deep resistivity, interval median within 0.005 (log10) | 63 | 66 |
+| Rebuilt flushed resistivity | 54 | 59 |
+| Fluid volumes above their maximum | present | none in 78,595 oil samples |
+
+No interval moved away by more than 0.005, and no sample failed to converge.
+
+**What is left in those intervals** is not the split. With the reference's own water and oil
+values typed in place of the computed ones, one interval went from 0.0055 to 0.0009 on total
+water saturation: see the fourth limit in F3.
+
+**SandiMin:** `post_solve` is off whenever the equation is inside the inversion, with or without a
+hydrocarbon. Such a run writes no unlimited twin (`SWT_DW`, `SWT_ARCH`, ...) and states no
+back-out rule, because no root is clipped and no back-out is applied: the saturations are read
+from the volumes. `archie_effective`, the Simandoux equations, `juhasz` and `waxman_smits` are
+unchanged - they are still a saturation step after a linear solve.
+
+Pinned by
+`with_the_equation_inside_the_inversion_the_split_is_the_inversions_own_and_a_fluid_keeps_its_maximum`.
 
 ### E4. A minimum volume (2026-12-28)
 
@@ -410,7 +453,7 @@ value is in this repository, and the unit tests pin the arithmetic on round synt
 | Oil, hydrogen index and U from its density | 67 | 89 to 273 degF, one gravity pair, one pressure | 6.4e-14 and, at the median, 3.0e-15 |
 | Oil, reservoir density | 67 | same | published form reads 0.003 to 0.023 g/cc LOWER than the reference suite |
 
-Three limits of that check, stated because each is a place the agreement is not evidence:
+Four limits of that check, stated because each is a place the agreement is not evidence:
 
 1. **Pressure.** Every case sits at one pressure. The water and gas forms carry pressure explicitly
    and are published, but their pressure dependence was not checked against the reference suite.
@@ -423,6 +466,14 @@ Three limits of that check, stated because each is a place the agreement is not 
    published form, so its oil reads lighter than the reference suite's by the amount in the table
    (0.004 to 0.028 g/cc on the density tool). That is a decision for the owner, not a rounding
    detail: matching the reference suite's numbers would mean shipping a form no source states.
+
+4. **Water hydrogen index beside a hydrocarbon.** In a model that holds oil, the reference
+   suite's water reads LOWER on the neutron log than the same water in a model without one: by
+   0.006 to 0.017 in five intervals, read at samples that hold no oil, with the water density and
+   U identical to four decimals. Free water and bound water both move. The rule was not found: it
+   is not another salinity, not the typed value of the model file, and not one constant. SandiMin
+   uses the same water value with or without a hydrocarbon. The effect on total water saturation
+   is 0.005 or less at the interval mean.
 
 **Which water.** The nuclear tools read the flushed zone. Under water-base mud the water there is
 the filtrate (salinity from Rmf, or the measured filtrate salinity); under oil-base mud it is the

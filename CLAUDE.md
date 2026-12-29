@@ -337,9 +337,8 @@ non-linear dual-water model solves the dual-water EQUATION as part of the invers
 because that is what the reference suite's rebuilt resistivity follows to 0.02 %. **The linear
 dual-water row is a DIFFERENT mixing law, not this equation in another form** - it mixes C^(1/w)
 by volume - so `linear_dw` and `dual_water_nonlinear` are two methods, and the linear answer is only
-where the search starts. A water-only model runs (it used to be refused); with a hydrocarbon the
-closed-form saturation step still follows, so the working saturation and its unlimited twin are
-unchanged. **A special fluid enters the two equations differently, and both were read off results:
+where the search starts. A water-only model runs (it used to be refused), and with a hydrocarbon
+the split is the inversion's own (E7, two entries below). **A special fluid enters the two equations differently, and both were read off results:
 Indonesia leaves it out altogether; dual water counts it as a water of ZERO conductivity** (pore
 volume, total water saturation, no conducting term). Do not unify them. **A check of a water
 conductivity against the reference has to use each depth's own temperature** - with one
@@ -357,6 +356,20 @@ reference model holds one, and the two rules that were read off results (Indones
 already disagree - do not pick one for Archie without a result to read it from.
 `archie_effective` stays a saturation step after the solve. Pinned by
 `archie_on_total_porosity_is_solved_inside_the_inversion_with_bound_water_conducting_as_formation_water`.
+
+SandiMin keeps the inversion's own saturation (2026-12-29) — `docs/multimin_ref_spec.md` E7. With
+the dual-water or the Archie equation inside the inversion, **the water/hydrocarbon split the
+inversion finds is the answer and nothing is recomputed from the resistivity afterwards**
+(`post_solve` is off whenever `dual_water_inside`, hydrocarbon or not). The closed-form step that
+used to follow gave the resistivity the last word over every other log and put a fluid above its
+own maximum - oil at 0.75 to 0.90 against 0.5 in coal - and the reference's stored saturation is
+the one its own volumes give. Such a run writes no unlimited twin and states no back-out rule:
+no root is clipped. Do not put the step back to make a rebuilt resistivity lie on the log; a
+rebuilt resistivity that misses is the inversion saying the logs disagree. **A comparison of a
+stored saturation with stored volumes must count only the hydrocarbon kinds the model holds** - a
+gas or oil volume curve left by an older run reads as a saturation that was edited afterwards.
+Pinned by
+`with_the_equation_inside_the_inversion_the_split_is_the_inversions_own_and_a_fluid_keeps_its_maximum`.
 
 SandiMin quality curve (2026-12-28) — `<prefix>_QUALITY` is the SAME squared misfit as
 `<prefix>_RECON` on a different scale: divided by the 95 % chi-square value for (live tools + ties
