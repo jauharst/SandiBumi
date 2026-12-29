@@ -26,7 +26,9 @@ const MARGIN_T: f64 = 10.0;
 const MARGIN_B: f64 = 10.0;
 const HEADER_H_FIRST: f64 = 32.0; // full metadata block on page 1
 const HEADER_H_RUN: f64 = 8.0; // running header on later pages
-const TRACK_HEADER_H: f64 = 12.0; // per-page track title + scale strip
+const TRACK_HEADER_H: f64 = 12.0; // per-page track title + scale strip, for one scale line
+const HEADER_LINE_H: f64 = 3.0; // pitch of the lines a track header lists under its title
+const HEADER_MAX_LINES: usize = 14; // the most lines one header lists; the last then counts the rest
 const DEPTH_TRACK_W: f64 = 14.0; // depth-label column width
 
 const PT_PER_MM: f64 = 72.0 / 25.4; // PDF user-space unit is 1 pt = 1/72 in
@@ -186,6 +188,9 @@ pub(crate) fn fetch_header(conn: &Connection, well_id: &str) -> Result<WellHeade
 
 /// XML-escapes text for safe inclusion in SVG element bodies/attributes.
 fn esc(s: &str) -> String {
+    // A control character is not allowed in XML at all, escaped or not: one in a typed name
+    // would make the whole page unreadable.
+    let s: String = s.chars().filter(|ch| !ch.is_control()).collect();
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
@@ -386,31 +391,38 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
         .unwrap_or_default();
     let mm_per_unit = crate::units::mm_per_stored_unit(stored_unit) / spec.scale as f64;
 
-    let track_h_first = ph - MARGIN_T - MARGIN_B - HEADER_H_FIRST - TRACK_HEADER_H;
-    let track_h_run = ph - MARGIN_T - MARGIN_B - HEADER_H_RUN - TRACK_HEADER_H;
-    let units_per_page_first = track_h_first / mm_per_unit;
-    let units_per_page_run = track_h_run / mm_per_unit;
-
     let mut pages = Vec::new();
     let mut d0 = top as f64;
     let bottom = bottom as f64;
-    // Header scales to print in the display temperature unit, by track title. Resolved here,
-    // once, because this is where the connection is: the unit comes from the same resolver the
-    // module runner uses, so it is the unit of the curve the track actually draws.
-    let mut shown_scales: HashMap<String, (f32, f32)> = HashMap::new();
+    // Header scales to print in the display temperature unit, by the POSITION of the track and of
+    // the curve in it - a name is not enough, the same curve may be listed twice on two scales
+    // and two tracks may share a title. Resolved
+    // here, once, because this is where the connection is: the unit comes from the same resolver
+    // the module runner uses, so it is the unit of the curve the track actually draws. Every
+    // curve a header lists is resolved, not only the first: two temperature curves in one track
+    // must not print one scale converted and the other as stored.
+    let mut shown_scales: HashMap<(usize, usize), (f32, f32)> = HashMap::new();
     if let Some(display) = spec.temp_display.as_deref() {
-        for track in &spec.layout.tracks {
-            let Some(curve) = header_scale_curve(track) else { continue };
-            let declared = crate::workflow::resolved_module_input_unit(
-                conn, &spec.well_id, &curve.curve_name, curve.set_name.as_deref(), None,
-            )
-            .ok()
-            .flatten();
-            if let Some(shown) = crate::units::shown_temperature_scale(curve.min, curve.max, declared.as_deref(), display) {
-                shown_scales.insert(track.title.clone(), shown);
+        for (track_index, track) in spec.layout.tracks.iter().enumerate() {
+            for (curve_index, curve) in track.curves.iter().enumerate().filter(|(_, c)| !c.is_class_display()) {
+                let declared = crate::workflow::resolved_module_input_unit(
+                    conn, &spec.well_id, &curve.curve_name, curve.set_name.as_deref(), None,
+                )
+                .ok()
+                .flatten();
+                if let Some(shown) = crate::units::shown_temperature_scale(curve.min, curve.max, declared.as_deref(), display) {
+                    shown_scales.insert((track_index, curve_index), shown);
+                }
             }
         }
     }
+    // After the converted scales, because the header band is measured with them: two curves on
+    // one stored scale share a scale line until one of them is shown in another unit.
+    let track_header_h = track_header_h(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied());
+    let track_h_first = ph - MARGIN_T - MARGIN_B - HEADER_H_FIRST - track_header_h;
+    let track_h_run = ph - MARGIN_T - MARGIN_B - HEADER_H_RUN - track_header_h;
+    let units_per_page_first = track_h_first / mm_per_unit;
+    let units_per_page_run = track_h_run / mm_per_unit;
     // The unit each depth scale is numbered in, by track title. The print shows a reference's
     // values as stored, so the header has to say what they are: the unit the curve itself
     // records (the resolver the module runner uses), or the project's for a survey-derived TVD
@@ -784,7 +796,7 @@ fn build_page(
     page_top: f32,
     page_bot: f32,
     idx: usize,
-    shown_scales: &HashMap<String, (f32, f32)>,
+    shown_scales: &HashMap<(usize, usize), (f32, f32)>,
     scale_units: &HashMap<String, String>,
 ) -> Vec<DrawOp> {
     let mut ops: Vec<DrawOp> = Vec::new();
@@ -797,7 +809,7 @@ fn build_page(
     let area_x1 = pw - MARGIN_R;
     let tracks_x0 = area_x0 + DEPTH_TRACK_W;
     let track_top = header_bottom;
-    let grid_top = track_top + TRACK_HEADER_H;
+    let grid_top = track_top + track_header_h(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied());
     let grid_bot = ph - MARGIN_B;
 
     let y_of = |d: f32| grid_top + (d - page_top) as f64 * mm_per_unit;
@@ -1055,12 +1067,13 @@ fn build_page(
             tx1,
             track_top,
             grid_top,
-            shown_scales.get(&track.title).copied(),
+            &|curve_index| shown_scales.get(&(ti, curve_index)).copied(),
             scale_units.get(&track.title).map(String::as_str),
         );
     }
 
     // Formation tops.
+    let mut last_label: Option<f64> = None;
     for t in tops {
         if t.depth < page_top || t.depth > page_bot {
             continue;
@@ -1070,7 +1083,11 @@ fn build_page(
         ops.push(DrawOp::Line { x1: tracks_x0, y1: y, x2: area_x1, y2: y, stroke: color.clone(), sw: 0.5 });
         ops.push(DrawOp::Text {
             x: tracks_x0 + 1.0,
-            y: y - 0.8,
+            y: {
+                let label = top_label_y(y, grid_top, last_label);
+                last_label = Some(label);
+                label
+            },
             size: 2.6,
             anchor: Anchor::Start,
             color,
@@ -1080,6 +1097,19 @@ fn build_page(
     }
 
     ops
+}
+
+/// Where a formation top's name is written: just above its line, and just under it for a top
+/// at the head of a page - above, the name would be printed over the track headers' last line.
+/// `previous` is where the name of the top before was written: a name moved under its line sits
+/// where the next top's name would go, so a name that would land on it goes under its own line
+/// too, clear of the one before.
+fn top_label_y(line_y: f64, grid_top: f64, previous: Option<f64>) -> f64 {
+    let own = if line_y - 0.8 - 2.6 < grid_top { line_y + 2.8 } else { line_y - 0.8 };
+    match previous {
+        Some(previous) if (own - previous).abs() < 2.8 => (line_y + 2.8).max(previous + 2.8),
+        _ => own,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1253,6 +1283,11 @@ fn draw_vgrid(ops: &mut Vec<DrawOp>, track: &crate::layout::Track, tx0: f64, tx1
                 }
                 if hi <= lo {
                     hi = lo * 10.0;
+                }
+                // A scale end that is not a number has no decades to draw, and an infinite one
+                // would be drawn for ever.
+                if !lo.is_finite() || !hi.is_finite() {
+                    return;
                 }
                 let (llo, lhi) = ((lo as f64).ln(), (hi as f64).ln());
                 let mut dec = lo.log10().floor();
@@ -1973,8 +2008,9 @@ fn draw_depth_scale(
     });
     // A note in place of the marks, sized down to stay inside a narrow column.
     let note = |ops: &mut Vec<DrawOp>, s: String| {
-        let size = ((tx1 - tx0 - 0.6) / (s.chars().count() as f64 * 0.5)).clamp(1.2, 2.2);
-        ops.push(DrawOp::Text { x: (tx0 + tx1) / 2.0, y: grid_top + 4.0, size, anchor: Anchor::Middle, color: "#777777".into(), bold: false, s });
+        if let Some((s, size)) = fit_text(&s, 2.2, tx1 - tx0 - 0.6, 1.2, false) {
+            ops.push(DrawOp::Text { x: (tx0 + tx1) / 2.0, y: grid_top + 4.0, size, anchor: Anchor::Middle, color: "#777777".into(), bold: false, s });
+        }
     };
     let measured = [page_top, page_bot];
     let (depth, value): (&[f32], &[f32]) = match (track.depth_reference(), reference) {
@@ -2802,9 +2838,212 @@ fn draw_class_blocks(
     }
 }
 
-/// The curve whose scale a track header prints: the first one that has a value axis.
-fn header_scale_curve(track: &crate::layout::Track) -> Option<&crate::layout::CurveStyle> {
-    track.curves.iter().find(|c| !c.is_class_display())
+/// One entry of a printed track header: a curve that has a value axis, or a point series drawn
+/// by value.
+struct HeaderRow {
+    name: String,
+    /// The colour the reader sees it in: the line's, or for a stack layer the fill's at the
+    /// strength the layer is printed.
+    color: String,
+    /// The ends of the scale it is drawn on. A stack is ONE quantity, so every layer carries
+    /// the first layer's scale and axis - a layer's own min and max place nothing.
+    scale: (f32, f32),
+    log: bool,
+}
+
+/// What a track header lists, in the track's order. Curves are listed only in a CURVE track -
+/// no other kind draws them, and a track switched to another kind keeps its old curves in the
+/// saved layout. A class display (facies blocks, a flag) has no value axis and is not listed;
+/// neither is a point series shown as text. `shown` gives a curve's scale converted for
+/// display, by its position in the track's curve list.
+fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f32, f32)>) -> Vec<HeaderRow> {
+    use crate::layout::TrackKind;
+    let mut rows = Vec::new();
+    if track.kind == TrackKind::Curves {
+        let stack_base = track.curves.iter().position(|c| c.fill.as_deref() == Some("stack"));
+        for (index, c) in track.curves.iter().enumerate().filter(|(_, c)| !c.is_class_display()) {
+            let stacked = c.fill.as_deref() == Some("stack");
+            let axis = if stacked { stack_base.unwrap_or(index) } else { index };
+            let on = &track.curves[axis];
+            rows.push(HeaderRow {
+                name: c.curve_name.trim().to_string(),
+                color: if stacked {
+                    let (r, g, b) = blend_white(hex_rgb(c.fill_color.as_deref().unwrap_or(&c.color)), c.fill_opacity.unwrap_or(STACK_OPACITY) as f64);
+                    format!("#{:02x}{:02x}{:02x}", (r * 255.0).round() as u8, (g * 255.0).round() as u8, (b * 255.0).round() as u8)
+                } else {
+                    c.color.clone()
+                },
+                scale: shown(axis).unwrap_or((on.min, on.max)),
+                log: on.scale_in(track.scale_type) == ScaleType::Log,
+            });
+        }
+    }
+    if track_draws_points(track.kind) {
+        for p in track.points.iter().filter(|p| point_display_in(track.kind, p.display.as_deref()) != "text") {
+            rows.push(HeaderRow {
+                name: p.item.trim().to_string(),
+                color: p.color.clone(),
+                scale: (p.min, p.max),
+                log: track.scale_type == ScaleType::Log,
+            });
+        }
+    }
+    rows
+}
+
+/// One line of a header that lists several entries.
+enum HeaderLine<'a> {
+    /// A swatch of the entry's colour and its name.
+    Name(&'a HeaderRow),
+    /// The scale of the names above it, back to the scale line before.
+    Scale(&'a HeaderRow),
+    /// How many entries the header had no room to list.
+    More(usize),
+}
+
+/// The lines under the title of a header that lists SEVERAL entries: the names, each followed
+/// by its scale on a line of its own - and where neighbours are drawn on the same scale and
+/// axis, their names first and that scale ONCE under them. So a scale line is always the scale
+/// of the names above it, back to the scale line before; the layers of a stack and five gas
+/// curves on one scale take a line each and one more, not two each. The scale has its own line
+/// because beside the name an ordinary track has no room left for the name. Past the limit the
+/// last line counts the entries left out, and a name is never listed without its scale.
+fn header_lines(rows: &[HeaderRow]) -> Vec<HeaderLine<'_>> {
+    let same_scale = |a: &HeaderRow, b: &HeaderRow| a.scale.0.to_bits() == b.scale.0.to_bits() && a.scale.1.to_bits() == b.scale.1.to_bits() && a.log == b.log;
+    let mut groups: Vec<&[HeaderRow]> = Vec::new();
+    let mut start = 0;
+    for index in 1..=rows.len() {
+        if index == rows.len() || !same_scale(&rows[index], &rows[start]) {
+            groups.push(&rows[start..index]);
+            start = index;
+        }
+    }
+    let total: usize = groups.iter().map(|group| group.len() + 1).sum();
+    let limit = if total > HEADER_MAX_LINES { HEADER_MAX_LINES - 1 } else { total };
+    let mut lines = Vec::new();
+    let mut listed = 0;
+    for group in groups {
+        // Room for this group's names, less the one line its scale needs.
+        let names = group.len().min((limit - lines.len()).saturating_sub(1));
+        if names == 0 {
+            break;
+        }
+        lines.extend(group[..names].iter().map(HeaderLine::Name));
+        lines.push(HeaderLine::Scale(&group[0]));
+        listed += names;
+        if names < group.len() {
+            break;
+        }
+    }
+    if listed < rows.len() {
+        lines.push(HeaderLine::More(rows.len() - listed));
+    }
+    lines
+}
+
+/// The height of the track-header band of a layout: the standard band while every track lists
+/// one entry or none, and otherwise room for the title and every line of the fullest track.
+/// One height for the whole layout, so every track's grid starts at the same place. `shown` is
+/// the converted scale of a curve by the position of its track and its own - the SAME scales
+/// the headers are then drawn with, because which names share a scale line depends on them.
+fn track_header_h(layout: &crate::layout::Layout, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>) -> f64 {
+    layout
+        .tracks
+        .iter()
+        .enumerate()
+        .map(|(track_index, track)| {
+            let rows = header_rows(track, &|curve_index| shown(track_index, curve_index));
+            if rows.len() < 2 {
+                TRACK_HEADER_H
+            } else {
+                (5.4 + HEADER_LINE_H * header_lines(&rows).len() as f64).max(TRACK_HEADER_H)
+            }
+        })
+        .fold(TRACK_HEADER_H, f64::max)
+}
+
+/// Advance widths of Helvetica and of Helvetica-Bold for the printable ASCII characters (space
+/// to tilde), in thousandths of the type size, in the Windows character set the PDF declares.
+/// From Adobe's font metric files for the 14 PDF core fonts (Helvetica.afm, Helvetica-Bold.afm),
+/// Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated. All Rights Reserved.
+/// Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries. Registered in
+/// `docs/IP_PROVENANCE.md` section 2.6; keep this notice with the tables. The SVG asks for
+/// Helvetica and falls back to Arial, which was drawn to the same widths.
+#[rustfmt::skip]
+const HELVETICA_W: [u16; 95] = [
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+#[rustfmt::skip]
+const HELVETICA_BOLD_W: [u16; 95] = [
+    278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+    975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+    333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+    611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+];
+
+/// How wide a text prints, in the unit `size` is given in. ONE rule for the two places that
+/// need it - fitting a text to its track, and placing a centred or right-aligned text in the
+/// PDF, which has to be told where a text starts. With two rules a text "fitted" by one is
+/// placed by the other and still runs past the edge. A character outside the table counts a
+/// full type size: wider than nearly any glyph, so a text is cut early and never late. (The
+/// SVG prints such a character as it is; the PDF writes a hyphen in its place and measures the
+/// hyphen, so there the text is only fitted more tightly than it needed.)
+pub(crate) fn text_w(s: &str, size: f64, bold: bool) -> f64 {
+    let table = if bold { &HELVETICA_BOLD_W } else { &HELVETICA_W };
+    let thousandths: u32 = s.chars().map(|ch| match ch as u32 { code @ 32..=126 => table[(code - 32) as usize] as u32, _ => 1000 }).sum();
+    thousandths as f64 / 1000.0 * size
+}
+
+/// Fits a text into `width`: as it is when it fits, then smaller down to `floor`, then cut with
+/// two dots at the floor size. None when not even one character fits.
+pub(crate) fn fit_text(s: &str, size: f64, width: f64, floor: f64, bold: bool) -> Option<(String, f64)> {
+    let s = s.trim();
+    if s.is_empty() || width <= 0.0 {
+        return None;
+    }
+    let full = text_w(s, size, bold);
+    if full <= width {
+        return Some((s.to_string(), size));
+    }
+    let fitted = size * width / full;
+    if fitted >= floor {
+        return Some((s.to_string(), fitted));
+    }
+    let chars: Vec<char> = s.chars().collect();
+    (1..chars.len()).rev().find_map(|keep| {
+        let cut = format!("{}..", chars[..keep].iter().collect::<String>().trim_end());
+        (text_w(&cut, floor, bold) <= width).then_some((cut, floor))
+    })
+}
+
+/// The two ends of a scale on one line, the low end at the left edge and the high end at the
+/// right, and after the high end the note that the axis is a log one. At the standard size
+/// while they fit side by side; in a track too narrow for that both are made smaller together.
+/// The note is left out before the ends drop under a readable size - the ends and the decades
+/// of the grid still say what the axis is, and two numbers nobody can read say nothing - and
+/// where even the bare ends would be unreadably small they are left out rather than printed
+/// over each other.
+fn draw_scale_ends(ops: &mut Vec<DrawOp>, lo: String, hi: String, log: bool, tx0: f64, tx1: f64, y: f64) {
+    const SIZE: f64 = 2.4;
+    let room = (tx1 - tx0) - 1.6;
+    let size_for = |hi: &str| {
+        let need = text_w(&lo, SIZE, false) + text_w(hi, SIZE, false) + 1.0;
+        if need <= room { SIZE } else { SIZE * room / need }
+    };
+    let noted = format!("{hi} (log)");
+    let (hi, size) = if log && size_for(&noted) >= 1.7 { let size = size_for(&noted); (noted, size) } else { let size = size_for(&hi); (hi, size) };
+    if size < 1.2 {
+        return;
+    }
+    ops.push(DrawOp::Text { x: tx0 + 0.8, y, size, anchor: Anchor::Start, color: "#555555".into(), bold: false, s: lo });
+    ops.push(DrawOp::Text { x: tx1 - 0.8, y, size, anchor: Anchor::End, color: "#555555".into(), bold: false, s: hi });
 }
 
 /// `fill = "flag"`: the colour of one class of a yes/no curve. Not zero is ON and takes the
@@ -2827,7 +3066,7 @@ fn draw_track_header(
     tx1: f64,
     top: f64,
     bot: f64,
-    shown_scale: Option<(f32, f32)>,
+    shown: &dyn Fn(usize) -> Option<(f32, f32)>,
     scale_unit: Option<&str>,
 ) {
     ops.push(DrawOp::Rect {
@@ -2839,68 +3078,83 @@ fn draw_track_header(
         stroke: Some("#333333".into()),
         sw: 0.2,
     });
-    ops.push(DrawOp::Text {
-        x: (tx0 + tx1) / 2.0,
-        y: top + 4.0,
-        size: 2.9,
-        anchor: Anchor::Middle,
-        color: "#111111".into(),
-        bold: true,
-        s: track.title.clone(),
-    });
+    // Every text of a header is fitted to its track: smaller first, then cut. Run past the
+    // edge it prints over the next track's and neither can be read.
+    if let Some((title, size)) = fit_text(&track.title, 2.9, (tx1 - tx0) - 0.6, 2.0, true) {
+        ops.push(DrawOp::Text {
+            x: (tx0 + tx1) / 2.0,
+            y: top + 4.0,
+            size,
+            anchor: Anchor::Middle,
+            color: "#111111".into(),
+            bold: true,
+            s: title,
+        });
+    }
+    let dim = |ops: &mut Vec<DrawOp>, y: f64, s: String| {
+        if let Some((s, size)) = fit_text(&s, 2.4, (tx1 - tx0) - 0.6, 1.4, false) {
+            ops.push(DrawOp::Text { x: (tx0 + tx1) / 2.0, y, size, anchor: Anchor::Middle, color: "#555555".into(), bold: false, s });
+        }
+    };
     // A depth scale has no value axis either: its header names what it counts in, and the unit
     // when it is known - the numbers below are the reference's stored values. The unit has a
     // line of its own because a scale column is narrow and the two together do not fit one.
     if track.kind == crate::layout::TrackKind::Depth {
         let name = track.depth_reference().map_or_else(|| "MD".to_string(), |c| c.curve_name.trim().to_uppercase());
-        let mut line = |y: f64, s: String| {
-            ops.push(DrawOp::Text { x: (tx0 + tx1) / 2.0, y, size: 2.4, anchor: Anchor::Middle, color: "#555555".into(), bold: false, s });
-        };
         match scale_unit {
             Some(unit) => {
-                line(bot - 4.4, name);
-                line(bot - 1.2, format!("({unit})"));
+                dim(ops, bot - 4.4, name);
+                dim(ops, bot - 1.2, format!("({unit})"));
             }
-            None => line(bot - 1.2, name),
+            None => dim(ops, bot - 1.2, name),
         }
         return;
     }
+    let rows = header_rows(track, shown);
     // A class-blocks curve has no value axis - the blocks always span the track - so it must
-    // neither print one nor stand in for a real curve's scale. The screen gives every curve its
-    // own scale line and writes "class blocks" on that one; the print header has a single line,
-    // so it takes the first curve that HAS a scale and names the display only when none does.
-    let scale_curve = header_scale_curve(track);
-    if scale_curve.is_none() && !track.curves.is_empty() {
-        ops.push(DrawOp::Text {
-            x: (tx0 + tx1) / 2.0,
-            y: bot - 1.2,
-            size: 2.4,
-            anchor: Anchor::Middle,
-            color: "#555555".into(),
-            bold: false,
-            s: if track.curves.iter().all(|c| c.fill.as_deref() == Some("flag")) { "flag" } else { "class blocks" }.into(),
-        });
+    // neither print one nor stand in for a real curve's scale: the display is named only when
+    // nothing in the track has a scale.
+    if rows.is_empty() {
+        if track.kind == crate::layout::TrackKind::Curves && !track.curves.is_empty() {
+            let s = if track.curves.iter().all(|c| c.fill.as_deref() == Some("flag")) { "flag" } else { "class blocks" };
+            dim(ops, bot - 1.2, s.into());
+        }
+        return;
     }
-    if let Some(c) = scale_curve {
-        let tag = if c.scale_in(track.scale_type) == ScaleType::Log { " (log)" } else { "" };
-        ops.push(DrawOp::Text {
-            x: tx0 + 0.8,
-            y: bot - 1.2,
-            size: 2.4,
-            anchor: Anchor::Start,
-            color: "#555555".into(),
-            bold: false,
-            s: fmt_num(shown_scale.map_or(c.min, |(min, _)| min)),
-        });
-        ops.push(DrawOp::Text {
-            x: tx1 - 0.8,
-            y: bot - 1.2,
-            size: 2.4,
-            anchor: Anchor::End,
-            color: "#555555".into(),
-            bold: false,
-            s: format!("{}{}", fmt_num(shown_scale.map_or(c.max, |(_, max)| max)), tag),
-        });
+    let ends = |ops: &mut Vec<DrawOp>, row: &HeaderRow, y: f64| {
+        draw_scale_ends(ops, fmt_num(row.scale.0), fmt_num(row.scale.1), row.log, tx0, tx1, y);
+    };
+    // One entry: the two ends and nothing else, the title names the track. This is the header
+    // every single-curve track has always printed.
+    if rows.len() == 1 {
+        ends(ops, &rows[0], bot - 1.2);
+        return;
+    }
+    // Several: the lines run down to the header's bottom edge. A name is printed in ink beside
+    // a swatch of the colour, never in the colour itself, so a pale curve can still be read.
+    const SWATCH_W: f64 = 2.0;
+    const SWATCH_GAP: f64 = 0.6;
+    let lines = header_lines(&rows);
+    let count = lines.len();
+    for (index, line) in lines.into_iter().enumerate() {
+        let y = bot - 1.2 - HEADER_LINE_H * (count - 1 - index) as f64;
+        match line {
+            HeaderLine::Name(row) => {
+                let room = (tx1 - tx0) - 1.6;
+                if room < SWATCH_W {
+                    continue;
+                }
+                let name = fit_text(&row.name, 2.4, room - SWATCH_W - SWATCH_GAP, 1.7, false);
+                let group = SWATCH_W + name.as_ref().map_or(0.0, |(text, size)| SWATCH_GAP + text_w(text, *size, false));
+                let x0 = tx0 + 0.8 + (room - group) / 2.0;
+                ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: SWATCH_W, h: 1.5, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 });
+                if let Some((text, size)) = name {
+                    ops.push(DrawOp::Text { x: x0 + SWATCH_W + SWATCH_GAP, y, size, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: text });
+                }
+            }
+            HeaderLine::Scale(row) => ends(ops, row, y),
+            HeaderLine::More(left_out) => dim(ops, y, format!("+{left_out} more")),
+        }
     }
 }
 
@@ -2909,6 +3163,11 @@ fn fmt_num(v: f32) -> String {
         "0".into()
     } else if v.abs() >= 100.0 || v.fract().abs() < 1e-6 {
         format!("{v:.0}")
+    } else if v.abs() < 0.01 {
+        // Two decimals would print a permeability scale that starts at 0.001 as "0.00", an end
+        // a log axis cannot have. As many decimals as the value needs, up to six.
+        let text = format!("{v:.6}");
+        text.trim_end_matches('0').to_string()
     } else {
         format!("{v:.2}")
     }
@@ -3004,6 +3263,11 @@ pub(crate) fn svg_page(ops: &[DrawOp], pw: f64, ph: f64) -> String {
 /// Parses "#rgb" / "#rrggbb" to normalized (r,g,b). Defaults to black on bad input.
 fn hex_rgb(c: &str) -> (f64, f64, f64) {
     let h = c.trim_start_matches('#');
+    // A typed colour that is not plain hex prints black. It is sliced by bytes below, and a byte
+    // position inside a character would stop the whole export.
+    if !h.is_ascii() {
+        return (0.0, 0.0, 0.0);
+    }
     let (r, g, b) = match h.len() {
         3 => {
             let p = |i: usize| u8::from_str_radix(&h[i..i + 1].repeat(2), 16).unwrap_or(0);
@@ -3170,8 +3434,12 @@ pub(crate) fn pdf_content(ops: &[DrawOp], _pw: f64, ph: f64) -> String {
             DrawOp::Text { x, y, size, anchor, color, bold, s: txt } => {
                 let (r, g, b) = hex_rgb(color);
                 let size_pt = size * PT_PER_MM;
-                // Helvetica average advance ≈ 0.5 em — enough to place centred/right labels.
-                let width = txt.chars().count() as f64 * size_pt * 0.5;
+                // The PDF has to be told where a text starts, so a centred or right-aligned one
+                // needs its width: the face's own, by the rule the header fit uses, over the
+                // characters this writer really emits (a character outside ASCII goes out as a
+                // hyphen, see `pdf_escape`).
+                let emitted: String = txt.chars().map(|ch| if ch.is_ascii() { ch } else { '-' }).collect();
+                let width = text_w(&emitted, size_pt, *bold);
                 let x_pt = match anchor {
                     Anchor::Start => tx(*x),
                     Anchor::Middle => tx(*x) - width / 2.0,
@@ -3923,7 +4191,7 @@ mod tests {
     ///
     /// CLAUDE.md already states it - "min/max on a blocks curve is ignored (header shows
     /// `class blocks` instead of editable scale)" - and the screen obeys it per curve row. The
-    /// print header carries ONE scale line, so it used to take `curves.first()` whatever that
+    /// print header used to carry ONE scale line and took `curves.first()` whatever that
     /// was: a FACIES track printed `0 ... 8` as though the colours sat on a value axis, and a
     /// track that merely LISTED the blocks curve first printed those meaningless limits instead
     /// of the real curve's. Pinned from both sides so neither half can regress alone.
@@ -3937,7 +4205,7 @@ mod tests {
         };
         let header = |t: &crate::layout::Track| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, None, None);
+            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, &|_| None, None);
             ops.iter()
                 .filter_map(|o| match o {
                     DrawOp::Text { s, .. } => Some(s.clone()),
@@ -4782,6 +5050,236 @@ mod tests {
         assert!(renderer.contains("const colourBy = fillColourBy(curveStyle);") && renderer.contains(r#"colourBy ? { ...curveStyle, fill: "none" } : curveStyle"#));
     }
 
+    /// The printed track header lists every curve the track draws by value: its name beside a
+    /// swatch of its colour, then its scale - once for neighbours drawn on the same scale - and
+    /// a track with one such curve prints the header it always did. Pinned from both sides: a
+    /// header that listed everything (class displays, text labels, curves a track of another
+    /// kind never draws, a scale after every stack layer) would pass a test that only asked for
+    /// more lines, and one that kept the old single line would pass a test that only asked for
+    /// the old output.
+    #[test]
+    fn a_printed_track_header_lists_every_curve_with_its_own_scale_and_one_curve_prints_as_it_did() {
+        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
+        let texts = |ops: &[DrawOp]| -> Vec<String> {
+            ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect()
+        };
+        let swatches = |ops: &[DrawOp]| -> Vec<String> {
+            ops.iter().skip(1).filter_map(|op| match op { DrawOp::Rect { fill: Some(fill), .. } => Some(fill.clone()), _ => None }).collect()
+        };
+        let header_with = |t: &crate::layout::Track, width: f64, height: f64, shown: &dyn Fn(usize) -> Option<(f32, f32)>| {
+            let mut ops = Vec::new();
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, height, shown, None);
+            ops
+        };
+        let header = |t: &crate::layout::Track, width: f64, height: f64| header_with(t, width, height, &|_| None);
+        let layout = |tracks: Vec<crate::layout::Track>| crate::layout::Layout { name: "t".into(), tracks };
+        let band_of = |t: &crate::layout::Track| track_header_h(&layout(vec![t.clone()]), &|_, _| None);
+        // Every text stays inside its track and no two on one line run into each other.
+        let assert_fits = |ops: &[DrawOp], width: f64| {
+            let mut spans: Vec<(f64, f64, f64, String)> = Vec::new();
+            for op in ops {
+                if let DrawOp::Text { s, size, bold, x, y, anchor, .. } = op {
+                    let w = text_w(s, *size, *bold);
+                    let (left, right) = match anchor { Anchor::Start => (*x, *x + w), Anchor::End => (*x - w, *x), Anchor::Middle => (*x - w / 2.0, *x + w / 2.0) };
+                    assert!(left >= -1e-9 && right <= width + 1e-9, "'{s}' at size {size:.2} runs from {left:.2} to {right:.2} in a {width} mm track");
+                    for (y2, l2, r2, s2) in &spans {
+                        assert!((y - y2).abs() > 1e-9 || right <= *l2 + 1e-9 || left >= *r2 - 1e-9, "'{s}' and '{s2}' overlap on one line in a {width} mm track");
+                    }
+                    spans.push((*y, left, right, s.clone()));
+                }
+            }
+        };
+
+        // One curve: the frame, the title and the two scale ends, as it has always been.
+        let single = track(serde_json::json!({
+            "title": "GR", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [{ "curve_name": "GR", "color": "#008000", "min": 0.0, "max": 150.0 }]
+        }));
+        let ops = header(&single, 30.0, 12.0);
+        assert_eq!(ops.len(), 4, "frame, title and two scale ends - no swatch, no name");
+        assert_eq!(texts(&ops), vec!["GR", "0", "150"]);
+        assert!(matches!(&ops[1], DrawOp::Text { size, y, bold: true, anchor: Anchor::Middle, .. } if *size == 2.9 && *y == 4.0));
+        assert!(matches!(&ops[2], DrawOp::Text { x, y, size, anchor: Anchor::Start, .. } if *x == 0.8 && *size == 2.4 && (*y - 10.8).abs() < 1e-9));
+        assert!(matches!(&ops[3], DrawOp::Text { x, y, size, anchor: Anchor::End, .. } if *x == 29.2 && *size == 2.4 && (*y - 10.8).abs() < 1e-9));
+        assert_eq!(band_of(&single), TRACK_HEADER_H);
+
+        // Two curves on different scales and a class display: each curve's name and under it
+        // its own scale, in the track's order; the facies blocks are not listed.
+        let pair = track(serde_json::json!({
+            "title": "Porosity", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [
+                { "curve_name": "NPHI", "color": "#0000ff", "min": 0.45, "max": -0.15 },
+                { "curve_name": "FACIES", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "blocks" },
+                { "curve_name": "RT", "color": "#ff0000", "min": 0.2, "max": 2000.0, "scale": "log" }
+            ]
+        }));
+        let band = track_header_h(&layout(vec![single.clone(), pair.clone()]), &|_, _| None);
+        assert_eq!(band, 5.4 + HEADER_LINE_H * 4.0, "room for the title and four lines, for the whole layout");
+        let ops = header(&pair, 24.0, band);
+        assert_eq!(texts(&ops), vec!["Porosity", "NPHI", "0.45", "-0.15", "RT", "0.20", "2000 (log)"]);
+        assert_eq!(swatches(&ops), vec!["#0000ff", "#ff0000"]);
+        let line_of = |text: &str| ops.iter().find_map(|op| match op { DrawOp::Text { s, y, .. } if s == text => Some(*y), _ => None }).unwrap();
+        assert!((line_of("0.20") - (band - 1.2)).abs() < 1e-9, "the last line sits on the bottom edge");
+        assert!((line_of("NPHI") - (band - 1.2 - 3.0 * HEADER_LINE_H)).abs() < 1e-9 && line_of("NPHI") > 4.0 + 2.9, "the first is the upper line, clear of the title");
+        assert!((line_of("0.45") - line_of("NPHI") - HEADER_LINE_H).abs() < 1e-9 && (line_of("RT") - line_of("0.45") - HEADER_LINE_H).abs() < 1e-9, "a scale is the line under its name");
+        assert!(ops.iter().all(|op| !matches!(op, DrawOp::Text { s, color, .. } if s == "NPHI" && color != "#111111")), "a name is printed in ink, not in the curve's colour");
+        assert_fits(&ops, 24.0);
+        // Each swatch sits on the line of its own name.
+        let swatch_line = |colour: &str| ops.iter().find_map(|op| match op { DrawOp::Rect { fill: Some(fill), y, .. } if fill == colour => Some(*y + 1.6), _ => None }).unwrap();
+        assert!((swatch_line("#0000ff") - line_of("NPHI")).abs() < 1e-9 && (swatch_line("#ff0000") - line_of("RT")).abs() < 1e-9);
+        // Each scale line prints its own curve's converted scale, by its place in the track.
+        let converted = header_with(&pair, 24.0, band, &|index| (index == 2).then_some((32.0, 212.0)));
+        assert_eq!(texts(&converted), vec!["Porosity", "NPHI", "0.45", "-0.15", "RT", "32", "212 (log)"]);
+
+        // Neighbours on one scale share one scale line, under their names. A stack is one
+        // quantity on its first layer's scale, whatever a later layer's own min and max say,
+        // and each layer shows its fill colour.
+        let stack = track(serde_json::json!({
+            "title": "Volumes", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [
+                { "curve_name": "VOL_QUARTZ", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "stack", "fill_color": "#ffff00" },
+                { "curve_name": "VOL_CALCITE", "color": "#000000", "min": 0.0, "max": 5.0, "fill": "stack", "fill_color": "#00ffff" },
+                { "curve_name": "PHIE", "color": "#0000ff", "min": 0.0, "max": 1.0 },
+                { "curve_name": "SW", "color": "#00aa00", "min": 0.0, "max": 1.0, "scale": "log" }
+            ]
+        }));
+        let ops = header(&stack, 40.0, band_of(&stack));
+        assert_eq!(texts(&ops), vec!["Volumes", "VOL_QUARTZ", "VOL_CALCITE", "PHIE", "0", "1", "SW", "0", "1 (log)"], "the same ends on another axis are another scale");
+        assert_eq!(swatches(&ops), vec!["#ffff26", "#26ffff", "#0000ff", "#00aa00"], "a layer's swatch is its fill at the strength the layer is printed");
+        assert_eq!(band_of(&stack), 5.4 + HEADER_LINE_H * 6.0);
+        // A converted scale reaches every layer through the first one, and a later layer's own
+        // is not a scale of anything.
+        let through_first = texts(&header_with(&stack, 40.0, band_of(&stack), &|index| (index == 0).then_some((0.0, 100.0))));
+        assert_eq!(through_first, vec!["Volumes", "VOL_QUARTZ", "VOL_CALCITE", "0", "100", "PHIE", "0", "1", "SW", "0", "1 (log)"]);
+        assert_eq!(texts(&header_with(&stack, 40.0, band_of(&stack), &|index| (index == 1).then_some((0.0, 100.0)))), texts(&ops));
+
+        // The band is measured with the scales the headers are drawn with. Two curves on one
+        // stored scale share a scale line; shown in another unit, one of them no longer does,
+        // and the band has to be a line taller or the names print over the title.
+        let warm = track(serde_json::json!({
+            "title": "T", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [
+                { "curve_name": "TEMP", "color": "#ff0000", "min": 0.0, "max": 150.0 },
+                { "curve_name": "GR", "color": "#008000", "min": 0.0, "max": 150.0 }
+            ]
+        }));
+        let in_fahrenheit = |track_index: usize, curve_index: usize| (track_index == 0 && curve_index == 0).then_some((32.0f32, 302.0f32));
+        assert_eq!(band_of(&warm), 5.4 + HEADER_LINE_H * 3.0);
+        let band = track_header_h(&layout(vec![warm.clone()]), &in_fahrenheit);
+        assert_eq!(band, 5.4 + HEADER_LINE_H * 4.0);
+        let ops = header_with(&warm, 40.0, band, &|curve_index| in_fahrenheit(0, curve_index));
+        assert_eq!(texts(&ops), vec!["T", "TEMP", "32", "302", "GR", "0", "150"]);
+        assert!(ops.iter().all(|op| !matches!(op, DrawOp::Text { s, y, .. } if s != "T" && *y < 4.0 + 2.9)), "every line is clear of the title");
+
+        // Point series drawn by value are listed; one shown as text is not, and neither are
+        // curves left in a track that is no longer a curve track - it does not draw them. A log
+        // track says so for its points too.
+        let points = track(serde_json::json!({
+            "title": "Core", "width_weight": 1.0, "scale_type": "log", "kind": "point_data",
+            "curves": [{ "curve_name": "LEFTOVER", "color": "#000000", "min": 0.0, "max": 1.0 }],
+            "points": [
+                { "source": "core", "item": "CPERM", "color": "#aa0000", "min": 0.001, "max": 10000.0 },
+                { "source": "aux", "dataset": "DESC", "item": "LITH", "color": "#000000", "min": 0.0, "max": 1.0, "display": "text" },
+                { "source": "core", "item": "CGD", "color": "#0000aa", "min": 2.5, "max": 3.0 }
+            ]
+        }));
+        assert_eq!(
+            texts(&header(&points, 40.0, band_of(&points))),
+            vec!["Core", "CPERM", "0.001", "10000 (log)", "CGD", "2.50", "3 (log)"],
+            "and a scale end below one hundredth is not printed as zero"
+        );
+
+        // Past the limit the last line counts what is left out, and a name is never listed
+        // without its scale. Twenty curves on one scale: twelve names, their scale, the count.
+        // Twenty on twenty scales: six names each with its scale, and the count.
+        let twenty = |max_of: &dyn Fn(usize) -> f64| track(serde_json::json!({
+            "title": "Many", "width_weight": 1.0, "scale_type": "linear",
+            "curves": (0..20).map(|i| serde_json::json!({ "curve_name": format!("C{i}"), "color": "#000000", "min": 0.0, "max": max_of(i) })).collect::<Vec<_>>()
+        }));
+        let alike = twenty(&|_| 1.0);
+        assert_eq!(band_of(&alike), 5.4 + HEADER_LINE_H * HEADER_MAX_LINES as f64);
+        let listed = texts(&header(&alike, 40.0, band_of(&alike)));
+        assert_eq!(listed.iter().filter(|s| s.starts_with('C')).count(), 12);
+        assert_eq!(listed[listed.len() - 3..], ["0".to_string(), "1".to_string(), "+8 more".to_string()]);
+        let apart = twenty(&|i| 10.0 + i as f64);
+        assert_eq!(band_of(&apart), 5.4 + HEADER_LINE_H * (HEADER_MAX_LINES - 1) as f64);
+        let listed = texts(&header(&apart, 40.0, band_of(&apart)));
+        assert_eq!(listed.iter().filter(|s| s.starts_with('C')).count(), 6);
+        assert_eq!(listed[listed.len() - 4..], ["C5".to_string(), "0".to_string(), "15".to_string(), "+14 more".to_string()]);
+
+        // Every text is fitted to its track - smaller first, then cut - and the two scale ends
+        // are made smaller together. Every curve keeps its swatch, its name and its scale in a
+        // narrow track; the log note is what goes, before the ends become too small to read.
+        let long = track(serde_json::json!({
+            "title": "Deep and shallow resistivity", "width_weight": 1.0, "scale_type": "log",
+            "curves": [
+                { "curve_name": "RESISTIVITY_DEEP_EDITED", "color": "#000000", "min": 0.2, "max": 20000.0 },
+                { "curve_name": "RXO", "color": "#888888", "min": 0.2, "max": 20000.0 }
+            ]
+        }));
+        for width in [11.0, 14.0, 21.75, 43.5] {
+            let ops = header(&long, width, band_of(&long));
+            assert_fits(&ops, width);
+            assert_eq!(swatches(&ops).len(), 2, "both curves keep their swatch at {width} mm");
+            let shown = texts(&ops);
+            assert!(shown.iter().any(|s| s.starts_with("RES")) && shown.iter().any(|s| s == "RXO"), "both curves keep a name that tells them apart at {width} mm: {shown:?}");
+            assert_eq!(shown[shown.len() - 2], "0.20");
+            assert_eq!(shown[shown.len() - 1], if width > 20.0 { "20000 (log)" } else { "20000" }, "at {width} mm");
+            assert!(ops.iter().all(|op| !matches!(op, DrawOp::Text { size, .. } if *size < 1.2)), "nothing is printed too small to read at {width} mm");
+        }
+        // In a track with no room for two readable numbers the scale ends are left out, not
+        // printed over each other or too small to read; the swatches still tell the curves apart.
+        let sliver = header(&long, 6.0, band_of(&long));
+        assert_fits(&sliver, 6.0);
+        assert!(!texts(&sliver).iter().any(|s| s == "0.20" || s.starts_with("20000")) && swatches(&sliver).len() == 2, "{:?}", texts(&sliver));
+        assert!(sliver.iter().all(|op| !matches!(op, DrawOp::Text { size, .. } if *size < 1.2)));
+        let narrow = texts(&header(&long, 14.0, band_of(&long)));
+        assert!(narrow[0].starts_with("Deep") && narrow[0].ends_with(".."), "a title that cannot be made small enough is cut: {:?}", narrow[0]);
+        assert!(narrow[1].starts_with("RESIS") && narrow[1].ends_with(".."), "and so is a name: {:?}", narrow[1]);
+        let flags = track(serde_json::json!({
+            "title": "F", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [{ "curve_name": "FACIES", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "blocks" }]
+        }));
+        assert_fits(&header(&flags, 6.0, 12.0), 6.0);
+        assert_eq!(fit_text("GR", 2.4, 20.0, 1.7, false), Some(("GR".to_string(), 2.4)), "a text that fits is left exactly as it is");
+        assert_eq!(fit_text("GR", 2.4, 0.5, 1.7, false), None, "and one that cannot fit at all is not printed");
+
+        // The width rule is the face's own, and the PDF places a centred text by it: a title of
+        // capitals is wider than half its size a character, which is what the PDF used to assume.
+        assert!((text_w("GR", 10.0, false) - 15.0).abs() < 1e-9 && (text_w("0.20", 10.0, false) - 19.46).abs() < 1e-9);
+        assert!((text_w("W", 10.0, true) - 9.44).abs() < 1e-9 && text_w("r", 10.0, true) > text_w("r", 10.0, false) && text_w("\u{00e9}", 10.0, false) == 10.0);
+        let pdf = pdf_content(&[DrawOp::Text { x: 100.0, y: 10.0, size: 10.0, anchor: Anchor::Middle, color: "#000000".into(), bold: true, s: "WWWW".into() }], 200.0, 200.0);
+        let start = 100.0 * PT_PER_MM - text_w("WWWW", 10.0 * PT_PER_MM, true) / 2.0;
+        assert!(pdf.contains(&format!("{start:.2} ")), "the PDF starts a centred text half its real width left of centre ({start:.2}): {pdf}");
+        let pdf = pdf_content(&[DrawOp::Text { x: 100.0, y: 10.0, size: 10.0, anchor: Anchor::End, color: "#000000".into(), bold: true, s: "WWWW".into() }], 200.0, 200.0);
+        let start = 100.0 * PT_PER_MM - text_w("WWWW", 10.0 * PT_PER_MM, true);
+        assert!(pdf.contains(&format!("{start:.2} ")), "and a right-aligned one its whole width left of its edge ({start:.2}): {pdf}");
+        // The PDF writes a hyphen for a character outside ASCII, and measures what it writes.
+        let pdf = pdf_content(&[DrawOp::Text { x: 100.0, y: 10.0, size: 10.0, anchor: Anchor::End, color: "#000000".into(), bold: false, s: "\u{00e9}\u{00e9}".into() }], 200.0, 200.0);
+        let start = 100.0 * PT_PER_MM - text_w("--", 10.0 * PT_PER_MM, false);
+        assert!(pdf.contains(&format!("{start:.2} ")) && pdf.contains("(--)"), "{pdf}");
+
+        // A control character in a typed name does not reach the SVG, where it is not allowed.
+        assert_eq!(esc("A\u{1}B<"), "AB&lt;");
+        // A scale end that is not a number draws no decades and does not draw them for ever.
+        let mut endless = long.clone();
+        endless.curves[0].max = f32::INFINITY;
+        let mut grid = Vec::new();
+        draw_vgrid(&mut grid, &endless, 0.0, 10.0, 0.0, 10.0);
+        assert!(grid.is_empty());
+
+        // A top at the head of a page is named under its line, clear of the headers; any other
+        // top above its line, as before.
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+        assert!(near(top_label_y(50.0, 50.0, None), 52.8) && near(top_label_y(53.3, 50.0, None), 56.1) && near(top_label_y(53.5, 50.0, None), 52.7));
+        // The name moved under its line must not be printed over by the next top's name: that
+        // one goes under its own line too. A top further down is named as ever.
+        assert!(near(top_label_y(54.6, 50.0, Some(53.8)), 57.4) && near(top_label_y(70.0, 50.0, Some(53.8)), 69.2));
+
+        // A colour that is not plain hex prints black instead of stopping the export.
+        assert_eq!(hex_rgb("\u{20ac}"), (0.0, 0.0, 0.0));
+    }
+
     /// A depth scale placed among the tracks marks each round value of its reference at the
     /// measured depth where the well REACHES it. Pinned from both sides: a scale numbered in
     /// measured depth under a TVDSS title passes every "there are marks" check, and a scale that
@@ -4896,7 +5394,7 @@ mod tests {
         // Its header names what it counts in and prints no value scale.
         let header = |track: &crate::layout::Track, unit: Option<&str>| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, track, 0.0, 10.0, 0.0, 12.0, None, unit);
+            draw_track_header(&mut ops, track, 0.0, 10.0, 0.0, 12.0, &|_| None, unit);
             ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect()
         };
         assert_eq!(header(&tvdss, None), vec!["TVDSS".to_string(), "TVDSS".to_string()]);
@@ -4972,7 +5470,7 @@ mod tests {
         }))
         .unwrap();
         let mut ops = Vec::new();
-        draw_track_header(&mut ops, &track, 0.0, 10.0, 0.0, 8.0, None, None);
+        draw_track_header(&mut ops, &track, 0.0, 30.0, 0.0, 8.0, &|_| None, None);
         assert!(
             ops.iter().any(|o| matches!(o, DrawOp::Text { s, .. } if s.ends_with(" (log)"))),
             "a log curve quoted in a linear track's header is marked log"

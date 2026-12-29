@@ -17,9 +17,6 @@ use std::sync::Mutex;
 
 const MARGIN: f64 = 16.0;
 const LINE_H_FACTOR: f64 = 1.45; // line height as a multiple of font size (mm)
-/// Average Helvetica glyph advance as a fraction of the font size — the same
-/// approximation the composite PDF writer uses for centred text.
-const CHAR_W: f64 = 0.52;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct MethodRow {
@@ -106,7 +103,41 @@ pub(crate) fn default_methodology(spec: &ReportSpec) -> Vec<MethodRow> {
 // Small drawing helpers
 // ---------------------------------------------------------------------------
 
-/// Greedy word-wrap into lines of at most `max_chars` characters.
+/// Breaks a text into lines no wider than `width`, at word spaces; a single word wider than a
+/// line is split where it stops fitting. Measured with the print's own width rule
+/// (`composite::text_w`), the one the PDF places text by: a count of characters lets a line of
+/// capitals run out of its cell, and a right-aligned one then starts inside the cell beside it.
+fn wrap_to_width(s: &str, width: f64, size: f64) -> Vec<String> {
+    let fits = |line: &str| crate::composite::text_w(line, size, false) <= width;
+    let mut lines = Vec::new();
+    let mut cur = String::new();
+    for word in s.split_whitespace() {
+        let joined = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
+        if cur.is_empty() || fits(&joined) {
+            cur = joined;
+        } else {
+            lines.push(std::mem::replace(&mut cur, word.to_string()));
+        }
+        while !fits(&cur) && cur.chars().count() > 1 {
+            let mut keep = cur.chars().count() - 1;
+            while keep > 1 && !fits(&cur.chars().take(keep).collect::<String>()) {
+                keep -= 1;
+            }
+            lines.push(cur.chars().take(keep).collect());
+            cur = cur.chars().skip(keep).collect();
+        }
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    if lines.is_empty() {
+        lines.push(String::new());
+    }
+    lines
+}
+
+/// Greedy word-wrap into lines of at most `max_chars` characters. For the cover title only,
+/// which is centred on the page with nothing beside it; text in a cell uses `wrap_to_width`.
 fn wrap(s: &str, max_chars: usize) -> Vec<String> {
     let max_chars = max_chars.max(4);
     let mut lines = Vec::new();
@@ -148,7 +179,12 @@ fn hline(ops: &mut Vec<DrawOp>, x1: f64, x2: f64, y: f64, color: &str, sw: f64) 
 /// Running page header for table pages (title left, well right, rule underneath).
 fn page_header(ops: &mut Vec<DrawOp>, pw: f64, section: &str, well: &str) -> f64 {
     text(ops, MARGIN, MARGIN + 3.0, 4.2, Anchor::Start, true, "#111111", section);
-    text(ops, pw - MARGIN, MARGIN + 3.0, 2.8, Anchor::End, false, "#555555", well);
+    // The well name takes what the section title leaves of the line, made smaller and then cut:
+    // it ends at the right margin, so a long one would otherwise start inside the title.
+    let room = (pw - 2.0 * MARGIN) - crate::composite::text_w(section, 4.2, true) - 4.0;
+    if let Some((well, size)) = crate::composite::fit_text(well, 2.8, room, 1.8, false) {
+        text(ops, pw - MARGIN, MARGIN + 3.0, size, Anchor::End, false, "#555555", well);
+    }
     hline(ops, MARGIN, pw - MARGIN, MARGIN + 5.5, "#333333", 0.35);
     MARGIN + 10.0
 }
@@ -174,8 +210,7 @@ fn note_page(section: &str, well: &str, note: &str, pw: f64, ph: f64) -> Vec<Dra
     let mut ops: Vec<DrawOp> = Vec::new();
     let y = page_header(&mut ops, pw, section, well);
     let size = 3.0;
-    let max_chars = ((pw - 2.0 * MARGIN) / (CHAR_W * size)) as usize;
-    for (i, line) in wrap(note, max_chars).into_iter().enumerate() {
+    for (i, line) in wrap_to_width(note, pw - 2.0 * MARGIN, size).into_iter().enumerate() {
         text(&mut ops, MARGIN, y + size + i as f64 * size * LINE_H_FACTOR, size, Anchor::Start, false, "#222222", line);
     }
     page_footer(&mut ops, pw, ph);
@@ -236,8 +271,7 @@ fn table_pages(
     let start_page = |ops: &mut Vec<DrawOp>| -> f64 {
         let mut y = page_header(ops, pw, section, well);
         if let Some(c) = caveat {
-            let max_chars = ((pw - 2.0 * MARGIN) / (CHAR_W * CAVEAT_SIZE)) as usize;
-            let lines = wrap(c, max_chars);
+            let lines = wrap_to_width(c, pw - 2.0 * MARGIN, CAVEAT_SIZE);
             for (i, line) in lines.iter().enumerate() {
                 let ly = y + CAVEAT_SIZE + i as f64 * CAVEAT_SIZE * LINE_H_FACTOR;
                 text(ops, MARGIN, ly, CAVEAT_SIZE, Anchor::Start, false, "#8a3b2a", line.clone());
@@ -259,7 +293,7 @@ fn table_pages(
             .enumerate()
             .map(|(ci, cell)| {
                 let w = cols.get(ci).map(|c| c.1).unwrap_or(30.0);
-                wrap(cell, ((w - 2.0 * pad) / (CHAR_W * size)) as usize)
+                wrap_to_width(cell, w - 2.0 * pad, size)
             })
             .collect();
         let n_lines = wrapped.iter().map(|c| c.len()).max().unwrap_or(1);
@@ -1764,6 +1798,16 @@ mod tests {
         assert!(lines.len() >= 3);
         let long = wrap("supercalifragilistic", 8);
         assert!(long.len() >= 3 && long.iter().all(|l| l.chars().count() <= 8));
+        // In a cell the measure is the printed width, not a count: a line of capitals is wider
+        // than the same number of small letters, and no line may be wider than its cell.
+        let fits = |lines: &[String], width: f64| lines.iter().all(|l| crate::composite::text_w(l, 2.7, false) <= width);
+        let caps = wrap_to_width("DUAL WATER NONLINEAR INDONESIA SIMANDOUX", 30.0, 2.7);
+        let small = wrap_to_width("dual water nonlinear indonesia simandoux", 30.0, 2.7);
+        assert!(fits(&caps, 30.0) && fits(&small, 30.0) && caps.len() > small.len(), "{caps:?} against {small:?}");
+        assert_eq!(caps.join(" "), "DUAL WATER NONLINEAR INDONESIA SIMANDOUX", "nothing is lost at the breaks");
+        let word = wrap_to_width("DUAL_WATER_NONLINEAR_INDONESIA", 20.0, 2.7);
+        assert!(word.len() >= 3 && fits(&word, 20.0) && word.concat() == "DUAL_WATER_NONLINEAR_INDONESIA", "a word wider than the cell is split, whole: {word:?}");
+        assert_eq!(wrap_to_width("", 20.0, 2.7), vec![String::new()]);
     }
 
     #[test]

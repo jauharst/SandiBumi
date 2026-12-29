@@ -130,6 +130,20 @@ distributed** with SandiBumi; they are prerequisites invoked as subprocesses. If
 runtime pack bundles them, that pack's exact locked contents and notices must enter this generated
 inventory before release rather than inheriting the present prerequisite-only statement.
 
+**Font metrics in source (2026-12-30).** `composite.rs` carries two tables of 95 numbers,
+`HELVETICA_W` and `HELVETICA_BOLD_W`: the advance widths of Helvetica and Helvetica-Bold for the
+printable ASCII characters, taken from Adobe's font metric files for the 14 PDF core fonts
+(`Helvetica.afm`, `Helvetica-Bold.afm`; Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems
+Incorporated. All Rights Reserved. Helvetica is a trademark of Linotype-Hell AG and/or its
+subsidiaries). The print uses them to fit a text to its track and to place centred text in the PDF,
+which names those two faces and embeds neither. Adobe's notice with the files allows them to be
+"used, copied, and distributed for any purpose and without charge, with or without modification,
+provided that all copyright notices are retained". The metric files themselves are not in the
+repository; the numbers were checked against the copy matplotlib ships (all 190 agree, the
+apostrophe and the grave accent by glyph name because the PDF declares the Windows character set).
+The copyright line is kept beside the tables. **For counsel, with the rest of this section:**
+confirm that the notice kept in the source comment and here is the retention the licence asks for.
+
 ---
 
 ### 2.7 Client-derived material — **the tier this register did not have**
