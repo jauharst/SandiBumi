@@ -46,6 +46,7 @@ export function paramsOf(req: SandiminRequest): SandiminParams {
     enforce_bndwat: req.enforce_bndwat,
     enforce_water_mud: req.enforce_water_mud,
     sigma_constraint: req.sigma_constraint,
+    neutron_excavation: req.neutron_excavation,
   };
 }
 

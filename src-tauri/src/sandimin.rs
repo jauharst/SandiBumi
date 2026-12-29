@@ -1173,6 +1173,11 @@ pub struct SandiminRequest {
     /// the typed endpoints. Absent = the typed endpoints, as before. See [`FluidResponseCalc`].
     #[serde(default)]
     pub fluid_responses: Option<FluidResponseCalc>,
+    /// Apply the neutron excavation effect to the neutron log (docs/multimin_ref_spec.md section
+    /// F5). It acts only where the model holds oil or gas the neutron log reads, as the reference
+    /// suite does. Absent = off, so an older payload solves exactly as it did.
+    #[serde(default)]
+    pub neutron_excavation: bool,
 }
 
 /// What computing the fluid responses needs beyond the fluid properties already given.
@@ -2065,9 +2070,114 @@ impl CondReading {
     }
 }
 
+/// The lithology coefficient K of the neutron excavation effect for a mineral, by its library name
+/// (docs/multimin_ref_spec.md section F5). Calcite is 1.046 and every other mineral met in the
+/// reference suite's results is 1; both were read off those results, and 1.046 is also the
+/// published limestone value (Schlumberger, Log Interpretation Principles/Applications, 1987,
+/// pages 5-51 to 5-53). `None` is dolomite: a value is published for it, but no result holds
+/// dolomite beside a hydrocarbon to confirm it against, so a run refuses instead of assuming one.
+fn excavation_coefficient(name: &str) -> Option<f64> {
+    match name.trim().to_uppercase().as_str() {
+        "CALCITE" => Some(1.046),
+        "DOLOMITE" => None,
+        _ => Some(1.0),
+    }
+}
+
+/// The run-wide half of the excavation effect: which components are the fluids the neutron log
+/// reads, which are minerals, and each mineral's lithology coefficient less one.
+#[derive(Debug, Clone)]
+struct ExcavationLith {
+    fluids: Vec<usize>,
+    minerals: Vec<usize>,
+    excess: Vec<f64>,
+}
+
+impl ExcavationLith {
+    /// Refuses, by name, a mineral whose coefficient is not confirmed.
+    fn of(comps: &[Component], zs: &ZoneSets) -> Result<Self, String> {
+        let mut minerals = Vec::new();
+        let mut excess = vec![0.0f64; comps.len()];
+        for (i, c) in comps.iter().enumerate() {
+            if !c.kind.eq_ignore_ascii_case("mineral") {
+                continue;
+            }
+            let Some(k) = excavation_coefficient(&c.name) else {
+                return Err(format!("the model holds {} beside a hydrocarbon and Neutron excavation effect is on - the correction needs a lithology coefficient for every mineral, and none is confirmed for {} in this build. Untick Neutron excavation effect to run without the correction", c.name, c.name));
+            };
+            minerals.push(i);
+            excess[i] = k - 1.0;
+        }
+        Ok(Self { fluids: zs.x_fluids.clone(), minerals, excess })
+    }
+
+    /// K at these volumes: one, plus each mineral's excess weighted by its share of the minerals.
+    /// Clays and fluids are not counted. With no mineral in the rock it is one.
+    fn k(&self, v: &[f64]) -> f64 {
+        let all: f64 = self.minerals.iter().map(|&i| v[i]).sum();
+        if all > 1e-9 {
+            1.0 + self.minerals.iter().map(|&i| self.excess[i] * v[i]).sum::<f64>() / all
+        } else {
+            1.0
+        }
+    }
+}
+
+/// The neutron log read with the excavation effect (docs/multimin_ref_spec.md section F5):
+///
+///   N = sum(v HI) - K (2 H + 0.04)(phi - H)
+///
+/// `phi` is the volume of the fluids the neutron log reads and `H` their hydrogen, sum(v HI). It
+/// is the published K (2 phi^2 SwH + 0.04 phi)(1 - SwH) with SwH = H / phi written out, which
+/// leaves no division. Nothing is clipped: where the fluids' hydrogen index is above one the term
+/// adds, as it does in the reference suite's results.
+#[derive(Debug, Clone)]
+struct NeutronReading<'a> {
+    tool: usize,
+    /// Hydrogen index of every component at this depth: the neutron row, unweighted.
+    row: Vec<f64>,
+    target: f64,
+    weight: f64,
+    lith: &'a ExcavationLith,
+}
+
+impl NeutronReading<'_> {
+    /// (phi, H) of the fluids the neutron log reads.
+    fn fluids(&self, v: &[f64]) -> (f64, f64) {
+        self.lith.fluids.iter().fold((0.0, 0.0), |(phi, h), &i| (phi + v[i], h + v[i] * self.row[i]))
+    }
+
+    fn predict(&self, v: &[f64]) -> f64 {
+        let linear: f64 = self.row.iter().zip(v).map(|(r, x)| r * x).sum();
+        let (phi, h) = self.fluids(v);
+        linear - self.lith.k(v) * (2.0 * h + 0.04) * (phi - h)
+    }
+
+    /// The slope of [`Self::predict`] in every volume, exact.
+    fn gradient(&self, v: &[f64]) -> Vec<f64> {
+        let (phi, h) = self.fluids(v);
+        let (k, excavated) = (self.lith.k(v), (2.0 * h + 0.04) * (phi - h));
+        let mut g = self.row.clone();
+        for &i in &self.lith.fluids {
+            let hi = self.row[i];
+            g[i] -= k * (2.0 * hi * (phi - h) + (2.0 * h + 0.04) * (1.0 - hi));
+        }
+        let all: f64 = self.lith.minerals.iter().map(|&i| v[i]).sum();
+        if all > 1e-9 {
+            let weighted: f64 = self.lith.minerals.iter().map(|&i| self.lith.excess[i] * v[i]).sum();
+            for &i in &self.lith.minerals {
+                g[i] -= excavated * (self.lith.excess[i] * all - weighted) / (all * all);
+            }
+        }
+        g
+    }
+}
+
 /// The quantity an in-inversion solve minimises: the squared weighted residuals of the linear rows
-/// plus those of the conductivity readings, the latter in the domain of their equation.
-fn reading_misfit(a: &[Vec<f64>], b: &[f64], readings: &[CondReading], p: &CondModel, zs: &ZoneSets, v: &[f64]) -> f64 {
+/// plus those of the conductivity readings, the latter in the domain of their equation, plus that
+/// of a neutron log read with the excavation effect. `p` is the equation of `readings` and may be
+/// absent only when there are none.
+fn reading_misfit(a: &[Vec<f64>], b: &[f64], readings: &[CondReading], p: Option<&CondModel>, neutron: Option<&NeutronReading>, zs: &ZoneSets, v: &[f64]) -> f64 {
     let linear: f64 = a
         .iter()
         .zip(b)
@@ -2076,14 +2186,21 @@ fn reading_misfit(a: &[Vec<f64>], b: &[f64], readings: &[CondReading], p: &CondM
             d * d
         })
         .sum();
-    let nonlinear: f64 = readings
-        .iter()
-        .map(|r| {
-            let d = (r.predict(p, zs, v) - r.target) * r.weight;
-            d * d
-        })
-        .sum();
-    linear + nonlinear
+    let nonlinear: f64 = match p {
+        Some(p) => readings
+            .iter()
+            .map(|r| {
+                let d = (r.predict(p, zs, v) - r.target) * r.weight;
+                d * d
+            })
+            .sum(),
+        None => 0.0,
+    };
+    let excavated = neutron.map_or(0.0, |r| {
+        let d = (r.predict(v) - r.target) * r.weight;
+        d * d
+    });
+    linear + nonlinear + excavated
 }
 
 /// min ||A v - b||^2 + sum_k ((f_k(v) - t_k) w_k)^2 under the same bounds and unity as the linear
@@ -2097,12 +2214,16 @@ fn reading_misfit(a: &[Vec<f64>], b: &[f64], readings: &[CondReading], p: &CondM
 /// and the porosity exponent is below one. Dual water: the pore volume and the total water
 /// saturation carry their own exponents. The linear dual-water row is a different mixing law, not
 /// this equation in another form - it is where the dual-water search starts.
+///
+/// A neutron log read with the excavation effect is one more such response (section F5). It can
+/// be the only one, in which case `p` is absent and there are no `readings`.
 #[allow(clippy::too_many_arguments)]
 fn solve_with_readings(
     a: &[Vec<f64>],
     b: &[f64],
     readings: &[CondReading],
-    p: &CondModel,
+    p: Option<&CondModel>,
+    neutron: Option<&NeutronReading>,
     zs: &ZoneSets,
     unity_c: Option<&[f64]>,
     lo: &[f64],
@@ -2110,7 +2231,7 @@ fn solve_with_readings(
     n: usize,
     start: &[f64],
 ) -> Option<BoundedSolve> {
-    search_with_readings(a, b, readings, p, zs, unity_c, lo, hi, n, start, SEARCH_STEPS)
+    search_with_readings(a, b, readings, p, neutron, zs, unity_c, lo, hi, n, start, SEARCH_STEPS)
 }
 
 /// The most steps one search may take before it is reported as not converged.
@@ -2130,7 +2251,8 @@ fn search_with_readings(
     a: &[Vec<f64>],
     b: &[f64],
     readings: &[CondReading],
-    p: &CondModel,
+    p: Option<&CondModel>,
+    neutron: Option<&NeutronReading>,
     zs: &ZoneSets,
     unity_c: Option<&[f64]>,
     lo: &[f64],
@@ -2139,13 +2261,14 @@ fn search_with_readings(
     start: &[f64],
     max_steps: usize,
 ) -> Option<BoundedSolve> {
-    let misfit = |v: &[f64]| -> f64 { reading_misfit(a, b, readings, p, zs, v) };
+    let misfit = |v: &[f64]| -> f64 { reading_misfit(a, b, readings, p, neutron, zs, v) };
     let mut v = start.to_vec();
     let mut cost = misfit(&v);
-    // Only the fluids, and a wet shale, move the response, so only they are differentiated.
+    // Only the fluids, and a wet shale, move the conductivity response, so only they are
+    // differentiated, and only they are damped.
     let mut moving: Vec<usize> = match p {
-        CondModel::Indonesia(wet) => vec![wet.shale],
-        CondModel::DualWater { .. } => Vec::new(),
+        Some(CondModel::Indonesia(wet)) => vec![wet.shale],
+        _ => Vec::new(),
     };
     for &i in zs.u_fluids.iter().chain(&zs.x_fluids) {
         if !moving.contains(&i) {
@@ -2158,7 +2281,17 @@ fn search_with_readings(
     for _ in 0..max_steps {
         let mut a2 = a.to_vec();
         let mut b2 = b.to_vec();
+        // The neutron log's tangent is exact, and it is in every volume: the minerals carry the
+        // linear part and the lithology coefficient.
+        if let Some(r) = neutron {
+            let grad = r.gradient(&v);
+            let at_v: f64 = grad.iter().zip(&v).map(|(g, x)| g * x).sum();
+            a2.push(grad.iter().map(|g| g * r.weight).collect());
+            b2.push((r.target - r.predict(&v) + at_v) * r.weight);
+        }
         for r in readings {
+            // Conductivity readings come with their equation; without one there are none.
+            let Some(p) = p else { break };
             let here = r.predict(p, zs, &v);
             let mut grad = vec![0.0f64; n];
             for &i in &moving {
@@ -2239,7 +2372,8 @@ fn solve_with_readings_from(
     a: &[Vec<f64>],
     b: &[f64],
     readings: &[CondReading],
-    p: &CondModel,
+    p: Option<&CondModel>,
+    neutron: Option<&NeutronReading>,
     zs: &ZoneSets,
     unity_c: Option<&[f64]>,
     lo: &[f64],
@@ -2247,10 +2381,10 @@ fn solve_with_readings_from(
     n: usize,
     starts: &[Vec<f64>],
 ) -> Option<BoundedSolve> {
-    let misfit = |v: &[f64]| -> f64 { reading_misfit(a, b, readings, p, zs, v) };
+    let misfit = |v: &[f64]| -> f64 { reading_misfit(a, b, readings, p, neutron, zs, v) };
     let mut best: Option<(BoundedSolve, f64)> = None;
     for start in starts {
-        if let Some(found) = solve_with_readings(a, b, readings, p, zs, unity_c, lo, hi, n, start) {
+        if let Some(found) = solve_with_readings(a, b, readings, p, neutron, zs, unity_c, lo, hi, n, start) {
             let cost = misfit(&found.v);
             if best.as_ref().is_none_or(|(_, kept)| cost < *kept) {
                 best = Some((found, cost));
@@ -2510,6 +2644,18 @@ pub fn run_sandimin(
     if has_cond && zs.x_water.is_empty() && zs.u_water.is_empty() && zs.x_bw.is_empty() && zs.u_bw.is_empty() {
         return fail("CT/CXO selected but no water component is in the model");
     }
+    // The neutron excavation effect (section F5). It acts only where the model holds a hydrocarbon
+    // the neutron log reads: the reference suite's results show the term in every such model and
+    // in no water-only one.
+    let excavation_tool = tools.iter().position(|t| t.key.trim().eq_ignore_ascii_case("NPHI"));
+    let excavation: Option<ExcavationLith> = if req.neutron_excavation && excavation_tool.is_some() && !zs.x_hc.is_empty() {
+        match ExcavationLith::of(&req.components, &zs) {
+            Ok(lith) => Some(lith),
+            Err(message) => return fail(&message),
+        }
+    } else {
+        None
+    };
     // Computed fluid responses (docs/multimin_ref_spec.md section F3): refuse what cannot be
     // computed before any well is read, and keep the fixed-condition values for the result note.
     let seen = seen_fluids(&req.components, zs.has_split);
@@ -3041,6 +3187,8 @@ pub fn run_sandimin(
             // dual water the linear rows of the same readings: where its search starts.
             let mut cond_readings: Vec<CondReading> = Vec::new();
             let mut linear_start: Vec<(Vec<f64>, f64)> = Vec::new();
+            // The neutron log, where it is read with the excavation effect instead of as a row.
+            let mut neutron: Option<NeutronReading> = None;
             // Per-sample formation temperature: a finite FTEMP curve value recomputes the T-dependent
             // fluid calc + t_c for this depth (conductivity rows, auto CT/CXO σ, BNDWAT k, Waxman-Smits
             // B). Absent/non-finite ⇒ the constant-T static values, byte-identical to before.
@@ -3096,7 +3244,13 @@ pub fn run_sandimin(
                 let (v, w, arow): (f64, f64, Vec<f64>) = match tkind[t] {
                     TKind::Plain => {
                         let w = weights[t];
-                        match with_computed(t) {
+                        let row = with_computed(t);
+                        if let (Some(lith), true) = (excavation.as_ref(), excavation_tool == Some(t)) {
+                            neutron = Some(NeutronReading { tool: t, row: row.unwrap_or_else(|| rows[t].clone()), target: raw, weight: w, lith });
+                            live_tools += 1;
+                            continue;
+                        }
+                        match row {
                             Some(row) => (raw, w, scaled(&row, w)),
                             None => (raw, w, scaled(&rows[t], w)),
                         }
@@ -3212,17 +3366,31 @@ pub fn run_sandimin(
             // linear solve; with them it is that solve as the starting point of the Gauss-Newton
             // search, or a neutral feasible point where the linear logs alone cannot be solved.
             let solve_rows = |a: &[Vec<f64>], b: &[f64]| -> Option<BoundedSolve> {
+                // Every search starts from linear answers. A neutron log read with the excavation
+                // effect has no row in `a`, so its plain volume-times-hydrogen row is put back for
+                // the starts only (`a_s`, `b_s`); the search itself reads it through the equation.
+                let (a_n, b_n);
+                let (a_s, b_s): (&[Vec<f64>], &[f64]) = match &neutron {
+                    Some(r) => {
+                        let (mut rows_n, mut rhs_n) = (a.to_vec(), b.to_vec());
+                        rows_n.push(scaled(&r.row, r.weight));
+                        rhs_n.push(r.target * r.weight);
+                        (a_n, b_n) = (rows_n, rhs_n);
+                        (&a_n, &b_n)
+                    }
+                    None => (a, b),
+                };
                 match &cond_model {
                     Some(p @ CondModel::Indonesia(wet)) if !cond_readings.is_empty() => {
-                        let starts = indonesia_starts(a, b, wet, &zs, unity_c.as_deref(), &hi, n);
-                        solve_with_readings_from(a, b, &cond_readings, p, &zs, unity_c.as_deref(), &lo, &hi, n, &starts)
+                        let starts = indonesia_starts(a_s, b_s, wet, &zs, unity_c.as_deref(), &hi, n);
+                        solve_with_readings_from(a, b, &cond_readings, Some(p), neutron.as_ref(), &zs, unity_c.as_deref(), &lo, &hi, n, &starts)
                     }
                     Some(p @ CondModel::DualWater { .. }) if !cond_readings.is_empty() => {
                         // Linear first, then the equation: the search starts from the one-pass
                         // linear dual-water answer, and from what the other logs say alone. Both
                         // come out of the boxed solve, so both honour every bound and minimum.
-                        let mut a_lin = a.to_vec();
-                        let mut b_lin = b.to_vec();
+                        let mut a_lin = a_s.to_vec();
+                        let mut b_lin = b_s.to_vec();
                         for (row, rhs) in &linear_start {
                             a_lin.push(row.clone());
                             b_lin.push(*rhs);
@@ -3231,10 +3399,16 @@ pub fn run_sandimin(
                         if let Some(found) = solve_boxed_lsq(&a_lin, &b_lin, unity_c.as_deref(), &lo, &hi, n) {
                             starts.push(found.v);
                         }
-                        if let Some(found) = solve_boxed_lsq(a, b, unity_c.as_deref(), &lo, &hi, n) {
+                        if let Some(found) = solve_boxed_lsq(a_s, b_s, unity_c.as_deref(), &lo, &hi, n) {
                             starts.push(found.v);
                         }
-                        solve_with_readings_from(a, b, &cond_readings, p, &zs, unity_c.as_deref(), &lo, &hi, n, &starts)
+                        solve_with_readings_from(a, b, &cond_readings, Some(p), neutron.as_ref(), &zs, unity_c.as_deref(), &lo, &hi, n, &starts)
+                    }
+                    // No equation for the conductivity logs, but the neutron log has one: the
+                    // linear answer is where its search starts.
+                    _ if neutron.is_some() => {
+                        let start = solve_boxed_lsq(a_s, b_s, unity_c.as_deref(), &lo, &hi, n)?;
+                        solve_with_readings_from(a, b, &[], None, neutron.as_ref(), &zs, unity_c.as_deref(), &lo, &hi, n, &[start.v])
                     }
                     _ => solve_boxed_lsq(a, b, unity_c.as_deref(), &lo, &hi, n),
                 }
@@ -3482,11 +3656,17 @@ pub fn run_sandimin(
                     sse += d * d;
                 }
             }
-            let rerr = (sse / (n_tool_rows + cond_readings.len()).max(1) as f64).sqrt();
+            if let Some(r) = &neutron {
+                let d = (r.predict(&x) - r.target) * r.weight;
+                sse += d * d;
+            }
+            // Tools read through an equation instead of a row.
+            let n_read = cond_readings.len() + neutron.is_some() as usize;
+            let rerr = (sse / (n_tool_rows + n_read).max(1) as f64).sqrt();
             // The same squared misfit on the reference suite's scale: divided by the value a
             // chi-square variable with (tools + ties - 3) degrees of freedom stays under 95 % of
             // the time. With three equations or fewer there is no such value and no quality.
-            let freedom = (n_tool_rows + cond_readings.len() + quality_ties).saturating_sub(3);
+            let freedom = (n_tool_rows + n_read + quality_ties).saturating_sub(3);
             if freedom >= 1 {
                 let limit = chi2_95.get(freedom).copied().unwrap_or_else(|| chi_square_95(freedom));
                 quality[i] = (sse / limit).sqrt() as f32;
@@ -3519,6 +3699,11 @@ pub fn run_sandimin(
                         tool_dif[r.tool][i] = ((predicted - r.target) * r.weight) as f32;
                         tool_rec[r.tool][i] = recon_display(&tkind[r.tool], predicted, rhob_i) as f32;
                     }
+                }
+                if let Some(r) = &neutron {
+                    let predicted = r.predict(&x);
+                    tool_dif[r.tool][i] = ((predicted - r.target) * r.weight) as f32;
+                    tool_rec[r.tool][i] = predicted as f32;
                 }
             }
         }
@@ -3788,6 +3973,7 @@ pub fn run_sandimin(
             "enforce_bndwat": req.enforce_bndwat,
             "enforce_water_mud": req.enforce_water_mud,
             "sigma_constraint": req.sigma_constraint,
+            "neutron_excavation": req.neutron_excavation,
             "zone": zone_run.as_ref().map(|(name, _, _, _)| name.clone()).unwrap_or_else(|| "WHOLE_WELL".into()),
         });
         let spec = crate::ancestry::complete_curve_run_spec(
@@ -4800,6 +4986,7 @@ mod tests {
                     sigma_constraint: 0.01,
                     zone: None,
                     fluid_responses: None,
+                    neutron_excavation: false,
                 },
                 None,
             )
@@ -4941,6 +5128,7 @@ mod tests {
                     sigma_constraint: 0.01,
                     zone: None,
                     fluid_responses: None,
+                    neutron_excavation: false,
                 },
                 None,
             )
@@ -5126,6 +5314,7 @@ mod tests {
                 sigma_constraint: 0.01,
                 zone: None,
                 fluid_responses: None,
+                neutron_excavation: false,
             },
             None,
         );
@@ -5206,6 +5395,7 @@ mod tests {
                     sigma_constraint: 0.01,
                     zone: None,
                     fluid_responses: None,
+                    neutron_excavation: false,
                 },
                 None,
             )
@@ -5788,6 +5978,7 @@ mod tests {
             sigma_constraint: 0.01,
             zone: None,
             fluid_responses: None,
+            neutron_excavation: false,
         };
         let conn = Mutex::new(Connection::open_in_memory().unwrap());
         let res = run_sandimin(&conn, &req, None);
@@ -5853,6 +6044,7 @@ mod tests {
             sigma_constraint: 0.01,
             zone: None,
             fluid_responses: None,
+            neutron_excavation: false,
         };
         let conn = Mutex::new(Connection::open_in_memory().unwrap());
         let res = run_sandimin(&conn, &req, None);
@@ -6030,6 +6222,7 @@ mod tests {
                 sigma_constraint: 0.01,
                 zone: None,
                 fluid_responses: None,
+                neutron_excavation: false,
             };
             let res = run_sandimin(&db, &req, None);
             assert!(res.error.is_none(), "run_sandimin error: {:?}", res.error);
@@ -6396,6 +6589,7 @@ mod tests {
             sigma_constraint: 0.01,
             zone: None,
             fluid_responses: None,
+            neutron_excavation: false,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -6517,6 +6711,7 @@ mod tests {
                 sigma_constraint: 0.01,
                 zone: None,
                 fluid_responses: None,
+                neutron_excavation: false,
             };
             let res = run_sandimin(&db, &req, None);
             assert!(res.error.is_none(), "err={:?}", res.error);
@@ -6721,6 +6916,7 @@ mod tests {
             sigma_constraint: 0.01,
             zone: None,
             fluid_responses: None,
+            neutron_excavation: false,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -7034,6 +7230,7 @@ mod tests {
             sigma_constraint: 0.01,
             zone: None,
             fluid_responses: None,
+            neutron_excavation: false,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -7135,6 +7332,7 @@ mod tests {
             sigma_constraint: 0.01,
             zone: None,
             fluid_responses: None,
+            neutron_excavation: false,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -7247,6 +7445,7 @@ mod tests {
             sigma_constraint: 0.01,
             zone: None,
             fluid_responses: None,
+            neutron_excavation: false,
         };
         let res = run_sandimin(&db, &req, None);
         assert!(res.error.is_none(), "err={:?}", res.error);
@@ -7408,6 +7607,7 @@ mod tests {
             sigma_constraint: 0.01,
             zone: None,
             fluid_responses: None,
+            neutron_excavation: false,
         }
     }
 
@@ -7652,6 +7852,7 @@ mod tests {
                     sigma_constraint: 0.01,
                     zone: None,
                     fluid_responses: None,
+                    neutron_excavation: false,
                 },
                 None,
             )
@@ -7770,6 +7971,7 @@ mod tests {
                 sigma_constraint: 0.01,
                 zone: None,
                 fluid_responses: None,
+                neutron_excavation: false,
             },
             None,
         );
@@ -7894,6 +8096,7 @@ mod tests {
                     sigma_constraint: 0.01,
                     zone: zone.map(str::to_string),
                     fluid_responses: None,
+                    neutron_excavation: false,
                 },
                 None,
             )
@@ -8058,6 +8261,7 @@ mod tests {
                 sigma_constraint: 0.01,
                 zone: None,
                 fluid_responses: responses,
+                neutron_excavation: false,
             },
             None,
         );
@@ -8265,14 +8469,14 @@ mod tests {
         let (a, b, readings, zs, hi) = wet_shale_sample(&comps, [2.3, 0.35, 90.0], 25.0, 0.15);
         let unity = zs.unity.clone();
         let model = CondModel::Indonesia(p);
-        let misfit = |v: &[f64]| reading_misfit(&a, &b, &readings, &model, &zs, v);
+        let misfit = |v: &[f64]| reading_misfit(&a, &b, &readings, Some(&model), None, &zs, v);
         let starts = indonesia_starts(&a, &b, &p, &zs, Some(&unity), &hi, 4);
         assert_eq!(starts.len(), 3, "the linear logs, an even split, and an even split with no shale");
 
-        let alone = solve_with_readings(&a, &b, &readings, &model, &zs, Some(&unity), &[0.0; 4], &hi, 4, &starts[0]).unwrap();
+        let alone = solve_with_readings(&a, &b, &readings, Some(&model), None, &zs, Some(&unity), &[0.0; 4], &hi, 4, &starts[0]).unwrap();
         assert!(alone.v[3] < 1e-6, "from the linear logs alone the search ends with no porosity: {:?}", alone.v);
 
-        let kept = solve_with_readings_from(&a, &b, &readings, &model, &zs, Some(&unity), &[0.0; 4], &hi, 4, &starts).unwrap();
+        let kept = solve_with_readings_from(&a, &b, &readings, Some(&model), None, &zs, Some(&unity), &[0.0; 4], &hi, 4, &starts).unwrap();
         assert!(kept.v[3] > 0.10, "the answer kept has porosity: {:?}", kept.v);
         assert!(misfit(&alone.v) > 1.5 * misfit(&kept.v), "and fits far better: {} against {}", misfit(&kept.v), misfit(&alone.v));
         assert!((kept.v.iter().zip(&unity).map(|(v, c)| v * c).sum::<f64>() - 1.0).abs() < 1e-9, "unity holds");
@@ -8293,12 +8497,12 @@ mod tests {
         let (a, b, readings, zs, hi) = wet_shale_sample(&comps, [2.15, 0.38, 105.0], 3.5, 0.3);
         let unity = zs.unity.clone();
         let model = CondModel::Indonesia(p);
-        let misfit = |v: &[f64]| reading_misfit(&a, &b, &readings, &model, &zs, v);
+        let misfit = |v: &[f64]| reading_misfit(&a, &b, &readings, Some(&model), None, &zs, v);
         let apart = |x: &[f64], y: &[f64]| x.iter().zip(y).map(|(p, q)| (p - q).abs()).fold(0.0, f64::max);
         let starts = indonesia_starts(&a, &b, &p, &zs, Some(&unity), &hi, 4);
-        let full = |start: &[f64]| solve_with_readings(&a, &b, &readings, &model, &zs, Some(&unity), &[0.0; 4], &hi, 4, start).unwrap();
+        let full = |start: &[f64]| solve_with_readings(&a, &b, &readings, Some(&model), None, &zs, Some(&unity), &[0.0; 4], &hi, 4, start).unwrap();
 
-        let short = search_with_readings(&a, &b, &readings, &model, &zs, Some(&unity), &[0.0; 4], &hi, 4, &starts[1], 200).unwrap();
+        let short = search_with_readings(&a, &b, &readings, Some(&model), None, &zs, Some(&unity), &[0.0; 4], &hi, 4, &starts[1], 200).unwrap();
         assert!(!short.converged, "200 steps are not enough on these logs: {:?}", short.v);
 
         let kept = full(&starts[1]);
@@ -8311,6 +8515,153 @@ mod tests {
         let other = full(&starts[2]);
         assert!(other.converged && apart(&other.v, &kept.v) < 1e-5, "another start arrives at the same volumes: {:?} against {:?}", other.v, kept.v);
         assert!(SEARCH_STEPS >= 20_000, "the limit stays above the slowest search measured");
+    }
+
+    /// A rock of quartz, water and gas run through the whole solver on a density and a neutron
+    /// log. With `gas` the neutron log carries the excavation effect; `dolomite` adds that mineral
+    /// to the MODEL only. Returns the result and the mean of each volume and of the rebuilt neutron.
+    fn excavation_run(gas: bool, dolomite: bool, excavation: bool) -> (SandiminResult, HashMap<String, f32>) {
+        let fluid = |lib: &str, name: &str, rhob: f64, nphi: f64| {
+            let mut c = lib_get(lib);
+            c.name = name.into();
+            c.zone = String::new();
+            c.endpoints.insert("RHOB".into(), rhob);
+            c.endpoints.insert("NPHI".into(), nphi);
+            c
+        };
+        let (water, gas_c) = (fluid("Water Sxo", "Water", 1.0, 0.95), fluid("Gas Sxo", "Gas", 0.20, 0.30));
+        // [quartz, water, gas]
+        let truth = if gas { [0.75, 0.10, 0.15] } else { [0.80, 0.20, 0.0] };
+        let quartz = lib_get("Quartz");
+        let ep = |c: &Component, key: &str| c.endpoints[key];
+        let mix = |key: &str| ep(&quartz, key) * truth[0] + ep(&water, key) * truth[1] + ep(&gas_c, key) * truth[2];
+        // The excavation effect, in the published form and by hand: K = 1 in quartz.
+        let phi = truth[1] + truth[2];
+        let swh = (truth[1] * 0.95 + truth[2] * 0.30) / phi;
+        let excavated = if gas { (2.0 * phi * phi * swh + 0.04 * phi) * (1.0 - swh) } else { 0.0 };
+        let (rhob, nphi) = (mix("RHOB") as f32, (mix("NPHI") - excavated) as f32);
+        let mut comps = vec![quartz.clone()];
+        if dolomite {
+            comps.push(lib_get("Dolomite"));
+        }
+        comps.push(water.clone());
+        if gas {
+            comps.push(gas_c.clone());
+        }
+        let n = 6usize;
+        let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let wid = uuid::Uuid::new_v4();
+        let well = wid.to_string();
+        crate::db::insert_well(&conn, wid, "MM-EXCAV", None, None, None).unwrap();
+        crate::db::insert_standard_curves_as_opened_project(&conn, wid, depth.clone(), vec![10.0; n], vec![10.0; n], vec![nphi; n], vec![rhob; n], vec![80.0; n], vec![f32::NAN; n]).unwrap();
+        let db = Mutex::new(conn);
+        let res = run_sandimin(
+            &db,
+            &SandiminRequest {
+                input_set: None,
+                output_set: None,
+                custody: crate::workflow::test_run_custody(),
+                components: comps,
+                // A fourth component needs a third log; the gamma ray is there for the count only.
+                tools: [("RHOB", 0.0264), ("NPHI", 0.014), ("GR", 6.0)].iter().take(if dolomite { 3 } else { 2 }).map(|(key, sigma)| ToolSpec { key: key.to_string(), curve: key.to_string(), sigma: *sigma }).collect(),
+                apply_well_ids: vec![well.clone()],
+                output_prefix: "MM".into(),
+                unity: true,
+                fluid: None,
+                ftemp_curve: None,
+                recon_qc: true,
+                sw_model: SwModel::default(),
+                porosity_source: PorositySource::default(),
+                enforce_porosity: true,
+                enforce_bndwat: true,
+                enforce_water_mud: true,
+                sigma_constraint: 0.01,
+                zone: None,
+                fluid_responses: None,
+                neutron_excavation: excavation,
+            },
+            None,
+        );
+        let mut means = HashMap::new();
+        if res.error.is_none() && res.wells[0].error.is_none() {
+            let c = db.lock().unwrap();
+            let mut names: Vec<String> = ["VOL_QUARTZ", "VOL_WATER", "MM_NPHI_REC", "MM_RECON"].iter().map(|s| s.to_string()).collect();
+            if gas {
+                names.push("VOL_GAS".to_string());
+            }
+            let cols = fetch_curve_frame(&c, &well, &names).unwrap().1;
+            for name in names {
+                let v: Vec<f32> = cols[&name].iter().copied().filter(|x| x.is_finite()).collect();
+                means.insert(name, if v.is_empty() { f32::NAN } else { v.iter().sum::<f32>() / v.len() as f32 });
+            }
+            means.insert("NPHI".to_string(), nphi);
+        }
+        (res, means)
+    }
+
+    /// The neutron excavation effect (docs/multimin_ref_spec.md section F5). The response is the
+    /// published K (2 phi^2 SwH + 0.04 phi)(1 - SwH), worked out here by hand, with K running from
+    /// 1 in quartz to 1.046 in calcite by calcite's share of the MINERALS, and its slope is exact.
+    /// Through the whole solver it is pinned from both sides. With the effect on, a gas-bearing
+    /// rock comes back and its neutron log is rebuilt; with it off the same logs give more gas
+    /// and less water than the rock holds. And it acts only where the model holds a hydrocarbon:
+    /// a water-bearing model gives the same answer with the box ticked as without, which a version
+    /// that applied the term everywhere would not. Dolomite beside a hydrocarbon is refused by
+    /// name, and runs with the box unticked.
+    #[test]
+    fn the_neutron_log_is_read_with_the_excavation_effect_only_where_the_model_holds_a_hydrocarbon() {
+        // [quartz, calcite, kaolinite, water, gas]: hydrogen indices, and the volumes.
+        let comps = vec![lib_get("Quartz"), lib_get("Calcite"), lib_get("Kaolinite"), lib_get("Water Sxo"), lib_get("Gas Sxo")];
+        let zs = classify(&comps);
+        let lith = ExcavationLith::of(&comps, &zs).unwrap();
+        let reading = NeutronReading { tool: 0, row: vec![-0.02, 0.0, 0.45, 0.96, 0.30], target: 0.0, weight: 1.0, lith: &lith };
+        let v = [0.45, 0.15, 0.20, 0.10, 0.10];
+        let k = 1.0 + 0.046 * 0.15 / (0.45 + 0.15);
+        let (phi, swh) = (0.20, (0.10 * 0.96 + 0.10 * 0.30) / 0.20);
+        let by_hand = -0.02 * 0.45 + 0.45 * 0.20 + 0.10 * 0.96 + 0.10 * 0.30 - k * (2.0 * phi * phi * swh + 0.04 * phi) * (1.0 - swh);
+        assert!((reading.predict(&v) - by_hand).abs() < 1e-12, "{} against {by_hand}", reading.predict(&v));
+        assert!((lith.k(&[0.0, 0.5, 0.3, 0.1, 0.1]) - 1.046).abs() < 1e-12, "calcite alone among the minerals is 1.046, however much clay there is");
+        assert!((lith.k(&[0.5, 0.0, 0.3, 0.1, 0.1]) - 1.0).abs() < 1e-12, "quartz is 1");
+        // Nothing is clipped: where the fluids' hydrogen index is above one the term adds.
+        let rich = NeutronReading { tool: 0, row: vec![-0.02, 0.0, 0.45, 0.96, 1.05], target: 0.0, weight: 1.0, lith: &lith };
+        let oily = [0.80, 0.0, 0.0, 0.02, 0.18];
+        let (linear, hydrogen) = (-0.02 * 0.80 + 0.02 * 0.96 + 0.18 * 1.05, 0.02 * 0.96 + 0.18 * 1.05);
+        let added = (2.0 * hydrogen + 0.04) * (hydrogen - 0.20);
+        assert!(added > 0.003 && (rich.predict(&oily) - (linear + added)).abs() < 1e-12, "the term adds {added}: {} against {}", rich.predict(&oily), linear + added);
+        let slope = reading.gradient(&v);
+        for i in 0..5 {
+            let (mut up, mut down) = (v, v);
+            up[i] += 1e-6;
+            down[i] -= 1e-6;
+            let measured = (reading.predict(&up) - reading.predict(&down)) / 2e-6;
+            assert!((slope[i] - measured).abs() < 1e-7, "slope in volume {i}: {} against {measured}", slope[i]);
+        }
+
+        let near = |got: f32, want: f32, what: &str| assert!((got - want).abs() < 2e-3, "{what}: got {got}, want {want}");
+        let (res, on) = excavation_run(true, false, true);
+        assert!(res.error.is_none() && res.wells[0].error.is_none(), "{:?} {:?}", res.error, res.wells[0].error);
+        assert_eq!(res.wells[0].unconverged, 0, "the search converges");
+        near(on["VOL_QUARTZ"], 0.75, "quartz");
+        near(on["VOL_WATER"], 0.10, "water");
+        near(on["VOL_GAS"], 0.15, "gas");
+        assert!((on["MM_NPHI_REC"] - on["NPHI"]).abs() < 1e-4, "the rebuilt neutron log carries the term: {} against {}", on["MM_NPHI_REC"], on["NPHI"]);
+
+        let (_, off) = excavation_run(true, false, false);
+        assert!(off["VOL_GAS"] > 0.17 && off["VOL_WATER"] < 0.07, "without the effect the same logs read more gas and less water: gas {}, water {}", off["VOL_GAS"], off["VOL_WATER"]);
+
+        let (res, wet_on) = excavation_run(false, false, true);
+        assert!(res.error.is_none() && res.wells[0].error.is_none(), "{:?} {:?}", res.error, res.wells[0].error);
+        let (_, wet_off) = excavation_run(false, false, false);
+        assert_eq!(wet_on["VOL_WATER"], wet_off["VOL_WATER"], "a water-bearing model is solved the same with the box ticked");
+        near(wet_on["VOL_WATER"], 0.20, "and its water is the rock's, although the water's hydrogen index is below one");
+
+        let (refused, _) = excavation_run(true, true, true);
+        let message = refused.error.clone().unwrap_or_default();
+        assert!(message.contains("Dolomite") && message.contains("Neutron excavation effect"), "{message}");
+        let (runs, _) = excavation_run(true, true, false);
+        assert!(runs.error.is_none(), "with the box unticked dolomite is no obstacle: {:?}", runs.error);
     }
 
     /// `dual_water_c` against the dual-water equation written out by hand, and the special fluid
@@ -8443,6 +8794,7 @@ mod tests {
                 sigma_constraint: 1e-4,
                 zone: None,
                 fluid_responses: None,
+                neutron_excavation: false,
             },
             None,
         );
@@ -8668,6 +9020,7 @@ mod tests {
                     sigma_constraint: 0.01,
                     zone: None,
                     fluid_responses: None,
+                    neutron_excavation: false,
                 },
                 None,
             );
@@ -8852,6 +9205,7 @@ mod tests {
                 sigma_constraint: 1e-4,
                 zone: None,
                 fluid_responses: None,
+                neutron_excavation: false,
             },
             None,
         );
@@ -8977,6 +9331,7 @@ mod tests {
                 sigma_constraint: 1e-4,
                 zone: None,
                 fluid_responses: None,
+                neutron_excavation: false,
             },
             None,
         );

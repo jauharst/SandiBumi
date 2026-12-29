@@ -3341,6 +3341,7 @@ test("a_parameter_set_is_the_model_without_the_wells_the_zone_the_log_sets_or_th
     enforce_bndwat: true,
     enforce_water_mud: true,
     sigma_constraint: 0.0001,
+    neutron_excavation: true,
     zone: "Upper Sand",
     custody: { actor: { kind: "HUMAN", identity: "tester" } },
   };

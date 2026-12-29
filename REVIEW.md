@@ -22003,3 +22003,39 @@ Checked on real data, every interval of one field study solved with the Indonesi
       the solved count with no "not converged" beside it.
 - [ ] **Run the same interval twice.** Both runs give the same curves.
 - [ ] **Time a run you have timed before.** It takes about as long as it did.
+
+## SandiMin reads the neutron log with the excavation effect (2026-12-29)
+
+A new box on the SandiMin pane, **Constraints** tab, under **Log response methods**: **Neutron
+excavation effect**. Where oil or gas takes the place of water in the pores, a neutron log reads
+lower than the hydrogen left in the rock explains. Without the correction the solver explains
+that shortfall with volumes: more gas and less water than the rock holds.
+
+- It acts only when the model holds oil or gas the neutron log reads. A water-bearing model is
+  solved exactly as before, box ticked or not. The reference interpretation does the same.
+- The neutron log reads lower by K (2 phi^2 SwH + 0.04 phi)(1 - SwH). phi is the fluids the
+  neutron log reads and SwH their hydrogen index. K is 1, rising to 1.046 with calcite's share of
+  the minerals; clay does not count.
+- The box is ticked for a new model. A parameter set saved before today loads with it unticked,
+  because that is how it was solved. Tick it and save the set again to keep it on.
+- A model that holds **Dolomite** beside oil or gas is refused with the box ticked: no
+  coefficient for dolomite is confirmed here. The message names the box to untick.
+- SM_NPHI_REC, SM_RECON and SM_QUALITY include the correction.
+
+Checked on real data against the reference interpretation, every interval of one field study
+whose model holds oil or gas: 71 intervals, 76,471 samples, 38 wells, box off and then on.
+- SWT, interval mean within 0.002 of the reference: 43 to 70 of 71. Median difference 0.0014 to
+  0.0002.
+- PHIT median difference 0.00055 to 0.00002; PHIE 0.00039 to 0.00003.
+- Rebuilt logs, median difference from the reference's: density 0.00065 to 0.00003 g/cc, neutron
+  0.00047 to 0.00002, gamma ray 0.111 to 0.003 API, deep resistivity 0.0019 to 0.00006 (log10).
+- No interval failed, no sample was left not converged, and the runs took no longer.
+
+- [ ] **Open SandiMin, Constraints tab.** The box Neutron excavation effect is there, ticked, and
+      its tooltip says when it applies.
+- [ ] **Run a gas-bearing interval with the box unticked, then ticked.** Ticked gives less gas
+      and more water, and SM_NPHI_REC lies closer to the neutron log.
+- [ ] **Run a water-bearing interval both ways.** The curves are the same.
+- [ ] **Load a parameter set saved before today.** The box comes up unticked.
+- [ ] **Add Dolomite to a model that holds gas and run with the box ticked.** The run is refused
+      and names Dolomite and the box; unticked, it runs.

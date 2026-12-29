@@ -382,6 +382,23 @@ lower it to save time, and do not loosen the stopping rule to make a slow sample
 converged** - the test below fails either way. A search still moving at the limit is reported,
 as before. Pinned from both sides by `a_slow_search_is_run_to_its_minimum_and_not_cut_short`.
 
+SandiMin neutron excavation effect (2026-12-29) — `docs/multimin_ref_spec.md` F5. With
+`neutron_excavation` on, the neutron log is read as sum(v HI) - K (2H + 0.04)(phi - H), the
+published K (2 phi^2 SwH + 0.04 phi)(1 - SwH) with SwH = H/phi written out; `phi` and `H` are the
+volume and the hydrogen of the fluids the neutron log reads (`NeutronReading`). **It acts only in
+a model that holds oil or gas the neutron log reads** - the reference suite's results show the
+term in every such model and in NO water-only one, although saline water has a hydrogen index
+below one too; do not apply it everywhere because the physics reads as general. **K is 1 plus
+0.046 times calcite's share of the MINERALS; clay does not count**, and nothing is clipped where
+the fluids' hydrogen index is above one. Every part was read off the reference's results, not
+taken from a book. **Dolomite beside a hydrocarbon is refused by name**: its coefficient is
+published, has no result to check against, and is not to be typed in from memory - add it only
+with the page in hand or a result to read it from. The response is not linear, so the neutron log
+leaves the linear rows and joins the conductivity search, with its plain row kept as the start;
+off, or in a water-only model, the solve is unchanged to the last bit. On for a new model in the
+pane; a saved set without the field loads with it off. Pinned from both sides by
+`the_neutron_log_is_read_with_the_excavation_effect_only_where_the_model_holds_a_hydrocarbon`.
+
 SandiMin quality curve (2026-12-28) — `<prefix>_QUALITY` is the SAME squared misfit as
 `<prefix>_RECON` on a different scale: divided by the 95 % chi-square value for (live tools + ties
 - 3) instead of by the number of tools (`docs/multimin_ref_spec.md` K2, checked sample by sample

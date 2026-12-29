@@ -467,25 +467,10 @@ Four limits of that check, stated because each is a place the agreement is not e
    (0.004 to 0.028 g/cc on the density tool). That is a decision for the owner, not a rounding
    detail: matching the reference suite's numbers would mean shipping a form no source states.
 
-4. **The neutron excavation effect.** In a model that holds a hydrocarbon, the reference suite's
-   rebuilt neutron log reads LOWER than its volumes times their hydrogen index, also at samples
-   that hold no hydrocarbon. What is missing is the excavation effect, which its help describes
-   under the neutron log excavation effect correction of the model's methods (it cites
-   Schlumberger, Log Interpretation Principles/Applications, 1987, and Segesman and Liu, 1971):
-
-       dN = - K (2 phi^2 SwH + 0.04 phi) (1 - SwH)
-
-   `phi` is the flushed-zone fluid volume, bound water included, and `SwH` the volume-weighted
-   hydrogen index of those fluids. Read off the reference's own results at samples with no
-   hydrocarbon: with K = 1 the term reproduces what is left of the neutron log to 0.000001 at
-   the median in two intervals (319 samples); in a third, which holds calcite, what is left is
-   1.00 to 1.03 times the term, which is what a lithology coefficient above one would give. K by
-   lithology was not pinned. A model with NO hydrocarbon shows no such term at all, although its
-   water's hydrogen index is below one too. Before this was found it looked like a lower water
-   value (by 0.006 to 0.017), which is the term divided by the water volume.
-
-   SandiMin does not apply the correction: its neutron response is linear in the volumes. The
-   effect on total water saturation is 0.005 or less at the interval mean.
+4. **The neutron log beside a hydrocarbon.** In a model that holds a hydrocarbon, the reference
+   suite's water seemed to read lower on the neutron log (by 0.006 to 0.017) than the same water
+   in a water-only model. It is not the water: it is the neutron excavation effect, which is not
+   a fluid response at all. Section F5 has it.
 
 **Which water.** The nuclear tools read the flushed zone. Under water-base mud the water there is
 the filtrate (salinity from Rmf, or the measured filtrate salinity); under oil-base mud it is the
@@ -541,6 +526,94 @@ with the computed value, 0.88 and 0.67 with the typed one, against 0.87 and 0.68
 interpretation. Across that well's six intervals total porosity went from between -5.4 and +1.0
 per cent of the reference to between -1.6 and -0.1 per cent in five of them; the sixth, a
 4 per cent porosity basement interval, stayed 0.002 porosity units low.
+
+### F5. The neutron excavation effect (2026-12-29)
+
+**What the reference states** (its model help, the neutron log excavation effect correction on
+the methods tab, paraphrased). Where gas, light hydrocarbon or very saline water takes the place
+of fresh water in the pores, a neutron log reads lower than the hydrogen that is left would
+explain; ignored, it gives too low a porosity. The correction is ticked whenever a neutron log is
+in the model and can be unticked. The help gives no equation. It cites Schlumberger, Log
+Interpretation Principles/Applications, 1987, pages 5-51 to 5-53, and Segesman and Liu, The
+Excavation Effect, SPWLA 12th Annual Logging Symposium, 1971.
+
+**What was measured** on one study's saved models and stored results. The reference stores its
+rebuilt neutron log beside its volumes, so the rebuilt log less the sum of volume times hydrogen
+index is what the correction took away. The published form is
+
+    dN = - K (2 phi^2 SwH + 0.04 phi) (1 - SwH)
+
+and every part of it was read off those results:
+
+| Question | Answer | Read from |
+|---|---|---|
+| Which models carry the term | Every model that holds oil or gas, at samples with and without hydrocarbon. No water-only model, although its water's hydrogen index is below one too | 69 of the 70 models with a hydrocarbon that hold enough samples to score (the other holds a result older than its model); 51 water-only models, 4,404 samples, where what is left is 0.000000 and the term would be 0.002 |
+| `phi` | The fluids the neutron log reads: flushed-zone free water, bound water, oil, gas and a special fluid. A wet clay's own water is not in it | With bound water, 8,091 samples with no hydrocarbon; without it in the wet-clay models; the special fluid in one model, 78 samples |
+| `SwH` | Their volume-weighted hydrogen index, each fluid at its own value, a special fluid at its typed one | same |
+| K | 1, rising to 1.046 in calcite: K = 1 + 0.046 x calcite / (quartz + calcite). Clay does not count. Orthoclase, biotite, kaolinite, chlorite and a wet clay are 1 | 8,091 samples: what the rule leaves is 0.000001 of neutron at the 99th percentile; in pure calcite K is 1.0460 to 1.0463 |
+| Is anything clipped | No. Where the fluids' hydrogen index is above one (an oil above 1.0 filling most of the pore space) the term changes sign and adds | 322 samples with that index between 1.000 and 1.020: 0.00002 to 0.00004 of neutron left with the term, 0.0002 to 0.0014 without |
+| Gas | The same form | one model, 43 samples with gas: 0.9998 of the term |
+
+Two things the results cannot say. The share that drives K was read where the only minerals
+other than calcite were quartz, so calcite over (quartz + calcite) and calcite over ALL minerals
+are the same number there. And no model holds dolomite beside a hydrocarbon.
+
+With oil in the sample the term closes when the oil's hydrogen index is about 0.002 above the one
+SandiMin computes, the same number within each interval. That is the oil density difference of
+F3, limit 3, and not part of this effect.
+
+**What SandiMin does** (`NeutronReading`, `ExcavationLith` in `sandimin.rs`). With Neutron
+excavation effect on (`SandiminRequest.neutron_excavation`), and only in a model that holds oil
+or gas the neutron log reads:
+
+- The neutron log is read as sum(v HI) - K (2 H + 0.04)(phi - H), where H = sum(v HI) over the
+  fluids the neutron log reads. It is the published form with SwH = H / phi written out, which
+  leaves no division. Nothing is clipped.
+- K is 1 plus each mineral's excess over 1, weighted by its share of the MINERALS. Calcite's
+  excess is 0.046; every other mineral's is 0. Clays and fluids are not counted.
+- The response is not linear in the volumes, so the neutron log leaves the linear rows and joins
+  the search the conductivity equations use (section H2). Its plain row is kept as where the
+  search starts. In a model with no equation for the conductivity logs it is the only non-linear
+  reading, and the search starts from the linear answer.
+- The rebuilt neutron log (`_NPHI_REC`), the misfit and the quality carry the term.
+- Off, or in a water-only model, the solve is the same to the last bit as before.
+
+**Refused by name, not assumed:** dolomite in a model that holds a hydrocarbon, with the effect
+on. A limestone and a dolomite coefficient are published with the form above; the limestone one
+is what the results give for calcite, and the dolomite one has no result to be checked against,
+so it is not typed in from memory of a book. The run says so and names the box to untick.
+
+**Default.** On for a new model in the pane, as in the reference. A saved set from before this
+existed has no such field and loads with it off, because that is how it was solved.
+
+**Why it matters.** Without the term, the shortfall in the neutron log has to be explained by
+the volumes: more gas and less water than the rock holds. On a synthetic quartz rock holding
+0.10 water and 0.15 gas, the same two logs give 0.054 water and 0.181 gas without it.
+
+**Measured against the reference interpretation**, every interval of one field study whose
+model holds oil or gas, run with the effect off and then on: 71 intervals, 76,471 samples, 38
+wells (three more hold a stored result older than their model and are left out). No interval
+failed and no sample was left not converged.
+
+| Interval mean against the reference | Off | On |
+|---|---|---|
+| Total water saturation, within 0.002 | 43 of 71 | 70 of 71 |
+| Total water saturation, median difference | 0.0014 | 0.0002 |
+| Total porosity, median difference | 0.00055 | 0.00002 |
+| Effective porosity, median difference | 0.00039 | 0.00003 |
+
+| Rebuilt log against the reference's, median over the intervals | Off | On |
+|---|---|---|
+| Density, g/cc | 0.00065 | 0.00003 |
+| Neutron | 0.00047 | 0.00002 |
+| Gamma ray, API | 0.111 | 0.003 |
+| Deep resistivity, log10 | 0.0019 | 0.00006 |
+| Flushed resistivity, log10 | 0.0032 | 0.00014 |
+| Quality | 0.0079 | 0.00035 |
+
+The interval left outside 0.002 on saturation (0.0076) is one whose stored saturation was
+changed after the reference run. What remains elsewhere is the oil density of F3, limit 3. The
+68 intervals also run before took 1,320 s against 1,693 s, so the search costs no time.
 
 ## G. Extra output logs
 
