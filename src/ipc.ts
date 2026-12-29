@@ -2776,6 +2776,9 @@ export interface SandiminRequest {
   enforce_water_mud?: boolean;
   /** Soft-constraint tolerance σ (row weight = 1/σ). Default 0.01; non-positive falls back to it. */
   sigma_constraint?: number;
+  /** Read the neutron log with the excavation effect. It acts only where the model holds oil or
+   *  gas the neutron log reads. Omit for off, which is how every older saved set solves. */
+  neutron_excavation?: boolean;
   /** Run on one zone of each well. Only that zone is solved and written; every other sample of
    *  each output curve keeps the value it had. A well without the zone is refused by name.
    *  Omit for the whole well. */

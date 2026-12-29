@@ -1260,6 +1260,33 @@ export async function buildSandiminContent(
   conBox.appendChild(sigmaRow);
   constraintsPanel.appendChild(conBox);
 
+  // Log response methods. One so far: the neutron excavation effect (docs/multimin_ref_spec.md
+  // section F5). Ticked for a new model, as in the reference suite; a saved set that predates it
+  // loads unticked, because that is how it was solved.
+  const methodBox = document.createElement("div");
+  methodBox.className = "sm-fluid-box";
+  const methodHead = document.createElement("div");
+  methodHead.className = "sm-group-head";
+  methodHead.textContent = "Log response methods";
+  methodBox.appendChild(methodHead);
+  const excavRow = document.createElement("label");
+  excavRow.className = "sm-tool-row";
+  excavRow.title =
+    "Reads the neutron log lower than the volumes times their hydrogen index, by " +
+    "K (2 phi^2 SwH + 0.04 phi)(1 - SwH): phi is the fluids the neutron log reads and SwH their " +
+    "hydrogen index. K is 1, rising to 1.046 with calcite's share of the minerals. Applied only " +
+    "when the model holds oil or gas the neutron log reads; a water-bearing model is not changed. " +
+    "Without it a gas-bearing rock reads too much gas.";
+  const excavCb = document.createElement("input");
+  excavCb.type = "checkbox";
+  excavCb.checked = true;
+  const excavTxt = document.createElement("span");
+  excavTxt.textContent = " Neutron excavation effect";
+  excavRow.appendChild(excavCb);
+  excavRow.appendChild(excavTxt);
+  methodBox.appendChild(excavRow);
+  constraintsPanel.appendChild(methodBox);
+
   function updateFluidVisibility(): void {
     const need = tools.some((t) => t.cond && t.on);
     fluidBox.style.display = need ? "" : "none";
@@ -1499,6 +1526,7 @@ export async function buildSandiminContent(
       enforce_bndwat: bndwatCb.checked,
       enforce_water_mud: waterMudCb.checked,
       sigma_constraint: Number(sigmaInp.value) || 0.01,
+      neutron_excavation: excavCb.checked,
     };
   }
 
@@ -1594,6 +1622,7 @@ export async function buildSandiminContent(
     bndwatCb.checked = p.enforce_bndwat ?? true;
     waterMudCb.checked = p.enforce_water_mud ?? true;
     sigmaInp.value = String(p.sigma_constraint ?? 0.01);
+    excavCb.checked = p.neutron_excavation ?? false;
     prefixInp.value = p.output_prefix || "SM";
     reconCb.checked = !!p.recon_qc;
     updateFluidVisibility();
