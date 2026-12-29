@@ -507,6 +507,20 @@ for GPU geometry exactly as it skips well-diagram tracks, but still allocates th
 and in `composite.rs draw_point_series` for print. Off-scale samples are SKIPPED, never
 clamped to a track edge — same rule as the core overlay.
 
+Points over curves (2026-12-29) — a CURVE track may also carry `points`, and draws them as marks
+over its curves, each series on its own min/max and on the track's linear or log scale: core
+plugs on the log they calibrate, in one track, the way a petrophysicist reads them. No new field,
+so every older layout loads. **In a curve track a point series is always POINTS, whatever its
+`display` says**: a box or a histogram per depth bin takes the whole track width and would bury
+the curves, and a text label has no value to place it by. Two questions decide it and each is
+asked through ONE function per language, never by comparing `kind` at a call site -
+`track_draws_points` / `trackDrawsPoints` (point-data and curve tracks; no other kind) and
+`point_display_in` / `pointDisplayIn`. The print goes through `draw_track_points` for both kinds
+of track and draws a curve track's points LAST, so they sit over the curves. The track header
+lists every point series with its own scale (`buildPointRow`), in point-data tracks too, which
+used to show none. Pinned from both sides, in both languages, by
+`a_curve_track_draws_its_point_series_as_points_over_the_curves`.
+
 **`distribution.rs` + `distribution.ts` are the shared statistics core and must stay in
 agreement** (percentile = R type 7 / NumPy / Excel; Tukey whiskers land on a real sample,
 never the fence; a percentile whisker rule reports no outliers; histogram DROPS out-of-range

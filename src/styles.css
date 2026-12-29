@@ -1634,6 +1634,15 @@ textarea {
   flex: 0 0 auto;
 }
 
+/* A point series is marked by a round dot, as it is drawn in the track. */
+.legend-dot.points {
+  width: 8px;
+  height: 8px;
+  border-top: none;
+  border-radius: 50%;
+  margin: 0 3px;
+}
+
 /* Discrete block curves (facies) show a striped palette swatch instead of a line color. */
 .legend-dot.blocks {
   border-top: none;

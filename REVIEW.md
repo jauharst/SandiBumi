@@ -22066,3 +22066,30 @@ The SandiMin pane was measured on a 1600 by 900 screen with the pane 760 px wide
       the columns re-flow.
 - [ ] **Open the Zones tab on a narrow pane.** Each parameter-set list ends inside the pane.
 - [ ] **Run a model as before.** The result and its notes appear under Run SandiMin.
+
+## Core points can be drawn over the log curves in one track (2026-12-29)
+
+A curve track can now carry point series as well as curves. The points are drawn as marks over
+the curves, each series on its own scale: core porosity on the porosity curve it calibrates, core
+permeability on a permeability curve. Until now a point series needed a track of its own beside
+the curves.
+
+- **Where to set it**: Layout properties, pick a curve track, and under the curve table there is
+  a new part, **Points over the curves**, with **+ Add point series**.
+- **Scale**: each series has its own Min and Max. Give it the Min and Max of the curve you compare
+  it with. A log track places the points on its log scale.
+- **Always points**: over curves a series is drawn as points. Box plot, Histogram and Text stay
+  for point-data tracks, where they have the whole track to themselves.
+- **Off-scale and missing**: a sample outside the scale is left out, never drawn at the edge, and
+  a blank sample is never drawn as zero. Same rules as before.
+- **The track header lists the point series** with a round mark, its name and its scale. Point
+  tracks get the same line, where they showed nothing before.
+- **Print**: the composite and the report draw the same points over the same curves.
+
+- [ ] **Open Layout properties on a curve track and add a point series under Points over the
+      curves.** Pick core porosity and give it the scale of the porosity curve.
+- [ ] **Look at a cored interval.** The plugs sit on the curve where core and log agree, and off
+      it where they do not.
+- [ ] **Read the track header.** The point series is listed with a round mark and its scale.
+- [ ] **Print the same interval** (Plot, Composite). The points are over the curves as on screen.
+- [ ] **Load a layout saved before today.** It opens and draws as it did.

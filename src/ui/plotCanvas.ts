@@ -898,6 +898,21 @@ export const FACIES_PALETTE: string[] = [
  *  Keep in sync with FACIES_REJECT_COLOR in src-tauri/src/composite.rs. */
 export const REJECT_COLOR = "#9aa0a6";
 
+/** Whether a track of this kind draws point series: a point-data track, and a curve track,
+ *  where they sit over the curves. Mirrored by `composite.rs::track_draws_points`. */
+export function trackDrawsPoints(trackKind: string | undefined): boolean {
+  const kind = trackKind ?? "curves";
+  return kind === "point_data" || kind === "curves";
+}
+
+/** How a point series is drawn in a track of this kind. A point-data track gives it the display
+ *  it asks for. A curve track draws it as POINTS over the curves whatever it asks for: a box or
+ *  a histogram per depth bin takes the whole track width and would bury the curves, and a text
+ *  label has no value to place it by. Mirrored by `composite.rs::point_display_in`. */
+export function pointDisplayIn(trackKind: string | undefined, display: string | undefined): string {
+  return (trackKind ?? "curves") === "point_data" ? (display ?? "points") : "points";
+}
+
 /** Where a value sits across a track, 0 at `min` and 1 at `max` — or `null` where it has no
  *  position at all.
  *

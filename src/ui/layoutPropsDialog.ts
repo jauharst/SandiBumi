@@ -1,6 +1,7 @@
 import type { CurveStyle, Layout, Track } from "../ipc";
 import { availableTrackSets, hasTrackCurve, trackCurveKey } from "../trackCurveRequest";
 import { openModal } from "./modal";
+import { pointDisplayIn } from "./plotCanvas";
 
 /** One point series the loaded well actually carries — a core plug property, or an item of
  *  a point dataset — used to seed and suggest in the point-track editor. */
@@ -482,22 +483,26 @@ export function openLayoutPropsDialog(
       renderAll();
     });
     detail.appendChild(addBtn);
+    // Measured samples drawn over these curves, each on its own scale: core plugs on the log
+    // they calibrate.
+    renderPointSection(track, true);
   }
 
   /** Point-data track editor. One card per series rather than a table row: a point series
    *  carries far more style than a curve (display kind, depth bin, box percentiles, whisker
    *  rule), and only some of it applies to any one display — so the card shows exactly the
    *  controls that mean something for the chosen display and hides the rest. */
-  function renderPointSection(track: Track): void {
+  function renderPointSection(track: Track, overCurves = false): void {
     const sectionTitle = document.createElement("div");
     sectionTitle.className = "lp-section-title";
-    sectionTitle.textContent = "Point data";
+    sectionTitle.textContent = overCurves ? "Points over the curves" : "Point data";
     detail.appendChild(sectionTitle);
 
     const note = document.createElement("div");
     note.className = "lp-note";
-    note.textContent =
-      "Measured samples — core plugs, XRD, CEC, oil show, core extras — drawn where they were actually sampled. Box and histogram summarise the samples inside each depth bin.";
+    note.textContent = overCurves
+      ? "Measured samples — core plugs, sidewall cores, test results — drawn as points over this track's curves. Each series has its own Min and Max, so give it the scale of the curve it is compared with. A log track places them on its log scale."
+      : "Measured samples — core plugs, XRD, CEC, oil show, core extras — drawn where they were actually sampled. Box and histogram summarise the samples inside each depth bin.";
     detail.appendChild(note);
 
     track.points ??= [];
@@ -542,21 +547,24 @@ export function openLayoutPropsDialog(
       grid.appendChild(field("Color", colorInput(p.color, (v) => (p.color = v))));
       grid.appendChild(field("Min", numInput(p.min, (v) => (p.min = v))));
       grid.appendChild(field("Max", numInput(p.max, (v) => (p.max = v))));
-      grid.appendChild(
-        field(
-          "Display",
-          selectInput(
-            p.display ?? "points",
-            [["points", "Points"], ["box", "Box plot"], ["histogram", "Histogram"], ["text", "Text"]],
-            (v) => {
-              p.display = v;
-              renderDetail();
-            },
+      // Over curves a series is always points (`pointDisplayIn`), so the choice is not offered.
+      if (!overCurves) {
+        grid.appendChild(
+          field(
+            "Display",
+            selectInput(
+              p.display ?? "points",
+              [["points", "Points"], ["box", "Box plot"], ["histogram", "Histogram"], ["text", "Text"]],
+              (v) => {
+                p.display = v;
+                renderDetail();
+              },
+            ),
           ),
-        ),
-      );
+        );
+      }
 
-      const display = p.display ?? "points";
+      const display = pointDisplayIn(track.kind, p.display);
       if (display === "box" || display === "histogram") {
         // Blank = follow the zoom (a twentieth of the visible window). An explicit height is
         // a fixed depth interval and deliberately does NOT follow the zoom, so the same bin
