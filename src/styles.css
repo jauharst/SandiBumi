@@ -1553,6 +1553,7 @@ textarea {
   opacity: 0.5;
 }
 
+.curve-row.hidden .legend-ramp,
 .curve-row.hidden .legend-dot {
   opacity: 0.3;
 }
@@ -1626,6 +1627,14 @@ textarea {
   height: 14px;
   background: var(--border);
   margin: 0 3px;
+}
+
+/* The colour ramp of a shading coloured by a curve, beside the curve's own mark. */
+.legend-ramp {
+  flex: 0 0 22px;
+  height: 6px;
+  border-radius: 2px;
+  margin-left: auto;
 }
 
 .legend-dot {

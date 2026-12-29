@@ -13,6 +13,7 @@ import {
   type ArrayLog,
   type ArrayStyle,
   type AuxRow,
+  type CurveStyle,
   type ImageInfo,
   type ImageStyle,
   type GenericCurveInventoryEntry,
@@ -34,7 +35,7 @@ import { openLayoutPropsDialog, type PointSuggestion } from "./layoutPropsDialog
 import type { CurveSuggestion } from "./layoutPropsDialog";
 import { trackCurveKey, type TrackCurveRequest } from "../trackCurveRequest";
 import { formRow, openModal } from "./modal";
-import { canvasFont, curveIsLog, isClassDisplay, pointDisplayIn, readTheme, scaleHasPositions, trackDrawsPoints, valueFrac } from "./plotCanvas";
+import { canvasFont, curveIsLog, fillColourBy, isClassDisplay, pointDisplayIn, readTheme, scaleHasPositions, trackDrawsPoints, valueFrac } from "./plotCanvas";
 import { coreOverlayItem, loadCurveUnits } from "./plotCommon";
 import { HighlightsOverlay } from "./highlightsOverlay";
 import { TopsEditor } from "./topsEditor";
@@ -741,13 +742,25 @@ export class LogViewPanel {
   private trackCurveRequests(): TrackCurveRequest[] {
     const requests = new Map<string, TrackCurveRequest>();
     const references = new Set((this.layout?.tracks ?? []).map((track) => depthReference(track)));
+    // A shading coloured by a curve states a VALUE with its colour, so both curves are sent
+    // whole: thinned for display, the colour of an interval was the mean of a bucket's lowest and
+    // highest sample, and a short gap inside a bucket was painted across.
+    const coloured = new Set<CurveStyle>();
+    for (const track of this.layout?.tracks ?? []) {
+      for (const style of track.curves) {
+        const by = fillColourBy(style)?.toUpperCase();
+        if (!by) continue;
+        coloured.add(style);
+        for (const other of track.curves) if (other.curve_name.trim().toUpperCase() === by) coloured.add(other);
+      }
+    }
     for (const style of this.layout?.tracks.flatMap((track) => track.curves) ?? []) {
       const request: TrackCurveRequest = {
         curve_name: style.curve_name,
         set_name: style.set_name,
         // A depth scale's reference is sent undecimated too: its marks are found between
         // NEIGHBOURING samples, and a thinned series has none.
-        class_curve: isClassDisplay(style.fill) || references.has(style),
+        class_curve: isClassDisplay(style.fill) || references.has(style) || coloured.has(style),
       };
       const key = trackCurveKey(request);
       // The key is the curve's IDENTITY, so one curve drawn both as blocks and as a line in the

@@ -855,6 +855,48 @@ export function colormapColor(map: ColormapName, t: number): string {
   return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 }
 
+/** Pale sand to dark shale. Lightness falls by an even step from one anchor to the next (OKLab L
+ *  0.956 down to 0.305), which is what lets more read as more. The same anchors as
+ *  `PALETTE_EARTH` in `composite.rs`. */
+const EARTH: [number, number, number][] = [
+  [251, 241, 199], [240, 217, 137], [223, 184, 90], [201, 146, 67],
+  [169, 111, 56], [132, 83, 47], [95, 60, 39], [61, 42, 32],
+];
+
+/** The colours one ramp is cut into. A shading coloured by a curve takes one of these per sample
+ *  interval, on screen (one draw per colour) and in print alike (`PALETTE_STEPS` in
+ *  `composite.rs`), so the two paint a value the same colour and not merely a similar one. */
+export const PALETTE_STEPS = 32;
+
+/** Which of the `PALETTE_STEPS` colours a position along the colouring curve's scale takes. A
+ *  position past either end takes the end colour. `palette_bin` in `composite.rs`. */
+export function paletteBin(t: number): number {
+  return Math.min(PALETTE_STEPS - 1, Math.floor(Math.max(0, Math.min(1, t)) * PALETTE_STEPS));
+}
+
+/** The colour of one step of a named ramp, read at the middle of the step. An unknown or missing
+ *  name is viridis. `palette_hex` in `composite.rs`; the two are pinned to the same colours. */
+export function paletteHex(name: string | undefined, bin: number): string {
+  const anchors = name === "earth" ? EARTH : VIRIDIS;
+  const t = (Math.min(PALETTE_STEPS - 1, bin) + 0.5) / PALETTE_STEPS;
+  const f = t * (anchors.length - 1);
+  const i = Math.min(anchors.length - 2, Math.floor(f));
+  const u = f - i;
+  return "#" + anchors[i].map((v, k) => Math.round(v + (anchors[i + 1][k] - v) * u).toString(16).padStart(2, "0")).join("");
+}
+
+/** Opacity of a shading coloured by a curve when its style names none: the colour is the
+ *  reading, so it is drawn solid enough to be told from its neighbours. */
+export const COLOUR_FILL_OPACITY = 0.85;
+
+/** The curve that colours a curve's shading, when it has one: `fill_by`, and only on a shading to
+ *  a track edge. The ONE place that question is answered on the screen side
+ *  (`CurveStyle::colour_by` in `layout.rs` for the print). */
+export function fillColourBy(style: { fill?: string; fill_by?: string }): string | null {
+  if (style.fill !== "left" && style.fill !== "right") return null;
+  return style.fill_by?.trim() || null;
+}
+
 /** Per-point colors for a continuous Z with colormap choice and optional log scaling
  *  (t computed in log10 space — a linear ramp on a log-distributed Z like permeability
  *  crams everything into one end). NaN → dim gray; log-illegal (≤0) too. */

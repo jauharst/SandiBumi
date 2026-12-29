@@ -939,6 +939,26 @@ fn build_page(
             };
             let stack: Vec<&crate::layout::CurveStyle> =
                 track.curves.iter().filter(|style| style.fill.as_deref() == Some("stack")).collect();
+            // Every coloured shading of the track goes down first, as the screen draws all its
+            // fills before any line: drawn curve by curve, a shading hid the line of every curve
+            // listed before it - and the curve that colours a shading is usually one of those.
+            for cs in track.curves.iter().filter(|cs| cs.colour_by().is_some()) {
+                let Some(frame) = frame_of(cs) else { continue };
+                let Some((by_style, by_frame)) = colouring_curve(track, cs, &frame_of) else { continue };
+                draw_colour_fill(
+                    &mut ops,
+                    cs,
+                    cs.scale_in(track.scale_type),
+                    &frame.value,
+                    &frame.depth,
+                    (&by_frame.value, &by_frame.depth, by_style.min, by_style.max, by_style.scale_in(track.scale_type)),
+                    tx0,
+                    tx1,
+                    page_top,
+                    page_bot,
+                    &y_of,
+                );
+            }
             for cs in &track.curves {
                 let request = equations::TrackCurveRequest {
                     curve_name: cs.curve_name.clone(),
@@ -1000,6 +1020,17 @@ fn build_page(
                         rs.scale_in(track.scale_type),
                     ))
                 });
+                // A shading coloured by a curve's value was drawn before any line of this track
+                // (above), so the line is drawn here without a shading of its own. A colouring
+                // curve that is not in this track colours nothing - it is never drawn in one
+                // plain colour, which would read as an ordinary shading.
+                let line_only;
+                let cs = if cs.colour_by().is_some() {
+                    line_only = crate::layout::CurveStyle { fill: None, ..cs.clone() };
+                    &line_only
+                } else {
+                    cs
+                };
                 draw_curve(
                     &mut ops,
                     cs,
@@ -1523,6 +1554,186 @@ fn draw_crossover(
             });
         }
     }
+}
+
+/// The colours one ramp is cut into. A shading coloured by a curve takes one of these per
+/// sample interval - the same number on screen (`PALETTE_STEPS` in `plotCanvas.ts`), where each
+/// colour is one draw, so the two renderers paint a value the same colour and not merely a
+/// similar one.
+pub(crate) const PALETTE_STEPS: usize = 32;
+
+/// Viridis, dark to light. The same anchors as `VIRIDIS` in `plotCanvas.ts`.
+const PALETTE_VIRIDIS: [[u8; 3]; 10] = [
+    [68, 1, 84], [72, 40, 120], [62, 74, 137], [49, 104, 142], [38, 130, 142],
+    [31, 158, 137], [53, 183, 121], [109, 205, 89], [180, 222, 44], [253, 231, 37],
+];
+
+/// Pale sand to dark shale. Lightness falls by an even step from one anchor to the next
+/// (OKLab L 0.956 down to 0.305), which is what lets more read as more. The same anchors as
+/// `EARTH` in `plotCanvas.ts`.
+const PALETTE_EARTH: [[u8; 3]; 8] = [
+    [251, 241, 199], [240, 217, 137], [223, 184, 90], [201, 146, 67],
+    [169, 111, 56], [132, 83, 47], [95, 60, 39], [61, 42, 32],
+];
+
+/// Which of the `PALETTE_STEPS` colours a position along the colouring curve's scale takes.
+/// A position past either end takes the end colour: a colour is not a place, and a colour bar
+/// ends in its last colour. Mirrored by `paletteBin` in `plotCanvas.ts`.
+pub(crate) fn palette_bin(t: f64) -> usize {
+    ((t.clamp(0.0, 1.0) * PALETTE_STEPS as f64) as usize).min(PALETTE_STEPS - 1)
+}
+
+/// The colour of one step of a named ramp, read at the middle of the step. An unknown or
+/// missing name is viridis. Mirrored by `paletteHex` in `plotCanvas.ts`, and the two are pinned
+/// to the same colours.
+pub(crate) fn palette_hex(name: Option<&str>, bin: usize) -> String {
+    let anchors: &[[u8; 3]] = if name == Some("earth") { &PALETTE_EARTH } else { &PALETTE_VIRIDIS };
+    let t = (bin.min(PALETTE_STEPS - 1) as f64 + 0.5) / PALETTE_STEPS as f64;
+    let f = t * (anchors.len() - 1) as f64;
+    let i = (f.floor() as usize).min(anchors.len() - 2);
+    let u = f - i as f64;
+    let channel = |k: usize| (anchors[i][k] as f64 + (anchors[i + 1][k] as f64 - anchors[i][k] as f64) * u).round() as u8;
+    format!("#{:02x}{:02x}{:02x}", channel(0), channel(1), channel(2))
+}
+
+/// A series read at another series' depths, for COLOURING a shading. Unlike
+/// `interpolate_display_series`, a depth that is exactly one of the series' own samples gives
+/// that sample's value and nothing else: the shared reader answers such a depth from the pair
+/// of samples ABOVE it, so a sample just below a gap read as missing and the first interval
+/// after every gap went unshaded. Between two samples the value is the straight line, never
+/// across a missing one and never past either end. Mirrored by `sampleAtDepths` in
+/// `stackLayers.ts`.
+fn sample_at_depths(by_depth: &[f32], by_vals: &[f32], depth: &[f32]) -> Vec<f32> {
+    let n = by_depth.len().min(by_vals.len());
+    let mut j = 0usize;
+    depth
+        .iter()
+        .map(|&at| {
+            if j > 0 && by_depth[j - 1] > at {
+                j = 0;
+            }
+            while j < n && by_depth[j] < at {
+                j += 1;
+            }
+            if j >= n {
+                return f32::NAN;
+            }
+            if by_depth[j] == at {
+                return by_vals[j];
+            }
+            if j == 0 {
+                return f32::NAN;
+            }
+            let (v0, v1) = (by_vals[j - 1] as f64, by_vals[j] as f64);
+            if v0.is_nan() || v1.is_nan() {
+                return f32::NAN;
+            }
+            (v0 + (v1 - v0) * (at as f64 - by_depth[j - 1] as f64) / (by_depth[j] as f64 - by_depth[j - 1] as f64)) as f32
+        })
+        .collect()
+}
+
+/// The curve of this track that colours `cs`'s shading: its style (for its own min, max and
+/// axis) and its samples. A curve's own name is ITSELF - with one curve twice in a track (a
+/// second copy on a backup scale) the first of that name is another scale - and of two other
+/// curves of one name the one in `cs`'s own set is taken. A name that is not in the track finds
+/// nothing, and so does a curve that asks for no colouring.
+fn colouring_curve<'a>(
+    track: &'a crate::layout::Track,
+    cs: &crate::layout::CurveStyle,
+    frame_of: &dyn Fn(&crate::layout::CurveStyle) -> Option<&'a equations::TrackCurveFrame>,
+) -> Option<(&'a crate::layout::CurveStyle, &'a equations::TrackCurveFrame)> {
+    let key = cs.colour_by()?.to_uppercase();
+    let set_of = |style: &crate::layout::CurveStyle| style.set_name.as_deref().map(str::trim).filter(|set| !set.is_empty()).map(str::to_string);
+    let named: Vec<&crate::layout::CurveStyle> =
+        track.curves.iter().filter(|other| other.curve_name.trim().to_uppercase() == key).collect();
+    let itself = track.curves.iter().find(|other| std::ptr::eq(*other, cs) && other.curve_name.trim().to_uppercase() == key);
+    let style = itself.or_else(|| named.iter().copied().find(|other| set_of(other) == set_of(cs))).or_else(|| named.first().copied())?;
+    frame_of(style).map(|frame| (style, frame))
+}
+
+/// Opacity of a shading coloured by a curve when its style names none: the colour is the
+/// reading, so it is drawn solid enough to be told from its neighbours. Same value on screen
+/// (`COLOUR_FILL_OPACITY` in `plotCanvas.ts`).
+const COLOUR_FILL_OPACITY: f32 = 0.85;
+
+/// A shading to a track edge whose colour follows a curve's value (`CurveStyle::colour_by`).
+/// Each sample interval is shaded in the colour the ramp gives the colouring curve there: the
+/// mean of its two ends, or the upper end alone on a stepped curve, read on the colouring
+/// curve's OWN min, max and axis. An interval where the colouring curve is missing, or has no
+/// place on its axis, is not shaded - missing is never painted. Neighbouring intervals of one
+/// colour are one shape, so a page is a few hundred shapes and not a few thousand.
+#[allow(clippy::too_many_arguments)]
+fn draw_colour_fill(
+    ops: &mut Vec<DrawOp>,
+    cs: &crate::layout::CurveStyle,
+    scale: ScaleType,
+    vals: &[f32],
+    depth: &[f32],
+    by: (&[f32], &[f32], f32, f32, ScaleType),
+    tx0: f64,
+    tx1: f64,
+    page_top: f32,
+    page_bot: f32,
+    y_of: &dyn Fn(f32) -> f64,
+) {
+    let (by_vals, by_depth, by_min, by_max, by_scale) = by;
+    let tw = tx1 - tx0;
+    let x_at = |v: f32| value_frac(v, cs.min, cs.max, scale).map(|f| tx0 + f.clamp(0.0, 1.0) * tw);
+    let t_at = |v: f32| value_frac(v, by_min, by_max, by_scale).map(|f| f.clamp(0.0, 1.0));
+    let edge_x = if cs.fill.as_deref() == Some("right") { tx1 } else { tx0 };
+    let opacity = cs.fill_opacity.unwrap_or(COLOUR_FILL_OPACITY) as f64;
+    let step = cs.draw_style.as_deref() == Some("step");
+    let colouring = sample_at_depths(by_depth, by_vals, depth);
+    let n = vals.len().min(depth.len()).min(colouring.len());
+
+    // The run being built: its colour step, and the curve's side of it from the top down.
+    let mut run: Option<(usize, Vec<(f64, f64)>)> = None;
+    let close = |ops: &mut Vec<DrawOp>, run: &mut Option<(usize, Vec<(f64, f64)>)>| {
+        let Some((bin, side)) = run.take() else { return };
+        let mut pts = Vec::with_capacity(side.len() + 2);
+        pts.push((edge_x, side[0].1));
+        pts.extend_from_slice(&side);
+        pts.push((edge_x, side[side.len() - 1].1));
+        ops.push(DrawOp::Fill { pts, fill: palette_hex(cs.fill_palette.as_deref(), bin), opacity });
+    };
+    for i in 0..n.saturating_sub(1) {
+        let (d0, d1) = (depth[i], depth[i + 1]);
+        let interval = if d1 < page_top || d0 > page_bot || !(d1 > d0) {
+            None
+        } else {
+            x_at(vals[i]).zip(t_at(colouring[i])).and_then(|(a_top, t_top)| {
+                if step {
+                    Some((a_top, a_top, palette_bin(t_top)))
+                } else {
+                    let (a_bot, t_bot) = x_at(vals[i + 1]).zip(t_at(colouring[i + 1]))?;
+                    Some((a_top, a_bot, palette_bin((t_top + t_bot) / 2.0)))
+                }
+            })
+        };
+        let Some((a_top, a_bot, bin)) = interval else {
+            close(ops, &mut run);
+            continue;
+        };
+        // Cut at the page's edges in DRAWN space, as the curve's own line is.
+        let (c0, c1) = (d0.max(page_top), d1.min(page_bot));
+        let span = (d1 - d0) as f64;
+        let at = |d: f32| a_top + (a_bot - a_top) * ((d - d0) as f64 / span);
+        let (near, far) = ((at(c0), y_of(c0)), (at(c1), y_of(c1)));
+        let carries_on = matches!(&run, Some((held, side)) if *held == bin && side.last().is_some_and(|last| last.1 == near.1));
+        if !carries_on {
+            close(ops, &mut run);
+            run = Some((bin, vec![near]));
+        }
+        if let Some((_, side)) = run.as_mut() {
+            // A stepped curve jumps sideways between intervals: the corner is part of the shape.
+            if side.last().is_some_and(|last| last.0 != near.0) {
+                side.push(near);
+            }
+            side.push(far);
+        }
+    }
+    close(ops, &mut run);
 }
 
 /// Opacity of a stack layer when its style names none: a volume column is read as solid
@@ -4464,6 +4675,111 @@ mod tests {
         let panel = include_str!("../../src/ui/logViewPanel.ts");
         assert!(panel.contains("trackDrawsPoints(t.kind)") && panel.contains("pointDisplayIn(track.kind, style.display)"), "the log view no longer asks which tracks draw points, or how");
         assert!(!panel.contains(r#"=== "point_data""#), "the log view decides by track kind on its own again");
+    }
+
+    /// A shading can take its colour from a curve's value. Pinned from both sides: a renderer
+    /// that shaded everything in one colour passes every "it is shaded" check, and one that
+    /// coloured a missing value with the ramp's first colour passes every check on a complete
+    /// curve.
+    #[test]
+    fn a_shading_coloured_by_a_curve_takes_the_ramps_colour_for_that_value_and_missing_is_never_painted() {
+        use crate::layout::ScaleType::{Linear, Log};
+        // The ramp: 32 steps, a position past either end takes the end colour, and exactly
+        // these colours - the same literals as the screen's test.
+        assert_eq!((palette_bin(-1.0), palette_bin(0.0), palette_bin(0.5), palette_bin(0.999), palette_bin(1.0), palette_bin(7.0)), (0, 0, 16, 31, 31, 31));
+        assert_eq!([palette_hex(None, 0), palette_hex(None, 16), palette_hex(None, 31)], ["#450659", "#22948b", "#f3e626"]);
+        assert_eq!([palette_hex(Some("earth"), 0), palette_hex(Some("earth"), 16), palette_hex(Some("earth"), 31)], ["#faeec0", "#b67d3c", "#412c21"]);
+        assert_eq!((palette_hex(Some("no such ramp"), 16), palette_hex(None, 99)), (palette_hex(Some("viridis"), 16), palette_hex(None, 31)));
+
+        let style = |extra: serde_json::Value| -> crate::layout::CurveStyle {
+            let mut base = serde_json::json!({ "curve_name": "GR", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "right", "fill_by": "gr" });
+            base.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            serde_json::from_value(base).unwrap()
+        };
+        // Which curve colours a shading is asked of one function, and only an edge shading has one.
+        assert_eq!(style(serde_json::json!({})).colour_by(), Some("gr"));
+        assert_eq!(style(serde_json::json!({ "fill_by": "  " })).colour_by(), None);
+        for other in ["curve", "stack", "flag", "blocks", "none"] {
+            assert_eq!(style(serde_json::json!({ "fill": other })).colour_by(), None, "a {other} display has colours of its own");
+        }
+        let saved = serde_json::to_value(style(serde_json::json!({ "fill_by": null }))).unwrap();
+        assert!(saved.get("fill_by").is_none() && saved.get("fill_palette").is_none(), "an unset colouring is left out of the saved layout");
+
+        let depth = [100.0f32, 101.0, 102.0, 103.0, 104.0];
+        let half = [0.5f32; 5];
+        let y = |d: f32| d as f64;
+        let drawn = |cs: &crate::layout::CurveStyle, by: &[f32], by_scale, top: f32| -> Vec<(String, Vec<(f64, f64)>)> {
+            let mut ops = Vec::new();
+            draw_colour_fill(&mut ops, cs, Linear, &half, &depth, (by, &depth, 0.0, 1.0, by_scale), 0.0, 10.0, top, 104.0, &y);
+            fills(&ops)
+        };
+        let right = style(serde_json::json!({}));
+        // Each interval takes the colour of the MEAN of the colouring curve's two ends, and an
+        // interval with a missing end is not shaded at all.
+        let shaded = drawn(&right, &[0.0, 0.0, 1.0, f32::NAN, 1.0], Linear, 100.0);
+        assert_eq!(shaded.iter().map(|(fill, _)| fill.as_str()).collect::<Vec<_>>(), vec!["#450659", "#22948b"]);
+        assert_eq!(shaded[0].1, vec![(10.0, 100.0), (5.0, 100.0), (5.0, 101.0), (10.0, 101.0)], "from the curve to the RIGHT edge");
+        assert!(shaded.iter().all(|(_, pts)| pts.iter().all(|(_, y)| *y <= 102.0)), "nothing is painted from 102 down, where the colouring curve is missing: {shaded:?}");
+        // The first interval after a gap is shaded: a sample just below a missing one is a
+        // reading of its own. (The shared reader answers a sample's depth from the pair above
+        // it, which made this interval read as missing.)
+        let after = drawn(&right, &[f32::NAN, 0.0, 0.0, 0.0, 0.0], Linear, 100.0);
+        assert_eq!(after.len(), 1);
+        assert_eq!((after[0].1[1], after[0].1[after[0].1.len() - 2]), ((5.0, 101.0), (5.0, 104.0)), "shaded from 101, the first reading, to the base");
+        assert_eq!(sample_at_depths(&[100.0, 102.0, 104.0], &[f32::NAN, 2.0, 4.0], &[99.0, 100.0, 101.0, 102.0, 103.0, 104.0, 105.0]).iter().map(|v| if v.is_nan() { -1.0 } else { *v }).collect::<Vec<_>>(), vec![-1.0, -1.0, -1.0, 2.0, 3.0, 4.0, -1.0], "a sample's own depth gives the sample; between two it is the line; never across a missing one or past an end");
+        // Neighbouring intervals of one colour are one shape.
+        let one = drawn(&right, &[0.0; 5], Linear, 100.0);
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].1, vec![(10.0, 100.0), (5.0, 100.0), (5.0, 101.0), (5.0, 102.0), (5.0, 103.0), (5.0, 104.0), (10.0, 104.0)]);
+        // A value past the scale's end takes the end colour; it is not left out.
+        assert_eq!(drawn(&right, &[5.0; 5], Linear, 100.0).iter().map(|(fill, _)| fill.as_str()).collect::<Vec<_>>(), vec!["#f3e626"]);
+        // A value with no place on the colouring curve's own axis is not painted.
+        assert!(drawn(&right, &[0.0; 5], Log, 100.0).is_empty(), "zero has no colour on a log axis");
+        // A stepped curve holds its upper value, so its colour is that value's and not a mean.
+        let stepped = drawn(&style(serde_json::json!({ "draw_style": "step" })), &[0.0, 1.0, 1.0, 1.0, 1.0], Linear, 100.0);
+        assert_eq!(stepped.iter().map(|(fill, _)| fill.as_str()).collect::<Vec<_>>(), vec!["#450659", "#f3e626"]);
+        // The page's top cuts the first shape, the left edge and the other ramp are honoured.
+        let left = drawn(&style(serde_json::json!({ "fill": "left", "fill_palette": "earth" })), &[0.0; 5], Linear, 100.5);
+        assert_eq!((left[0].0.as_str(), left[0].1[0], left[0].1[1]), ("#faeec0", (0.0, 100.5), (5.0, 100.5)));
+        // Solid enough to read unless the style says otherwise.
+        let opacity = |cs: &crate::layout::CurveStyle| -> f64 {
+            let mut ops = Vec::new();
+            draw_colour_fill(&mut ops, cs, Linear, &half, &depth, (&[0.0; 5], &depth, 0.0, 1.0, Linear), 0.0, 10.0, 100.0, 104.0, &y);
+            match &ops[0] { DrawOp::Fill { opacity, .. } => *opacity, _ => f64::NAN }
+        };
+        assert_eq!((opacity(&right), opacity(&style(serde_json::json!({ "fill_opacity": 0.5 })))), (COLOUR_FILL_OPACITY as f64, 0.5));
+
+        // The colouring curve is a curve of the SAME track: its own name finds itself, a
+        // sibling is found with its own scale, and a name that is not in the track finds
+        // nothing - which shades nothing, never one plain colour.
+        let track: crate::layout::Track = serde_json::from_value(serde_json::json!({ "title": "GR", "width_weight": 1.0, "scale_type": "linear", "curves": [
+            { "curve_name": "GR", "color": "#000000", "min": 0.0, "max": 150.0, "fill": "right", "fill_by": "GR" },
+            { "curve_name": "VCL", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "left", "fill_by": "gr" },
+            { "curve_name": "SP", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "left", "fill_by": "RT" },
+            { "curve_name": "CALI", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "left" }
+        ] })).unwrap();
+        let production = crate::core_ancestry_tests::production_rust(include_str!("composite.rs"));
+        let frame = equations::TrackCurveFrame { curve_name: "GR".into(), depth: vec![1.0], value: vec![2.0] };
+        let frame_of = |s: &crate::layout::CurveStyle| (s.curve_name == "GR").then_some(&frame);
+        let found = |i: usize| colouring_curve(&track, &track.curves[i], &frame_of).map(|(s, _)| (s.curve_name.as_str(), s.max));
+        assert_eq!((found(0), found(1), found(2), found(3)), (Some(("GR", 150.0)), Some(("GR", 150.0)), None, None));
+        // The same curve twice, the second on a backup scale: coloured by its own name it is
+        // read on ITS scale, not on the first one's.
+        let backup: crate::layout::Track = serde_json::from_value(serde_json::json!({ "title": "GR", "width_weight": 1.0, "scale_type": "linear", "curves": [
+            { "curve_name": "GR", "color": "#000000", "min": 0.0, "max": 150.0 },
+            { "curve_name": "GR", "color": "#000000", "min": 150.0, "max": 300.0, "fill": "left", "fill_by": "GR" }
+        ] })).unwrap();
+        assert_eq!(colouring_curve(&backup, &backup.curves[1], &frame_of).map(|(s, _)| (s.min, s.max)), Some((150.0, 300.0)));
+        // In print every coloured shading of a track is drawn before any of its lines, as on
+        // screen: the pass that draws them comes before the loop that draws the curves.
+        let pass = production.find("for cs in track.curves.iter().filter(|cs| cs.colour_by().is_some())").expect("the shading pass");
+        let lines = production.find("for cs in &track.curves {").expect("the curve loop");
+        assert!(pass < lines, "a coloured shading is drawn curve by curve again, over the lines listed before it");
+        // The line of a coloured shading is drawn without a shading of its own, found or not.
+        assert!(production.contains("line_only = crate::layout::CurveStyle { fill: None, ..cs.clone() };"), "a coloured shading is drawn over a plain one again");
+        // The screen asks which curve colours a shading through its one function too.
+        let renderer = include_str!("../../src/LogCanvasRenderer.ts");
+        assert!(renderer.contains("const colourBy = fillColourBy(curveStyle);") && renderer.contains(r#"colourBy ? { ...curveStyle, fill: "none" } : curveStyle"#));
     }
 
     /// A depth scale placed among the tracks marks each round value of its reference at the
