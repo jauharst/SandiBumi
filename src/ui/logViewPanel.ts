@@ -32,7 +32,7 @@ import { openLayoutPropsDialog, type PointSuggestion } from "./layoutPropsDialog
 import type { CurveSuggestion } from "./layoutPropsDialog";
 import { trackCurveKey, type TrackCurveRequest } from "../trackCurveRequest";
 import { formRow, openModal } from "./modal";
-import { canvasFont, isClassDisplay, pointDisplayIn, readTheme, scaleHasPositions, trackDrawsPoints, valueFrac } from "./plotCanvas";
+import { canvasFont, curveIsLog, isClassDisplay, pointDisplayIn, readTheme, scaleHasPositions, trackDrawsPoints, valueFrac } from "./plotCanvas";
 import { coreOverlayItem, loadCurveUnits } from "./plotCommon";
 import { HighlightsOverlay } from "./highlightsOverlay";
 import { TopsEditor } from "./topsEditor";
@@ -923,7 +923,7 @@ export class LogViewPanel {
         const series = coreName ? this.coreByName.get(coreName) : undefined;
         if (!series || series.depth.length === 0) continue;
 
-        const log = track.scale_type === "log";
+        const log = curveIsLog(track.scale_type, curve.scale);
         // A curve whose scale can place nothing lets the next curve with a counterpart win the
         // track - the `break` below would otherwise stop at a curve that drew nothing.
         if (!scaleHasPositions(curve.min, curve.max, log)) continue;

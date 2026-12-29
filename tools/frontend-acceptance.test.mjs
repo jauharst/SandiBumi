@@ -2898,6 +2898,48 @@ test("a_curve_track_draws_its_point_series_as_points_over_the_curves", async () 
   assert.deepEqual(["curves", undefined, "point_data", "well_diagram", "array_log", "image"].map(trackDrawsPoints), [true, true, true, false, false, false]);
 });
 
+test("a_curve_is_placed_on_its_own_axis_when_it_names_one_and_on_the_tracks_when_it_does_not", async () => {
+  // The screen's half of the rule the print pins in composite.rs under the same name.
+  const { curveIsLog } = await load("/src/ui/plotCanvas.ts");
+  assert.deepEqual(
+    [
+      curveIsLog("linear", undefined), curveIsLog("log", undefined),
+      curveIsLog("linear", "log"), curveIsLog("log", "linear"),
+      curveIsLog("linear", "semilog"), curveIsLog(undefined, undefined),
+    ],
+    [false, true, true, false, false, false],
+    "its own axis when it names one, the track's when it does not, and an unknown word names none",
+  );
+  // The core overlay places plugs by the curve they are compared with, so it asks the same way.
+  const panel = await readFile(new URL("../src/ui/logViewPanel.ts", import.meta.url), "utf8");
+  assert.ok(panel.includes("curveIsLog(track.scale_type, curve.scale)"), "the core overlay reads the track's axis for a curve");
+});
+
+test("a_curve_line_is_the_standard_solid_line_unless_it_asks_for_a_thickness_or_a_dash", async () => {
+  // Same numbers as layout.rs, which the print converts to millimetres.
+  const { lineDashPx, lineWidthFactor } = await load("/src/ui/plotCanvas.ts");
+  assert.deepEqual(
+    [undefined, NaN, -3, 0, 100, 0.01, 2].map(lineWidthFactor),
+    [1, 1, 1, 1, 8, 0.25, 2],
+    "no thickness, or one that is not a usable number, is the standard line",
+  );
+  assert.equal(lineDashPx(undefined, 2), null, "no dash asked for is a solid line");
+  assert.equal(lineDashPx("wavy", 1), null);
+  assert.deepEqual(lineDashPx("dash", 2), [12, 8], "the dash lengthens with a thicker line");
+  assert.deepEqual(lineDashPx("dash", 0.5), [6, 4], "and a thin line keeps the standard dash");
+  assert.deepEqual(lineDashPx("dot", undefined), [1.5, 3]);
+
+  // A styled line is one rectangle per segment. Every corner carries both ends of its segment,
+  // and the running total that the dash is cut by carries on from one segment to the next -
+  // here the vertical hold and then the sideways jump of a blocky curve.
+  const { styledLineVertices } = await load("/src/LogCanvasRenderer.ts");
+  const v = [...styledLineVertices([0, 100, 0, 101, 0, 101, 0.5, 101], 1.5)];
+  assert.equal(v.length, 2 * 6 * 7, "six corners of seven numbers for each segment");
+  assert.deepEqual(v.slice(0, 4), [0, 100, 0, 101], "a corner carries its whole segment");
+  assert.deepEqual(v.filter((_, i) => i % 7 === 6), [0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5], "the sideways run carries on");
+  assert.deepEqual([...new Set(v.filter((_, i) => i % 7 === 5))].sort((a, b) => a - b), [-1.5, 1.5], "half the thickness each side");
+});
+
 test("a value with no place on a log axis is drawn by neither the screen nor the print", async () => {
   const { valueFrac } = await load("/src/ui/plotCanvas.ts");
 

@@ -898,6 +898,30 @@ export const FACIES_PALETTE: string[] = [
  *  Keep in sync with FACIES_REJECT_COLOR in src-tauri/src/composite.rs. */
 export const REJECT_COLOR = "#9aa0a6";
 
+/** Whether a curve is placed on a log axis: its own `scale` when it names one, otherwise the
+ *  track's. Ask through this, never by comparing `scale_type` at a call site - a curve that
+ *  names its own axis would then be drawn on one axis and read on the other.
+ *  Mirrored by `layout.rs::CurveStyle::scale_in`. */
+export function curveIsLog(trackScale: string | undefined, curveScale: string | undefined | null): boolean {
+  return (curveScale === "log" || curveScale === "linear" ? curveScale : trackScale) === "log";
+}
+
+/** Line thickness as a multiple of the standard curve line: 1 when none is given or the value
+ *  is not a usable number. Mirrored by `layout.rs::CurveStyle::line_width_factor`. */
+export function lineWidthFactor(width: number | undefined | null): number {
+  return typeof width === "number" && Number.isFinite(width) && width > 0 ? Math.min(8, Math.max(0.25, width)) : 1;
+}
+
+/** A line's dash as [drawn, gap] in CSS pixels, or `null` for a solid line. A thicker line gets
+ *  a proportionally longer dash, or its gaps close up. The print converts the same two numbers
+ *  to millimetres. Mirrored by `layout.rs::CurveStyle::dash_px`. */
+export function lineDashPx(dash: string | undefined | null, width: number | undefined | null): [number, number] | null {
+  const base = dash === "dash" ? [6, 4] : dash === "dot" ? [1.5, 3] : null;
+  if (!base) return null;
+  const k = Math.max(1, lineWidthFactor(width));
+  return [base[0] * k, base[1] * k];
+}
+
 /** Whether a track of this kind draws point series: a point-data track, and a curve track,
  *  where they sit over the curves. Mirrored by `composite.rs::track_draws_points`. */
 export function trackDrawsPoints(trackKind: string | undefined): boolean {

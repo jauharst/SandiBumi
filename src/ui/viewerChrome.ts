@@ -1,6 +1,6 @@
 import type { CurveStyle, Layout, PointStyle, Track, WellSummary } from "../ipc";
 import { trackCurveKey } from "../trackCurveRequest";
-import { FACIES_PALETTE } from "./plotCanvas";
+import { FACIES_PALETTE, curveIsLog, lineWidthFactor } from "./plotCanvas";
 import { formatValue } from "./plotCommon";
 import { appState } from "../state";
 import { formatDepth, parseTempUnit, unitLabel } from "../units";
@@ -109,6 +109,15 @@ function buildCurveRow(
     swatch.style.background = curve.fill_color ?? curve.color;
   } else {
     swatch.style.borderTopColor = curve.color;
+    // The mark is the line as it is drawn: dashed or dotted, thinner or thicker.
+    if (curve.line_dash === "dash") swatch.style.borderTopStyle = "dashed";
+    if (curve.line_dash === "dot") swatch.style.borderTopStyle = "dotted";
+    if (curve.line_width != null) {
+      // One pixel per step of thickness around the standard 3 px mark: a mark as thick as the line
+      // would read as the block of a stacked or flag curve.
+      const factor = lineWidthFactor(curve.line_width);
+      swatch.style.borderTopWidth = `${factor < 1 ? 2 : Math.min(6, 2 + Math.round(factor))}px`;
+    }
   }
   swatch.title = "Toggle visibility";
 
@@ -158,6 +167,18 @@ function buildCurveRow(
     minSpan.addEventListener("click", () => editScale(minSpan, curve, "min", callbacks, unit));
     maxSpan.addEventListener("click", () => editScale(maxSpan, curve, "max", callbacks, unit));
     scaleLine.appendChild(minSpan);
+    // A curve on an axis that is not the track's says so between its two scale ends; the
+    // track title already says which axis the others are on.
+    const log = curveIsLog(track.scale_type, curve.scale);
+    if (log !== (track.scale_type === "log")) {
+      const axis = document.createElement("span");
+      axis.className = "scale-axis";
+      axis.textContent = log ? "log" : "lin";
+      axis.title = log
+        ? "This curve is on its own logarithmic axis, not the track's"
+        : "This curve is on its own linear axis, not the track's";
+      scaleLine.appendChild(axis);
+    }
     scaleLine.appendChild(maxSpan);
   }
   wrapper.appendChild(scaleLine);

@@ -1669,6 +1669,14 @@ textarea {
   cursor: text;
 }
 
+/* A curve on an axis that is not its track's names it between the two scale ends. */
+.scale-line .scale-axis,
+.scale-line .scale-axis:hover {
+  cursor: default;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
 .scale-line span:hover {
   color: var(--accent);
 }
@@ -2536,6 +2544,7 @@ textarea {
 
 .lp-detail {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
   padding: 14px 18px;
   min-height: 0;
@@ -2584,6 +2593,10 @@ textarea {
   margin: 0 0 8px;
 }
 
+.lp-tablewrap {
+  overflow-x: auto;
+}
+
 .lp-curvetable {
   width: 100%;
   border-collapse: collapse;
@@ -2630,8 +2643,30 @@ textarea {
   cursor: pointer;
 }
 
+/* The line cell holds the dash and the thickness side by side. */
+.lp-curvetable .lp-line {
+  display: flex;
+  gap: 3px;
+}
+
+.lp-curvetable .lp-line input[type="number"] {
+  width: 44px;
+  flex: 0 0 auto;
+}
+
+/* A choice or a name keeps enough width to be read. Without a floor a full-width control in a
+   table cell counts as no width at all, and thirteen columns squeeze each one to a letter. */
+.lp-curvetable select,
+.lp-curvetable input[type="text"] {
+  min-width: 68px;
+}
+
 .lp-curvetable td.lp-num {
-  width: 62px;
+  width: 78px;
+}
+
+.lp-curvetable td.lp-num input {
+  min-width: 70px;
 }
 
 .lp-curvetable td.lp-tiny {

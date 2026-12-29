@@ -47,9 +47,55 @@ pub struct CurveStyle {
     pub fill_color2: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_opacity: Option<f32>,
+    /// "linear" or "log": this curve's OWN value axis. None follows the track, which is what
+    /// every layout saved before this field did. It lets a log curve (a resistivity, a
+    /// permeability) share a track with linear ones without the track having to pick one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<String>,
+    /// Line thickness as a multiple of the standard curve line. None is the standard line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_width: Option<f32>,
+    /// "dash" or "dot". None, or any other word, is a solid line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_dash: Option<String>,
 }
 
+/// One CSS pixel in millimetres. A dash is stated once, in screen pixels, and the print
+/// converts it, so a dashed curve reads as the same line on the screen and on paper.
+pub const MM_PER_CSS_PX: f64 = 25.4 / 96.0;
+
 impl CurveStyle {
+    /// The axis this curve is placed on: its own when it names one, otherwise the track's.
+    /// Mirrored by `plotCanvas.ts::curveIsLog` - ask through these, never compare at a call site.
+    pub fn scale_in(&self, track: ScaleType) -> ScaleType {
+        match self.scale.as_deref() {
+            Some("log") => ScaleType::Log,
+            Some("linear") => ScaleType::Linear,
+            _ => track,
+        }
+    }
+
+    /// Line thickness as a multiple of the standard line, 1 when none is given or the value is
+    /// not a usable number. Mirrored by `plotCanvas.ts::lineWidthFactor`.
+    pub fn line_width_factor(&self) -> f64 {
+        match self.line_width {
+            Some(w) if w.is_finite() && w > 0.0 => (w as f64).clamp(0.25, 8.0),
+            _ => 1.0,
+        }
+    }
+
+    /// The dash as (drawn, gap) in CSS pixels, or None for a solid line. A thicker line gets a
+    /// proportionally longer dash, or its gaps close up. Mirrored by `plotCanvas.ts::lineDashPx`.
+    pub fn dash_px(&self) -> Option<(f64, f64)> {
+        let (on, off) = match self.line_dash.as_deref() {
+            Some("dash") => (6.0, 4.0),
+            Some("dot") => (1.5, 3.0),
+            _ => return None,
+        };
+        let k = self.line_width_factor().max(1.0);
+        Some((on * k, off * k))
+    }
+
     /// A curve drawn by CLASS rather than by value - facies blocks or a flag. It has no value
     /// axis, is never decimated, and never lends its scale to a track header.
     pub fn is_class_display(&self) -> bool {
@@ -71,6 +117,9 @@ fn curve(name: &str, color: &str, min: f32, max: f32) -> CurveStyle {
         fill_color: None,
         fill_color2: None,
         fill_opacity: None,
+        scale: None,
+        line_width: None,
+        line_dash: None,
     }
 }
 

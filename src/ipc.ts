@@ -420,6 +420,13 @@ export interface CurveStyle {
    *  `fill_color` covers the left side. */
   fill_color2?: string;
   fill_opacity?: number;
+  /** "linear" or "log": this curve's OWN value axis. Left out, it follows the track - so a log
+   *  curve (a resistivity, a permeability) can share a track with linear ones. */
+  scale?: "linear" | "log";
+  /** Line thickness as a multiple of the standard curve line. Left out is the standard line. */
+  line_width?: number;
+  /** "dash" or "dot". Left out is a solid line. */
+  line_dash?: "dash" | "dot";
 }
 
 /** One measured-sample series drawn in a `point_data` track. Kept separate from CurveStyle
