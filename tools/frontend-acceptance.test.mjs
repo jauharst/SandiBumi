@@ -2885,6 +2885,19 @@ test("the_packed_ipc_envelope_decodes_to_the_columns_the_header_names_and_keeps_
   assert.equal(byName("ARCHIE")[0], 0.5, "a column is found by its name, never by its position");
 });
 
+test("a_curve_track_draws_its_point_series_as_points_over_the_curves", async () => {
+  // The screen's half of the rule the print pins in composite.rs under the same name. A point
+  // series is drawn in a point-data track with the display it asks for, and in a curve track as
+  // points whatever it asks for; no other kind of track draws one.
+  const { pointDisplayIn, trackDrawsPoints } = await load("/src/ui/plotCanvas.ts");
+  assert.equal(pointDisplayIn("curves", "histogram"), "points", "over curves a histogram is points");
+  assert.equal(pointDisplayIn(undefined, "box"), "points", "a track with no kind is a curve track");
+  assert.equal(pointDisplayIn("curves", "text"), "points");
+  assert.equal(pointDisplayIn("point_data", "histogram"), "histogram", "its own track keeps the display");
+  assert.equal(pointDisplayIn("point_data", undefined), "points");
+  assert.deepEqual(["curves", undefined, "point_data", "well_diagram", "array_log", "image"].map(trackDrawsPoints), [true, true, true, false, false, false]);
+});
+
 test("a value with no place on a log axis is drawn by neither the screen nor the print", async () => {
   const { valueFrac } = await load("/src/ui/plotCanvas.ts");
 

@@ -1,4 +1,4 @@
-import type { CurveStyle, Layout, Track, WellSummary } from "../ipc";
+import type { CurveStyle, Layout, PointStyle, Track, WellSummary } from "../ipc";
 import { trackCurveKey } from "../trackCurveRequest";
 import { FACIES_PALETTE } from "./plotCanvas";
 import { formatValue } from "./plotCommon";
@@ -56,6 +56,9 @@ export function renderTrackHeaders(
     for (const c of track.curves) {
       legend.appendChild(buildCurveRow(c, track, hiddenCurves, callbacks, units?.get(c.curve_name)));
     }
+    // Point series have a scale of their own, so the header says what the marks are and what
+    // they are measured against - in a point-data track and over the curves of a curve track.
+    for (const p of track.points ?? []) legend.appendChild(buildPointRow(p));
     header.appendChild(legend);
 
     const resizer = document.createElement("div");
@@ -159,6 +162,35 @@ function buildCurveRow(
   }
   wrapper.appendChild(scaleLine);
 
+  return wrapper;
+}
+
+/** A point series in the header: a round mark in its colour, its name, and its own scale.
+ *  Read-only here; it is edited in Layout properties. */
+function buildPointRow(point: PointStyle): HTMLElement {
+  const wrapper = document.createElement("div");
+  wrapper.className = "curve-entry";
+  const row = document.createElement("div");
+  row.className = "curve-row";
+  const swatch = document.createElement("span");
+  swatch.className = "legend-dot points";
+  swatch.style.background = point.color;
+  const name = document.createElement("span");
+  name.className = "legend-name";
+  name.textContent = `${point.item}${point.dataset ? ` · ${point.dataset}` : ""}`;
+  name.title = point.source === "core" ? "Core plugs" : "Point data";
+  row.appendChild(swatch);
+  row.appendChild(name);
+  wrapper.appendChild(row);
+  const scaleLine = document.createElement("div");
+  scaleLine.className = "scale-line";
+  for (const v of [point.min, point.max]) {
+    const span = document.createElement("span");
+    span.textContent = fmtScale(v);
+    span.style.cursor = "default";
+    scaleLine.appendChild(span);
+  }
+  wrapper.appendChild(scaleLine);
   return wrapper;
 }
 

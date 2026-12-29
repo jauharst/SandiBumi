@@ -305,7 +305,7 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
     };
     // Point-data tracks (if any) draw measured samples. Fetched once for the whole render;
     // both readers are active-set filtered, so this is one delivery of each.
-    let has_points = spec.layout.tracks.iter().any(|t| t.kind == crate::layout::TrackKind::PointData);
+    let has_points = spec.layout.tracks.iter().any(|t| track_draws_points(t.kind) && !t.points.is_empty());
     let core: Vec<(String, f32, f32)> = if has_points {
         crate::db::get_core_point_series(conn, &spec.well_id).unwrap_or_default()
     } else {
@@ -881,11 +881,7 @@ fn build_page(
                 draw_image_series(&mut ops, st, entries, tx0, tx1, page_top, page_bot, &y_of);
             }
         } else if track.kind == crate::layout::TrackKind::PointData {
-            for ps in &track.points {
-                draw_point_series(
-                    &mut ops, ps, track.scale_type, core, aux, tx0, tx1, page_top, page_bot, &y_of,
-                );
-            }
+            draw_track_points(&mut ops, track, core, aux, tx0, tx1, page_top, page_bot, &y_of);
         } else if track.kind == crate::layout::TrackKind::WellDiagram {
             draw_well_diagram(&mut ops, completion, perforations, tx0, tx1, page_top, page_bot, &y_of);
         } else {
@@ -968,6 +964,8 @@ fn build_page(
                     &y_of,
                 );
             }
+            // Point series of a curve track go on last, so the marks sit over the curves.
+            draw_track_points(&mut ops, track, core, aux, tx0, tx1, page_top, page_bot, &y_of);
         }
         draw_track_header(&mut ops, track, tx0, tx1, track_top, grid_top, shown_scales.get(&track.title).copied());
     }
@@ -1795,6 +1793,46 @@ fn draw_image_series(
                 s: e.info.name.clone(),
             });
         }
+    }
+}
+
+/// Whether a track of this kind draws point series: a point-data track, and a curve track,
+/// where they sit over the curves. Mirrored by `trackDrawsPoints` in `plotCanvas.ts`.
+fn track_draws_points(kind: crate::layout::TrackKind) -> bool {
+    matches!(kind, crate::layout::TrackKind::PointData | crate::layout::TrackKind::Curves)
+}
+
+/// How a point series is drawn in a track of this kind. A point-data track gives it the display
+/// it asks for. A curve track draws it as POINTS over the curves whatever it asks for: a box or a
+/// histogram per depth bin takes the whole track width and would bury the curves, and a text
+/// label has no value to place it by. Mirrored by `pointDisplayIn` in `plotCanvas.ts`.
+fn point_display_in(kind: crate::layout::TrackKind, display: Option<&str>) -> &str {
+    if kind == crate::layout::TrackKind::PointData {
+        display.unwrap_or("points")
+    } else {
+        "points"
+    }
+}
+
+/// Every point series of one track, each in the display its track gives it.
+#[allow(clippy::too_many_arguments)]
+fn draw_track_points(
+    ops: &mut Vec<DrawOp>,
+    track: &crate::layout::Track,
+    core: &[(String, f32, f32)],
+    aux: &[crate::db::AuxRow],
+    tx0: f64,
+    tx1: f64,
+    page_top: f32,
+    page_bot: f32,
+    y_of: &dyn Fn(f32) -> f64,
+) {
+    if !track_draws_points(track.kind) {
+        return;
+    }
+    for ps in &track.points {
+        let shown = crate::layout::PointStyle { display: Some(point_display_in(track.kind, ps.display.as_deref()).to_string()), ..ps.clone() };
+        draw_point_series(ops, &shown, track.scale_type, core, aux, tx0, tx1, page_top, page_bot, y_of);
     }
 }
 
@@ -4055,6 +4093,45 @@ mod tests {
         // The 0.95 plug is beyond the Tukey fence, so it prints as its own mark rather than
         // stretching the box that summarises the real plugs.
         assert!(ops.iter().any(|o| matches!(o, DrawOp::Rect { w, .. } if (*w - 0.5).abs() < 1e-9)));
+    }
+
+    /// A curve track draws its point series as points over the curves, each on its own scale:
+    /// core plugs on the log they calibrate. Pinned from both sides. The same series, asked for
+    /// as a histogram, is bars in a point-data track and one mark per plug in a curve track; a
+    /// track of any other kind draws none; and the screen is held to the same two rules, so a
+    /// print cannot show plugs the log view left out.
+    #[test]
+    fn a_curve_track_draws_its_point_series_as_points_over_the_curves() {
+        let (d, v) = plugs();
+        let core: Vec<(String, f32, f32)> = d.iter().zip(&v).map(|(d, v)| ("CPOR".to_string(), *d, *v)).collect();
+        let track = |kind: &str| -> crate::layout::Track {
+            serde_json::from_value(serde_json::json!({
+                "title": "Porosity", "width_weight": 1.0, "scale_type": "linear", "kind": kind, "curves": [],
+                "points": [{ "source": "core", "item": "CPOR", "color": "#5f7350", "min": 0.0, "max": 1.0, "display": "histogram", "bin": 5.0 }]
+            }))
+            .unwrap()
+        };
+        let drawn = |kind: &str| -> Vec<DrawOp> {
+            let mut ops = Vec::new();
+            let y = |x: f32| x as f64;
+            draw_track_points(&mut ops, &track(kind), &core, &[], 0.0, 10.0, 990.0, 1020.0, &y);
+            ops
+        };
+        let over = drawn("curves");
+        assert_eq!(fills(&over).len(), d.len(), "one mark per plug over the curves");
+        assert!(!over.iter().any(|o| matches!(o, DrawOp::Rect { .. })), "and no histogram bars, whatever the series asks for");
+        let own = drawn("point_data");
+        assert!(own.iter().any(|o| matches!(o, DrawOp::Rect { .. })), "in its own track the same series is the histogram it asks for");
+        assert_ne!(fills(&own).len(), d.len(), "not one mark per plug");
+        for kind in ["well_diagram", "array_log", "image"] {
+            assert!(drawn(kind).is_empty(), "a {kind} track draws no point series");
+        }
+        assert_eq!((point_display_in(crate::layout::TrackKind::Curves, Some("text")), point_display_in(crate::layout::TrackKind::PointData, None)), ("points", "points"));
+
+        // The screen asks the same two questions, in `plotCanvas.ts`, and nowhere else.
+        let panel = include_str!("../../src/ui/logViewPanel.ts");
+        assert!(panel.contains("trackDrawsPoints(t.kind)") && panel.contains("pointDisplayIn(track.kind, style.display)"), "the log view no longer asks which tracks draw points, or how");
+        assert!(!panel.contains(r#"=== "point_data""#), "the log view decides by track kind on its own again");
     }
 
     #[test]

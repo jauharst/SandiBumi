@@ -32,7 +32,7 @@ import { openLayoutPropsDialog, type PointSuggestion } from "./layoutPropsDialog
 import type { CurveSuggestion } from "./layoutPropsDialog";
 import { trackCurveKey, type TrackCurveRequest } from "../trackCurveRequest";
 import { formRow, openModal } from "./modal";
-import { canvasFont, isClassDisplay, readTheme, scaleHasPositions, valueFrac } from "./plotCanvas";
+import { canvasFont, isClassDisplay, pointDisplayIn, readTheme, scaleHasPositions, trackDrawsPoints, valueFrac } from "./plotCanvas";
 import { coreOverlayItem, loadCurveUnits } from "./plotCommon";
 import { HighlightsOverlay } from "./highlightsOverlay";
 import { TopsEditor } from "./topsEditor";
@@ -1401,9 +1401,11 @@ export class LogViewPanel {
     ctx.globalAlpha = 1;
   }
 
-  /** Point-data tracks (Track.kind === "point_data"): measured samples rather than a
-   *  continuous log. Four displays, all drawn on the 2D overlay because none of them is a
-   *  polyline the GPU pipeline can express:
+  /** Point series: measured samples rather than a continuous log. A point-data track
+   *  (kind `point_data`) gives each series its own display; a CURVE track draws its
+   *  point series as points over the curves, each on its own scale - core plugs on the log
+   *  they calibrate (`pointDisplayIn`). Four displays, all drawn on the 2D overlay because
+   *  none of them is a polyline the GPU pipeline can express:
    *
    *  - "points"    one glyph per sample at its own depth and value
    *  - "box"       a box plot per depth bin — box edges, median, whiskers, outliers
@@ -1415,7 +1417,7 @@ export class LogViewPanel {
    *  skipped, never clamped to a false position — the same rule the core overlay follows. */
   private drawPointTracks(ctx: CanvasRenderingContext2D, w: number, h: number): void {
     if (!this.renderer || !this.layout) return;
-    const pointTracks = this.layout.tracks.filter((t) => (t.kind ?? "curves") === "point_data");
+    const pointTracks = this.layout.tracks.filter((t) => trackDrawsPoints(t.kind) && (t.points?.length ?? 0) > 0);
     if (pointTracks.length === 0) return;
     const [top, bottom] = this.renderer.getVisibleDepthRange();
     if (bottom <= top) return;
@@ -1451,7 +1453,7 @@ export class LogViewPanel {
         ctx.strokeStyle = style.color;
         ctx.lineWidth = 1;
 
-        const display = style.display ?? "points";
+        const display = pointDisplayIn(track.kind, style.display);
         if (display === "text") {
           this.drawPointText(ctx, samples, top, bottom, left, span, yOf, textColor);
         } else if (display === "box" || display === "histogram") {
