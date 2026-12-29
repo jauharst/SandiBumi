@@ -573,7 +573,9 @@ line is always the scale of the names above it back to the scale line before. Be
 ordinary track has no room for the name; and thirteen stack layers cost fourteen lines, not
 twenty-six. **A stack is one quantity**: every layer is listed with its FILL colour, at the
 strength the layer is printed, and carries the first layer's scale and axis, whatever its own
-min and max say - a converted scale reaches it through the first layer. **Not listed**: a class
+min and max say - a converted scale reaches it through the first layer. A shading coloured by a
+curve's value shows its RAMP where the plain swatch would be (the seven steps the screen's header
+shows, low to high), where the track has room; a narrow track keeps the plain swatch. **Not listed**: a class
 display (facies blocks, a flag), a point series shown as text, and the curves of a track that is
 no longer a curve track - the saved layout keeps them and nothing draws them. **The band has ONE
 height for the whole layout** (`track_header_h`: the old 12 mm while no track lists more than one

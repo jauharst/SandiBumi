@@ -2849,7 +2849,13 @@ struct HeaderRow {
     /// the first layer's scale and axis - a layer's own min and max place nothing.
     scale: (f32, f32),
     log: bool,
+    /// The ramp its shading is coloured with, when the shading is coloured by a curve's value:
+    /// the header then shows the ramp where the plain swatch would be.
+    ramp: Option<String>,
 }
+
+/// The steps of a ramp a header shows, low to high: the same seven the screen's header shows.
+const HEADER_RAMP_BINS: [usize; 7] = [0, 5, 10, 16, 21, 26, 31];
 
 /// What a track header lists, in the track's order. Curves are listed only in a CURVE track -
 /// no other kind draws them, and a track switched to another kind keeps its old curves in the
@@ -2875,6 +2881,7 @@ fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f3
                 },
                 scale: shown(axis).unwrap_or((on.min, on.max)),
                 log: on.scale_in(track.scale_type) == ScaleType::Log,
+                ramp: c.colour_by().map(|_| c.fill_palette.clone().unwrap_or_default()),
             });
         }
     }
@@ -2885,6 +2892,7 @@ fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f3
                 color: p.color.clone(),
                 scale: (p.min, p.max),
                 log: track.scale_type == ScaleType::Log,
+                ramp: None,
             });
         }
     }
@@ -3131,9 +3139,13 @@ fn draw_track_header(
         return;
     }
     // Several: the lines run down to the header's bottom edge. A name is printed in ink beside
-    // a swatch of the colour, never in the colour itself, so a pale curve can still be read.
+    // a swatch of the colour, never in the colour itself, so a pale curve can still be read. A
+    // shading coloured by a curve's value shows its ramp there instead, low to high, where the
+    // track has room for it - the key the reader needs to tell a high value from a low one.
     const SWATCH_W: f64 = 2.0;
     const SWATCH_GAP: f64 = 0.6;
+    const RAMP_STEP_W: f64 = 0.9;
+    const RAMP_W: f64 = RAMP_STEP_W * HEADER_RAMP_BINS.len() as f64;
     let lines = header_lines(&rows);
     let count = lines.len();
     for (index, line) in lines.into_iter().enumerate() {
@@ -3144,12 +3156,23 @@ fn draw_track_header(
                 if room < SWATCH_W {
                     continue;
                 }
-                let name = fit_text(&row.name, 2.4, room - SWATCH_W - SWATCH_GAP, 1.7, false);
-                let group = SWATCH_W + name.as_ref().map_or(0.0, |(text, size)| SWATCH_GAP + text_w(text, *size, false));
+                let ramp = row.ramp.as_deref().filter(|_| room >= RAMP_W + SWATCH_GAP + 4.0);
+                let swatch_w = if ramp.is_some() { RAMP_W } else { SWATCH_W };
+                let name = fit_text(&row.name, 2.4, room - swatch_w - SWATCH_GAP, 1.7, false);
+                let group = swatch_w + name.as_ref().map_or(0.0, |(text, size)| SWATCH_GAP + text_w(text, *size, false));
                 let x0 = tx0 + 0.8 + (room - group) / 2.0;
-                ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: SWATCH_W, h: 1.5, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 });
+                match ramp {
+                    Some(palette) => {
+                        for (step, bin) in HEADER_RAMP_BINS.iter().enumerate() {
+                            let fill = palette_hex(Some(palette).filter(|name| !name.is_empty()), *bin);
+                            ops.push(DrawOp::Rect { x: x0 + RAMP_STEP_W * step as f64, y: y - 1.6, w: RAMP_STEP_W, h: 1.5, fill: Some(fill), stroke: None, sw: 0.0 });
+                        }
+                        ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: RAMP_W, h: 1.5, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
+                    }
+                    None => ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: SWATCH_W, h: 1.5, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 }),
+                }
                 if let Some((text, size)) = name {
-                    ops.push(DrawOp::Text { x: x0 + SWATCH_W + SWATCH_GAP, y, size, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: text });
+                    ops.push(DrawOp::Text { x: x0 + swatch_w + SWATCH_GAP, y, size, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: text });
                 }
             }
             HeaderLine::Scale(row) => ends(ops, row, y),
@@ -5170,6 +5193,36 @@ mod tests {
         let ops = header_with(&warm, 40.0, band, &|curve_index| in_fahrenheit(0, curve_index));
         assert_eq!(texts(&ops), vec!["T", "TEMP", "32", "302", "GR", "0", "150"]);
         assert!(ops.iter().all(|op| !matches!(op, DrawOp::Text { s, y, .. } if s != "T" && *y < 4.0 + 2.9)), "every line is clear of the title");
+
+        // A shading coloured by a curve's value shows its ramp where the swatch would be, low
+        // to high, in the seven steps the screen's header shows - and only where the shading
+        // really is coloured that way, and only where the track has room for it.
+        let coloured = track(serde_json::json!({
+            "title": "GR", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [
+                { "curve_name": "GRN", "color": "#000000", "min": 0.0, "max": 150.0, "fill": "left", "fill_by": "GRN", "fill_palette": "earth" },
+                { "curve_name": "VSH", "color": "#ff0000", "min": 0.0, "max": 1.0, "fill": "right", "fill_by": "VSH" },
+                { "curve_name": "SP", "color": "#0000ff", "min": -160.0, "max": 40.0, "fill_by": "GRN" }
+            ]
+        }));
+        let ramp_of = |palette: Option<&str>| HEADER_RAMP_BINS.iter().map(|bin| palette_hex(palette, *bin)).collect::<Vec<_>>();
+        let mut expected = ramp_of(Some("earth"));
+        expected.extend(ramp_of(None));
+        expected.push("#0000ff".into());
+        assert_eq!(swatches(&header(&coloured, 40.0, band_of(&coloured))), expected, "a ramp for each coloured shading, a plain swatch for the curve with none");
+        let tight = header(&coloured, 12.0, band_of(&coloured));
+        assert_eq!(swatches(&tight), vec!["#000000", "#ff0000", "#0000ff"], "in a narrow track the plain swatch and the name are what stay");
+        assert_fits(&tight, 12.0);
+        let wide = header(&coloured, 40.0, band_of(&coloured));
+        assert_fits(&wide, 40.0);
+        // A name starts to the right of what stands before it, ramp or plain swatch.
+        for ops in [&wide, &tight] {
+            for pair in ops.windows(2) {
+                if let (DrawOp::Rect { x, w, h, .. }, DrawOp::Text { x: name_x, s, .. }) = (&pair[0], &pair[1]) {
+                    assert!(*h != 1.5 || *name_x >= x + w - 1e-9, "'{s}' starts at {name_x:.2}, inside the swatch that ends at {:.2}", x + w);
+                }
+            }
+        }
 
         // Point series drawn by value are listed; one shown as text is not, and neither are
         // curves left in a track that is no longer a curve track - it does not draw them. A log

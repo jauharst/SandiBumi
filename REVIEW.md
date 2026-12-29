@@ -22315,6 +22315,8 @@ mineral column had no colour key.
   their names. So each scale line belongs to the names above it, back to the scale line before.
 - Mineral or fluid columns (stacked curves) list every layer with its fill colour and one scale.
 - Core points drawn in a track are listed the same way.
+- A shading coloured by a curve's value shows its colour ramp, low to high, in place of the
+  small box, where the track is wide enough. In a narrow track the plain box stays.
 - A track with one curve prints as before. (A track that holds one series of core points and
   no curve used to print no scale; it now prints the two ends.)
 - Facies blocks and flags are not listed (they have no scale). Text labels are not listed.
@@ -22335,7 +22337,7 @@ mineral column had no colour key.
 - A scale end below 0.01 is printed in full (0.001), not as 0.00.
 
 Known limits: a page loses some depth to a tall header (a 14-line header is about 47 mm against
-12 mm). The print header does not show a colour ramp key for a shading coloured by a curve.
+12 mm).
 
 - [ ] **Print a layout with a neutron-density track.** Both curves are named with their colour
       and each has its own scale.
@@ -22343,6 +22345,8 @@ Known limits: a page loses some depth to a tall header (a 14-line header is abou
       the scale is written once under the names.
 - [ ] **Print a mud-gas track with several gases on one log scale.** All are named; one scale
       line with "(log)".
+- [ ] **Print a track with a shading coloured by a curve, beside another curve.** The header
+      shows the ramp next to that curve's name.
 - [ ] **Print a layout where every track has one curve.** The page is as it was before.
 - [ ] **Check a track with a long title in a narrow column.** The title is cut with two dots and
       does not run into the next track.
