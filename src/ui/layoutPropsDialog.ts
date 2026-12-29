@@ -2,6 +2,7 @@ import type { CurveStyle, Layout, Track } from "../ipc";
 import { availableTrackSets, hasTrackCurve, trackCurveKey } from "../trackCurveRequest";
 import { openModal } from "./modal";
 import { pointDisplayIn } from "./plotCanvas";
+import { depthReference } from "../depthScale";
 
 /** One point series the loaded well actually carries — a core plug property, or an item of
  *  a point dataset — used to seed and suggest in the point-track editor. */
@@ -259,8 +260,19 @@ export function openLayoutPropsDialog(
             ["array_log", "Array log"],
             ["image", "Images"],
             ["well_diagram", "Well diagram"],
+            ["depth", "Depth scale"],
           ],
           (v) => {
+            // A depth scale reads its first curve as what it counts in, so the curves of the
+            // track it was made from must not be left there to be read as a depth.
+            if (v === "depth" && track.kind !== "depth") {
+              // Kept aside, so trying Depth scale and switching back loses nothing.
+              curvesBeforeDepthScale.set(track, track.curves);
+              track.curves = [];
+            } else if (v !== "depth" && track.kind === "depth") {
+              track.curves = curvesBeforeDepthScale.get(track) ?? [];
+              curvesBeforeDepthScale.delete(track);
+            }
             track.kind = v;
             renderDetail();
           },
@@ -294,6 +306,12 @@ export function openLayoutPropsDialog(
       note.textContent =
         "Draws casing / shoe / tubing / perforations from the well's COMPLETION and PERFORATION datasets (Data ▸ Import aux data). No curves needed.";
       detail.appendChild(note);
+      return;
+    }
+
+    // A depth scale draws no curve: its first curve only names what it counts in.
+    if ((track.kind ?? "curves") === "depth") {
+      renderDepthScaleSection(track);
       return;
     }
 
@@ -767,6 +785,65 @@ export function openLayoutPropsDialog(
       renderAll();
     });
     detail.appendChild(addBtn);
+  }
+
+  /** The curves a track had before it was turned into a depth scale in this dialog. */
+  const curvesBeforeDepthScale = new WeakMap<Track, CurveStyle[]>();
+
+  /** Depth-scale editor: what the scale counts in. The choice is kept as the track's first
+   *  curve (none for measured depth), which is what both renderers fetch and read. */
+  function renderDepthScaleSection(track: Track): void {
+    const sectionTitle = document.createElement("div");
+    sectionTitle.className = "lp-section-title";
+    sectionTitle.textContent = "Depth scale";
+    detail.appendChild(sectionTitle);
+
+    const note = document.createElement("div");
+    note.className = "lp-note";
+    note.textContent =
+      "A depth scale you can place anywhere among the tracks. In measured depth it is numbered like the scale on the left. In TVD, TVDSS or another curve it has a mark at each round value of that curve, placed at the measured depth where the well reaches it. Where the curve has no value there are no marks.";
+    detail.appendChild(note);
+
+    const current = depthReference(track)?.curve_name.trim().toUpperCase() ?? "";
+    const choice = current === "" ? "MD" : current === "TVD" || current === "TVDSS" ? current : "OTHER";
+    const setReference = (name: string): void => {
+      const clean = name.trim().toUpperCase();
+      // The same name keeps the set it was read from; a new name starts unqualified.
+      const kept = depthReference(track);
+      const set_name = kept && kept.curve_name.trim().toUpperCase() === clean ? kept.set_name : undefined;
+      track.curves = clean === "" ? [] : [{ curve_name: clean, set_name, color: "#333333", min: 0, max: 1 }];
+    };
+    const grid = document.createElement("div");
+    grid.className = "lp-fieldgrid";
+    grid.appendChild(
+      field(
+        "Counts in",
+        selectInput(
+          choice,
+          [
+            ["MD", "Measured depth"],
+            ["TVD", "TVD"],
+            ["TVDSS", "TVDSS"],
+            ["OTHER", "Another curve"],
+          ],
+          (v) => {
+            // "Another curve" keeps what is typed below; until a name is given the scale counts
+            // in measured depth.
+            setReference(v === "MD" ? "" : v === "OTHER" ? otherInput.value : v);
+            otherField.hidden = v !== "OTHER";
+          },
+        ),
+      ),
+    );
+    const otherInput = textInput(choice === "OTHER" ? current : "", (v) => {
+      setReference(v);
+      otherInput.value = v.trim().toUpperCase();
+    });
+    otherInput.setAttribute("list", datalist.id);
+    const otherField = field("Curve", otherInput);
+    otherField.hidden = choice !== "OTHER";
+    grid.appendChild(otherField);
+    detail.appendChild(grid);
   }
 
   function renderImageSection(track: Track): void {

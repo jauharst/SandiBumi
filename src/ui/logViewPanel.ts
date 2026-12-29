@@ -8,6 +8,7 @@ import {
   listAuxData,
   listCurveCatalog,
   listGenericCurveInventory,
+  resolveTrackCurveUnits,
   listWellImages,
   type ArrayLog,
   type ArrayStyle,
@@ -24,7 +25,8 @@ import { band, binByDepth, boxStats, canonicalHistogram, defaultBinHeight, evenI
 import { appState, setStatus } from "../state";
 import { setDisplayDepthUnit } from "../depthUnitPref";
 import { setDisplayTempUnit } from "../tempUnitPref";
-import { tempLabel, unitLabel } from "../units";
+import { convertDepth, tempLabel, unitLabel } from "../units";
+import { depthReference, depthScaleLabel, depthScaleSpan, depthScaleStep, depthScaleTicks, depthValueFactor } from "../depthScale";
 import { pushUndo } from "../undo";
 import type { ContextMenuEntry } from "./contextMenu";
 import { openCurveEditDialog } from "./curveEditDialog";
@@ -162,6 +164,18 @@ export class LogViewPanel {
   /** Curve name → unit, refreshed with each load (also on dataVersion). Feeds the cursor
    *  readout so RT shows "ohm.m", PHI "v/v", etc. Empty until the first successful load. */
   private curveUnits = new Map<string, string>();
+  /** The reference of every depth-scale track, WHOLE and undecimated, as loaded with the well.
+   *  The viewport reload replaces `series` with the visible stretch only, and a depth scale read
+   *  from that would say a well has no TVDSS whenever the visible stretch has none. */
+  private depthRefs = new Map<string, TrackCurveSeries>();
+  /** The references the last FINISHED load asked for. "No TVDSS" is said only of one of these:
+   *  a reference still loading, or whose load failed, leaves its column empty. */
+  private depthRefsAsked = new Set<string>();
+  /** The unit each reference is stored in, from the resolver the print uses. Kept apart from
+   *  `curveUnits`, which is a project-wide catalogue: a depth scale converts numbers with this. */
+  private depthRefUnits = new Map<string, string>();
+  /** A reference converted to the display unit, kept until the unit or the well changes. */
+  private depthRefShown = new Map<string, { factor: number; series: { depth: ArrayLike<number>; value: ArrayLike<number> } }>();
   private curveLabels = new Map<string, string>();
   private curveInventory: GenericCurveInventoryEntry[] = [];
   private series: TrackCurveSeries[] = [];
@@ -323,7 +337,8 @@ export class LogViewPanel {
       appState.displayDepthUnit.subscribe(() => {
         paintUnit();
         this.refreshDepthAxis();
-        this.renderer?.repaint();
+        // A depth-scale track names the unit in its header, so the headers are redrawn too.
+        this.refresh();
       }),
       appState.projectDepthUnit.subscribe(paintUnit),
     );
@@ -725,11 +740,14 @@ export class LogViewPanel {
 
   private trackCurveRequests(): TrackCurveRequest[] {
     const requests = new Map<string, TrackCurveRequest>();
+    const references = new Set((this.layout?.tracks ?? []).map((track) => depthReference(track)));
     for (const style of this.layout?.tracks.flatMap((track) => track.curves) ?? []) {
       const request: TrackCurveRequest = {
         curve_name: style.curve_name,
         set_name: style.set_name,
-        class_curve: isClassDisplay(style.fill),
+        // A depth scale's reference is sent undecimated too: its marks are found between
+        // NEIGHBOURING samples, and a thinned series has none.
+        class_curve: isClassDisplay(style.fill) || references.has(style),
       };
       const key = trackCurveKey(request);
       // The key is the curve's IDENTITY, so one curve drawn both as blocks and as a line in the
@@ -764,15 +782,36 @@ export class LogViewPanel {
     this.well = well;
     this.updateTitle();
     const curveRequests = this.trackCurveRequests();
+    const referenceRequests: TrackCurveRequest[] = this.layout.tracks.flatMap((track) => {
+      const reference = depthReference(track);
+      return reference ? [{ curve_name: reference.curve_name, set_name: reference.set_name, class_curve: true }] : [];
+    });
     try {
-      const [series, units, inventory] = await Promise.all([
+      const [series, units, inventory, referenceUnits] = await Promise.all([
         getTrackData(well.well_id, curveRequests, this.canvas.clientHeight || 400),
         loadCurveUnits().catch(() => new Map<string, string>()),
         listGenericCurveInventory(well.well_id).catch(() => [] as GenericCurveInventoryEntry[]),
+        referenceRequests.length > 0
+          ? resolveTrackCurveUnits(well.well_id, referenceRequests).catch(() => [] as (string | null)[])
+          : Promise.resolve([] as (string | null)[]),
       ]);
       if (gen !== this.loadGen || !this.renderer) return; // superseded or disposed
       this.series = series;
       this.curveInventory = inventory;
+      // This first load is the whole well: keep each depth scale's reference from it, with the
+      // unit the well stores it in.
+      this.depthRefs = new Map();
+      this.depthRefsAsked = new Set();
+      this.depthRefUnits = new Map();
+      this.depthRefShown = new Map();
+      referenceRequests.forEach((request, i) => {
+        const key = trackCurveKey(request);
+        this.depthRefsAsked.add(key);
+        const whole = series.find((s) => s.curve_name === key);
+        if (whole) this.depthRefs.set(key, whole);
+        const unit = referenceUnits[i];
+        if (unit) this.depthRefUnits.set(key, unit);
+      });
       for (const request of curveRequests) {
         const setName = request.set_name?.trim();
         if (!setName) continue;
@@ -826,6 +865,9 @@ export class LogViewPanel {
       // The winning load failed: drop the previous well's series so the (already updated)
       // title and the rendered curves can't diverge — show the well as empty instead.
       this.series = [];
+      this.depthRefs = new Map();
+      this.depthRefsAsked = new Set();
+      this.depthRefShown = new Map();
       this.curveInventory = [];
       this.refresh(false);
       this.depthRangeInitialized = true;
@@ -896,6 +938,7 @@ export class LogViewPanel {
     if (!ctx) return;
     ctx.clearRect(0, 0, w, h);
     if (!this.renderer || !this.layout) return;
+    this.drawDepthScales(ctx, w, h);
     this.drawTrackBorders(ctx, w, h);
     this.drawWellDiagram(ctx, w, h);
     this.drawArrayTracks(ctx, w, h);
@@ -916,7 +959,8 @@ export class LogViewPanel {
 
     for (const range of this.renderer.getTrackRanges()) {
       const track = this.layout.tracks.find((t) => t.title === range.title);
-      if (!track) continue;
+      // A depth scale's curve is what it counts in, not a log to lay core plugs over.
+      if (!track || track.kind === "depth") continue;
       for (const curve of track.curves) {
         if (this.hiddenCurves.has(trackCurveKey(curve))) continue;
         const coreName = coreOverlayItem(curve.curve_name);
@@ -1726,6 +1770,110 @@ export class LogViewPanel {
     }
   }
 
+  /** Depth-scale tracks (Track.kind === "depth"): marks at round values of the track's reference
+   *  curve (TVD, TVDSS), each at the measured depth where the well reaches it, or in measured
+   *  depth when the track names no curve. The arithmetic is `depthScale.ts`, shared with the
+   *  print. A named reference this well does not carry says so and draws no marks - it never
+   *  falls back to measured depth under another title. */
+  private drawDepthScales(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    if (!this.renderer || !this.layout) return;
+    const scales = this.layout.tracks.filter((t) => t.kind === "depth");
+    if (scales.length === 0) return;
+    const [top, bottom] = this.renderer.getVisibleDepthRange();
+    if (!(bottom > top)) return;
+    const th = readTheme(this.root);
+    const style = getComputedStyle(this.root);
+    const ground = style.getPropertyValue("--bg-panel-alt").trim() || style.getPropertyValue("--bg-panel").trim() || "#ffffff";
+    const stored = appState.projectDepthUnit.get();
+    const display = appState.displayDepthUnit.get();
+    const yOf = (d: number) => ((d - top) / (bottom - top)) * h;
+    const ranges = new Map(this.renderer.getTrackRanges().map((r) => [r.title, r]));
+
+    for (const track of scales) {
+      const range = ranges.get(track.title);
+      if (!range) continue;
+      const left = range.leftFrac * w;
+      const span = (range.rightFrac - range.leftFrac) * w;
+      // The curve grid behind this column is in measured depth; a scale that counts in something
+      // else must not have those lines read as its own marks.
+      ctx.fillStyle = ground;
+      ctx.fillRect(left, 0, span, h);
+      ctx.font = canvasFont(th, 10, 400);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const reference = depthReference(track);
+      const note = (text: string): void => {
+        ctx.fillStyle = th.text;
+        ctx.fillText(text, left + span / 2, 12, Math.max(20, span - 4));
+      };
+      let series: { depth: ArrayLike<number>; value: ArrayLike<number> };
+      if (!reference) {
+        series = { depth: [top, bottom], value: [convertDepth(top, stored, display), convertDepth(bottom, stored, display)] };
+      } else {
+        const key = trackCurveKey(reference);
+        // The WHOLE reference, never the visible stretch: "no TVDSS" is a statement about the
+        // well, and where the well has one but this stretch does not the column is simply empty.
+        // It is said only of a reference the last finished load asked for.
+        if (!this.depthRefsAsked.has(key)) continue;
+        const found = this.depthRefs.get(key);
+        if (!found || !found.value.some((v) => Number.isFinite(v))) {
+          note(`no ${reference.curve_name.trim().toUpperCase()}`);
+          continue;
+        }
+        const factor = depthValueFactor(reference.curve_name, this.depthRefUnits.get(key), stored, display);
+        let shown = this.depthRefShown.get(key);
+        if (!shown || shown.factor !== factor) {
+          shown = { factor, series: factor === 1 ? found : { depth: found.depth, value: Float32Array.from(found.value, (v) => v * factor) } };
+          this.depthRefShown.set(key, shown);
+        }
+        series = shown.series;
+      }
+      const within = depthScaleSpan(series, top, bottom);
+      if (!within) continue;
+      const [lo, hi, first, last] = within;
+      // The step comes from the length the reference covers, so a reference that fills a tenth of
+      // the view is not marked ten times too finely.
+      const major = depthScaleStep(hi - lo, Math.abs(yOf(last) - yOf(first)), 64);
+      const minor = major / 5;
+      const ticks = depthScaleTicks(series, top, bottom, minor);
+      if (!ticks) {
+        note("too many marks");
+        continue;
+      }
+      // A long mark stops short of the digits: in a narrow column it takes the room the widest
+      // label leaves, so the two never run into each other.
+      const widest = Math.max(ctx.measureText(depthScaleLabel(lo, major)).width, ctx.measureText(depthScaleLabel(hi, major)).width);
+      const long = Math.max(2, Math.min(6, (span - widest) / 2 - 2));
+      const longMarks = new Path2D();
+      const shortMarks = new Path2D();
+      const labels: [number, string][] = [];
+      let lastLabelY = -Infinity;
+      for (const [md, u] of ticks) {
+        const y = Math.round(yOf(md)) + 0.5;
+        const isMajor = Math.abs(Math.round(u / major) * major - u) < minor * 1e-6;
+        const reach = isMajor ? long : long / 2;
+        const path = isMajor ? longMarks : shortMarks;
+        path.moveTo(left, y);
+        path.lineTo(left + reach, y);
+        path.moveTo(left + span - reach, y);
+        path.lineTo(left + span, y);
+        if (isMajor && Math.abs(y - lastLabelY) >= 13 && y > 6 && y < h - 6) {
+          lastLabelY = y;
+          labels.push([y, depthScaleLabel(u, major)]);
+        }
+      }
+      ctx.strokeStyle = th.text;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.55;
+      ctx.stroke(shortMarks);
+      ctx.globalAlpha = 1;
+      ctx.stroke(longMarks);
+      ctx.fillStyle = th.text;
+      for (const [y, label] of labels) ctx.fillText(label, left + span / 2, y, Math.max(16, span - 2 * long - 2));
+    }
+  }
+
   /** Vertical separators at the interior track boundaries, in the user's chosen style
    *  (▦ in the toolbar). Empty color follows the theme's --border on every repaint. */
   private drawTrackBorders(ctx: CanvasRenderingContext2D, w: number, h: number): void {
@@ -1871,7 +2019,7 @@ export class LogViewPanel {
           redo: () => this.applyLayoutEdit(structuredClone(after)),
         });
       },
-    }, this.curveUnits);
+    }, this.curveUnits, this.depthRefUnits);
     this.applyTrackSelection();
     this.applySeriesToRenderer(preserveDepthRange);
   }

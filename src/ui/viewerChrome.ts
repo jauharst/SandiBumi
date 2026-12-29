@@ -1,5 +1,6 @@
 import type { CurveStyle, Layout, PointStyle, Track, WellSummary } from "../ipc";
 import { trackCurveKey } from "../trackCurveRequest";
+import { depthReference, depthReferenceUnit } from "../depthScale";
 import { FACIES_PALETTE, curveIsLog, lineWidthFactor } from "./plotCanvas";
 import { formatValue } from "./plotCommon";
 import { appState } from "../state";
@@ -30,6 +31,7 @@ export function renderTrackHeaders(
   hiddenCurves: Set<string>,
   callbacks: TrackChromeCallbacks,
   units?: Map<string, string>,
+  depthUnits?: Map<string, string>,
 ): void {
   container.innerHTML = "";
 
@@ -46,19 +48,24 @@ export function renderTrackHeaders(
 
     const title = document.createElement("div");
     title.className = "track-header-title";
-    title.textContent = `${track.title}${track.scale_type === "log" ? " (log)" : ""}`;
+    title.textContent = `${track.title}${track.scale_type === "log" && track.kind !== "depth" ? " (log)" : ""}`;
     title.title = "Drag to reorder";
     attachHeaderDragReorder(title, header, layout, track, callbacks);
     header.appendChild(title);
 
     const legend = document.createElement("div");
     legend.className = "track-header-legend";
-    for (const c of track.curves) {
-      legend.appendChild(buildCurveRow(c, track, hiddenCurves, callbacks, units?.get(c.curve_name)));
+    if (track.kind === "depth") {
+      // A depth scale has no value axis: the header names what it counts in.
+      legend.appendChild(buildDepthScaleRow(track, depthUnits));
+    } else {
+      for (const c of track.curves) {
+        legend.appendChild(buildCurveRow(c, track, hiddenCurves, callbacks, units?.get(c.curve_name)));
+      }
     }
     // Point series have a scale of their own, so the header says what the marks are and what
     // they are measured against - in a point-data track and over the curves of a curve track.
-    for (const p of track.points ?? []) legend.appendChild(buildPointRow(p));
+    if (track.kind !== "depth") for (const p of track.points ?? []) legend.appendChild(buildPointRow(p));
     header.appendChild(legend);
 
     const resizer = document.createElement("div");
@@ -183,6 +190,32 @@ function buildCurveRow(
   }
   wrapper.appendChild(scaleLine);
 
+  return wrapper;
+}
+
+/** Header line of a depth-scale track: the reference it counts in, and the depth unit on
+ *  display for a measured-depth scale. */
+function buildDepthScaleRow(track: Track, depthUnits?: Map<string, string>): HTMLElement {
+  const wrapper = document.createElement("div");
+  wrapper.className = "curve-entry";
+  const row = document.createElement("div");
+  row.className = "curve-row";
+  const name = document.createElement("span");
+  name.className = "legend-name";
+  const reference = depthReference(track);
+  // A reference that is a depth is numbered in the depth unit on display, so the header says so.
+  const shown = unitLabel(appState.displayDepthUnit.get());
+  const isDepth =
+    !!reference &&
+    depthReferenceUnit(reference.curve_name, depthUnits?.get(trackCurveKey(reference)), appState.projectDepthUnit.get()) !== null;
+  name.textContent = reference
+    ? `${reference.curve_name.trim().toUpperCase()}${isDepth ? ` (${shown})` : ""}`
+    : `MD (${shown})`;
+  name.title = reference
+    ? "Marks at round values of this curve, each at the measured depth where the well reaches it"
+    : "Measured depth";
+  row.appendChild(name);
+  wrapper.appendChild(row);
   return wrapper;
 }
 
@@ -311,6 +344,9 @@ function attachHeaderDragReorder(
     if (curvePayload) {
       const { track: srcTitle, curveKey } = JSON.parse(curvePayload) as { track: string; curveKey: string };
       if (srcTitle === track.title) return;
+      // A depth scale reads its first curve as what it counts in: a log dropped on it would
+      // either become that, or vanish from its own track and be drawn nowhere.
+      if (track.kind === "depth") return;
       const src = layout.tracks.find((t) => t.title === srcTitle);
       const style = src?.curves.find((curve) => trackCurveKey(curve) === curveKey);
       if (!src || !style) return;

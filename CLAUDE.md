@@ -558,6 +558,55 @@ is dashed. Pinned from both sides, in both languages, by
 `a_curve_is_placed_on_its_own_axis_when_it_names_one_and_on_the_tracks_when_it_does_not` and
 `a_curve_line_is_the_standard_solid_line_unless_it_asks_for_a_thickness_or_a_dash`.
 
+Depth scale among the tracks (2026-12-30) — `TrackKind::Depth` (`"depth"`) is a depth scale placed
+anywhere in a layout, and a layout may hold several: measured depth beside TVDSS, as the
+reference suite's layouts do. No new field, so every older layout loads. **What the scale counts
+in is its FIRST named curve** (TVD, TVDSS, or any curve that changes steadily with depth), and
+with no curve it counts in measured depth. Both renderers already fetch every track's curves, so
+the reference resolves like any other curve (a survey-derived TVDSS or an imported one, whichever
+the well serves) and is read out at the cursor when it is over the scale. That question is asked
+through ONE function per language - `Track::depth_reference` / `depthReference` - never by reading
+`curves` at a call site. The arithmetic is `depth_scale_ticks` / `depthScaleTicks` in
+`depthScale.ts`, and these rules are what it must keep:
+
+- **A mark sits at the measured depth where the reference REACHES a round value**, by a straight
+  line between two neighbouring samples. A value the reference HOLDS over several samples (a level
+  stretch, a TVD stored in whole units) is marked where it first gets there, never where it leaves.
+  A value reached more than once (a well that turns upward) is marked every time. A window that
+  opens inside a hold marks nothing for it: the value was reached above the window.
+- **Never across a gap and never past the reference's first or last sample** - the survey rule
+  again: no geometry is stated where none was measured.
+- **A named reference the well does not carry is NAMED ("no TVDSS") and draws no numbers.** Falling
+  back to measured depth under a TVDSS title is the silent failure this track must never have.
+- **"The well does not carry it" is asked of the WHOLE reference.** The screen keeps each
+  reference whole and undecimated from the load of the well (`depthRefs`); the viewport reload
+  replaces `series` with the visible stretch, and a scale read from that said "no TVDSS" on a well
+  that has one as soon as the view was scrolled past its end. And it is said only of a reference
+  the last FINISHED load asked for (`depthRefsAsked`): one still loading, or whose load failed,
+  leaves its column empty.
+- **The step comes from the length the reference COVERS, not from the page or the view.** A
+  part-filled last page took its step from the full page height and printed a solid bar of marks;
+  it also made a measured-depth scale disagree with the page's own depth column.
+- **A curve that is not a depth is refused in the column** ("too many marks" past
+  `DEPTH_SCALE_MAX_TICKS`, returned as `None` / `null`), never drawn as the part that fitted.
+- **The marks of a piece are COUNTED before any is made.** A loop that stepped a counter through
+  the values never ended on a held value too large to step through - an undeclared 1e30 null,
+  where adding one to the counter changes nothing - and froze the view or the export.
+
+The column is cleared before its marks are drawn, in both renderers, because the page's own grid
+is in measured depth and would read as the scale's marks. On screen TVD and TVDSS follow the
+display depth unit (`depthValueFactor`). **The unit of the stored values comes from
+`resolve_track_curve_units`** - `workflow::resolved_module_input_unit`, the resolver the print and
+the module runner use - and never from a guess at which stored curve serves the name: computed
+first, then RAW, then the other sets is the backend's rule, and a screen that restated it applied
+a metre unit to values in feet. A reference that is not a depth is shown as stored, and a unit of
+`F` alone is a temperature, never feet. The print shows stored values, so its header states their
+unit. In Layout properties,
+turning a curve track into a depth scale sets its curves aside (the first would be read as a
+depth) and turning it back restores them; a curve cannot be dropped on a depth scale in the track
+header for the same reason. Pinned from both sides, in both languages, by
+`a_depth_scale_marks_the_depth_where_the_reference_reaches_each_round_value`.
+
 **`distribution.rs` + `distribution.ts` are the shared statistics core and must stay in
 agreement** (percentile = R type 7 / NumPy / Excel; Tukey whiskers land on a real sample,
 never the fence; a percentile whisker rule reports no outliers; histogram DROPS out-of-range
