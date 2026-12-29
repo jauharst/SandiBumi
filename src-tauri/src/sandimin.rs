@@ -2110,6 +2110,35 @@ fn solve_with_readings(
     n: usize,
     start: &[f64],
 ) -> Option<BoundedSolve> {
+    search_with_readings(a, b, readings, p, zs, unity_c, lo, hi, n, start, SEARCH_STEPS)
+}
+
+/// The most steps one search may take before it is reported as not converged.
+///
+/// Where the logs fit poorly - a shale whose resistivity the model cannot reach - the tangent the
+/// search steps along is a poor guide, and each step gains little: the search still closes on its
+/// minimum, but slowly. Measured on one field study (docs/multimin_ref_spec.md section H2), the
+/// slowest search needed 6,214 steps. At 200 steps one sample in two hundred was cut short, up to
+/// 0.003 of a volume away from where it was going. This leaves room above the slowest seen; a
+/// search that is still moving here is reported, as before.
+const SEARCH_STEPS: usize = 20_000;
+
+/// [`solve_with_readings`] with the step limit given, so a test can show a slow sample for what
+/// it is.
+#[allow(clippy::too_many_arguments)]
+fn search_with_readings(
+    a: &[Vec<f64>],
+    b: &[f64],
+    readings: &[CondReading],
+    p: &CondModel,
+    zs: &ZoneSets,
+    unity_c: Option<&[f64]>,
+    lo: &[f64],
+    hi: &[f64],
+    n: usize,
+    start: &[f64],
+    max_steps: usize,
+) -> Option<BoundedSolve> {
     let misfit = |v: &[f64]| -> f64 { reading_misfit(a, b, readings, p, zs, v) };
     let mut v = start.to_vec();
     let mut cost = misfit(&v);
@@ -2126,7 +2155,7 @@ fn solve_with_readings(
     const STEP: f64 = 1e-6;
     // The damping is in the units of the rows: a volume held to within about 1/sqrt(damping).
     let mut damping = 0.0f64;
-    for _ in 0..200 {
+    for _ in 0..max_steps {
         let mut a2 = a.to_vec();
         let mut b2 = b.to_vec();
         for r in readings {
@@ -8247,6 +8276,41 @@ mod tests {
         assert!(kept.v[3] > 0.10, "the answer kept has porosity: {:?}", kept.v);
         assert!(misfit(&alone.v) > 1.5 * misfit(&kept.v), "and fits far better: {} against {}", misfit(&kept.v), misfit(&alone.v));
         assert!((kept.v.iter().zip(&unity).map(|(v, c)| v * c).sum::<f64>() - 1.0).abs() < 1e-9, "unity holds");
+    }
+
+    /// A search on logs the model fits poorly closes on its minimum slowly, and it is run until it
+    /// gets there (docs/multimin_ref_spec.md section H2). These logs are a shale whose resistivity
+    /// the model cannot reach. Pinned from both sides: at the old limit of 200 steps the search is
+    /// still moving and says so - which is what makes this a slow sample at all - and its answer
+    /// is more than 0.001 of a volume from the minimum; at the limit the solver uses, it reports
+    /// that it converged, a second search begun where it stopped goes nowhere, and a search from
+    /// another start arrives at the same volumes. A version that only called the search converged
+    /// would fail the last two.
+    #[test]
+    fn a_slow_search_is_run_to_its_minimum_and_not_cut_short() {
+        let comps = wet_shale_parts(5.0);
+        let p = IndonesiaWet { shale: 1, rsh: 5.0, k: 1.0, m: 1.8, n: 1.8, a: 1.0 };
+        let (a, b, readings, zs, hi) = wet_shale_sample(&comps, [2.15, 0.38, 105.0], 3.5, 0.3);
+        let unity = zs.unity.clone();
+        let model = CondModel::Indonesia(p);
+        let misfit = |v: &[f64]| reading_misfit(&a, &b, &readings, &model, &zs, v);
+        let apart = |x: &[f64], y: &[f64]| x.iter().zip(y).map(|(p, q)| (p - q).abs()).fold(0.0, f64::max);
+        let starts = indonesia_starts(&a, &b, &p, &zs, Some(&unity), &hi, 4);
+        let full = |start: &[f64]| solve_with_readings(&a, &b, &readings, &model, &zs, Some(&unity), &[0.0; 4], &hi, 4, start).unwrap();
+
+        let short = search_with_readings(&a, &b, &readings, &model, &zs, Some(&unity), &[0.0; 4], &hi, 4, &starts[1], 200).unwrap();
+        assert!(!short.converged, "200 steps are not enough on these logs: {:?}", short.v);
+
+        let kept = full(&starts[1]);
+        assert!(kept.converged, "the solver's own limit lets the search finish: {:?}", kept.v);
+        assert!(apart(&short.v, &kept.v) > 1e-3, "the answer cut short was not the minimum: {:?} against {:?}", short.v, kept.v);
+        assert!(misfit(&kept.v) < misfit(&short.v), "and it fitted worse: {} against {}", misfit(&short.v), misfit(&kept.v));
+
+        let again = full(&kept.v);
+        assert!(again.converged && apart(&again.v, &kept.v) < 1e-7, "begun again where it stopped, the search goes nowhere: {:?} against {:?}", again.v, kept.v);
+        let other = full(&starts[2]);
+        assert!(other.converged && apart(&other.v, &kept.v) < 1e-5, "another start arrives at the same volumes: {:?} against {:?}", other.v, kept.v);
+        assert!(SEARCH_STEPS >= 20_000, "the limit stays above the slowest search measured");
     }
 
     /// `dual_water_c` against the dual-water equation written out by hand, and the special fluid

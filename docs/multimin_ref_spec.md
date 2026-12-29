@@ -467,13 +467,25 @@ Four limits of that check, stated because each is a place the agreement is not e
    (0.004 to 0.028 g/cc on the density tool). That is a decision for the owner, not a rounding
    detail: matching the reference suite's numbers would mean shipping a form no source states.
 
-4. **Water hydrogen index beside a hydrocarbon.** In a model that holds oil, the reference
-   suite's water reads LOWER on the neutron log than the same water in a model without one: by
-   0.006 to 0.017 in five intervals, read at samples that hold no oil, with the water density and
-   U identical to four decimals. Free water and bound water both move. The rule was not found: it
-   is not another salinity, not the typed value of the model file, and not one constant. SandiMin
-   uses the same water value with or without a hydrocarbon. The effect on total water saturation
-   is 0.005 or less at the interval mean.
+4. **The neutron excavation effect.** In a model that holds a hydrocarbon, the reference suite's
+   rebuilt neutron log reads LOWER than its volumes times their hydrogen index, also at samples
+   that hold no hydrocarbon. What is missing is the excavation effect, which its help describes
+   under the neutron log excavation effect correction of the model's methods (it cites
+   Schlumberger, Log Interpretation Principles/Applications, 1987, and Segesman and Liu, 1971):
+
+       dN = - K (2 phi^2 SwH + 0.04 phi) (1 - SwH)
+
+   `phi` is the flushed-zone fluid volume, bound water included, and `SwH` the volume-weighted
+   hydrogen index of those fluids. Read off the reference's own results at samples with no
+   hydrocarbon: with K = 1 the term reproduces what is left of the neutron log to 0.000001 at
+   the median in two intervals (319 samples); in a third, which holds calcite, what is left is
+   1.00 to 1.03 times the term, which is what a lithology coefficient above one would give. K by
+   lithology was not pinned. A model with NO hydrocarbon shows no such term at all, although its
+   water's hydrogen index is below one too. Before this was found it looked like a lower water
+   value (by 0.006 to 0.017), which is the term divided by the water volume.
+
+   SandiMin does not apply the correction: its neutron response is linear in the volumes. The
+   effect on total water saturation is 0.005 or less at the interval mean.
 
 **Which water.** The nuclear tools read the flushed zone. Under water-base mud the water there is
 the filtrate (salinity from Rmf, or the measured filtrate salinity); under oil-base mud it is the
@@ -544,6 +556,40 @@ Engine: dual QP of Goldfarb & Idnani (1983) / Powell (1985). Nonlinear: lineariz
 Verification: DOF check + conflict check; condition number = log10(SVD norm ratio) of A = P'UP; >8 suspect, >10 unstable (linear cutoff default 10).
 Per-frame quality logs: CONDNUM; QUALITY = sqrt(Delta^2 / chi2_95%(ntool-3)) (<1 good); NFUN (iteration count).
 Predicted per-volume errors = sqrt(diag(A^-1)) * QUALITY.
+
+### H2. How long SandiMin's non-linear search may run (2026-12-29)
+
+This is about SandiMin's own search (`search_with_readings`), not the reference's engine above.
+The search steps along the tangent of the conductivity equation with damping, and stops when a
+step no longer moves a volume or lowers the misfit. It had a limit of 200 steps, and a search
+still moving there was reported as not converged.
+
+**What was measured** on one field study, every interval solved with the Indonesia equation
+inside the inversion: 179 intervals, 161,622 samples.
+
+- At 200 steps, 756 samples in 132 intervals were reported as not converged (one in two hundred).
+- Traced on one well, those searches were not wandering. Each step still lowered the misfit, and
+  the step at 100 was 3.4 times the step at 200: a slow, steady approach. The last step still
+  moved a volume by 0.0002 (median; 0.008 at most), and two starts of the same sample ended
+  0.0001 apart (median; 0.003 at most). They were cut short, on the way to one minimum.
+- They are the samples the model fits worst - a shale whose resistivity the equation cannot
+  reach. A tangent search closes on its minimum quickly where the fit is good and slowly where a
+  large misfit remains, because the tangent leaves out the curvature that the misfit multiplies.
+- With the limit at 20,000: no sample is left not converged. 3,229 searches needed more than 200
+  steps: half of them 305 or fewer, 99 in 100 of them 1,770 or fewer, the slowest 6,214.
+- What it moves: on one well, 20 of 5,000 samples by more than 0.00001, the largest 0.0028 on
+  the wet shale volume and 0.0014 on porosity. No interval mean of PHIT, PHIE or SWT moved by
+  more than 0.000005, and no interval's misfit rose.
+- What it costs: nothing measurable. One well's intervals took 211 s against 210 s, since one
+  sample in two hundred runs longer and the rest are untouched.
+
+**What SandiMin does.** The limit is 20,000 steps (`SEARCH_STEPS`), three times the slowest
+search seen. A search still moving at the limit is reported as not converged, as before. The
+stopping rule and the starting points are unchanged, so a search that finished before ends at the
+same point, and of a sample's starts the lowest misfit is still the one kept.
+
+**Not included.** A search that uses the curvature would take fewer steps on these samples. It is
+not needed while the slow ones cost no measurable time.
 
 ## I. Default wireline response endpoints (RF04 6.2) — the reference suite values
 

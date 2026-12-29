@@ -371,6 +371,17 @@ gas or oil volume curve left by an older run reads as a saturation that was edit
 Pinned by
 `with_the_equation_inside_the_inversion_the_split_is_the_inversions_own_and_a_fluid_keeps_its_maximum`.
 
+SandiMin runs a slow search to its minimum (2026-12-29) — `docs/multimin_ref_spec.md` H2. The
+non-linear search (`search_with_readings`) may take `SEARCH_STEPS` = 20,000 steps, up from 200.
+**A sample reported as not converged at 200 was a search cut short, not a search that failed**:
+on the samples the model fits worst - a shale whose resistivity the equation cannot reach - each
+step still lowers the misfit but gains little, and the slowest search of one field study needed
+6,214 steps. Cut short, a sample sat up to 0.003 of a volume from where it was going. The limit
+costs no measurable run time, because only one sample in two hundred runs past 200. **Do not
+lower it to save time, and do not loosen the stopping rule to make a slow sample read as
+converged** - the test below fails either way. A search still moving at the limit is reported,
+as before. Pinned from both sides by `a_slow_search_is_run_to_its_minimum_and_not_cut_short`.
+
 SandiMin quality curve (2026-12-28) — `<prefix>_QUALITY` is the SAME squared misfit as
 `<prefix>_RECON` on a different scale: divided by the 95 % chi-square value for (live tools + ties
 - 3) instead of by the number of tools (`docs/multimin_ref_spec.md` K2, checked sample by sample
