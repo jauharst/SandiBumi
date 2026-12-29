@@ -1377,6 +1377,7 @@ fn fetch_verified_import_set_frame(
             )
         })
         .collect();
+    let mut from_set = std::collections::HashSet::new();
     for name in curve_names {
         let upper = name.trim().to_uppercase();
         let curve_id: Option<String> = conn
@@ -1389,6 +1390,7 @@ fn fetch_verified_import_set_frame(
             )
             .ok();
         let Some(curve_id) = curve_id else { continue };
+        from_set.insert(upper.clone());
         let mut sample_statement =
             conn.prepare("SELECT depth, value FROM curve_samples WHERE curve_id = ?1")?;
         let rows = sample_statement.query_map(params![curve_id], |row| {
@@ -1406,6 +1408,47 @@ fn fetch_verified_import_set_frame(
                 .map(|depth| by_depth.get(&depth.to_bits()).copied().unwrap_or(f32::NAN))
                 .collect(),
         );
+    }
+    // A computed curve that was WRITTEN ON THIS FRAME is read at its own stored depths. A run
+    // on an import set's frame writes its outputs at the set's depths, and the standard-frame
+    // read above stops at the standard frame's base - so the next step of a chain lost everything
+    // an earlier step had computed below it, with nothing to say so. Three conditions keep this
+    // from changing what any other read means:
+    //   - the curve holds a row at every depth of this frame and at no other depth, which is
+    //     what a run on this frame writes. A curve computed on another frame keeps the resampled
+    //     read: taking its single samples where depths happen to coincide would change an
+    //     average into a sample, and splice the two where they do not.
+    //   - the standard-frame read already answers this name with this curve: it has a value on
+    //     a standard depth. The unit of an input and the identity a run records for it are
+    //     resolved by that same test (`workflow::resolved_module_input_unit`,
+    //     `ancestry::resolve_ancestry_input`), so a curve they cannot see is left as it was
+    //     rather than read here under another curve's unit and name.
+    //   - the name is not a standard column, which every read answers from the well's own log
+    //     first, and not a curve the named set holds, which is what naming an input set means.
+    let standard_depths: std::collections::HashSet<u32> = source_depth.iter().map(|depth| depth.to_bits()).collect();
+    let computed: Vec<String> = curve_names
+        .iter()
+        .map(|name| name.trim().to_uppercase())
+        .filter(|upper| {
+            !upper.is_empty()
+                && !from_set.contains(upper)
+                && !crate::schema_vocab::STANDARD_COLUMNS.iter().any(|column| column.mnemonic == upper.as_str())
+        })
+        .collect();
+    if !computed.is_empty() {
+        for (name, (stored_depth, stored_value)) in fetch_computed_curves_native(conn, well_id, &computed)? {
+            let by_depth: HashMap<u32, f32> =
+                stored_depth.iter().zip(&stored_value).map(|(depth, value)| (depth.to_bits(), *value)).collect();
+            let written_on_this_frame =
+                by_depth.len() == import_depth.len() && import_depth.iter().all(|depth| by_depth.contains_key(&depth.to_bits()));
+            let seen_on_standard_frame = by_depth.iter().any(|(depth, value)| !value.is_nan() && standard_depths.contains(depth));
+            if !(written_on_this_frame && seen_on_standard_frame) {
+                continue;
+            }
+            if let Some((_, column)) = columns.iter_mut().find(|(key, _)| key.eq_ignore_ascii_case(&name)) {
+                *column = import_depth.iter().map(|depth| by_depth[&depth.to_bits()]).collect();
+            }
+        }
     }
     Ok(Some((import_depth, columns)))
 }
@@ -2532,6 +2575,71 @@ mod tests {
                 .to_string();
             assert!(refusal.contains("frame-indexed read refused"), "{left_out}: {refusal}");
         }
+    }
+
+    /// A run on an import set's frame reads a computed input that was written on that frame at
+    /// its OWN stored depths. An earlier step of a chain writes at the set's depths, which can
+    /// reach below the well's standard frame, and the next step used to get that curve back cut
+    /// at the standard base. Pinned from both sides: a read that took any computed curve's
+    /// samples wherever depths coincide, or answered a standard log's name from a computed
+    /// curve, would also "reach deeper" - and would change reads that were never wrong.
+    #[test]
+    fn a_run_on_an_import_sets_frame_reads_a_computed_input_at_its_own_depths_past_the_standard_frame() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let well = uuid::Uuid::new_v4();
+        crate::db::insert_well(&conn, well, "SANDI-DEEP-STEP", None, None, None).unwrap();
+        let wid = well.to_string();
+        // The well's own frame stops at 1002.25 and is finer than the delivery at its base; the
+        // delivery is finer at the top and goes on to 1003.
+        let standard = [1000.0f32, 1001.0, 1002.0, 1002.25];
+        crate::db::insert_standard_curves_as_opened_project(&conn, well, standard.to_vec(), vec![50.0, 60.0, 70.0, 72.0], vec![f32::NAN; 4], vec![f32::NAN; 4], vec![2.30, 2.40, 2.50, 2.52], vec![f32::NAN; 4], vec![f32::NAN; 4]).unwrap();
+        let delivered = [1000.0f32, 1000.5, 1001.0, 1002.0, 1003.0];
+        let curve = crate::db::upsert_curve_meta(&conn, &wid, "DELIVERED", "GR", Some("GAPI"), Some("GR"), Some("fixture"), None).unwrap();
+        crate::db::insert_curve_samples(&conn, &curve, &delivered, &[50.0, 55.0, 60.0, 70.0, 80.0]).unwrap();
+        let held = crate::db::upsert_curve_meta(&conn, &wid, "DELIVERED", "KLOG", Some("MD"), None, Some("fixture"), None).unwrap();
+        crate::db::insert_curve_samples(&conn, &held, &delivered, &[10.0, 11.0, 12.0, 13.0, 14.0]).unwrap();
+        conn.execute(
+            "INSERT INTO import_sets (well_id, set_name, declared_sampling_style, effective_sampling_style, sampling_verified) VALUES (?1, 'DELIVERED', 'CONTINUOUS_IRREGULAR', 'CONTINUOUS_IRREGULAR', true)",
+            params![wid],
+        )
+        .unwrap();
+        // VSH: an earlier step ran on the delivery's frame - a row at each of its depths, one
+        // of them unsolved. AVG: computed on the well's own frame. DEEP: written on the delivery's
+        // frame but with a value only below the standard frame. And computed curves that share
+        // the name of a curve the delivery holds (KLOG, and GR which is a standard log as well)
+        // and of a standard log it does not hold (RHOB).
+        // Not whole numbers: the resampler takes the commonest value of a curve that looks like class codes.
+        let avg = [0.1f32, 1.3, 2.1, 4.7];
+        write_computed_curve(&conn, &wid, &delivered, "VSH", &[0.1, f32::NAN, 0.3, 0.35, 0.4]).unwrap();
+        write_computed_curve(&conn, &wid, &standard, "AVG", &avg).unwrap();
+        write_computed_curve(&conn, &wid, &delivered, "DEEP", &[f32::NAN, f32::NAN, f32::NAN, f32::NAN, 0.7]).unwrap();
+        write_computed_curve(&conn, &wid, &delivered, "GR", &[1.0; 5]).unwrap();
+        write_computed_curve(&conn, &wid, &delivered, "KLOG", &[7.0; 5]).unwrap();
+        write_computed_curve(&conn, &wid, &delivered, "RHOB", &[9.9; 5]).unwrap();
+
+        let names: Vec<String> = ["GR", "KLOG", "VSH", "AVG", "DEEP", "RHOB"].iter().map(|name| name.to_string()).collect();
+        let (depth, columns) = fetch_curve_frame_from_set(&conn, &wid, &names, Some("DELIVERED"), None).unwrap();
+        assert_eq!(depth, delivered.to_vec());
+        let shown = |name: &str| columns[name].iter().map(|v| if v.is_nan() { -1.0 } else { *v }).collect::<Vec<f32>>();
+        assert_eq!(shown("VSH"), vec![0.1, -1.0, 0.3, 0.35, 0.4], "every stored row of a curve written on this frame, the one below the standard base at 1003 included");
+        // A curve computed on ANOTHER frame keeps the resampled read, sample for sample: where
+        // two of the well's samples fall in one of the delivery's intervals it is still their
+        // combination, not the one that happens to share a depth.
+        let resampled = crate::reframe::resample_onto(&standard, &avg, &delivered, crate::reframe::Method::Auto);
+        assert_eq!(columns["AVG"][3].to_bits(), resampled[3].to_bits());
+        assert_ne!(columns["AVG"][3], 2.1, "the sample stored at 1002 replaced what the two samples in that interval give");
+        assert!(columns["AVG"][4].is_nan(), "and it is not carried past the frame it was computed on");
+        // A curve the standard-frame read cannot see is left as it was: its unit and the identity
+        // a run records for it are resolved on the standard frame too.
+        assert_eq!(shown("DEEP"), vec![-1.0; 5]);
+        assert_eq!(shown("KLOG"), vec![10.0, 11.0, 12.0, 13.0, 14.0], "a curve the named set holds wins over a computed curve of its name");
+        assert_eq!(shown("GR"), vec![50.0, 55.0, 60.0, 70.0, 80.0]);
+        assert!(columns["RHOB"][0] == 2.30 && !columns["RHOB"].iter().any(|v| *v == 9.9), "a standard log's name is answered from the well's own log: {:?}", columns["RHOB"]);
+        // With no input set named, the read is the standard frame as it always was.
+        let (plain_depth, plain) = fetch_curve_frame_from_set(&conn, &wid, &["VSH".to_string()], None, None).unwrap();
+        assert_eq!(plain_depth, standard.to_vec());
+        assert_eq!(plain["VSH"][..3], [0.1, 0.3, 0.35]);
     }
 
     /// The batched `fetch_curve_frame` must return byte-for-byte what the old per-curve path

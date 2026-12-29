@@ -22279,3 +22279,27 @@ Two faults found while running a 26-step chain over 49 wells of a field study.
 - [ ] **Run a workflow over several wells where one has such a zone.** The failure names the well.
 - [ ] **Give the first step of a workflow an output prefix and make the second step read the
       prefixed curve.** The workflow completes.
+
+## A workflow on an imported log set no longer loses results below the well's standard logs (2026-12-30)
+
+A workflow (or a module run) that names an imported log set as its input works on that set's
+depths. Where the set goes deeper than the well's standard logs, the first step computed down to
+the set's base, but every later step lost what the first had written below the standard base.
+On one field study that left 34 zones, mostly basement, with no result.
+
+- A step now reads the output of an earlier step at the depths it was written, to the base of
+  the imported set.
+- Nothing else changes. A run that names no input set reads as before. A curve computed on a
+  different depth frame is read as before. A standard log (GR, RHOB and so on) is still read from
+  the well's own log, and a curve the named set holds still comes from that set.
+- Known limit: an earlier result whose only values lie below the standard logs, or on a set that
+  shares no depth with them, is still not read by the next step.
+- Results below the standard logs are still not counted by cut-offs and the pay summary, which
+  work on the standard frame.
+
+- [ ] **Run a two-step workflow (shale volume, then porosity) with Input log set = an imported
+      set that goes deeper than the well's standard logs.** The porosity reaches the base of the
+      imported set, not only the base of the standard logs.
+- [ ] **Run the same workflow with no input set.** The results are what they were.
+- [ ] **Compare the upper part of the well between the two runs.** Same values where the two
+      depth frames coincide.
