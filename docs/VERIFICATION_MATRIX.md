@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **1 / 55**.
 
-Review sections counted toward no capability: **191** of 789,
+Review sections counted toward no capability: **191** of 790,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -39,7 +39,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `rock-typing` | Rock typing and flow units | Not exercised | 0 / 51 | — | 10 |
 | `saturation-height` | Saturation-height interpretation | Not exercised | 0 / 18 | — | 6 |
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
-| `sandimin` | SandiMin mineral solver | Not exercised | 0 / 117 | — | 39 |
+| `sandimin` | SandiMin mineral solver | Not exercised | 0 / 122 | — | 40 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
 | `machine-learning` | Machine-learning models | Partially exercised | 7 / 206 | 2026-07-19 | 35 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 44 | 2026-08-13 | 11 |
@@ -61,7 +61,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `report` | Report deliverables | Partially exercised | 8 / 130 | 2026-08-14 | 29 |
 | `office-deliverables` | Workbook, document and deck deliverables | Not exercised | 0 / 39 | — | 4 |
 | `las-export` | LAS export | Not exercised | 0 / 23 | — | 8 |
-| `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 214 | — | 37 |
+| `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 219 | — | 38 |
 | `project-lifecycle` | Project lifecycle and sessions | Partially exercised | 3 / 38 | 2026-07-19 | 9 |
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |

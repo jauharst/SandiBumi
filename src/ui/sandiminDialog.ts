@@ -26,6 +26,7 @@ import {
 import { appState, bumpDataVersion } from "../state";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
+import { formRow } from "./modal";
 import { attachResizeRedraw, canvasFont, faciesColor, readTheme } from "./plotCanvas";
 import { requestRunCustody } from "./runCustody";
 import { metresInStored, storedDepthLabel } from "../depthUnitPref";
@@ -269,7 +270,7 @@ export async function buildSandiminContent(
     presetSel.appendChild(o);
   }
   const presetNote = document.createElement("div");
-  presetNote.className = "mc-chain-note";
+  presetNote.className = "sm-hint";
   presetNote.style.display = "none";
   presetSel.addEventListener("change", () => {
     const p = MODEL_PRESETS.find((x) => x.id === presetSel.value);
@@ -464,6 +465,7 @@ export async function buildSandiminContent(
     const sp = document.createElement("span");
     sp.textContent = lab;
     cell.appendChild(sp);
+    inp.style.width = "";
     cell.appendChild(inp);
     swExtra.appendChild(cell);
     return cell;
@@ -476,7 +478,7 @@ export async function buildSandiminContent(
   const wsBCell = mkExtraCell("B override (0=auto)", wsBInp);
   fluidBox.appendChild(swExtra);
   const swNote = document.createElement("div");
-  swNote.className = "mc-chain-note";
+  swNote.className = "sm-hint";
   fluidBox.appendChild(swNote);
   function syncSwModel(): void {
     const val = swModelSel.value;
@@ -642,6 +644,7 @@ export async function buildSandiminContent(
     const sp = document.createElement("span");
     sp.textContent = lab;
     cell.appendChild(sp);
+    inp.style.width = "";
     cell.appendChild(inp);
     fluidGrid.appendChild(cell);
   }
@@ -699,6 +702,7 @@ export async function buildSandiminContent(
     const sp = document.createElement("span");
     sp.textContent = lab;
     cell.appendChild(sp);
+    inp.style.width = "";
     cell.appendChild(inp);
     respGrid.appendChild(cell);
   }
@@ -814,7 +818,7 @@ export async function buildSandiminContent(
   fluidBox.appendChild(autofillRow);
   // A hint keeps the Fluid tab from looking empty when no conductivity tool needs it.
   const fluidHint = document.createElement("div");
-  fluidHint.className = "mc-chain-note";
+  fluidHint.className = "sm-hint";
   fluidHint.textContent =
     "Fluid properties feed the CT/CXO conductivity rows. No conductivity tool (CT or CXO) is active right now, so these values won't affect the solve — turn one on in Log inputs to use them.";
   fluidPanel.appendChild(fluidHint);
@@ -865,6 +869,7 @@ export async function buildSandiminContent(
     const sp = document.createElement("span");
     sp.textContent = lab;
     cell.appendChild(sp);
+    inp.style.width = "";
     cell.appendChild(inp);
     dryGrid.appendChild(cell);
   }
@@ -891,7 +896,7 @@ export async function buildSandiminContent(
   wcpHead.textContent = "Wet-clay porosity φ (per clay)";
   wcpBox.appendChild(wcpHead);
   const wcpNote = document.createElement("div");
-  wcpNote.className = "mc-chain-note";
+  wcpNote.className = "sm-hint";
   wcpNote.textContent =
     "Used only when Porosity Source = Wet Clay Porosity (Constraints tab). k = φ/(1−φ). " +
     "Dry-clay Apply also updates a clay's φ. Smectite's φ=1.0 is a placeholder — the solver falls back to its CEC there.";
@@ -908,6 +913,7 @@ export async function buildSandiminContent(
     inp.addEventListener("input", () => wcpMap.set(c.name, Number(inp.value)));
     wcpInputs.set(c.name, inp);
     cell.appendChild(sp);
+    inp.style.width = "";
     cell.appendChild(inp);
     wcpGrid.appendChild(cell);
   }
@@ -929,7 +935,7 @@ export async function buildSandiminContent(
   wetHead.textContent = "Wet clay/shale (per clay)";
   wetBox.appendChild(wetHead);
   const wetNote = document.createElement("div");
-  wetNote.className = "mc-chain-note";
+  wetNote.className = "sm-hint";
   wetNote.textContent =
     "Tick Wet when a clay's endpoints are those of the shale itself, bound water included. Its " +
     "porosity is the Wet-clay porosity above. Needs Sw equation = Indonesia, one wet clay/shale, and " +
@@ -1181,7 +1187,7 @@ export async function buildSandiminContent(
   psHead.textContent = "Porosity source (clay bound water)";
   psBox.appendChild(psHead);
   const psNote = document.createElement("div");
-  psNote.className = "mc-chain-note";
+  psNote.className = "sm-hint";
   psNote.textContent =
     "What drives the BNDWAT tie v_bw = k·v_dryclay. CEC (default): k = α·96·CEC·ρ/(T+298). " +
     "Wet Clay Porosity: k = φ/(1−φ) from the per-clay φ on the Clay tab — this moves PHIE.";
@@ -1254,7 +1260,7 @@ export async function buildSandiminContent(
   sigmaRow.title = "Soft-constraint tolerance σ; the constraint row weight is 1/σ. Default 0.01.";
   const sigmaLab = document.createElement("span");
   sigmaLab.textContent = "Constraint tolerance σ";
-  const sigmaInp = numInput(0.01, 56);
+  const sigmaInp = numInput(0.01, 72);
   sigmaRow.appendChild(sigmaLab);
   sigmaRow.appendChild(sigmaInp);
   conBox.appendChild(sigmaRow);
@@ -1403,59 +1409,58 @@ export async function buildSandiminContent(
   // instead of a per-well checklist — a 2000-well field can't be ticked one at a time.
   const runSection = document.createElement("div");
   runSection.className = "sm-run-section";
-  const wellsHead = document.createElement("div");
-  wellsHead.className = "sm-group-head";
-  wellsHead.textContent = "Apply to wells";
-  runSection.appendChild(wellsHead);
+  // The scope control carries its own RUN ON label, so no second heading sits above it.
   runSection.appendChild(scope.el);
 
-  const optsRow = document.createElement("div");
-  optsRow.className = "sm-tool-row";
-  const prefixLab = document.createElement("span");
-  prefixLab.textContent = "Output prefix";
-  const prefixInp = document.createElement("input");
-  prefixInp.className = "sm-tool-curve";
-  prefixInp.value = "SM";
-  // UNITY, POROSITY, BNDWAT, the mud rule + the porosity source now live on the Constraints tab.
-  const reconLab = document.createElement("label");
-  const reconCb = document.createElement("input");
-  reconCb.type = "checkbox";
-  reconLab.title =
-    "Emit per-tool reconstruction curves (<prefix>_<KEY>_REC / _DIF) and show the measured-vs-reconstructed QC after the run";
-  reconLab.appendChild(reconCb);
-  reconLab.appendChild(document.createTextNode(" Reconstruction QC"));
-  optsRow.appendChild(prefixLab);
-  optsRow.appendChild(prefixInp);
-  optsRow.appendChild(reconLab);
-  runSection.appendChild(optsRow);
+  // The run's own settings share ONE row of labelled cells (`.sm-run-grid`): where the run reads
+  // from, where it writes, which zone, and under what name. Stacked one per line they took a
+  // third of the pane before the model had started.
+  const runGrid = document.createElement("div");
+  runGrid.className = "sm-run-grid";
 
   // --- Input / output log set (`logSetPicker.ts`). A mineral inversion is only as reproducible
   // as the logs it was solved from: the same components, endpoints and constraints over a
   // re-run porosity return a different mineralogy. Output defaults to SANDIMIN, which is where
   // the volumes always went.
   const setPicker = buildLogSetPicker({ write: "SANDIMIN" });
-  for (const row of setPicker.rows) runSection.appendChild(row);
+  for (const row of setPicker.rows) runGrid.appendChild(row);
 
   // --- Zone. A run can be limited to one zone of each well: only that zone is solved, and every
   // other sample of each output curve keeps the value it already had. Running a well's zones one
   // after another, each with its own model, builds up one set of curves.
-  const runZoneLab = document.createElement("label");
-  runZoneLab.className = "sm-run-zone";
-  runZoneLab.textContent = "Zone ";
-  runZoneLab.title =
-    "Whole well solves every sample. A zone solves only that zone and leaves the rest of each output curve " +
-    "as it was. The list is the selected well's zones; in a multi-well run a well without that zone is refused by name.";
-  runZoneLab.appendChild(runZoneSel);
-  runSection.appendChild(runZoneLab);
+  runGrid.appendChild(
+    formRow(
+      "Zone",
+      runZoneSel,
+      "Whole well solves every sample. A zone solves only that zone and leaves the rest of each output curve " +
+        "as it was. The list is the selected well's zones; in a multi-well run a well without that zone is refused by name.",
+    ),
+  );
 
-  // --- Run (distinct SandiMin-green button, set apart from other modules' accent runs) -------
+  const prefixInp = document.createElement("input");
+  prefixInp.type = "text";
+  prefixInp.value = "SM";
+  runGrid.appendChild(formRow("Output prefix", prefixInp, "Every output curve starts with this: SM_PHIE, SM_SWT and so on."));
+  runSection.appendChild(runGrid);
+
+  // --- Run, with the one run-time switch beside it -------------------------------------------
+  // UNITY, POROSITY, BNDWAT, the mud rule + the porosity source live on the Constraints tab.
   const runRow = document.createElement("div");
   runRow.className = "mc-run-row";
   const runBtn = document.createElement("button");
   runBtn.type = "button";
   runBtn.classList.add("primary", "sm-run-btn");
-  runBtn.textContent = "Run";
+  runBtn.textContent = "Run SandiMin";
   runRow.appendChild(runBtn);
+  const reconLab = document.createElement("label");
+  reconLab.className = "sm-run-check";
+  const reconCb = document.createElement("input");
+  reconCb.type = "checkbox";
+  reconLab.title =
+    "Emit per-tool reconstruction curves (<prefix>_<KEY>_REC / _DIF) and show the measured-vs-reconstructed QC after the run";
+  reconLab.appendChild(reconCb);
+  reconLab.appendChild(document.createTextNode(" Reconstruction QC"));
+  runRow.appendChild(reconLab);
   const resultBox = document.createElement("div");
   runSection.appendChild(runRow);
   runSection.appendChild(resultBox);
@@ -1750,12 +1755,12 @@ export async function buildSandiminContent(
   const planHead = document.createElement("div");
   planHead.className = "sm-group-head";
   const planNote = document.createElement("div");
-  planNote.className = "mc-chain-note";
+  planNote.className = "sm-hint";
   planNote.textContent =
     "Give each zone the parameter set it is solved with. A zone left at 'not run' keeps what its curves hold. " +
-    "Run zone plan solves every planned zone of every well under Apply to wells, each well by its own plan.";
+    "Run zone plan solves every planned zone of every well chosen under Run on, each well by its own plan.";
   const planTable = document.createElement("table");
-  planTable.className = "sm-endpoints";
+  planTable.className = "sm-endpoints sm-plan-table";
   const planRunRow = document.createElement("div");
   planRunRow.className = "sm-plan-run";
   const planRunBtn = document.createElement("button");
