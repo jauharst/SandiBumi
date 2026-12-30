@@ -3975,21 +3975,36 @@ test("the_curve_catalog_is_read_when_it_is_shown_and_not_while_its_tab_is_hidden
 // for a hatch.
 test("a_track_header_shows_the_hatch_of_a_hatched_shading_and_none_for_a_plain_one", async () => {
   const { FILL_PATTERNS, headerHatch, patternCssImage } = await load("/src/fillPatterns.ts");
+  const { EDGE_FILL_OPACITY, CROSSOVER_FILL_OPACITY } = await load("/src/ui/plotCanvas.ts");
+  const { STACK_OPACITY } = await load("/src/stackLayers.ts");
   const dots = FILL_PATTERNS.find((pattern) => pattern.name === "dots");
-  const layer = headerHatch({ fill: "stack", fill_pattern: "dots", fill_color: "#ffff00", color: "#000000" });
-  assert.deepEqual(layer, { color: "#ffff00", image: patternCssImage(dots) }, "the shading's colour under its own tile");
+  const layer = headerHatch({ fill: "stack", fill_pattern: "dots", fill_color: "#ffff00", color: "#000000" }, []);
+  assert.deepEqual(layer, { color: "#ffff00", opacity: STACK_OPACITY, image: patternCssImage(dots) }, "the shading's colour and strength under its own tile");
   assert.match(layer.image, /^url\("data:image\/svg\+xml,/);
-  assert.equal(headerHatch({ fill: "left", fill_pattern: "bricks", color: "#008000" }).color, "#008000", "a shading with no colour of its own is the curve's");
-  assert.equal(headerHatch({ fill: "stack", fill_color: "#ffff00", color: "#000000" }), null, "no hatch named, none shown");
-  assert.equal(headerHatch({ fill: "right", fill_by: "GR", fill_pattern: "dots", color: "#000000" }), null, "a shading coloured by a curve's value has none");
-  for (const fill of ["blocks", "flag", "none", undefined]) assert.equal(headerHatch({ fill, fill_pattern: "dots", color: "#000000" }), null, `${fill} has none`);
+  // The strength is the shading's own: each kind's when the style names none, the style's when it does.
+  const edge = headerHatch({ fill: "left", fill_pattern: "bricks", color: "#008000" }, []);
+  assert.deepEqual([edge.color, edge.opacity], ["#008000", EDGE_FILL_OPACITY], "a shading with no colour of its own is the curve's, at the edge strength");
+  assert.equal(headerHatch({ fill: "left", fill_pattern: "bricks", color: "#008000", fill_opacity: 0.5 }, []).opacity, 0.5);
+  assert.equal(headerHatch({ fill: "curve", fill_to: "rhob ", fill_pattern: "dots", color: "#000000" }, ["NPHI", "RHOB"]).opacity, CROSSOVER_FILL_OPACITY);
+  assert.deepEqual([EDGE_FILL_OPACITY, CROSSOVER_FILL_OPACITY], [0.25, 0.3]);
+  // None where none is drawn.
+  assert.equal(headerHatch({ fill: "stack", fill_color: "#ffff00", color: "#000000" }, []), null, "no hatch named, none shown");
+  assert.equal(headerHatch({ fill: "right", fill_by: "GR", fill_pattern: "dots", color: "#000000" }, ["GR"]), null, "a shading coloured by a curve's value has none");
+  assert.equal(headerHatch({ fill: "curve", fill_to: "RHOB", fill_pattern: "dots", color: "#000000" }, ["NPHI"]), null, "a shading between two curves whose reference is not in the track shades nothing");
+  for (const fill of ["blocks", "flag", "none", undefined]) assert.equal(headerHatch({ fill, fill_pattern: "dots", color: "#000000" }, []), null, `${fill} has none`);
 
   // The header asks through that one function: a layer's own mark carries the hatch, another
-  // curve gets a box, and both have a size in the stylesheet.
-  const chrome = (await readFile(new URL("../src/ui/viewerChrome.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
-  assert.ok(chrome.includes("const hatch = headerHatch(curve);"), "the header asks which shading is hatched in one place");
+  // curve gets a box at the shading's strength, and both have a size in the stylesheet. The
+  // renderer and Layout properties state the two default strengths through the same constants.
+  const read = async (rel) => (await readFile(new URL(rel, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const chrome = await read("../src/ui/viewerChrome.ts");
+  assert.ok(chrome.includes("const hatch = headerHatch(curve, track.curves.map((c) => c.curve_name));"), "the header asks which shading is hatched in one place");
   assert.ok(chrome.includes('swatch.classList.add("hatched");') && chrome.includes('hatchBox.className = "legend-hatch";'));
-  const css = (await readFile(new URL("../src/styles.css", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  assert.ok(chrome.includes("color-mix(in srgb, ${hatch.color} ${Math.round(hatch.opacity * 100)}%, transparent)"), "the box is drawn at the shading's strength");
+  const renderer = await read("../src/LogCanvasRenderer.ts");
+  assert.ok(renderer.includes("style.fill_opacity ?? EDGE_FILL_OPACITY") && renderer.includes("style.fill_opacity ?? CROSSOVER_FILL_OPACITY"));
+  assert.ok((await read("../src/ui/layoutPropsDialog.ts")).includes("isCrossover ? CROSSOVER_FILL_OPACITY : solid || colourBy ? COLOUR_FILL_OPACITY : EDGE_FILL_OPACITY"), "Layout properties shows the strength each display really uses");
+  const css = await read("../src/styles.css");
   const rule = css.slice(css.indexOf(".legend-hatch,\n.legend-dot.blocks.hatched {"));
   assert.ok(rule.startsWith(".legend-hatch,") && /height:\s*10px/.test(rule.slice(0, rule.indexOf("}"))), "the box is tall enough for a tile of the small patterns");
 });

@@ -781,11 +781,20 @@ plain mark would; any other curve keeps the mark of its LINE and shows the shadi
 beside it** - the line's colour and the shading's are two statements. **In print the box is
 drawn by `push_shading`, the routine that draws the shading**, at the shading's own colour and
 strength, so the key cannot drift from the column; the two default strengths have a name each
-(`EDGE_FILL_OPACITY`, `CROSSOVER_FILL_OPACITY`) where they were literals. **The box is 4.4 by
-2.4 mm, as tall as a header line allows** (the line pitch is 3 mm): a whole tile of the small
-patterns and most of a large one. The band's height and the page arithmetic do not change, a
-track with no room for the box and a name keeps the plain swatch, and a header with no hatch
-holds the shapes it always held. On screen the mark is 22 by 10 px. Pinned from both sides by
+(`EDGE_FILL_OPACITY`, `CROSSOVER_FILL_OPACITY`) where they were literals, and the screen
+states the same two in `plotCanvas.ts`, read by the print's test. **The box is 4.4 by 2.4 mm,
+as tall as a header line allows** (the line pitch is 3 mm): a whole tile of the small patterns
+and most of a large one. The band's height and the page arithmetic do not change, and a header
+with no hatch holds the shapes it always held. **The box never costs a name its letters**: in
+print it is drawn only where the WHOLE name still fits beside it at the smallest size a name is
+printed, and otherwise the plain swatch and the name stay; on screen the mark is 22 by 10 px
+and shrinks before the name does (a shrink factor is a share, not an order, so it is 100000 -
+at 100 the name still lost a fifth of a pixel and showed an ellipsis). **A shading that is not
+drawn is not keyed**: a shading between two curves whose reference is not in the track shades
+nothing and shows no box, on both sides. Three things the key does NOT do: a track with ONE
+curve prints the header it always did, hatch or not; a crossover with two colours is keyed in
+its first; and a tile is laid from the page's origin, so a box shows the part of it that falls
+there. On screen the box is drawn at the shading's strength, as in print. Pinned from both sides by
 `a_printed_track_header_shows_the_hatch_of_a_hatched_shading_and_a_plain_one_prints_as_it_did`
 and `a_track_header_shows_the_hatch_of_a_hatched_shading_and_none_for_a_plain_one`.
 
@@ -1157,35 +1166,62 @@ how a 15-minute one-time migration looked like a hang.** DuckDB files never shri
 DELETE (module re-runs bloated BLSO to ~4× its live size), so point users at Compact
 Project when a long-lived project drags.
 
-## One query may take only so much scratch space (2026-12-31)
+## An open project may take only so much scratch space (2026-12-31)
 
 What a query cannot hold in the memory cap it writes to disk beside the project, and the
 engine's own limit on that is **90 % of the FREE disk**. One grouped query over a whole field
-archive wrote 41.5 GB, filled the drive and took the application down with it. A project
-connection now carries a cap, and a query that needs more is refused while the project stays
-open.
+archive wrote 41.5 GB, filled the drive and took the application down with it. An open project
+now carries a cap, and a query that needs more is refused while the project stays open.
 
 - **The cap is a quarter of the free space on the project's drive, at most 16 GiB**
   (`db::scratch_cap_bytes`, free space from `GetDiskFreeSpaceExW`). **No floor**: on a nearly
   full disk a small cap is the point, and a floor above what is free would be no cap. Where the
   free space cannot be asked, nothing is set and the engine's rule stands. `SANDIBUMI_DB_TEMP`
-  overrides the cap verbatim (for example `32GiB`).
+  overrides the cap verbatim (for example `32GiB`); a value the engine does not take as a size
+  falls back to the computed cap, never to no cap. A folder on a share is asked with a trailing
+  separator, which that call needs.
+- **The engine counts ONE total for the project, not one per query.** A heavy query and a
+  workflow's reads spilling at the same moment share it. And the cap is worked out ONCE, from
+  the free space at the open: it is not followed as the drive fills later. Both are limits of
+  this cap, stated so that nobody reads it as more than it is.
 - **It is set at the END of `project::open_and_migrate`, not with the memory cap at the start.**
   The one-time upgrades of an older project rewrite whole tables. A project must never fail to
   open, and fall into the recovery ladder, for want of scratch space it was always allowed
   before. Do not move `cap_scratch_space` into `tune_connection`.
 - **The refusal is worded once** (`db::scratch_refusal`, applied in `run_readonly_query`): what
   was refused, why the limit is there, and what to do - ask for less at a time, or raise the
-  limit. The engine's own text names a setting and a PRAGMA the SQL panel cannot run.
+  limit. The engine's own text names a setting and a PRAGMA the SQL panel cannot run. **It is
+  recognised by the engine's own phrase for that refusal** ("failed to offload data block"),
+  never by the setting's name: an error for a mistyped column echoes the user's SQL, and a
+  query may well name the setting.
+- **Its note begins "DuckDB scratch", and the status line hides it as it hides the memory
+  note** (`main.ts`, `ribbon.ts`): both are recorded in the history at every open, and neither
+  may sit over the project's name or over a note that says a project was backed up.
+- **Save As and Compact Project are not what the cap bounds.** Measured on a 15 GB project,
+  the copy took 238 MiB of scratch space. (That copy failed for another reason, the 4 GiB
+  memory cap: an open fault when this was written.)
 - **After the refusal the connection answers the next query.** That is the half that matters:
   a cap that left the project unusable would be the crash again with a politer message.
-- **It bounds one query, not the project.** Reading samples of a field study one well at a
+- **It is a backstop, not a way of working.** Reading samples of a field study one well at a
   time is still the rule; the cap is what happens when someone does not.
 
 Pinned from both sides by
 `a_query_that_needs_more_scratch_space_than_its_cap_is_refused_and_the_project_stays_usable`:
-the same query runs once the cap is lifted, the connection answers after the refusal, and a
-project that is still being opened carries no cap.
+the same query runs once the cap is lifted, the connection answers after the refusal, a
+project that is still being opened carries no cap, the open path sets it after its last
+upgrade, and an error that merely names the setting is left as the engine wrote it.
+
+## A copy that fails leaves nothing attached (2026-12-31)
+
+`db::engine_copy_to` is the one copy primitive (Save As, Compact Project, migration backups).
+It ran ATTACH, COPY and DETACH as one batch, and a batch stops at the statement that fails: a
+copy that failed left its target attached under a fixed name, so every later copy on the same
+connection was refused for a name already in use - one failed Save As ended Save As for the
+session. The three are now separate statements and the target is detached whether the copy
+succeeded or not; the copy's own error is still what the caller gets. `compact_project` also
+removes its half-written copy when the copy fails; it used to leave a file the size of the
+project on the drive that was short of room. Pinned from both sides by
+`a_copy_that_fails_leaves_the_project_able_to_be_copied_again`.
 
 ## Reads are pooled; the write is not (2026-08-23, #129)
 
@@ -1544,9 +1580,11 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   was an event of its own: 789 events for 806 clamped samples in one density-porosity step of one
   well, and 6,023 events in one workflow version. Those three sites call `limit_named`, which
   puts a name where the number was, so the samples share one event and its count says how many.
-  **The value returned is `limit`'s to the last bit**, and a limit that is one number for the
-  zone is still printed in the words it always had - so an older record and a new one read the
-  same wherever the limit was constant. **A new clamp whose limit is computed per sample calls
+  **The value returned is `limit`'s to the last bit**, and a limit that is a parameter or a
+  fixed number is still printed in the words it always had - so an older record and a new one
+  read the same there. (A limit that is COMPUTED per sample is named even where it comes out the
+  same at every depth, as it does for the ceiling where there is no shale: the name says which
+  limit it is, and the parameter is in the run's record.) **A new clamp whose limit is computed per sample calls
   `limit_named`; do not print the number.** What the event no longer holds is each sample's own
   limit, which the run's parameters and curves give back. A version written before this keeps
   its events as they were written. Pinned from both sides by

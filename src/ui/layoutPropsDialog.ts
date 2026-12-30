@@ -1,7 +1,7 @@
 import type { CurveStyle, Layout, Track } from "../ipc";
 import { availableTrackSets, hasTrackCurve, trackCurveKey } from "../trackCurveRequest";
 import { openModal } from "./modal";
-import { COLOUR_FILL_OPACITY, fillColourBy, pointDisplayIn } from "./plotCanvas";
+import { COLOUR_FILL_OPACITY, CROSSOVER_FILL_OPACITY, EDGE_FILL_OPACITY, fillColourBy, pointDisplayIn } from "./plotCanvas";
 import { depthReference } from "../depthScale";
 import { FILL_PATTERNS, fillPattern, patternCssImage } from "../fillPatterns";
 import { setFace } from "./icons";
@@ -545,7 +545,7 @@ export function openLayoutPropsDialog(
       // The number shown when none is stored is the one each display really uses.
       const solid = c.fill === "stack" || c.fill === "flag" || c.fill === "blocks";
       const opacity = numInput(
-        c.fill_opacity ?? (isCrossover ? 0.3 : solid || colourBy ? COLOUR_FILL_OPACITY : 0.25),
+        c.fill_opacity ?? (isCrossover ? CROSSOVER_FILL_OPACITY : solid || colourBy ? COLOUR_FILL_OPACITY : EDGE_FILL_OPACITY),
         (v) => (c.fill_opacity = Math.max(0, Math.min(1, v))),
         "0.05",
       );

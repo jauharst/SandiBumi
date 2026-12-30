@@ -9,7 +9,8 @@
 // test `the_screen_and_the_print_draw_the_same_hatch_tiles` reads THIS file and fails the build
 // when the two differ. Keep one pattern on one line, with `w:` before the numbers.
 import type { CurveStyle } from "./ipc";
-import { fillColourBy } from "./ui/plotCanvas";
+import { CROSSOVER_FILL_OPACITY, EDGE_FILL_OPACITY, fillColourBy } from "./ui/plotCanvas";
+import { STACK_OPACITY } from "./stackLayers";
 
 export interface FillPattern {
   name: string;
@@ -54,12 +55,27 @@ export function fillPattern(style: Pick<CurveStyle, "fill" | "fill_by" | "fill_p
   return (name && FILL_PATTERNS.find((pattern) => pattern.name === name)) || null;
 }
 
-/** What a track header shows for a hatched shading: the shading's colour under its tile. null
- *  for a shading with no hatch, whose header is then what it always was. The print's header
- *  asks the same question through `CurveStyle::pattern` (`composite.rs` `header_rows`). */
-export function headerHatch(style: Pick<CurveStyle, "fill" | "fill_by" | "fill_pattern" | "fill_color" | "color">): { color: string; image: string } | null {
+/** What a track header shows for a hatched shading: the shading's colour, at the strength it is
+ *  drawn, under its tile. null for a shading with no hatch, whose header is then what it always
+ *  was - and for a shading between two curves whose reference is not in the track, because that
+ *  one shades nothing. `trackCurves` are the names of the track's curves. The print's header asks
+ *  the same question through `CurveStyle::pattern` (`composite.rs` `header_rows`). */
+export function headerHatch(
+  style: Pick<CurveStyle, "fill" | "fill_by" | "fill_pattern" | "fill_color" | "color" | "fill_opacity" | "fill_to">,
+  trackCurves: string[],
+): { color: string; opacity: number; image: string } | null {
   const pattern = fillPattern(style);
-  return pattern ? { color: style.fill_color ?? style.color, image: patternCssImage(pattern) } : null;
+  if (!pattern) return null;
+  if (style.fill === "curve") {
+    const to = style.fill_to?.trim().toUpperCase();
+    if (!to || !trackCurves.some((name) => name.trim().toUpperCase() === to)) return null;
+  }
+  const strength = style.fill === "stack" ? STACK_OPACITY : style.fill === "curve" ? CROSSOVER_FILL_OPACITY : EDGE_FILL_OPACITY;
+  return {
+    color: style.fill_color ?? style.color,
+    opacity: Math.max(0, Math.min(1, style.fill_opacity ?? strength)),
+    image: patternCssImage(pattern),
+  };
 }
 
 /** A tile as the shader reads it: ink (4), tile width, height, half stroke and one spare (4),

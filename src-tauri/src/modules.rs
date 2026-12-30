@@ -5282,7 +5282,7 @@ fn phi_son_spec() -> ModuleSpec {
               PHIE - the one convention both vendors agree on exactly. RHG80: the \
               genuine three-segment Raymer-Hunt-Gardner 1980 transform (primary \
               source: Raymer, Hunt & Gardner, SPWLA 21st Annual Logging Symposium 1980, paper \
-              P, copy held in the project library; constants checked against the paper): phi < 37% \
+              P; constants checked against the paper): phi < 37% \
               inverts V = (1-phi)^2*Vma + phi*Vf as the quadratic root, phi > 47% inverts the \
               fluid-suspension form (needs RHO_MA/RHO_FL, the paper's own density pairings), \
               37-47% is the paper's dt-linear interpolation. FIELD_OBSERVED: \
@@ -10245,7 +10245,7 @@ mod tests {
             }
             // A pointer into the repository, or the name of one of its own documents: the
             // person reading a tooltip in the installed application has neither.
-            ["docs/", ".rs)", ".md", "dossier"]
+            ["docs/", ".rs", ".md", "dossier", "project library"]
                 .into_iter()
                 .find(|needle| text.contains(needle))
                 .map(str::to_string)
@@ -10318,6 +10318,21 @@ mod tests {
         assert!(flat["PHIE"].iter().all(|p| (*p - 0.3).abs() < 1e-6), "{:?}", flat["PHIE"]);
         assert_eq!(events, vec![event("0.001, 0.3", 3)]);
 
+        // B2 - the smooth mode names its ceiling too; and once that ceiling has rolled under
+        // the floor, the limit that holds is the floor, one number, printed.
+        let smooth_params = [
+            ("RHO_MA", 2.645), ("RHO_SH", 2.5), ("RHO_FL", 1.0), ("RHO_DSH", 2.65), ("RHO_W", 1.0),
+            ("PHIE_MAX", 0.3), ("VSH_SHALE", 0.95), ("PHIE_FLOOR", 0.001), ("DPHIMAX", 0.05), ("VCL_CUTOFF", 0.40),
+        ];
+        let logs = [("RHOB", vec![1.9f32; 4]), ("VSH", vec![0.1f32, 0.2, 0.5, 0.96])];
+        let (smooth, events) =
+            run("phi_den", &ctx_with(4, &logs, &smooth_params, &[("OPT_PHIEMAX", "SMOOTH_ROLLOFF")]));
+        assert_eq!(smooth["PHIE"][3], 0.001, "at 0.96 shale the roll-off is under the floor: {}", smooth["PHIE"][3]);
+        assert_eq!(
+            events,
+            vec![event("0.001, 0.001", 1), event("0.001, the smooth roll-off ceiling at the sample", 3)]
+        );
+
         // C - sonic: effective porosity below zero, under three total porosities.
         let logs = [("DT", vec![70.0f32, 72.0, 74.0]), ("VSH", vec![0.5f32; 3])];
         let params = [
@@ -10352,6 +10367,18 @@ mod tests {
                 event("SWT_IRR carried to effective saturation at the sample, 1", 3),
             ]
         );
+
+        // E - Archie on effective porosity reaches the same bound by its own line of code.
+        let (effective, events) = run(
+            "sw_arch",
+            &ctx_with(3, &logs, &params, &[("OPT_RW", "CONSTANT"), ("OPT_EQN", "archie_effective")]),
+        );
+        for (i, phie) in [0.24f64, 0.23, 0.22].iter().enumerate() {
+            let bound = 1.0 - phie / 0.25;
+            let carried = (0.2 - bound) / (1.0 - bound);
+            assert!((effective["SWE"][i] as f64 - carried).abs() < 1e-5, "{i}: {}", effective["SWE"][i]);
+        }
+        assert_eq!(events, vec![event("SWT_IRR carried to effective saturation at the sample, 1", 3)]);
     }
 
     /// `f64::clamp` panics when the bounds are inverted or non-finite, and module bounds are
