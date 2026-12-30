@@ -761,6 +761,58 @@ counterpart here.
 Pinned by `quality_is_the_misfit_on_the_chi_square_scale_of_tools_plus_ties_less_three` and
 `the_chi_square_limit_matches_the_standard_table`.
 
+### K3. Normalised volumes, normalised clay and grain density (2026-12-30)
+
+Section G lists the normalised volumes as an extra output and section C the grain density. What
+each one IS was read off the reference suite's own results on one field study: one well, twelve
+intervals between tops, 8,431 samples, read whole. SandiMin writes them when "Normalised volumes
+and grain density" is ticked.
+
+**Which components an interval's model holds was taken from the results, not from the curve
+list.** Volume curves left by older runs sit in the same set (a chlorite volume in an interval
+whose current model has none), and with them counted the solids of a depth add up to more than
+one. The current model is the set of solid volumes that closes to one with the porosity; on all
+twelve intervals exactly one set does, to 8e-8. A check of these outputs against a stored
+volume set must do the same, or it compares against the wrong rock.
+
+**A normalised volume is the component's share of the model's non-fluid components.**
+`VOL_X_NORM = VOL_X / (sum of the minerals and clays of the model)`. A wet clay/shale counts
+WHOLE, its own water included, exactly as it does in the unity equation. Largest difference from
+the reference's curves: 1e-7, over 23,889 values.
+
+- In a model with a wet clay/shale that sum is `1 - PHIE`. In a model with a dry clay it is
+  `1 - PHIT`. Both were checked and both are exact - and neither porosity is the rule: a rule
+  written as "divide by 1 - PHIT" is right in every dry-clay interval and wrong in every wet-clay
+  one, by up to 0.12 of a volume on this well.
+- A fluid has no normalised volume.
+
+**The normalised clay (`VSH_NORM`) is the clay component's share**, the sum of the clays over
+the same sum. It is NOT the shale volume divided by anything: `VSH / (1 - PHIE)` misses by up to
+0.067 and `VSH / (sum of the non-fluid components)` by up to 0.28, where the clay's share differs
+by 1e-7. In a dry-clay model VSH is the wet clay (dry clay plus its bound water), and the
+normalised clay is the DRY clay's share.
+
+**The grain density is the density of the dry solids, weighted by their volumes.**
+`RHOG = sum(density x dry volume) / sum(dry volume)`. Fitted per interval by least squares with
+the densities free, the fit returns each component's own dry density from the model to four
+decimals, with a misfit in RHOG of 3e-7.
+
+- A dry clay enters by the dry density the model holds for it.
+- **A wet clay/shale enters by its DRY part and its DRY density** (the reference keeps both: a
+  dry-part volume and a dry-clay density). SandiMin's wet clay/shale holds its density as it sits
+  in the ground and no dry density, so for such a model SandiMin writes NO grain density and says
+  which component stands in the way. Working one out from the wet density needs the density of
+  the clay's own water, which the model does not state; do not assume one.
+- The comparison of the solved grain density with core grain density uses the same rule, so a
+  wet-clay model is no longer compared with core at all, and the well says why. Before, it was
+  compared using the wet density as if it were a grain density.
+- A whole-well run clears the normalised volumes and the grain density an earlier run wrote and
+  it does not produce. The write replaces only the names it writes, so a grain density of the
+  previous model would otherwise stay beside the new volumes.
+
+Pinned from both sides by
+`normalised_volumes_are_shares_of_the_models_solids_and_a_wet_clay_states_no_grain_density`.
+
 ## L. Solver notes for reimplementation (from PT07/RF04 deep pass)
 
 - The DUAL WATER LINEAR trick: with w = 0.75m + 0.25n, the CT row becomes LINEAR in volumes:

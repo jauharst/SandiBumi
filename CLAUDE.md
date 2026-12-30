@@ -399,6 +399,32 @@ off, or in a water-only model, the solve is unchanged to the last bit. On for a 
 pane; a saved set without the field loads with it off. Pinned from both sides by
 `the_neutron_log_is_read_with_the_excavation_effect_only_where_the_model_holds_a_hydrocarbon`.
 
+SandiMin normalised volumes and grain density (2026-12-30) — `docs/multimin_ref_spec.md` K3. With
+`normalized` on, SandiMin writes `VOL_<COMPONENT>_NORM`, `<prefix>_VSH_NORM` and `<prefix>_RHOG`;
+off (the default, and what a saved set without the field loads as) a run writes the curves it
+always wrote. Each was read off the reference's results, not taken from its name. **A normalised
+volume is the component's share of the model's NON-FLUID components, a wet clay/shale counted
+whole** (`solid_part`, `normalise_solids`). That sum is 1 - PHIE in a wet-clay model and 1 - PHIT
+in a dry-clay one, and neither porosity is the rule - do not rewrite it as a division by a
+porosity. **`VSH_NORM` is the clays' share**, never VSH divided by anything. **The grain density is
+the dry solids' densities weighted by their volumes, and a wet clay/shale states none**: it is
+given by its density as it sits in the ground, the reference uses its dry part and dry density,
+and SandiMin holds neither - so the curve is NOT written and the run says which component stands
+in the way (`grain_density_note`). Do not work a dry density out of the wet one; that needs the
+density of the clay's own water, which the model does not state. The core grain-density
+comparison reads the same rule, so a wet-clay model is no longer compared with core, and the well
+says why (`core_gd_note`). **A whole-well run CLEARS the shares and the grain density an earlier
+run left and it does not produce** - the box unticked, a component dropped, a clay made wet -
+because the write only replaces the names it writes, and a grain density of the previous model
+would otherwise sit beside the new volumes under a note saying none was written. Plain volumes of
+a dropped component still stay after a whole-well run, as they always did; a zone run clears
+them inside its zone. **Two outputs never share a name**: a share is named after its component's
+volume, and a run whose names would collide is refused. **A check
+against a stored volume set must first find which components the current model holds** - curves
+left by older runs sit in the same set, and with them counted the solids add up to more than one.
+Pinned from both sides by
+`normalised_volumes_are_shares_of_the_models_solids_and_a_wet_clay_states_no_grain_density`.
+
 SandiMin pane proportions (2026-12-29) — measured, not eyeballed: the pane was captured at 760 and
 430 px and changed where it wasted room or cut content. Three conventions to keep. **The run's
 own settings share ONE row of labelled cells** (`.sm-run-grid`: input set, output set, zone,

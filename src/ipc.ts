@@ -2779,6 +2779,9 @@ export interface SandiminRequest {
   /** Emit per-tool reconstruction QC curves: `<prefix>_<KEY>_REC` (measurement rebuilt from the
    *  solved volumes, display units) + `<prefix>_<KEY>_DIF` (σ-unit residual, that tool's RECON term). */
   recon_qc?: boolean;
+  /** Also write the normalised volumes (`VOL_<COMPONENT>_NORM`), the normalised clay
+   *  (`<prefix>_VSH_NORM`) and the grain density (`<prefix>_RHOG`). Absent = off. */
+  normalized?: boolean;
   /** Saturation model for the conductivity tools (default `linear_dw` — nothing moves). */
   sw_model?: SwModel;
   /** What drives the BNDWAT constraint (default `cec` — nothing moves). */
@@ -2826,6 +2829,9 @@ export interface SandiminWellResult {
    *  and only the independent check against core was withheld. Three blank fits alone would read
    *  as "this well has no core"; a cross-datum delivery is the opposite statement. */
   core_note: string | null;
+  /** Why the solved grain density was not compared with core grain density, when the well has
+   *  such plugs and the model states no grain density. The porosity fits stand. */
+  core_gd_note: string | null;
   error: string | null;
   /** Of `rows_solved`, how many came from a solve that stopped before the optimum (PL-1). */
   unconverged: number;
@@ -2849,6 +2855,9 @@ export interface SandiminResult {
   /** Set when the fluid responses were computed: which fluids, and what they read at the fixed
    *  temperature and pressure. Their typed density, neutron and U endpoints were not used. */
   fluid_response_note: string | null;
+  /** Set when the normalised outputs were asked for and no grain density was written: which
+   *  component stands in the way, and why. */
+  grain_density_note: string | null;
   error: string | null;
 }
 

@@ -3544,6 +3544,7 @@ test("a_parameter_set_is_the_model_without_the_wells_the_zone_the_log_sets_or_th
     ftemp_curve: "FTEMP",
     fluid_responses: { pressure_psi: 2000, oil_api: 30, gas_sg: 0.65 },
     recon_qc: false,
+    normalized: true,
     sw_model: "indonesia",
     porosity_source: "wet_clay_porosity",
     enforce_porosity: true,
