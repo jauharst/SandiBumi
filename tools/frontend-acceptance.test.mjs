@@ -3839,3 +3839,31 @@ test("a_run_button_is_as_wide_as_its_label_and_no_rule_stretches_one_across_its_
   const stretched = rules.filter((r) => RUN.test(r.sel) && /(^|[;\s])width:\s*100%/.test(r.body)).map((r) => r.sel);
   assert.deepEqual(stretched, [], "no run button is given the whole width of its row");
 });
+
+// A shading may carry a hatch - the lithology patterns of a mineral column. Which shadings take
+// one is ONE rule, asked through `fillPattern` on the screen and `CurveStyle::pattern` in the
+// print (pinned there by `a_hatch_is_drawn_over_its_shading_and_a_shading_with_none_prints_as_it_did`).
+// Pinned from both sides: a shading in one colour takes the hatch it names, and nothing else does.
+test("a_hatch_is_drawn_over_its_shading_and_a_shading_with_none_prints_as_it_did", async () => {
+  const { FILL_PATTERNS, PATTERN_MAX_DOTS, PATTERN_MAX_SEGS, fillPattern, patternUniform } = await load("/src/fillPatterns.ts");
+  for (const fill of ["left", "right", "curve", "stack"]) {
+    assert.equal(fillPattern({ fill, fill_pattern: "dots" })?.name, "dots", `${fill} takes a hatch`);
+    assert.equal(fillPattern({ fill }), null, `${fill} with no hatch named draws none`);
+  }
+  assert.equal(fillPattern({ fill: "right", fill_by: "GR", fill_pattern: "dots" }), null, "a shading coloured by a curve's value takes none");
+  assert.equal(fillPattern({ fill: "curve", fill_by: "GR", fill_pattern: "dots" })?.name, "dots", "colour-by is only read on an edge shading, so it does not stop a crossover's hatch");
+  for (const fill of ["blocks", "flag", "none", undefined]) assert.equal(fillPattern({ fill, fill_pattern: "dots" }), null, `${fill} takes none`);
+  assert.equal(fillPattern({ fill: "stack", fill_pattern: "zigzag" }), null, "a name that is not a pattern draws no hatch");
+
+  // What the shader is handed: ink, then tile size and half the stroke, then how many strokes
+  // and dots, then the strokes and the dots, four numbers each.
+  const dots = FILL_PATTERNS.find((pattern) => pattern.name === "dots");
+  const data = patternUniform(dots, [0, 0, 0, 0.6]);
+  assert.equal(data.length, 12 + 4 * PATTERN_MAX_SEGS + 4 * PATTERN_MAX_DOTS);
+  assert.deepEqual([...data.slice(0, 12)].map((v) => Math.round(v * 100) / 100), [0, 0, 0, 0.6, 8, 8, 0.5, 0, 0, 2, 0, 0]);
+  assert.deepEqual([...data.slice(12 + 4 * PATTERN_MAX_SEGS, 12 + 4 * PATTERN_MAX_SEGS + 8)].map((v) => Math.round(v * 100) / 100), [2, 2, 0.9, 0, 6, 6, 0.9, 0]);
+  // No tile holds more than the shader's arrays, or a stroke would be silently left out.
+  for (const pattern of FILL_PATTERNS) {
+    assert.ok(pattern.segs.length <= PATTERN_MAX_SEGS && pattern.dots.length <= PATTERN_MAX_DOTS, `${pattern.name} fits the shader`);
+  }
+});

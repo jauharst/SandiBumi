@@ -429,6 +429,10 @@ export interface CurveStyle {
   /** The colour ramp `fill_by` reads through: "viridis" (the default) or "earth", pale sand to
    *  dark shale. */
   fill_palette?: "viridis" | "earth";
+  /** A hatch drawn over this curve's shading: a name from `FILL_PATTERNS` in `fillPatterns.ts`
+   *  ("dots", "dashes", "bricks", ...). Left out, the shading is the plain colour. Taken by a
+   *  shading in one colour - to a track edge, between two curves, a stack layer. */
+  fill_pattern?: string;
   /** "linear" or "log": this curve's OWN value axis. Left out, it follows the track - so a log
    *  curve (a resistivity, a permeability) can share a track with linear ones. */
   scale?: "linear" | "log";

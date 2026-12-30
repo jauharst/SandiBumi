@@ -741,6 +741,37 @@ change steadily in lightness cannot say "more", so do not add a rainbow here. Pi
 sides, in both languages, by
 `a_shading_coloured_by_a_curve_takes_the_ramps_colour_for_that_value_and_missing_is_never_painted`.
 
+Hatch over a shading (2026-12-30) — `CurveStyle` gained `fill_pattern`, optional and left out of
+a saved layout when unset: the name of a hatch drawn over the curve's shading, the lithology
+patterns of a mineral column (dots, dashes, bricks, slanted bricks, diagonal and crossed lines,
+horizontal lines, plus signs). Six rules. **Which shadings take a hatch is asked through ONE
+function per language** - `CurveStyle::pattern` / `fillPattern` (in `fillPatterns.ts`): a shading
+in one colour does (to a track edge, between two curves, a stack layer); a shading coloured by a
+curve's value does not, and facies blocks and a flag do not. A name that is not a pattern draws
+no hatch. **The hatch is a SECOND shape over the plain shading, never a change to it**: on
+screen the shading's own triangles drawn again with the pattern pipeline, in print a `Hatch`
+after its `Fill`. So a shading with no hatch is drawn and printed exactly as it always was - no
+definition in the SVG, no object in the PDF, the same bytes. **A tile is stated once, in screen
+pixels** (`FILL_PATTERNS` in `layout.rs` and in `fillPatterns.ts`), and the print converts it
+through `MM_PER_CSS_PX` as it converts a dash, so the hatch is the same size on paper; the build
+reads the TypeScript table and fails when the two differ. A stroke may run past its tile: the
+screen's shader reads the eight tiles around a point and the print cuts each tile at its edge,
+so a stroke that meets a tile edge is stated on both sides of it. A tile holds at most 8 strokes
+and 4 dots, the size of the arrays the shader reads. **On screen the tile's rows are counted from
+depth zero, not from the top of the pane**, so the hatch scrolls with the rock and does not swim
+over it. **In print a crossover or a stack layer gets ONE hatch shape for each unbroken
+stretch** - the curve's side going down, the reference's side coming back - not one per sample
+interval; where the two curves cross the shape crosses itself and both halves are still painted,
+because both files fill by the rule that counts a crossing either way. A gap ends a stretch.
+**The PDF tiles are objects AFTER the last page**, found by the name a page writes
+(`/SBP_<name> scn`), so `assemble_pdf_with_images` took no new argument and a report gets them
+too; a pattern's matrix places it in the page's own points from the top of the page, because a
+PDF pattern ignores the transform in force where it is used. The ink is one colour for every
+hatch (black at 0.6) and the track header shows no hatch yet: its swatch is 1.5 mm high, less
+than one tile. Pinned from both sides, in both languages, by
+`a_hatch_is_drawn_over_its_shading_and_a_shading_with_none_prints_as_it_did` and
+`the_screen_and_the_print_draw_the_same_hatch_tiles`.
+
 **`distribution.rs` + `distribution.ts` are the shared statistics core and must stay in
 agreement** (percentile = R type 7 / NumPy / Excel; Tukey whiskers land on a real sample,
 never the fence; a percentile whisker rule reports no outliers; histogram DROPS out-of-range

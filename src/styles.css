@@ -2840,6 +2840,31 @@ h4.field-label {
   gap: 4px;
   justify-content: center;
 }
+/* The hatch of a shading in Layout properties. The control shows the tile itself on the
+   shading's colour; with no hatch it is an empty dashed box. Its text is not drawn - the list it
+   opens has the names - so it is as small as the colour box beside it. */
+.lp-curvetable select.lp-pattern {
+  appearance: none;
+  flex: 0 0 auto;
+  /* 24 px and no more: with the colour box beside it the table still fits the dialog at a
+     1440 px window (measured). The other dropdowns of the table have a minimum of 68 px. */
+  width: 24px;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  color: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.lp-curvetable select.lp-pattern.lp-pattern-none {
+  border-style: dashed;
+  background-color: transparent;
+}
+.lp-curvetable select.lp-pattern option {
+  color: var(--text);
+  background: var(--bg-panel);
+}
 
 /* Organic harmonization: the dialog-action twin of .btn — pill, white ground,
    tinted hover, ramp-step press. */

@@ -68,6 +68,49 @@ pub struct CurveStyle {
     /// to dark shale. Both darken or lighten steadily, so more always reads as more.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_palette: Option<String>,
+    /// A hatch drawn over this curve's shading - the lithology patterns of a mineral column:
+    /// one of the names in `FILL_PATTERNS`. Left out, the shading is the plain colour it always
+    /// was. Which shadings take one is answered by `pattern`, never at a call site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill_pattern: Option<String>,
+}
+
+/// One hatch tile. It is stated ONCE, in screen pixels, and repeats in both directions; the
+/// print converts it through `MM_PER_CSS_PX`, as it converts a dash, so a hatch is the same
+/// size on the screen and on paper. `segs` are strokes one pixel wide with round ends
+/// (x1, y1, x2, y2) and `dots` are filled circles (x, y, radius). A stroke may run past the
+/// tile: the screen reads the neighbouring tiles and the print cuts each tile at its edge, so
+/// a stroke that meets a tile edge is stated on both sides of it.
+/// `src/fillPatterns.ts` holds the same table, and
+/// `the_screen_and_the_print_draw_the_same_hatch_tiles` fails the build when they differ.
+pub struct FillPattern {
+    pub name: &'static str,
+    pub w: f64,
+    pub h: f64,
+    pub segs: &'static [[f64; 4]],
+    pub dots: &'static [[f64; 3]],
+}
+
+/// The hatch is drawn in one ink over the shading's own colour, on screen and in print.
+pub const PATTERN_INK: &str = "#000000";
+pub const PATTERN_INK_OPACITY: f64 = 0.6;
+/// Stroke width of a hatch, in screen pixels.
+pub const PATTERN_STROKE_PX: f64 = 1.0;
+
+pub const FILL_PATTERNS: &[FillPattern] = &[
+    FillPattern { name: "dots", w: 8.0, h: 8.0, segs: &[], dots: &[[2.0, 2.0, 0.9], [6.0, 6.0, 0.9]] },
+    FillPattern { name: "dashes", w: 12.0, h: 8.0, segs: &[[0.5, 2.0, 5.5, 2.0], [6.5, 6.0, 11.5, 6.0]], dots: &[] },
+    FillPattern { name: "bricks", w: 16.0, h: 10.0, segs: &[[-1.0, 2.5, 17.0, 2.5], [-1.0, 7.5, 17.0, 7.5], [4.0, 2.5, 4.0, 7.5], [12.0, 7.5, 12.0, 11.0], [12.0, -1.0, 12.0, 2.5]], dots: &[] },
+    FillPattern { name: "slant_bricks", w: 16.0, h: 10.0, segs: &[[-1.0, 2.5, 17.0, 2.5], [-1.0, 7.5, 17.0, 7.5], [5.0, 2.5, 3.0, 7.5], [13.0, 7.5, 11.6, 11.0], [12.4, -1.0, 11.0, 2.5]], dots: &[] },
+    FillPattern { name: "diagonal", w: 8.0, h: 8.0, segs: &[[-1.0, 9.0, 9.0, -1.0], [-1.0, 1.0, 1.0, -1.0], [7.0, 9.0, 9.0, 7.0]], dots: &[] },
+    FillPattern { name: "cross", w: 8.0, h: 8.0, segs: &[[-1.0, 9.0, 9.0, -1.0], [-1.0, -1.0, 9.0, 9.0]], dots: &[] },
+    FillPattern { name: "horizontal", w: 8.0, h: 6.0, segs: &[[-1.0, 3.0, 9.0, 3.0]], dots: &[] },
+    FillPattern { name: "plus", w: 12.0, h: 12.0, segs: &[[1.0, 3.0, 5.0, 3.0], [3.0, 1.0, 3.0, 5.0], [7.0, 9.0, 11.0, 9.0], [9.0, 7.0, 9.0, 11.0]], dots: &[] },
+];
+
+/// The tile of a pattern by its name; `None` for no name or a name that is not a pattern.
+pub fn fill_pattern(name: &str) -> Option<&'static FillPattern> {
+    FILL_PATTERNS.iter().find(|pattern| pattern.name == name.trim())
 }
 
 /// One CSS pixel in millimetres. A dash is stated once, in screen pixels, and the print
@@ -84,6 +127,18 @@ impl CurveStyle {
             return None;
         }
         self.fill_by.as_deref().map(str::trim).filter(|name| !name.is_empty())
+    }
+
+    /// The hatch drawn over this curve's shading, when it has one. The ONE place that question
+    /// is answered (`fillPattern` in `fillPatterns.ts` on the screen side). A shading in one
+    /// colour takes a hatch: to a track edge, between two curves, and a stack layer. A shading
+    /// coloured by a curve's value does not - the hatch would sit on thirty-two colours - and
+    /// facies blocks and a flag do not: their colour is the whole statement.
+    pub fn pattern(&self) -> Option<&'static FillPattern> {
+        if !matches!(self.fill.as_deref(), Some("left" | "right" | "curve" | "stack")) || self.colour_by().is_some() {
+            return None;
+        }
+        self.fill_pattern.as_deref().and_then(fill_pattern)
     }
 
     /// The axis this curve is placed on: its own when it names one, otherwise the track's.
@@ -143,6 +198,7 @@ fn curve(name: &str, color: &str, min: f32, max: f32) -> CurveStyle {
         line_dash: None,
         fill_by: None,
         fill_palette: None,
+        fill_pattern: None,
     }
 }
 
