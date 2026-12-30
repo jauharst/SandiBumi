@@ -55,6 +55,14 @@ function fmtDistance(m: number): string {
   return m >= 1000 ? `${(m / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km` : `${Math.round(m)} m`;
 }
 
+/** Whether the map fits its view to the wells again when its pane changes size. It does until
+ *  the user has panned or zoomed: a pane is first laid out at a size it does not keep, and a
+ *  view fitted to that size once, and never again, leaves every well bunched in one corner.
+ *  After the user has moved the view it is theirs, and a resize must not take it away. */
+export function mapRefitsOnResize(viewIsUsers: boolean, wellCount: number, width: number): boolean {
+  return !viewIsUsers && wellCount > 0 && width > 0;
+}
+
 export async function buildMapContent(
   setStatus: (t: string) => void,
 ): Promise<{ el: HTMLElement; dispose?: () => void }> {
@@ -263,6 +271,8 @@ export async function buildMapContent(
   // under the identity view. Also gated by W() > 0 so a fit at zero canvas width doesn't
   // "count" (the ResizeObserver does the real fit once layout lands).
   let didFit = false;
+  // Set once the user pans or zooms; cleared by Fit and by a reload that asks for a fit.
+  let viewIsUsers = false;
   const loadWells = async (refit: boolean) => {
     const all = await listWells({ kind: "all" }).catch(() => []);
     wells = all
@@ -276,6 +286,7 @@ export async function buildMapContent(
     // Fit on an explicit request, or the first time wells become visible under a real layout.
     if (hasWells && W() > 0 && (refit || !didFit)) {
       didFit = true;
+      if (refit) viewIsUsers = false;
       fitView();
     }
     redraw();
@@ -341,6 +352,7 @@ export async function buildMapContent(
       return;
     }
     if (panning) {
+      viewIsUsers = true;
       view.cx -= (e.clientX - panning.x) / view.scale;
       view.cy += (e.clientY - panning.y) / view.scale;
       panning = { x: e.clientX, y: e.clientY };
@@ -358,6 +370,7 @@ export async function buildMapContent(
     const [sx, sy] = localXY(e);
     const [wx, wy] = toWorld(sx, sy);
     const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    viewIsUsers = true;
     view.scale = Math.max(1e-4, Math.min(view.scale * factor, 50));
     // Keep the world point under the cursor fixed.
     view.cx = wx - (sx - W() / 2) / view.scale;
@@ -406,7 +419,7 @@ export async function buildMapContent(
     canvas.style.cursor = "";
     redraw();
   });
-  fitBtn.addEventListener("click", () => { fitView(); redraw(); });
+  fitBtn.addEventListener("click", () => { viewIsUsers = false; fitView(); redraw(); });
   assignBtn.addEventListener("click", () => void openAssignDialog(poly, setStatus, () => void loadWells(false)));
 
   canvas.addEventListener("click", onClick);
@@ -417,10 +430,11 @@ export async function buildMapContent(
   canvas.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKey);
 
-  // Resize + first real layout → fit once (didFit is declared with loadWells above so both
-  // the data path and this observer share the same one-shot gate).
+  // Every resize fits again while the view is still the map's own (`mapRefitsOnResize`). It
+  // used to fit ONCE, at the first size the pane had - which a docked pane does not keep - so
+  // the wells of a field sat bunched in a corner of the map until Fit was pressed.
   const ro = new ResizeObserver(() => {
-    if (!didFit && wells.length && W() > 0) {
+    if (mapRefitsOnResize(viewIsUsers, wells.length, W())) {
       didFit = true;
       fitView();
     }

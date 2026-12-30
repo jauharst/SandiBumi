@@ -23062,3 +23062,19 @@ A large table is now copied in pieces of eight million rows. Measured on that pr
       reports the size before and after.
 - [ ] **Open the saved copy and look at a well's logs and results.** They are the same as in
       the original.
+
+## The Field Map pane fits its wells when it opens (2026-12-31)
+
+Opened beside other panes, the Field Map showed a field's wells bunched in one corner: it
+worked out its scale once, at the size the pane had in its first instant, and never again.
+It now fits the wells to the pane each time the pane changes size, until you pan or zoom
+yourself. After that the view is yours and a resize leaves it alone. Fit hands it back.
+
+- **Checked in the running application** on a project with 47 located wells: before, they
+  were drawn as one small cluster with their names on top of each other; after, they fill
+  the pane, from the north-west well to the south-east one.
+
+- [ ] **Open the Field Map with well locations loaded.** The wells fill the pane.
+- [ ] **Drag the pane wider or dock it somewhere else.** The map fits again.
+- [ ] **Zoom with the wheel, then resize the pane.** Your zoom is kept.
+- [ ] **Press Fit.** The wells fill the pane again.
