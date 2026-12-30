@@ -607,6 +607,40 @@ depth) and turning it back restores them; a curve cannot be dropped on a depth s
 header for the same reason. Pinned from both sides, in both languages, by
 `a_depth_scale_marks_the_depth_where_the_reference_reaches_each_round_value`.
 
+Shading coloured by a curve (2026-12-30) — `CurveStyle` gained `fill_by` and `fill_palette`, both
+optional and left out of a saved layout when unset. On a shading to a track edge (`fill` left or
+right) `fill_by` names the curve whose VALUE picks the colour: a gamma ray shaded by itself, a
+clay volume shaded by the gamma ray. **Which curve colours a shading is asked through ONE
+function per language** - `CurveStyle::colour_by` / `fillColourBy` - and it answers only for an
+edge shading: a crossover, a stack, a flag and facies blocks have colours of their own. Five
+rules. **The colouring curve is a curve of the SAME track**, read on its own min, max and axis
+(its own name colours a curve by itself) - the crossover rule again; a name that is not in the
+track shades NOTHING, never one plain colour, which would read as an ordinary shading. **The ramp
+is cut into `PALETTE_STEPS` = 32 colours, the same on screen and in print** (`palette_bin` /
+`paletteBin`, `palette_hex` / `paletteHex`), because the screen draws one colour per draw; the
+print merges neighbouring intervals of one colour into one shape. **An interval takes the colour
+of the MEAN of the colouring curve's two ends**, or of its upper end alone on a stepped curve,
+which holds that value. **A value past the scale's end takes the end colour** - a colour is not a
+place, so it is not left out as an off-scale point is. **A missing colouring value, or one with
+no place on a log axis, is never painted** - the flag rule. Three things the first review of this
+change found, each now pinned. **The colouring curve is read with its own reader**
+(`sample_at_depths` / `sampleAtDepths`): the shared display reader answers a sample's own depth
+from the pair of samples ABOVE it, so a sample just below a gap read as missing and the first
+interval after every gap went unshaded - the crossover and the stack still read that way, and
+changing the shared reader would redraw every saved one. **A curve coloured by its own name is
+ITSELF**, not the first curve of that name: with one curve twice in a track, the second on a
+backup scale, the first is another scale. **Both curves are fetched WHOLE on screen**
+(`trackCurveRequests`): thinned for display, an interval's colour was the mean of a bucket's
+lowest and highest sample - a clean sand drawn in the colour of a silt - and a short gap inside a
+bucket was painted across. And in print **every coloured shading of a track is drawn before any
+of its lines**, as the screen draws all fills first; curve by curve, a shading hid the line of
+every curve listed before it, usually the one that colours it. The print has no key for the ramp
+yet; the screen's track header shows it. The two ramps are viridis and `earth`
+(pale sand to dark shale, lightness falling by an even step, measured); a ramp that does not
+change steadily in lightness cannot say "more", so do not add a rainbow here. Pinned from both
+sides, in both languages, by
+`a_shading_coloured_by_a_curve_takes_the_ramps_colour_for_that_value_and_missing_is_never_painted`.
+
 **`distribution.rs` + `distribution.ts` are the shared statistics core and must stay in
 agreement** (percentile = R type 7 / NumPy / Excel; Tukey whiskers land on a real sample,
 never the fence; a percentile whisker rule reports no outliers; histogram DROPS out-of-range

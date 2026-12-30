@@ -58,6 +58,16 @@ pub struct CurveStyle {
     /// "dash" or "dot". None, or any other word, is a solid line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line_dash: Option<String>,
+    /// The curve whose value picks the COLOUR of a shading to a track edge (`fill` "left" or
+    /// "right"): a gamma ray shaded by its own value, a clay volume shaded by the gamma ray. It
+    /// must be a curve of the SAME track (its own name colours a curve by itself), because its
+    /// own min, max and axis are what its value is read against. See `colour_by`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill_by: Option<String>,
+    /// The colour ramp `fill_by` reads through: "viridis" (the default) or "earth", pale sand
+    /// to dark shale. Both darken or lighten steadily, so more always reads as more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill_palette: Option<String>,
 }
 
 /// One CSS pixel in millimetres. A dash is stated once, in screen pixels, and the print
@@ -65,6 +75,17 @@ pub struct CurveStyle {
 pub const MM_PER_CSS_PX: f64 = 25.4 / 96.0;
 
 impl CurveStyle {
+    /// The curve that colours this curve's shading, when it has one: `fill_by`, and only on a
+    /// shading to a track edge. The ONE place that question is answered (`fillColourBy` in
+    /// `plotCanvas.ts` on the screen side): a crossover, a stack, a flag and facies blocks each
+    /// have colours of their own, and a `fill_by` left on one of them must colour nothing.
+    pub fn colour_by(&self) -> Option<&str> {
+        if !matches!(self.fill.as_deref(), Some("left" | "right")) {
+            return None;
+        }
+        self.fill_by.as_deref().map(str::trim).filter(|name| !name.is_empty())
+    }
+
     /// The axis this curve is placed on: its own when it names one, otherwise the track's.
     /// Mirrored by `plotCanvas.ts::curveIsLog` - ask through these, never compare at a call site.
     pub fn scale_in(&self, track: ScaleType) -> ScaleType {
@@ -120,6 +141,8 @@ fn curve(name: &str, color: &str, min: f32, max: f32) -> CurveStyle {
         scale: None,
         line_width: None,
         line_dash: None,
+        fill_by: None,
+        fill_palette: None,
     }
 }
 

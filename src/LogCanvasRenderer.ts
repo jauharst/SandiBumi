@@ -1,11 +1,12 @@
 import type { CurveStyle, Layout, Track, TrackCurveSeries } from "./ipc";
 import {
-  classRuns, curveIsLog, faciesColor, flagColor, isClassDisplay, lineDashPx, lineWidthFactor, valueFrac,
+  COLOUR_FILL_OPACITY, classRuns, curveIsLog, faciesColor, fillColourBy, flagColor, isClassDisplay, lineDashPx, lineWidthFactor,
+  paletteBin, paletteHex, valueFrac,
 } from "./ui/plotCanvas";
 import { appState } from "./state";
 import { pxPerUnitAt1to1 } from "./units";
 import { trackCurveKey } from "./trackCurveRequest";
-import { STACK_OPACITY, makeSampler, stackLayerBounds } from "./stackLayers";
+import { STACK_OPACITY, makeSampler, sampleAtDepths, stackLayerBounds } from "./stackLayers";
 
 /** Where a value sits across a track, in NDC, or null when it has no position at all. The
  *  question is the print's (`composite.rs::value_frac`) and is asked through `valueFrac`, so the
@@ -15,6 +16,55 @@ function ndcX(v: number, min: number, max: number, isLog: boolean, leftNdc: numb
   const f = valueFrac(v, min, max, isLog);
   if (f == null) return null;
   return leftNdc + Math.max(0, Math.min(1, f)) * (rightNdc - leftNdc);
+}
+
+/** The triangles of a shading coloured by a curve, grouped by colour step - two triangles per
+ *  sample interval between the curve and its track edge, in the (NDC-x, raw-depth) space the
+ *  line geometry uses. The interval's colour is the mean of the colouring curve's two ends, or
+ *  its upper end alone on a stepped curve, read on the colouring curve's own min, max and axis;
+ *  an interval where either curve is missing or has no place on its axis is left out. Pure, so
+ *  the rule is tested without a GPU. `composite.rs::draw_colour_fill` is the same rule. */
+export function colourFillTriangles(
+  series: { depth: ArrayLike<number>; value: ArrayLike<number> },
+  style: { min: number; max: number; fill?: string; draw_style?: string },
+  by: { series: { depth: ArrayLike<number>; value: ArrayLike<number> }; min: number; max: number; log: boolean },
+  scaleType: "linear" | "log",
+  trackLeftNdc: number,
+  trackRightNdc: number,
+): Map<number, number[]> {
+  const xAt = (v: number): number | null => ndcX(v, style.min, style.max, scaleType === "log", trackLeftNdc, trackRightNdc);
+  // The scale's ends in single precision, as the print holds them: a value exactly on a colour
+  // step's boundary must not fall one side on screen and the other on paper.
+  const tAt = (v: number): number | null => {
+    const f = valueFrac(v, Math.fround(by.min), Math.fround(by.max), by.log);
+    return f == null ? null : Math.max(0, Math.min(1, f));
+  };
+  const colouring = sampleAtDepths(by.series, series.depth);
+  const edge = style.fill === "left" ? trackLeftNdc : trackRightNdc;
+  const step = style.draw_style === "step";
+  const trisByBin = new Map<number, number[]>();
+  const n = Math.min(series.depth.length, series.value.length);
+  for (let i = 0; i < n - 1; i++) {
+    const d0 = series.depth[i];
+    const d1 = series.depth[i + 1];
+    const x0 = xAt(series.value[i]);
+    const t0 = tAt(colouring[i]);
+    if (x0 == null || t0 == null) continue;
+    let x1 = x0;
+    let t = t0;
+    if (!step) {
+      const nx1 = xAt(series.value[i + 1]);
+      const t1 = tAt(colouring[i + 1]);
+      if (nx1 == null || t1 == null) continue;
+      x1 = nx1;
+      t = (t0 + t1) / 2;
+    }
+    const bin = paletteBin(t);
+    let tris = trisByBin.get(bin);
+    if (!tris) trisByBin.set(bin, (tris = []));
+    tris.push(x0, d0, edge, d0, x1, d1, edge, d0, edge, d1, x1, d1);
+  }
+  return trisByBin;
 }
 
 const VERTEX_SHADER = /* wgsl */ `
@@ -454,9 +504,22 @@ export class LogCanvasRenderer {
           }
           continue;
         }
+        // A shading coloured by a curve's value is its own set of geometries (one per colour),
+        // so the line is built without a shading of its own. A colouring curve that is not in
+        // this track colours nothing; it is never drawn in one plain colour instead.
+        const colourBy = fillColourBy(curveStyle);
+        if (colourBy) {
+          const by = this.resolveSibling(track, curveStyle, colourBy, true);
+          if (by) {
+            for (const g of this.buildColourFillGeometries(s, curveStyle, by, axisOf(curveStyle), trackLeftNdc, trackRightNdc, seriesKey)) {
+              g.hidden = previousHidden.get(g.curveName) ?? false;
+              this.curves.push(g);
+            }
+          }
+        }
         const geometry = this.buildCurveGeometry(
           s,
-          curveStyle,
+          colourBy ? { ...curveStyle, fill: "none" } : curveStyle,
           axisOf(curveStyle),
           trackLeftNdc,
           trackRightNdc,
@@ -733,16 +796,82 @@ export class LogCanvasRenderer {
     track: Track,
     style: CurveStyle,
   ): { series: TrackCurveSeries; min: number; max: number; log: boolean } | null {
-    const to = style.fill_to?.trim().toUpperCase();
+    return this.resolveSibling(track, style, style.fill_to);
+  }
+
+  /** A curve of the SAME track by name, with its own min, max and axis - what a crossover is
+   *  shaded against and what a colour-by shading reads its colour from. A curve's own name finds
+   *  itself. A name that is not in the track resolves to nothing. */
+  private resolveSibling(
+    track: Track,
+    style: CurveStyle,
+    name: string | undefined,
+    ownNameIsSelf = false,
+  ): { series: TrackCurveSeries; min: number; max: number; log: boolean } | null {
+    const to = name?.trim().toUpperCase();
     if (!to) return null;
     const matches = track.curves.filter((c) => c.curve_name.trim().toUpperCase() === to);
+    // A curve coloured by its own name is coloured by ITSELF: with the same curve twice in a
+    // track (a second copy on a backup scale) the first of that name is another scale.
+    const self = ownNameIsSelf && style.curve_name.trim().toUpperCase() === to ? style : undefined;
     const refStyle =
+      self ??
       matches.find((candidate) => (candidate.set_name?.trim() || null) === (style.set_name?.trim() || null)) ??
       matches[0];
     if (!refStyle) return null;
     const series = this.seriesByName.get(trackCurveKey(refStyle));
     if (!series) return null;
     return { series, min: refStyle.min, max: refStyle.max, log: curveIsLog(track.scale_type, refStyle.scale) };
+  }
+
+  /** A shading to a track edge whose colour follows a curve's value (`fillColourBy`): one
+   *  fill-only geometry per colour step, because the fill pipeline binds one colour per draw -
+   *  the split `buildBlockGeometries` uses. Each sample interval takes the colour the ramp gives
+   *  the colouring curve there: the mean of its two ends, or the upper end alone on a stepped
+   *  curve, read on the colouring curve's OWN min, max and axis. Where the colouring curve is
+   *  missing or has no place on its axis the interval is not shaded. Same rule, same 32 colours
+   *  as the print (`composite.rs::draw_colour_fill`). */
+  private buildColourFillGeometries(
+    series: TrackCurveSeries,
+    style: CurveStyle,
+    by: { series: TrackCurveSeries; min: number; max: number; log: boolean },
+    scaleType: "linear" | "log",
+    trackLeftNdc: number,
+    trackRightNdc: number,
+    seriesKey: string,
+  ): CurveGeometry[] {
+    const trisByBin = colourFillTriangles(series, style, by, scaleType, trackLeftNdc, trackRightNdc);
+
+    const alpha = Math.max(0, Math.min(1, style.fill_opacity ?? COLOUR_FILL_OPACITY));
+    const out: CurveGeometry[] = [];
+    for (const [bin, tris] of trisByBin) {
+      const fillData = new Float32Array(tris);
+      const fillVertexBuffer = this.device.createBuffer({ size: fillData.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      this.device.queue.writeBuffer(fillVertexBuffer, 0, fillData);
+      const rgba = hexToRgba(paletteHex(style.fill_palette, bin));
+      rgba[3] = alpha;
+      const colorBuffer = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      this.device.queue.writeBuffer(colorBuffer, 0, new Float32Array(rgba));
+      const bindGroup = this.device.createBindGroup({
+        layout: this.bindGroupLayout,
+        entries: [
+          { binding: 0, resource: { buffer: this.uniformBuffer } },
+          { binding: 1, resource: { buffer: colorBuffer } },
+        ],
+      });
+      out.push({
+        curveName: seriesKey,
+        // No line geometry here - the curve's own geometry draws the line.
+        vertexBuffer: this.device.createBuffer({ size: 8, usage: GPUBufferUsage.VERTEX }),
+        vertexCount: 0,
+        hidden: false,
+        bindGroup,
+        fillVertexBuffer,
+        fillVertexCount: fillData.length / 2,
+        fillBindGroup: bindGroup,
+      });
+    }
+    return out;
   }
 
   /** Crossover shading (fill: "curve"): the area between this curve and a reference curve,

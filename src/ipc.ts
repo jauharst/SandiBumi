@@ -420,6 +420,14 @@ export interface CurveStyle {
    *  `fill_color` covers the left side. */
   fill_color2?: string;
   fill_opacity?: number;
+  /** `fill: "left" | "right"` — the curve whose VALUE picks the shading's colour, through
+   *  `fill_palette`: a gamma ray shaded by itself, a clay volume shaded by the gamma ray. It must
+   *  be a curve of the same track (its own name colours a curve by itself), read on its own min,
+   *  max and axis. Where it is missing nothing is shaded. */
+  fill_by?: string;
+  /** The colour ramp `fill_by` reads through: "viridis" (the default) or "earth", pale sand to
+   *  dark shale. */
+  fill_palette?: "viridis" | "earth";
   /** "linear" or "log": this curve's OWN value axis. Left out, it follows the track - so a log
    *  curve (a resistivity, a permeability) can share a track with linear ones. */
   scale?: "linear" | "log";

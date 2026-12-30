@@ -35,6 +35,37 @@ export function makeSampler(series: DepthSeries): (depth: number) => number {
   };
 }
 
+/** A series read at another series' depths, for COLOURING a shading. Unlike `makeSampler`, a
+ *  depth that is exactly one of the series' own samples gives that sample's value and nothing
+ *  else: `makeSampler` answers such a depth from the pair of samples ABOVE it, so a sample just
+ *  below a gap read as missing and the first interval after every gap went unshaded. Between two
+ *  samples the value is the straight line, never across a missing one and never past either end.
+ *  Rounded to single precision, as the stored samples are, so the print gets the same number.
+ *  `composite.rs::sample_at_depths` is the same reader. */
+export function sampleAtDepths(series: DepthSeries, depth: ArrayLike<number>): Float32Array {
+  const d = series.depth;
+  const v = series.value;
+  const n = Math.min(d.length, v.length);
+  const out = new Float32Array(depth.length).fill(NaN);
+  let j = 0;
+  for (let k = 0; k < depth.length; k++) {
+    const at = depth[k];
+    if (j > 0 && d[j - 1] > at) j = 0;
+    while (j < n && d[j] < at) j++;
+    if (j >= n) continue;
+    if (d[j] === at) {
+      out[k] = v[j];
+      continue;
+    }
+    if (j === 0) continue;
+    const v0 = v[j - 1];
+    const v1 = v[j];
+    if (Number.isNaN(v0) || Number.isNaN(v1)) continue;
+    out[k] = v0 + ((v1 - v0) * (at - d[j - 1])) / (d[j] - d[j - 1]);
+  }
+  return out;
+}
+
 /** Where one layer of a stack sits (`fill: "stack"`): `lower` is the running total of the layers
  *  below it, `upper` is that plus the layer itself, both on the layer's OWN depths. A layer below
  *  that is missing at a depth adds nothing there, so the layers above carry on from the last

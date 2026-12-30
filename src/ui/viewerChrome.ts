@@ -1,7 +1,7 @@
 import type { CurveStyle, Layout, PointStyle, Track, WellSummary } from "../ipc";
 import { trackCurveKey } from "../trackCurveRequest";
 import { depthReference, depthReferenceUnit } from "../depthScale";
-import { FACIES_PALETTE, curveIsLog, lineWidthFactor } from "./plotCanvas";
+import { FACIES_PALETTE, curveIsLog, fillColourBy, lineWidthFactor, paletteHex } from "./plotCanvas";
 import { formatValue } from "./plotCommon";
 import { appState } from "../state";
 import { formatDepth, parseTempUnit, unitLabel } from "../units";
@@ -126,6 +126,16 @@ function buildCurveRow(
       swatch.style.borderTopWidth = `${factor < 1 ? 2 : Math.min(6, 2 + Math.round(factor))}px`;
     }
   }
+  // A shading coloured by a curve shows its ramp beside the line's own mark - only when the
+  // colouring curve is in this track, because otherwise nothing is shaded.
+  const named = fillColourBy(curve);
+  const colourBy = named && track.curves.some((c) => c.curve_name.trim().toUpperCase() === named.toUpperCase()) ? named : null;
+  const ramp = colourBy ? document.createElement("span") : null;
+  if (ramp && colourBy) {
+    ramp.className = "legend-ramp";
+    ramp.style.background = `linear-gradient(90deg, ${[0, 5, 10, 16, 21, 26, 31].map((bin) => paletteHex(curve.fill_palette, bin)).join(", ")})`;
+    ramp.title = `Shaded by ${colourBy.toUpperCase()}, low to high`;
+  }
   swatch.title = "Toggle visibility";
 
   const name = document.createElement("span");
@@ -143,6 +153,7 @@ function buildCurveRow(
   name.addEventListener("click", toggle);
   row.appendChild(swatch);
   row.appendChild(name);
+  if (ramp) row.appendChild(ramp);
   wrapper.appendChild(row);
 
   const scaleLine = document.createElement("div");

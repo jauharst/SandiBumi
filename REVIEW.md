@@ -22189,3 +22189,38 @@ so a well could not be read in TVDSS beside its measured depth.
 - [ ] **Print the same interval** (Plot, Composite). The scale is there with the same numbers,
       and its header states the unit.
 - [ ] **Open a layout saved before today.** It opens and draws exactly as it did.
+
+## A shading in the log view can be coloured by a curve's value (2026-12-30)
+
+A shading from a curve to a track edge was always one colour. It can now take its colour from a
+curve's value through a colour ramp: a gamma ray shaded pale where it reads low and brown where it
+reads high, or a clay volume shaded by the gamma ray.
+
+- **Where to set it**: Layout properties, a curve whose Fill is "To left edge" or "To right
+  edge". The cell beside it, **To curve / colour by**, takes the name of the curve that colours
+  the shading. Leave it empty for one colour, as before.
+- **Which curve**: a curve of the same track. The curve's own name colours it by itself. The
+  colouring curve is read on its own Min, Max and Axis, so those set where the ramp starts and
+  ends.
+- **Which colours**: the Shading cell becomes a choice of ramp. **Viridis** runs dark blue to
+  yellow. **Sand to shale** runs pale sand to dark brown. Both change steadily in lightness.
+- **Past the scale**: a value beyond the colouring curve's Min or Max takes the end colour.
+- **Missing**: where the colouring curve has no value, or no place on a log axis, nothing is
+  shaded there.
+- **The track header** shows the ramp beside the curve's name.
+- **Print**: the composite and the report use the same colours. The printed track header has no
+  key for the ramp yet; the header on screen does.
+- A colouring curve that is not in the track shades nothing. Add it to the track first.
+- With the same curve twice in a track (a second copy on a backup scale), a copy coloured by its
+  own name is read on its own scale.
+
+- [ ] **Set a gamma ray's Fill to "To left edge" and type its own name under To curve / colour
+      by.** The shading runs from one colour to another with the gamma ray.
+- [ ] **Change the ramp to Sand to shale.** Low readings are pale, high readings brown.
+- [ ] **Change the colouring curve's Min and Max.** The colours shift with the scale.
+- [ ] **Colour one curve by another curve of the same track.** The shading follows the second
+      curve's value while its edge follows the first.
+- [ ] **Look at an interval where the colouring curve is missing.** It is not shaded.
+- [ ] **Read the track header.** The ramp is shown beside the curve's name.
+- [ ] **Print the same interval** (Plot, Composite). The colours match the screen.
+- [ ] **Open a layout saved before today.** It opens and draws exactly as it did.

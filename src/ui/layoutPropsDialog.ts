@@ -1,7 +1,7 @@
 import type { CurveStyle, Layout, Track } from "../ipc";
 import { availableTrackSets, hasTrackCurve, trackCurveKey } from "../trackCurveRequest";
 import { openModal } from "./modal";
-import { pointDisplayIn } from "./plotCanvas";
+import { COLOUR_FILL_OPACITY, fillColourBy, pointDisplayIn } from "./plotCanvas";
 import { depthReference } from "../depthScale";
 
 /** One point series the loaded well actually carries — a core plug property, or an item of
@@ -341,7 +341,7 @@ export function openLayoutPropsDialog(
     table.className = "lp-curvetable";
     table.innerHTML = `<thead><tr>
       <th>Curve</th><th>Set</th><th>Style</th><th>Line</th><th>Color</th><th>Min</th><th>Max</th><th>Axis</th>
-      <th>Fill</th><th>To curve</th><th>Shading</th><th>Opacity</th><th></th>
+      <th>Fill</th><th>To curve / colour by</th><th>Shading</th><th>Opacity</th><th></th>
     </tr></thead>`;
     const tbody = document.createElement("tbody");
 
@@ -403,6 +403,9 @@ export function openLayoutPropsDialog(
       axis.title = "The axis this curve is placed on. Track follows the track's own scale; Linear or Log lets it differ from the other curves here.";
       cell(axis);
       const isCrossover = c.fill === "curve";
+      // A shading to a track edge can take its colour from a curve of this track.
+      const isEdgeFill = c.fill === "left" || c.fill === "right";
+      const colourBy = fillColourBy(c);
       cell(
         selectInput(
           c.fill ?? "none",
@@ -444,7 +447,28 @@ export function openLayoutPropsDialog(
       });
       toInput.disabled = !isCrossover;
       const toWrap = document.createElement("div");
-      toWrap.appendChild(toInput);
+      if (isEdgeFill) {
+        // Same cell, other meaning: the curve whose value colours this shading.
+        const byInput = textInput(c.fill_by ?? "", (v) => {
+          c.fill_by = v.trim().toUpperCase() || undefined;
+          renderDetail();
+        });
+        byInput.placeholder = "one colour";
+        byInput.title =
+          "Colour the shading by a curve's value: a curve of this track, read on its own scale. This curve's own name colours it by itself. Empty is one colour.";
+        const inTrack = document.createElement("datalist");
+        inTrack.id = `${datalist.id}-by-${ci}`;
+        for (const o of track.curves) {
+          const opt = document.createElement("option");
+          opt.value = o.curve_name;
+          inTrack.appendChild(opt);
+        }
+        byInput.setAttribute("list", inTrack.id);
+        toWrap.appendChild(byInput);
+        toWrap.appendChild(inTrack);
+      } else {
+        toWrap.appendChild(toInput);
+      }
       if (isCrossover) {
         const siblings = document.createElement("datalist");
         siblings.id = `${datalist.id}-sib-${ci}`;
@@ -462,7 +486,16 @@ export function openLayoutPropsDialog(
       // One swatch for edge shading; two for crossover — left-of and right-of the reference.
       const shade = document.createElement("div");
       shade.className = "lp-shade";
-      shade.appendChild(colorInput(c.fill_color ?? c.color, (v) => (c.fill_color = v)));
+      if (colourBy) {
+        // The colour comes from the ramp, so the choice here is which ramp.
+        const palette = selectInput(c.fill_palette ?? "viridis", [["viridis", "Viridis"], ["earth", "Sand to shale"]], (v) => {
+          c.fill_palette = v === "earth" ? "earth" : undefined;
+        });
+        palette.title = "The colours the shading runs through, from the low end of the colouring curve's scale to the high end";
+        shade.appendChild(palette);
+      } else {
+        shade.appendChild(colorInput(c.fill_color ?? c.color, (v) => (c.fill_color = v)));
+      }
       if (isCrossover) {
         const left = shade.firstElementChild as HTMLInputElement;
         left.title = "Where this curve reads LEFT of the reference curve";
@@ -481,7 +514,7 @@ export function openLayoutPropsDialog(
       // The number shown when none is stored is the one each display really uses.
       const solid = c.fill === "stack" || c.fill === "flag" || c.fill === "blocks";
       const opacity = numInput(
-        c.fill_opacity ?? (isCrossover ? 0.3 : solid ? 0.85 : 0.25),
+        c.fill_opacity ?? (isCrossover ? 0.3 : solid || colourBy ? COLOUR_FILL_OPACITY : 0.25),
         (v) => (c.fill_opacity = Math.max(0, Math.min(1, v))),
         "0.05",
       );

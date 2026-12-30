@@ -2940,6 +2940,64 @@ test("a_curve_line_is_the_standard_solid_line_unless_it_asks_for_a_thickness_or_
   assert.deepEqual([...new Set(v.filter((_, i) => i % 7 === 5))].sort((a, b) => a - b), [-1.5, 1.5], "half the thickness each side");
 });
 
+test("a_shading_coloured_by_a_curve_takes_the_ramps_colour_for_that_value_and_missing_is_never_painted", async () => {
+  // Same literals as composite.rs (`palette_bin`, `palette_hex`), which paints the print.
+  const { COLOUR_FILL_OPACITY, PALETTE_STEPS, fillColourBy, paletteBin, paletteHex } = await load("/src/ui/plotCanvas.ts");
+  assert.equal(PALETTE_STEPS, 32);
+  assert.deepEqual([-1, 0, 0.5, 0.999, 1, 7].map(paletteBin), [0, 0, 16, 31, 31, 31], "a position past either end takes the end colour");
+  assert.deepEqual([0, 16, 31].map((bin) => paletteHex(undefined, bin)), ["#450659", "#22948b", "#f3e626"]);
+  assert.deepEqual([0, 16, 31].map((bin) => paletteHex("earth", bin)), ["#faeec0", "#b67d3c", "#412c21"]);
+  assert.deepEqual([paletteHex("no such ramp", 16), paletteHex(undefined, 99)], [paletteHex("viridis", 16), paletteHex(undefined, 31)]);
+  assert.equal(COLOUR_FILL_OPACITY, 0.85);
+
+  // Which curve colours a shading is asked of one function, and only an edge shading has one.
+  assert.equal(fillColourBy({ fill: "right", fill_by: " gr " }), "gr");
+  assert.equal(fillColourBy({ fill: "left", fill_by: "  " }), null);
+  assert.equal(fillColourBy({ fill: "left" }), null);
+  for (const fill of ["curve", "stack", "flag", "blocks", "none", undefined]) {
+    assert.equal(fillColourBy({ fill, fill_by: "GR" }), null, `a ${fill} display has colours of its own`);
+  }
+
+  // The triangles the screen draws, grouped by colour step. A track from x = 0 to x = 10.
+  const { colourFillTriangles } = await load("/src/LogCanvasRenderer.ts");
+  const depth = [100, 101, 102, 103, 104];
+  const series = { depth, value: [0.5, 0.5, 0.5, 0.5, 0.5] };
+  const by = (value, log = false) => ({ series: { depth, value }, min: 0, max: 1, log });
+  const right = { min: 0, max: 1, fill: "right" };
+  const bins = (style, colouring) => [...colourFillTriangles(series, style, colouring, "linear", 0, 10).keys()].sort((a, b) => a - b);
+  // The MEAN of the colouring curve's two ends picks the colour; a missing end shades nothing.
+  const shaded = colourFillTriangles(series, right, by([0, 0, 1, NaN, 1]), "linear", 0, 10);
+  assert.deepEqual([...shaded.keys()].sort((a, b) => a - b), [0, 16]);
+  assert.deepEqual(shaded.get(0), [5, 100, 10, 100, 5, 101, 10, 100, 10, 101, 5, 101], "two triangles from the curve to the RIGHT edge");
+  assert.ok([...shaded.values()].every((tris) => tris.every((v, i) => i % 2 === 0 || v <= 102)), "nothing is painted from 102 down");
+  assert.deepEqual(bins(right, by([5, 5, 5, 5, 5])), [31], "a value past the scale's end takes the end colour");
+  // The first interval after a gap is shaded: a sample just below a missing one is a reading of
+  // its own.
+  const after = colourFillTriangles(series, right, by([NaN, 0, 0, 0, 0]), "linear", 0, 10).get(0);
+  assert.deepEqual([after.length / 12, after[1], after[after.length - 1]], [3, 101, 104], "three intervals, from 101 to the base");
+  const { sampleAtDepths } = await load("/src/stackLayers.ts");
+  assert.deepEqual(
+    [...sampleAtDepths({ depth: [100, 102, 104], value: [NaN, 2, 4] }, [99, 100, 101, 102, 103, 104, 105])].map((v) => (Number.isNaN(v) ? -1 : v)),
+    [-1, -1, -1, 2, 3, 4, -1],
+    "a sample's own depth gives the sample; between two it is the line; never across a missing one or past an end",
+  );
+  // A value exactly on a step's boundary falls the same side as in print, which holds the scale's
+  // ends in single precision: 0.35 on a scale of 0 to 0.7 is step 16.
+  assert.deepEqual(bins(right, { series: { depth, value: Float32Array.from([0.35, 0.35, 0.35, 0.35, 0.35]) }, min: 0, max: 0.7, log: false }), [16]);
+  assert.deepEqual(bins(right, by([0, 0, 0, 0, 0], true)), [], "zero has no colour on a log axis");
+  assert.deepEqual(bins({ ...right, draw_style: "step" }, by([0, 1, 1, 1, 1])), [0, 31], "a stepped curve takes its upper value's colour, not a mean");
+  assert.equal(colourFillTriangles(series, { ...right, fill: "left" }, by([0, 0, 0, 0, 0]), "linear", 0, 10).get(0)[2], 0, "the left edge");
+
+  // The renderer builds the line without a shading of its own, and resolves the colouring
+  // curve inside the track only.
+  const renderer = await readFile(new URL("../src/LogCanvasRenderer.ts", import.meta.url), "utf8");
+  assert.ok(renderer.includes('colourBy ? { ...curveStyle, fill: "none" } : curveStyle'), "a coloured shading is drawn over a plain one again");
+  assert.ok(renderer.includes("const by = this.resolveSibling(track, curveStyle, colourBy, true);"), "the colouring curve is looked up somewhere other than this track, or a curve coloured by its own name is not itself");
+  // Both curves of a coloured shading are fetched whole: a thinned series states a wrong value.
+  const panel = await readFile(new URL("../src/ui/logViewPanel.ts", import.meta.url), "utf8");
+  assert.ok(panel.includes("references.has(style) || coloured.has(style)"), "a coloured shading is drawn from thinned samples again");
+});
+
 test("a_depth_scale_marks_the_depth_where_the_reference_reaches_each_round_value", async () => {
   // Same numbers as composite.rs (`depth_scale_ticks`, `depth_scale_span`, `depth_scale_step`),
   // which draws the print's scale.
