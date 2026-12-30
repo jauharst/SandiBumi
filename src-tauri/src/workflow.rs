@@ -4204,6 +4204,7 @@ mod tests")
             std::slice::from_ref(&well_id),
             &test_run_custody(),
             None,
+            None,
         );
         assert_eq!(equation_result.len(), 1);
         assert!(equation_result[0].error.is_none(), "{:?}", equation_result[0].error);

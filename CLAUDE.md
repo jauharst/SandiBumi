@@ -1247,6 +1247,21 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   on every read of stored history and on Reframe's own-frame write, where a re-framed GR is
   correctly still GR. Pinned from both sides by
   `a_computed_curve_cannot_be_stored_under_a_standard_logs_name`.
+- **An equation run may name an input log set, and its result is written on the depths it read.**
+  `run_equation` takes `input_set` (the editor's Input log set row). An imported set is read on its
+  own depths, so a helper curve can reach rock the standard logs stop short of. Both engines read
+  through `equations::fetch_equation_frame`; with no set named it is `fetch_curve_frame`, the call
+  an equation has always made, and NOT `fetch_curve_frame_from_set` with an empty name, which is a
+  different read. Pinned from both sides by
+  `an_equation_run_on_an_imported_set_reads_and_writes_on_that_sets_depths`.
+- **A run on an imported log set records the curve of that set it read.** The reader takes a
+  curve the named imported set holds from that set by exact mnemonic, whatever else carries the
+  name; `ancestry::try_resolve_ancestry_input` now decides it the same way and FIRST, before the
+  run's own earlier step, because that is the reader's order. It used to fall through to the
+  general choice and name RAW's curve for a value read from the delivery. The arm applies only
+  where the reader uses the imported frame: no computed log set of that name on the well, and the
+  set holds the mnemonic itself, never a relative of the same family. Pinned from both sides by
+  `a_run_on_an_imported_set_records_the_curve_of_that_set_it_read`.
 - **Reframe writes to the ARCHIVE only.** The ordinary write path DELETEs a curve's rows first, so a
   re-frame through it would blank the readable interpretation and report success doing it.
 - **Changing a frame is Reframe's job and cannot be a module.** A module returns a vector aligned to

@@ -801,6 +801,62 @@ pub(crate) fn try_resolve_ancestry_input(
         })
     };
 
+    // An IMPORTED input set comes first, because that is the order the reader follows.
+    // `equations::fetch_curve_frame_from_set` hands a run to the imported set's own frame when no
+    // computed set carries the name, and on that frame a curve the set holds is read from the set,
+    // by exact mnemonic, whatever else carries the name: RAW, a pinned or final-flagged curve of
+    // another set, a computed curve, even an earlier step of the same run. Without this arm the
+    // record fell through to the generic decision below and named RAW's curve for a value that
+    // was read from the delivery - the numbers were right and the record traced to the wrong
+    // curve. The two queries are the reader's own conditions, and the order of candidates is the
+    // one `workflow::resolved_module_input_unit` uses for the same curve's unit.
+    if let Some(set_name) = input_set.map(str::trim).filter(|value| !value.is_empty()) {
+        let computed_set_exists = conn
+            .query_row(
+                "SELECT 1 FROM log_sets WHERE well_id = ?1 AND upper(set_name) = upper(?2) LIMIT 1",
+                params![well_id, set_name],
+                |_| Ok(()),
+            )
+            .is_ok();
+        if !computed_set_exists {
+            let held: Vec<(String, String, i64)> = {
+                let mut stmt = conn
+                    .prepare(
+                        "SELECT curve_id, set_name, set_version FROM curve_meta
+                         WHERE well_id = ?1 AND upper(set_name) = upper(?2) AND upper(mnemonic) = ?3
+                         ORDER BY modified_seq DESC NULLS LAST, curve_id",
+                    )
+                    .map_err(|error| error.to_string())?;
+                stmt.query_map(params![well_id, set_name, upper], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                })
+                .map_err(|error| error.to_string())?
+                .collect::<duckdb::Result<Vec<_>>>()
+                .map_err(|error| error.to_string())?
+            };
+            if let Some((curve_id, stored_set, version)) = held.first().cloned() {
+                return Ok(Some(AncestryInput {
+                    well_id: well_id.to_string(),
+                    argument: argument.to_string(),
+                    curve: upper,
+                    log_set: stored_set,
+                    set_version: Some(version),
+                    set_id: curve_id.clone(),
+                    chosen_curve_id: Some(curve_id),
+                    rule: Some(CurveResolutionRule::WorkingInputSet),
+                    rejected_candidates: held[1..]
+                        .iter()
+                        .map(|(candidate, candidate_set, candidate_version)| RejectedCurveCandidate {
+                            curve_id: candidate.clone(),
+                            log_set: candidate_set.clone(),
+                            set_version: Some(*candidate_version),
+                        })
+                        .collect(),
+                }));
+            }
+        }
+    }
+
     if let Some(set_id) = own_set_id {
         let found = conn
             .query_row(

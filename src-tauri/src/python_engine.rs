@@ -29,7 +29,7 @@
 //! state leaks between wells); if the worker process dies (broken pipe) it is respawned and
 //! the request retried once. The worker exits on its own when the app closes its stdin (EOF).
 
-use crate::equations::{EquationDef, EquationRunResult, fetch_curve_frame, write_equation_output};
+use crate::equations::{EquationDef, EquationRunResult, fetch_equation_frame, write_equation_output};
 use crate::ancestry::{RunCustody};
 use crate::installation;
 use duckdb::Connection;
@@ -614,11 +614,14 @@ fn exec_script(script: &str, names: &[String], arrays: &[&[f32]], n: usize, outp
 /// writing results into `computed_curves` exactly like the Rhai path. Sequential (not
 /// rayon) because the single worker and the single `Mutex<Connection>` serialize the work
 /// anyway, and the win here is eliminating the per-well process spawn, not parallel compute.
+/// `input_set` names the log set the inputs are read from, by the same frame rule as the Rhai
+/// engine and through the same `fetch_equation_frame`; `None` is the read it always made.
 pub fn run_python_equation(
     db: &Mutex<Connection>,
     equation: &EquationDef,
     well_ids: &[String],
     custody: &RunCustody,
+    input_set: Option<&str>,
     progress: Option<&crate::jobs::JobHandle>,
 ) -> Vec<EquationRunResult> {
     if let Err(error) = custody.validate() {
@@ -709,7 +712,7 @@ pub fn run_python_equation(
             }
             let (depth, columns) = {
                 let conn = db.lock().unwrap();
-                match fetch_curve_frame(&conn, well_id, &equation.input_curves) {
+                match fetch_equation_frame(&conn, well_id, &equation.input_curves, input_set) {
                     Ok(v) => v,
                     Err(e) => {
                         if let Some(p) = progress {
@@ -759,7 +762,7 @@ pub fn run_python_equation(
                     // silent success left the bar at 0% with the well stuck amber "Running" under a
                     // "Completed" card, and a silent write/script error was visually identical to a
                     // success — no failure surface for the commonest authoring mistake (a bad script).
-                    match write_equation_output(&conn, well_id, &depth, equation, &result, custody) {
+                    match write_equation_output(&conn, well_id, &depth, equation, &result, custody, input_set) {
                         Ok(()) => {
                             if let Some(p) = progress {
                                 p.finish_item(well_id, crate::jobs::ItemState::Ok, None);
@@ -1113,7 +1116,7 @@ mod tests {
                 true,
             );
             h.running(1);
-            let _ = run_python_equation(&dbm, equation, std::slice::from_ref(&w), &crate::workflow::test_run_custody(),
+            let _ = run_python_equation(&dbm, equation, std::slice::from_ref(&w), &crate::workflow::test_run_custody(), None,
                 Some(&h));
             let v = jobs::list(&reg).remove(0);
             (v.done, v.items[0].state)
@@ -1287,7 +1290,7 @@ mod tests {
         };
         let wells = [no_nphi.clone(), good_a.clone(), good_b.clone()];
         let res = run_python_equation(&dbm, &eq, &wells,
-            &crate::workflow::test_run_custody(), None);
+            &crate::workflow::test_run_custody(), None, None);
 
         assert_eq!(res.len(), 3);
         let bare = res[0].error.as_ref().expect("the NPHI-less well must fail");

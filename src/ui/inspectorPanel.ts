@@ -30,6 +30,7 @@ import {
 } from "../ipc";
 import { escapeAttr, escapeHtml } from "./safeDom";
 import { requestRunCustody } from "./runCustody";
+import { buildLogSetPicker, type LogSetPicker } from "./logSetPicker";
 import { openModal } from "./modal";
 import { pushUndo } from "../undo";
 
@@ -64,6 +65,13 @@ const BLANK_EQUATION: EquationDef = {
   language: "python",
 };
 
+/** The input-set row's tooltip. It differs from a module's because an equation's result takes
+ *  its depths from what it read, and that is the part worth saying. */
+const EQUATION_SET_HINT =
+  "Read the input curves from this log set. An imported set is read on its own depths and the " +
+  "result is written on those depths, so it can reach deeper than the well's standard logs. " +
+  "Blank = the well's standard logs and current values.";
+
 /** How each language sees its inputs. Shown as the Language box's tooltip, not as a standing
  *  note above the form (Jauhar, 2026-12-23: the note was in the way on every visit). */
 const LANGUAGE_NOTES: Record<string, string> = {
@@ -95,6 +103,9 @@ export class InspectorPanel {
    *  otherwise create a brand-new EditorView — and its window/document listeners — AFTER the panel
    *  is gone, which is the very leak dispose() exists to prevent. */
   private disposed = false;
+  /** The equation run's input log set. Built ONCE and moved into each re-render of the editor,
+   *  so picking another equation or switching language does not put the choice back to blank. */
+  private readonly eqSetPicker: LogSetPicker = buildLogSetPicker({ write: false, readHint: EQUATION_SET_HINT });
   /** Interpreter + optional-package status from the backend; undefined = not asked yet. */
   private pythonInfo: PythonStatus | undefined = undefined;
   /** Last-loaded generic-store catalog for the selected well, kept so the filter box can
@@ -150,6 +161,7 @@ export class InspectorPanel {
    *  vegaPanel.ts's `editor?.destroy()` and the dbInspector/history wiring at workspace.ts:419/428. */
   public dispose(): void {
     this.disposed = true;
+    this.eqSetPicker.dispose();
     this.editor?.destroy();
     this.editor = null;
   }
@@ -262,6 +274,8 @@ export class InspectorPanel {
         <label class="field-label">Script</label>
         <div id="eq-script-host" class="eq-editor"></div>
 
+        <div id="eq-input-set" class="eq-input-set"></div>
+
         <div class="eq-footer">
           <label class="field-checkbox">
             <input id="eq-all-wells" type="checkbox" />
@@ -283,6 +297,9 @@ export class InspectorPanel {
     // `this.current.script` — which is this equation's own text, so a Save in that window keeps
     // the script rather than blanking it or writing the previously-open equation's. The language
     // mode is fetched only for python, so a Rhai-only session never pays for the lezer parser.
+    this.equationTab.querySelector<HTMLElement>("#eq-input-set")!.append(...this.eqSetPicker.rows);
+    this.eqSetPicker.refresh();
+
     const scriptHost = this.equationTab.querySelector<HTMLElement>("#eq-script-host")!;
     const gen = ++this.editorGen;
     void (async () => {
@@ -424,9 +441,10 @@ export class InspectorPanel {
         this.setStatus("Equation run cancelled before any curve was written.");
         return;
       }
-      const results = await runEquation(this.current.equation_id, backendScope, custody);
+      const inputSet = this.eqSetPicker.inputSet();
+      const results = await runEquation(this.current.equation_id, backendScope, custody, inputSet);
       this.setStatus(summarizeRun(results));
-      recordProcess("Equation", `Ran "${this.current.name}" on ${wellIds.length} well(s)`);
+      recordProcess("Equation", `Ran "${this.current.name}" on ${wellIds.length} well(s)${inputSet ? `, input log set ${inputSet}` : ""}`);
       await this.refreshCatalog();
       bumpDataVersion(); // refresh other open panels (log views, plots) — not just this catalog
     } catch (err) {

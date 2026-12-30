@@ -2257,6 +2257,25 @@ textarea {
   color: var(--text);
 }
 
+/* The run's input log set, above the action row. It is the shared log-set row, shown the way
+   this form shows every other field - a small caption above a full-width control - so it does
+   not read as a foreign control in the middle of the editor. */
+.eq-input-set .form-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  margin-bottom: 0;
+}
+
+.eq-input-set .form-label {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
 /* Sticky-feeling action row under the script editor. */
 .eq-footer {
   display: flex;
