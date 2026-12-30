@@ -1540,8 +1540,8 @@ What the foundation established, and the rules that keep it coherent:
   by eye and never by a blanket search-and-replace: the ribbon's heights and the dock gap are
   load-bearing, and data UI must not gain air. The count of declarations still off the scale is
   pinned by `a_spacing_value_comes_from_the_one_scale_and_the_count_still_off_it_only_goes_down`
-  (282 on 2026-12-30, after the forms, the ribbon, the panel headers and the log-view toolbar);
-  lower it in the change that fixes a surface, never raise it. A 1 px
+  (224 on 2026-12-30, after the forms, the ribbon, the panel headers, the log-view toolbar,
+  the module panes and SandiMin); lower it in the change that fixes a surface, never raise it. A 1 px
   hairline nudge and a negative optical correction are not spacing and are not counted.
 - **The ribbon on the scale (2026-12-30).** A tool is 48 px: a 20 px icon, 4, a stated 14 px
   label line, 4 + 4 and the border; a group caption has a stated 12 px line. Both lines are
@@ -1580,6 +1580,27 @@ What the foundation established, and the rules that keep it coherent:
   changes. `index.html` carries `data-theme="light"` on `<html>`, so the first paint is already
   this theme. Pinned from both sides by
   `a_machine_that_never_chose_a_theme_opens_in_the_one_called_default_and_a_chosen_theme_is_kept`.
+- **Panels are white cards on the application ground, and that has to be stated (2026-12-30).**
+  The docking library paints the dock itself with `--dv-group-view-background-color`, the
+  variable that makes a card white, and never reads `--dv-background-color`. So the whole
+  workspace was white behind the cards: white gaps between panels and a white square behind
+  every rounded corner. `.dockview-theme-sandibumi .dv-dockview` now sets the ground,
+  `--dv-separator-border` is transparent (the library's separator is a rule along one edge of
+  the next card, a border the cards deliberately do not have), and **no panel paints its own
+  body in the ground colour** - Processing and Performance did, and with a correct ground they
+  had no edge and read as holes. Pinned by
+  `panels_sit_on_the_application_ground_and_no_panel_body_is_painted_in_it`.
+- **Module panes and SandiMin on the scale (2026-12-30), measured in the running application.**
+  Three faults that were not spacing values. **A field in a module pane is as tall as its own
+  content** (`align-self: start` on the row): a grid item stretches to its row and a control with
+  `flex: 1` in a column then fills it, so a dropdown beside a field carrying three notes was drawn
+  128 px tall. **A selector for text fields includes `input:not([type])`**: a field written
+  without a type attribute matched neither `[type="text"]` nor `[type="number"]`, and SandiMin's
+  mnemonic boxes were raw white browser controls in a pane of themed ones. **`.lp-btn` and `.btn`
+  are one control and one height.** SandiMin's matrix fields stay dense (22 px, 2 by 4 px
+  padding - at 6 px sideways a value such as 0.247 was cut off) and its run rows are forms
+  (26 px). A real pane is measured through the sandbox application's debug port, because a module
+  pane does not open in the browser preview.
 - **Type**: `--font-heading` on exactly four surfaces — brand wordmark, screen/dialog
   titles, KPI numerals, start-screen wordmark — never data cells, axis labels or track
   headers. Figtree is the body/UI face (`--font-body`, and first in `--font-canvas`).

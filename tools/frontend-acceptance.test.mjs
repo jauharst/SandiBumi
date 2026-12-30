@@ -3656,7 +3656,7 @@ test("a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off"
 // On the scale: 2, 4, 6, 8, 12, 16, 20, 24, 32. A 1 px value is a hairline nudge and a negative
 // one is an optical correction; neither is spacing and neither is counted.
 const SPACING_SCALE = new Set([2, 4, 6, 8, 12, 16, 20, 24, 32]);
-const OFF_SCALE_SPACING_LEFT = 282;
+const OFF_SCALE_SPACING_LEFT = 224;
 
 function offScaleSpacing(css) {
   const found = new Map();
@@ -3778,4 +3778,24 @@ test("a_machine_that_never_chose_a_theme_opens_in_the_one_called_default_and_a_c
   assert.match(html, /<html lang="en" data-theme="light">/, "the page is already in the default theme before any script runs");
   const menu = html.slice(html.indexOf('id="theme-select"'));
   assert.match(menu, /<option value="light">Default<\/option>/, "and that theme is the one the menu calls Default");
+});
+
+// Panels are white cards on the application ground. The docking library paints the dock with the
+// variable that makes a CARD white, so the whole workspace was white behind the cards: white gaps
+// between panels and a white square behind every rounded corner (measured in the running
+// application, 2026-12-30). Three things keep the cards reading as cards.
+test("panels_sit_on_the_application_ground_and_no_panel_body_is_painted_in_it", async () => {
+  const css = (await readFile(new URL("../src/styles.css", import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const block = (selector) => {
+    const at = css.indexOf(`${selector} {`);
+    assert.ok(at >= 0, `the rule ${selector} exists`);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  assert.match(block(".dockview-theme-sandibumi .dv-dockview"), /background-color:\s*var\(--bg-app\)/, "the dock's ground is the application ground");
+  assert.match(css, /--dv-separator-border:\s*transparent;/, "no rule is drawn along one edge of a card");
+  // The other side: a panel whose own body was the ground colour had no edge and read as a hole.
+  for (const panel of [".proc-panel", ".health-panel"]) {
+    assert.match(block(panel), /background:\s*var\(--bg-panel\)/, `${panel} is the card's colour`);
+    assert.doesNotMatch(block(panel), /var\(--bg-app\)/, `${panel} is not painted in the ground colour`);
+  }
 });

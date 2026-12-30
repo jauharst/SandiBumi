@@ -22565,3 +22565,43 @@ the application opened dark.
 - [ ] **Choose System, restart.** It follows Windows again and stays that way.
 - [ ] **Choose Dark, restart.** It stays dark.
 - [ ] **Look at a log view's toolbar.** Evenly spaced; every control still works.
+
+## Panels on the cream ground, and module panes and SandiMin on the spacing scale (2026-12-30)
+
+Measured in the running application on a real project.
+
+**The white corners.** The whole workspace behind the panels was painted white. The gaps between
+panels were white, and a white square showed behind every rounded corner. It was plainest on the
+Processing and Performance panels, whose own bodies were cream.
+
+- The workspace behind the panels is the cream ground now, so each panel is a separate white card
+  with rounded corners.
+- The thin line the docking library drew between panels is gone.
+- Processing and Performance are white cards like the others.
+
+**Module panes** (every module, since one builder makes them all).
+
+- Every padding and gap is from the scale: 135 of 135 and 62 of 62 on one module, 223 of 223 and
+  148 of 148 on another. Before: 96 of 135 and 12 of 62.
+- A dropdown that sat beside a field with several notes was drawn 128 px tall. Each field is now
+  as tall as its own content.
+
+**SandiMin.**
+
+- Every padding and gap is from the scale in all six tabs. Before: 74 of 245 paddings.
+- The "name to save as" box and the log-input mnemonic boxes were plain white browser boxes.
+  They are themed like the other fields.
+- Save and Delete are the height of the other buttons. Fields in the run rows are 26 px; the
+  matrix fields stay dense at 22 px.
+- No value is cut off in any field, checked in every tab, also in a narrow pane.
+
+- [ ] **Look at the gaps between panels and at each panel's corners.** Cream between the panels,
+      rounded white cards, no white squares at the corners.
+- [ ] **Open Processing and Performance.** White cards.
+- [ ] **Open three or four module panes.** Evenly spaced fields; no oversized dropdown.
+- [ ] **Open SandiMin and go through all six tabs.** All fields have the same look; numbers in
+      the endpoint tables are fully visible.
+- [ ] **Run a module and run SandiMin on one well.** Results as before; nothing here changes
+      what is computed.
+- [ ] **Check the dark theme and one colour theme.** The ground between panels is that theme's
+      ground colour.
