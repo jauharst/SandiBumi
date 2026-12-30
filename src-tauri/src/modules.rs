@@ -1107,22 +1107,22 @@ fn envcorr_flag_group(corrected: &str) -> Vec<ArgSpec> {
     vec![
         log_out_flag(
             &format!("{corrected}_FULL"),
-            "Correction applied in full at this sample (DEC-060 ENVCORR one-hot group)",
+            "Correction applied in full at this sample",
             FlagKind::DiagnosticIndicator,
         ),
         log_out_flag(
             &format!("{corrected}_PARTIAL"),
-            "Correction applied in part at this sample (DEC-060 ENVCORR one-hot group)",
+            "Correction applied in part at this sample",
             FlagKind::DiagnosticIndicator,
         ),
         log_out_flag(
             &format!("{corrected}_NONE"),
-            "Correction not applied at this sample - the raw value passed through under the corrected name (DEC-060 ENVCORR one-hot group)",
+            "Correction not applied at this sample - the raw value passed through under the corrected name",
             FlagKind::DiagnosticIndicator,
         ),
         log_out_flag(
             &format!("{corrected}_REFUSED"),
-            "Refused on a precondition at this sample (DEC-060 ENVCORR one-hot group; refusals today are whole-run and carry no outputs, so 0 wherever sampled)",
+            "Refused on a precondition at this sample (a refusal stops the whole run and writes nothing, so this reads 0 wherever sampled)",
             FlagKind::DiagnosticIndicator,
         ),
     ]
@@ -4141,11 +4141,11 @@ fn vsh_gr_spec() -> ModuleSpec {
                         ),
                         (
                             "LARINOV1",
-                            "LARINOV1 — Larionov, Mesozoic and older (published 0.33 — parity only, 0.990 at IGR 1)",
+                            "LARINOV1 — Larionov, Mesozoic and older (published 0.33, reaches 0.990)",
                         ),
                         (
                             "LARINOV2",
-                            "LARINOV2 — Larionov, Tertiary / unconsolidated (published 0.083 — parity only, 0.996 at IGR 1)",
+                            "LARINOV2 — Larionov, Tertiary / unconsolidated (published 0.083, reaches 0.996)",
                         ),
                         ("LARINOV3", "LARINOV3 — 0.127·(3.15^(2·IGR) − 1)"),
                         ("CLAVIER", "CLAVIER — Clavier et al."),
@@ -4208,7 +4208,7 @@ fn vsh_gr_spec() -> ModuleSpec {
             // extension is a version bump, never a renumbering.
             log_out(
                 "VSH_PROV",
-                "CLY provenance registry v1 (SB-CLY-001, DEC-036): 0 COMPUTED, 1 MISSING_INPUT, 2 MASKED_INPUT, 3 ENDPOINT_INVALID, 4 COAL (reserved for the SB-CLY-036 coal branch); MISSING outside the run. Categorical - the reason, never a mask.",
+                "Why each sample has a value or has none: 0 COMPUTED, 1 MISSING_INPUT, 2 MASKED_INPUT, 3 ENDPOINT_INVALID, 4 COAL (reserved, not written yet); MISSING outside the run. Categorical - the reason, never a mask.",
                 "flag",
             ),
         ],
@@ -6042,17 +6042,17 @@ fn badhole_spec() -> ModuleSpec {
             // evaluated - so a sample where nothing was evaluable never reads as clean.
             log_out_flag(
                 "BADHOLE_CALI",
-                "Caliper departure fired (DEC-060 bad-hole cause group; MISSING where the criterion was not evaluable)",
+                "Caliper departure fired (MISSING where the criterion was not evaluable)",
                 FlagKind::DiagnosticIndicator,
             ),
             log_out_flag(
                 "BADHOLE_DRHO_POS",
-                "Density correction fired with positive sign (DEC-060 bad-hole cause group; MISSING where DRHO was not evaluable)",
+                "Density correction fired with positive sign (MISSING where DRHO was not evaluable)",
                 FlagKind::DiagnosticIndicator,
             ),
             log_out_flag(
                 "BADHOLE_DRHO_NEG",
-                "Density correction fired with negative sign (DEC-060 bad-hole cause group; MISSING where DRHO was not evaluable)",
+                "Density correction fired with negative sign (MISSING where DRHO was not evaluable)",
                 FlagKind::DiagnosticIndicator,
             ),
             log_out_flag(
@@ -6984,7 +6984,7 @@ fn gr_hole_corr_spec() -> ModuleSpec {
                 log_in("CALI", "Caliper log", "in", "CALI", false),
                 vec![validity(
                     "gr_hole_corr.caliper_coverage",
-                    "At least one finite caliper sample is required; with none anywhere the correction-named output would be an unmarked input copy (SB-ENV-006, narrowed to this case by DEC-031 part c - a partially covered caliper now runs, with the uncovered gap recorded on the correction flag group).",
+                    "At least one finite caliper sample is required; with none anywhere the correction-named output would be an unmarked input copy. A partially covered caliper runs, and the uncovered gap is recorded on the correction flags.",
                     "docs/PRD_v2/20_envcorr-qc.md SB-ENV-006 and section 6.2 T11/T12; DEC-031 (2026-08-17)",
                     ValidityRule::RequiredCompanion { any_of: vec!["CALI".into()], when: None },
                 )],
@@ -7652,11 +7652,11 @@ fn sw_sim_spec() -> ModuleSpec {
             &[
                 (
                     "simandoux_bardon_pied",
-                    "simandoux_bardon_pied — Simandoux / Bardon-Pied (Geolog MODIFIED)",
+                    "simandoux_bardon_pied — Simandoux / Bardon-Pied",
                 ),
                 (
                     "simandoux_modified_slb",
-                    "simandoux_modified_slb — Modified Simandoux / Schlumberger (Geolog SCHLUM)",
+                    "simandoux_modified_slb — Modified Simandoux / Schlumberger",
                 ),
             ],
         ),
@@ -13598,13 +13598,17 @@ mod tests {
 
         for (id, coefficient) in [("LARINOV1", "0.33"), ("LARINOV2", "0.083")] {
             let l = label(id);
-            assert!(l.contains("parity"), "{id} must say what it is for: {l}");
+            // The label says what the option IS (the published coefficient) and what it costs
+            // (it stops short of 1.0). The word parity left the label on 2026-12-31: an option
+            // list is read by a petrophysicist choosing a method, and it reads as a remark.
+            assert!(l.contains("published"), "{id} must say what it is: {l}");
+            assert!(l.contains("reaches 0.99"), "{id} must say what it costs: {l}");
             assert!(l.contains(coefficient), "{id} must state the published coefficient: {l}");
         }
         // The exact pair carries no parity wording - a label that hedged both ways would leave the
         // user with no way to tell which one to pick.
         for id in ["LARINOV1_NORM", "LARINOV2_NORM"] {
-            assert!(!label(id).contains("parity"), "{}", label(id));
+            assert!(!label(id).contains("published"), "{}", label(id));
             assert!(label(id).contains("exact"), "{}", label(id));
         }
         // Non-default: the manifest ships LINEAR, so neither parity id is what a run gets for free.

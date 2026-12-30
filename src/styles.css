@@ -7879,6 +7879,28 @@ input[type="number"].num-editing:focus {
   margin-top: 2px;
   color: var(--text-dim);
 }
+/* Off the pane's face unless Sources is on (`paramSources.ts`): what other products ship, where
+   a default comes from, and a declared condition that needs nothing from the user. A condition
+   the selected wells cannot meet stays, as a plain warning without its id and source. */
+:root:not([data-show-sources]) .param-sources,
+:root:not([data-show-sources]) .module-custody-note,
+:root:not([data-show-sources]) .module-validity-evaluable,
+:root:not([data-show-sources]) .module-validity-inactive,
+:root:not([data-show-sources]) .module-validity-checking,
+:root:not([data-show-sources]) .module-validity-id,
+:root:not([data-show-sources]) .module-validity-source {
+  display: none;
+}
+.module-custody-note {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.module-sources-toggle[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent-dim);
+}
 .module-validity-evaluable {
   border-left-color: var(--accent2);
 }

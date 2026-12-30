@@ -50,7 +50,7 @@ Formation water salinity
 | Name | Description |
 |---|---|
 | NPHI_EC | Environmentally corrected neutron porosity |
-| NPHI_EC_FULL | Correction applied in full at this sample (DEC-060 ENVCORR one-hot group) *(flag: DIAGNOSTIC_INDICATOR)* |
-| NPHI_EC_PARTIAL | Correction applied in part at this sample (DEC-060 ENVCORR one-hot group) *(flag: DIAGNOSTIC_INDICATOR)* |
-| NPHI_EC_NONE | Correction not applied at this sample - the raw value passed through under the corrected name (DEC-060 ENVCORR one-hot group) *(flag: DIAGNOSTIC_INDICATOR)* |
-| NPHI_EC_REFUSED | Refused on a precondition at this sample (DEC-060 ENVCORR one-hot group; refusals today are whole-run and carry no outputs, so 0 wherever sampled) *(flag: DIAGNOSTIC_INDICATOR)* |
+| NPHI_EC_FULL | Correction applied in full at this sample *(flag: DIAGNOSTIC_INDICATOR)* |
+| NPHI_EC_PARTIAL | Correction applied in part at this sample *(flag: DIAGNOSTIC_INDICATOR)* |
+| NPHI_EC_NONE | Correction not applied at this sample - the raw value passed through under the corrected name *(flag: DIAGNOSTIC_INDICATOR)* |
+| NPHI_EC_REFUSED | Refused on a precondition at this sample (a refusal stops the whole run and writes nothing, so this reads 0 wherever sampled) *(flag: DIAGNOSTIC_INDICATOR)* |

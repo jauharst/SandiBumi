@@ -14,6 +14,7 @@ import { recordProcess } from "./processLog";
 import { showBootOverlay } from "./bootOverlay";
 import { showStartupProblemDialog } from "./startupNotice";
 import { applyStoredTheme } from "./theme";
+import { applySourcesShown } from "./ui/paramSources";
 import { Ribbon } from "./ui/ribbon";
 import { Workspace } from "./ui/workspace";
 import { installUndoHotkeys } from "./undo";
@@ -22,6 +23,7 @@ import { syncDepthUnits } from "./depthUnitPref";
 
 // Apply the stored theme before first paint to avoid a flash of the wrong palette.
 applyStoredTheme();
+applySourcesShown();
 
 window.addEventListener("DOMContentLoaded", () => {
   const dockRoot = document.querySelector<HTMLElement>("#dock-root");

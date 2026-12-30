@@ -2795,6 +2795,89 @@ test("a_disputed_parameter_stays_empty_beside_every_source_and_failed_evidence_l
   assert.match(unavailable.textContent, /not thereby adjudicated/);
 });
 
+// A module pane shows fields, not notes (Jauhar, 2026-12-31). What other products ship, where a
+// default comes from, and a declared condition that needs nothing from the user are built as
+// before and kept OFF the pane until Sources is turned on. A condition the selected wells cannot
+// meet is a warning, not a note, and stays on the pane either way.
+test("a_pane_keeps_source_notes_off_its_face_until_sources_is_on_and_a_condition_the_wells_cannot_meet_stays", async () => {
+  const css = (await readFile(new URL("../src/styles.css", import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\r/g, "");
+  const rule = css.match(/((?::root:not\(\[data-show-sources\]\) [^,{]+,?\s*)+)\{\s*display: none;\s*\}/);
+  assert.ok(rule, "one rule keeps the notes off the pane while Sources is off");
+  const off = rule[1].split(",").map((selector) => selector.trim().replace(":root:not([data-show-sources]) ", ""));
+  // Side one: every kind of note is off the pane.
+  for (const cls of [".param-sources", ".module-custody-note", ".module-validity-evaluable", ".module-validity-inactive", ".module-validity-checking", ".module-validity-id", ".module-validity-source"]) {
+    assert.ok(off.includes(cls), `${cls} must be off the pane while Sources is off`);
+  }
+  // Side two: a rule that hid every card would pass side one, and would hide the warning too.
+  for (const cls of [".module-validity-un_evaluable", ".module-validity-check_failed", ".module-validity-item", ".module-validity-condition", ".module-validity-status"]) {
+    assert.ok(!off.includes(cls), `${cls} is a warning or part of one and must stay on the pane`);
+  }
+
+  // The switch: off on a machine that never chose, kept once chosen, and it marks the document.
+  const keepStorage = globalThis.localStorage;
+  const keepRoot = document.documentElement;
+  const keepDispatch = window.dispatchEvent;
+  const stored = new Map();
+  const marks = new Set();
+  let fired = 0;
+  globalThis.localStorage = { getItem: (k) => (stored.has(k) ? stored.get(k) : null), setItem: (k, v) => stored.set(k, v) };
+  document.documentElement = { toggleAttribute: (name, on) => (on ? marks.add(name) : marks.delete(name)) };
+  window.dispatchEvent = () => { fired += 1; };
+  try {
+    const { sourcesShown, setSourcesShown, applySourcesShown } = await load("/src/ui/paramSources.ts");
+    assert.equal(sourcesShown(), false, "nothing chosen: the notes are off");
+    applySourcesShown();
+    assert.ok(!marks.has("data-show-sources"));
+    setSourcesShown(true);
+    assert.equal(sourcesShown(), true);
+    assert.ok(marks.has("data-show-sources"), "turning it on marks the document, which is what the stylesheet reads");
+    assert.equal(fired, 1, "every open pane is told, so its button agrees");
+    setSourcesShown(false);
+    assert.ok(!marks.has("data-show-sources"));
+  } finally {
+    globalThis.localStorage = keepStorage;
+    document.documentElement = keepRoot;
+    window.dispatchEvent = keepDispatch;
+  }
+
+  // What sits under a field while Sources is on: everything the full hint says beyond the field's
+  // own description, without the conditions, which have cards of their own.
+  const { custodyNote, argumentHint, renderValidityConditions } = await load("/src/ui/moduleDialog.ts");
+  const arg = {
+    name: "RHO_FL",
+    desc: "Fluid density",
+    unit: "g/cc",
+    kind: "param",
+    default: "1",
+    default_source: "a named source",
+    choices: [],
+    validity_conditions: [{ kind: "numeric_range", id: "x.range", statement: "Inside the range.", source: "a named source" }],
+    min: 0.5,
+    max: 1.5,
+    required: true,
+  };
+  const note = custodyNote(arg);
+  assert.match(note, /Default source: a named source/);
+  assert.doesNotMatch(note, /Fluid density/, "the description is the label's tooltip, not the note");
+  assert.doesNotMatch(note, /x\.range/, "a condition has its card and is not said twice");
+  assert.match(argumentHint(arg), /Condition x\.range/, "the full hint still carries the condition");
+
+  // A card keeps its id and source in elements of their own, so the stylesheet can leave the
+  // statement and the warning on the pane without them.
+  const host = document.createElement("div");
+  renderValidityConditions(host, [{ id: "x.range", statement: "Inside the range.", source: "a named source", state: "un_evaluable", status: "Cannot evaluate before run." }]);
+  const card = host.children[0];
+  assert.match(card.className, /module-validity-un_evaluable/);
+  assert.equal(card.children[0].children[0].className, "module-validity-id");
+  assert.equal(card.children[0].children[1].textContent, "Inside the range.");
+  assert.equal(card.children[1].className, "module-validity-source");
+
+  // The label's tooltip is the plain description in every field row of the pane.
+  const source = await readFile(new URL("../src/ui/moduleDialog.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /formRow\([^\n]*argumentHint\(/u, "a field row must not put the source notes in a tooltip");
+  assert.equal((source.match(/formRow\([^\n]*withVisibleValidity\([^\n]*arg\.desc\)/gu) ?? []).length, 4);
+});
+
 test("the_lorenz_capacity_totals_follow_the_projects_depth_unit_while_the_coefficient_stays_unit_free", async () => {
   // CORRECTNESS - Codex whole-repo P1. Two different kinds of number share one headline and only
   // the capacity totals are lengths. k is in mD and phi is v/v, so each of Sigma-k-h and

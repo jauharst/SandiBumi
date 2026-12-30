@@ -1519,6 +1519,50 @@ nothing touched outside the agreed list). Read it before pointing any second ass
   opening code lanes. **The real ceiling is the human**, not tokens: every lane returns a PR to read
   and a `REVIEW.md` entry to field-verify.
 
+## A pane shows fields, not notes (2026-12-31)
+
+Jauhar, with five screenshots of module panes: *"i dont want any remarks 'shipped blabla2' or like
+those image, check all modules and remove that"*. Measured before the change, across the 52
+module panes: 66 condition cards and 80 "Shipped values elsewhere" notes on the panes' faces,
+27 texts carrying a decision or requirement code. A pane is where values are set and a run is
+started; a standing note under every field buried the fields.
+
+- **One switch, OFF unless the user turns it on: Sources** (a button in every module pane's
+  header; `paramSources.ts` `sourcesShown` / `setSourcesShown` / `applySourcesShown`, kept in
+  `localStorage`, applied at start by `main.ts`). It is one switch for the whole application,
+  so the same notes in the cutoff, Monte Carlo, ML and export dialogs follow it.
+- **Off, a pane does not show:** what other products ship for a parameter (`.param-sources`),
+  where a default comes from and how it was converted (`.module-custody-note`), a declared
+  condition that needs nothing from the user (evaluable, inactive, still checking), and the id
+  and source line of any condition. A field label's tooltip is the field's plain description.
+- **Off or on, a pane DOES show a condition the selected wells cannot meet** (a required input
+  missing in some well, a check that failed), as its statement and what is wrong. That is a
+  warning, not a note, and it is the one card a user must act on before a run.
+- **Nothing was removed, and that is the point of doing it with a switch.** The notes are built
+  exactly as before and ONE stylesheet rule keeps them off the pane
+  (`:root:not([data-show-sources])`). Four signed requirements are pinned on those notes existing
+  (`a_missing_required_well_input_is_marked_beside_its_sourced_condition_before_the_run`,
+  `source_bearing_picking_guidance_is_rendered_beside_the_parameter_without_becoming_its_value`,
+  `a_converted_clay_default_shows_its_artefact_unit_named_conversion_and_canonical_value`,
+  `a_disputed_parameter_stays_empty_beside_every_source_and_failed_evidence_loading_stays_visible`)
+  and their tests pass unchanged. Taking the notes out of the code instead would retire those
+  requirements, which is a decision about the requirement ledger and not a styling change.
+- **A new kind of note joins the rule or it is back on every pane.** Give it a class and add the
+  class to that one rule; do not write the note into a tooltip or a label to get round it.
+- **Text a pane always shows carries no decision or requirement code and no remark about another
+  product**: an output's description, an option's label, a condition's statement. Thirteen such
+  texts were reworded (`DEC-060 ENVCORR one-hot group`, `parity only`, `Geolog MODIFIED`, the
+  clay provenance flag's description). The code belongs in the comment above the line and in
+  the record of the run. An option label still has to tell two methods apart: the two rounded
+  Larionov forms say what they reach at a gamma-ray index of 1, which is the difference.
+- **Not swept: the Help cards.** Sixteen sentences in nine modules' help texts still carry such
+  codes. They are opened on demand, they hold the cited sources of defaults, and rewording
+  method help is its own piece of work.
+
+Pinned from both sides by
+`a_pane_keeps_source_notes_off_its_face_until_sources_is_on_and_a_condition_the_wells_cannot_meet_stays`:
+a rule that hid every card would hide the warning too, and fails it.
+
 ## Refusing a click that needs a well (2026-07-31)
 
 `src/ui/needWell.ts` `requireWell(action)` is the ONE refusal for an action that works on the

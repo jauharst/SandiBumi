@@ -22858,3 +22858,40 @@ thousand characters, and all of it was sent with the version list every time the
       with their values; a list or a group shows its size.
 - [ ] **Press Ancestry on the same row.** The whole record opens, as before.
 - [ ] **Open the Versions pane for the same well.** It lists the versions as before.
+
+## A module pane shows fields, not notes: the VSH, porosity and saturation panes without the source remarks (2026-12-31)
+
+Module panes carried a note under most fields: what other products ship for the parameter
+("Shipped values elsewhere (3) — this number is not settled"), a card for every declared
+condition with its id and source, and internal decision codes in some descriptions and option
+labels. They are now off the pane unless you turn them on.
+
+- **Measured across all 52 module panes in the running application.** Before: 66 condition
+  cards, 80 source notes and 27 texts with an internal code on the panes. After, with Sources
+  off: no source note, no text with a code, and no card except a warning where a well in scope
+  lacks a required input (the two hole-correction panes name the four wells with no caliper).
+  With Sources on: the 66 cards and 80 notes are back, plus the note on where each default
+  comes from under its field.
+- **The Sources button** is in each module pane's header, beside the title. It is one switch
+  for the whole application and it is remembered. It starts off.
+- **What stays on the pane either way:** a condition the selected wells cannot meet, such as a
+  required input missing in one of them. It shows what is required and which wells lack it.
+- **Reworded so they read without a code:** the descriptions of the correction and bad-hole
+  flags, the clay provenance flag, two Larionov option labels and two Simandoux option labels.
+  No method and no stored option value changed.
+- **Not changed:** the Help card of each module (some still quote internal codes), and what a
+  run records about its sources.
+
+- [ ] **Open Petrophysics, VSH from Gamma Ray.** The pane shows the fields and no notes under
+      them. No "Shipped values elsewhere", no cards.
+- [ ] **Press Sources in the pane's header.** The notes and cards appear under the fields.
+      Press it again and they go.
+- [ ] **With Sources on, open another module pane, then close and reopen the application.**
+      The other pane shows its notes too, and the choice is kept after the restart.
+- [ ] **Open the GR option list in VSH from Gamma Ray, and the method list in Simandoux.** The
+      labels carry no "parity only" and no other product's name.
+- [ ] **In a module that needs a second curve (GR environmental correction needs a caliper),
+      select a well without that curve.** A warning under the field says which well lacks it,
+      with Sources off.
+- [ ] **Open Cutoffs or Monte Carlo.** No "Shipped values elsewhere" under the fields with
+      Sources off.

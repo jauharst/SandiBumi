@@ -651,8 +651,8 @@ a geological argument and not a preference.</p>
 <li><code>STIEBER3</code>: Stieber, IGR/(4−3·IGR)</li>
 <li><code>LARINOV1_NORM</code>: Larionov, Mesozoic and older (exact, reaches 1.0)</li>
 <li><code>LARINOV2_NORM</code>: Larionov, Tertiary / unconsolidated (exact, reaches 1.0)</li>
-<li><code>LARINOV1</code>: Larionov, Mesozoic and older (published 0.33 — parity only, 0.990 at IGR 1)</li>
-<li><code>LARINOV2</code>: Larionov, Tertiary / unconsolidated (published 0.083 — parity only, 0.996 at IGR 1)</li>
+<li><code>LARINOV1</code>: Larionov, Mesozoic and older (published 0.33, reaches 0.990)</li>
+<li><code>LARINOV2</code>: Larionov, Tertiary / unconsolidated (published 0.083, reaches 0.996)</li>
 <li><code>LARINOV3</code>: 0.127·(3.15^(2·IGR) − 1)</li>
 <li><code>CLAVIER</code>: Clavier et al.</li></ul></li>
 <li><b>Default:</b> <code>LINEAR</code></li>
@@ -661,7 +661,7 @@ a geological argument and not a preference.</p>
 <h2>Output curves</h2>
 <div class="wrap"><table><tr><th>Name</th><th>Description</th></tr><tr><td>VSH_GR</td><td>VSH from gamma ray (unlimited)</td></tr>
 <tr><td>VSH</td><td>Limited volume of shale</td></tr>
-<tr><td>VSH_PROV</td><td>CLY provenance registry v1 (SB-CLY-001, DEC-036): 0 COMPUTED, 1 MISSING_INPUT, 2 MASKED_INPUT, 3 ENDPOINT_INVALID, 4 COAL (reserved for the SB-CLY-036 coal branch); MISSING outside the run. Categorical - the reason, never a mask.</td></tr></table></div></div>
+<tr><td>VSH_PROV</td><td>Why each sample has a value or has none: 0 COMPUTED, 1 MISSING_INPUT, 2 MASKED_INPUT, 3 ENDPOINT_INVALID, 4 COAL (reserved, not written yet); MISSING outside the run. Categorical - the reason, never a mask.</td></tr></table></div></div>
 </div>
 </main>
 </div>

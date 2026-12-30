@@ -114,8 +114,8 @@ Formation water salinity
 Equation identity
 
 - **Choices:**
-  - `simandoux_bardon_pied` — Simandoux / Bardon-Pied (Geolog MODIFIED)
-  - `simandoux_modified_slb` — Modified Simandoux / Schlumberger (Geolog SCHLUM)
+  - `simandoux_bardon_pied` — Simandoux / Bardon-Pied
+  - `simandoux_modified_slb` — Modified Simandoux / Schlumberger
 - **Default:** `simandoux_bardon_pied`
 
 ### OPT_RW
