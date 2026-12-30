@@ -3165,12 +3165,29 @@ h4.field-label {
 
 /* Organic harmonization: every remaining primary action (composite, cutoffs,
    map, Monte Carlo, Pickett picks…) goes pill in one rule — no TS churn. */
+/* A button's label stays on one line. In a pane narrower than the label a button used to
+   wrap to two or three lines and grow to 42 or 62 px (measured with a pane 170 px wide). */
+.btn,
+.lp-btn,
+.form-run-btn,
+.mc-run-row button,
+.workflow-run-row button {
+  white-space: nowrap;
+}
 .form-run-btn {
+  /* One height for a run button, the 26 px of every other button: 4 + 16 + 4 and a border it
+     does not show. With no stated line it was 26 px in one pane and 28 px in the next. */
+  line-height: 16px;
+  /* As wide as its label wherever it sits. With no width a button in a column of fields is
+     stretched to the column, and in a pane that is the width of the window (1,400 px measured
+     on Statistics and on Cutoff Sensitivity). `fit-content` and not `align-self`, which would
+     also move the button in a row. */
+  width: fit-content;
   background: var(--accent);
   color: var(--on-accent);
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--r-pill);
-  padding: 6px 16px;
+  padding: 4px 16px;
   font-size: var(--fs-md);
   font-weight: 600;
   cursor: pointer;
@@ -7426,6 +7443,13 @@ input[type="number"].num-editing:focus {
   flex-direction: column;
   gap: 8px;
 }
+/* The fields are a column of fields and keep a form's width (the 620 px of `.module-pane`); the
+   plot and the Run on block below and above them fill the pane. Uncapped, the Steps box, which
+   holds a number such as 60, was 1,200 px wide. */
+.cutoff-pane > .form-row,
+.cutoff-pane > .cutoff-mode-controls {
+  max-width: 620px;
+}
 .cutoff-mode-controls {
   display: flex;
   flex-direction: column;
@@ -7458,7 +7482,15 @@ input[type="number"].num-editing:focus {
   gap: 6px;
 }
 .cutoff-pair .form-control {
-  width: 5.5em;
+  width: 66px;
+}
+/* A number in this pane has one width, that of the From and To pair (66 + 6 + 66), whether it
+   stands alone, carries a source note under it, or is one of the pair. They were 66, 289, 432
+   and, before the form was capped, 1,200 px wide. */
+.cutoff-pane .form-row > input[type="number"].form-control,
+.cutoff-pane .param-source-control > input[type="number"] {
+  flex: 0 0 auto;
+  width: 138px;
 }
 .cutoff-presets {
   display: flex;
@@ -7756,6 +7788,17 @@ input[type="number"].num-editing:focus {
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px 16px;
   margin-bottom: 12px;
+}
+/* A row of options above the fields (Statistics) keeps a field gap below it; as an inline
+   box it had none and sat on the labels. */
+.module-pane > .seg {
+  margin-bottom: 12px;
+}
+/* A tick box under its label sits at the left, where the label starts. The row stretches its
+   control, and a stretched tick box is drawn in the middle of the cell. */
+.module-args .form-row > input[type="checkbox"] {
+  align-self: flex-start;
+  margin: 0;
 }
 .module-args .form-row {
   flex-direction: column;

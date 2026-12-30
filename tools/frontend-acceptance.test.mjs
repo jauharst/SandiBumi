@@ -3824,3 +3824,18 @@ test("a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed", 
   // The small-button base look must come BEFORE the active state, which has the same weight.
   assert.ok(css.indexOf(".workflow-mini,\n.mc-mini {") < css.indexOf(".workflow-mini-active {"), "the active state is stated after the base look so it wins");
 });
+
+// A run button is as wide as its label, in a pane as in a dialog. Unsized, a button in a column of
+// fields is stretched to the column, and in a pane that is the width of the window: Run Curve
+// Summary and Compute were 1,400 px wide (measured in the running application, 2026-12-30).
+// Pinned from both sides: the button states its width, and no rule gives a run button the whole row.
+test("a_run_button_is_as_wide_as_its_label_and_no_rule_stretches_one_across_its_pane", async () => {
+  const css = (await readFile(new URL("../src/styles.css", import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\r/g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
+  const base = rules.find((r) => r.sel === ".form-run-btn");
+  assert.ok(base, "the run button has a rule of its own");
+  assert.match(base.body, /width:\s*fit-content/, "the run button is as wide as its label");
+  const RUN = /\.(form-run-btn|mc-run-btn|sm-run-btn)\b|\.(mc|workflow)-run-row \.primary/;
+  const stretched = rules.filter((r) => RUN.test(r.sel) && /(^|[;\s])width:\s*100%/.test(r.body)).map((r) => r.sel);
+  assert.deepEqual(stretched, [], "no run button is given the whole width of its row");
+});

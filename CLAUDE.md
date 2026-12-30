@@ -1619,7 +1619,19 @@ What the foundation established, and the rules that keep it coherent:
   rule or a class on the control. Pinned by
   `a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed`. **A run button is
   as wide as its label, in a pane as in a dialog**: Monte Carlo's was `width: 100%`, sized for a
-  520 px dialog, and in a pane it was an orange bar across the window. **A heading in a pane
+  520 px dialog, and in a pane it was an orange bar across the window. The rule is stated once,
+  on `.form-run-btn` itself, as `width: fit-content` - and NOT as `align-self`, which would
+  also move the button in a row: Statistics and Cutoff Sensitivity had the same 1,400 px bar
+  because a button with no width is stretched by a column of fields. A run button is 26 px
+  high like every other button (it was 26 in one pane and 28 in the next), and **a button's
+  label stays on one line** (`.btn`, `.lp-btn`, `.form-run-btn`, a button in a run row): in a
+  narrow pane a wrapped label made a button 42 or 62 px tall. Pinned from both sides by
+  `a_run_button_is_as_wide_as_its_label_and_no_rule_stretches_one_across_its_pane`. **A pane
+  that is a column of fields above a plot caps the FIELDS at the form width (620 px) and lets
+  the plot fill** (Cutoff Sensitivity; the SHF Fit rule again): uncapped, a box holding the
+  number 60 was 1,200 px wide. Numbers in that pane have one width. **A tick box under its
+  label sits at the left**, where the label starts; a stretched tick box is drawn in the
+  middle of its cell. **A heading in a pane
   takes the heading spacing a dialog has (12 px above, 4 px below), stated in the stylesheet**:
   an `h4` with no rule keeps the browser's 1.33 em, which is 15.96 px here and off the scale.
   The Zones pane and the Versions pane had such headings; `.zones-pane h4` and
