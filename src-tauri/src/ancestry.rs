@@ -1565,7 +1565,12 @@ pub struct LogSetEntry {
     pub created_at: String,
     pub curve_names: Vec<String>,
     pub is_current: bool,
+    /// The parsed record, for a caller in this process (a re-run reads it). It is NOT sent with
+    /// the list: `params_json` beside it is the same record, and `has_ancestry` says whether it
+    /// is complete. A screen reads the record by its run (`equations::log_set_ancestry`).
+    #[serde(skip_serializing)]
     pub ancestry: Option<CurveAncestry>,
+    pub has_ancestry: bool,
     pub restored_from: Option<LogSetRestoreRecord>,
     /// `None` is a pre-contract run whose result cannot honestly be classified after the fact.
     pub outcome_state: Option<String>,
@@ -3227,6 +3232,7 @@ pub(crate) fn list_log_sets(conn: &Connection, well_id: &str) -> duckdb::Result<
             created_at: r.get(6)?,
             curve_names: Vec::new(),
             is_current: r.get(7)?,
+            has_ancestry: ancestry.is_some(),
             ancestry,
             restored_from,
             outcome_state: r.get(8)?,

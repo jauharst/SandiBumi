@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **191** of 814,
+Review sections counted toward no capability: **191** of 815,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -20,7 +20,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `delimited-intake` | Delimited-text Intake | Partially exercised | 3 / 35 | 2026-08-05 | 5 |
 | `core-point-import` | Core and point-data import | Not exercised | 0 / 71 | — | 13 |
 | `delivery-sets` | Delivery and log sets | Not exercised | 0 / 57 | — | 10 |
-| `generic-curve-store` | Generic curve store and family resolution | Not exercised | 0 / 43 | — | 11 |
+| `generic-curve-store` | Generic curve store and family resolution | Not exercised | 0 / 49 | — | 12 |
 | `data-conventions` | Depth, unit, null and encoding conventions | Partially exercised | 4 / 257 | 2026-08-13 | 81 |
 | `reframe` | Reframe and sampling alignment | Partially exercised | 1 / 62 | 2026-08-13 | 11 |
 | `conditioning` | Log conditioning and masking | Partially exercised | 1 / 129 | 2026-08-13 | 28 |
@@ -66,7 +66,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
 | `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 115 | 2026-07-19 | 25 |
-| `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 131 | — | 24 |
+| `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 137 | — | 25 |
 | `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 312 | 2026-08-13 | 82 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 249 | 2026-08-13 | 65 |
 | `installation-deployment` | Installation, offline runtime and recovery on a clean machine | Not exercised | 0 / 15 | — | 4 |

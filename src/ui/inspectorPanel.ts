@@ -195,6 +195,12 @@ export class InspectorPanel {
     // provenance/statistics, and the log-set version history (P1-c) render as one
     // searchable, sortable catalog. Fall back to the legacy standard+computed reference
     // when no well is selected or nothing well-scoped exists yet.
+    //
+    // The catalog is read when it is SHOWN. Its tab is hidden while the Equation Editor is in
+    // front, and every start-up used to read the hidden catalog three times (once when the
+    // panel was built and once for each of its two subscriptions): the well's curve lists and
+    // its whole version history, for a tab nobody had opened. Choosing the tab reads it.
+    if (this.catalogTab.hidden) return;
     const wellId = this.getSelectedWellId?.() ?? null;
     if (wellId) {
       const [generic, computed, sets] = await Promise.all([
@@ -716,7 +722,7 @@ export class InspectorPanel {
             s.is_current ? " · current" : ""
           }</span>` +
           `<button class="catalog-set-btn" data-set-ancestry="${escapeAttr(s.set_id)}"${
-            s.ancestry ? "" : ' disabled title="This pre-contract version has no complete ancestry record"'
+            s.has_ancestry ? "" : ' disabled title="This pre-contract version has no complete ancestry record"'
           }>Ancestry</button>` +
           `<button class="catalog-set-btn" data-restore="${escapeAttr(s.set_id)}">Restore</button>` +
           `</div>`
@@ -775,7 +781,12 @@ export class InspectorPanel {
     for (const btn of this.catalogTab.querySelectorAll<HTMLButtonElement>("[data-set-ancestry]")) {
       btn.addEventListener("click", () => {
         const entry = this.logSets.find((candidate) => candidate.set_id === btn.dataset.setAncestry);
-        if (entry?.ancestry) showCurveAncestry(`${entry.set_name} v${entry.version}`, entry.ancestry);
+        if (!entry) return;
+        void getLogSetAncestry(entry.set_id)
+          .then((ancestry) => {
+            if (ancestry) showCurveAncestry(`${entry.set_name} v${entry.version}`, ancestry);
+          })
+          .catch((error) => globalStatus(`Ancestry of ${entry.set_name} v${entry.version} could not be read: ${error}`));
       });
     }
     for (const btn of this.catalogTab.querySelectorAll<HTMLButtonElement>("[data-restore]")) {

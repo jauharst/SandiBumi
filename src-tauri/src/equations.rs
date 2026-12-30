@@ -2549,6 +2549,36 @@ mod tests {
         assert!(log_set_ancestry(&conn, &set_id).unwrap().is_none());
     }
 
+    /// The version list is sent to a screen without the parsed record: the stored text beside it
+    /// is the same record, so sending both doubled a list that was already 12 MB for one well.
+    /// A caller in this process still gets the parsed record, because a re-run reads it.
+    #[test]
+    fn the_version_list_sends_no_parsed_record_and_a_caller_in_process_still_reads_it() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let well = "77777777-7777-7777-7777-777777777777";
+        conn.execute_batch(&format!("INSERT INTO wells (well_id, well_name) VALUES ('{well}', 'SANDI-VER');")).unwrap();
+        let depths = [1000.0f32, 1000.5];
+        let values = [0.21f32, 0.19];
+        write_computed_curves_batch(&conn, well, &depths, &[("PHIE_V", &values[..])]).unwrap();
+
+        let versions = crate::ancestry::list_log_sets(&conn, well).unwrap();
+        assert_eq!(versions.len(), 1);
+        // Side one: what is sent names no parsed record and says the version holds one.
+        let sent = serde_json::to_value(&versions).unwrap();
+        assert!(sent[0].get("ancestry").is_none(), "the parsed record must not be sent: {sent}");
+        assert_eq!(sent[0]["has_ancestry"], true);
+        assert!(sent[0]["params_json"].is_string(), "the stored text still tells versions apart");
+        // Side two: in process the record is whole, and it is the one read by its run.
+        let record = versions[0].ancestry.clone().expect("a re-run reads the parsed record");
+        assert_eq!(Some(record), log_set_ancestry(&conn, &versions[0].set_id).unwrap());
+
+        // A version whose record cannot be read says so, in both places.
+        conn.execute("UPDATE log_sets SET params_json = 'not a record'", []).unwrap();
+        let versions = crate::ancestry::list_log_sets(&conn, well).unwrap();
+        assert!(!versions[0].has_ancestry && versions[0].ancestry.is_none());
+    }
+
     /// SB-ENV-005 (DEC-031(b), signed DRAFT_ENV005 under DEC-076): the applied-step
     /// manifest rides the log-set version it describes, in the same transaction.
     #[test]

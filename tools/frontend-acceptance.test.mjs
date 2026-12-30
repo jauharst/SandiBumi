@@ -3867,3 +3867,20 @@ test("a_hatch_is_drawn_over_its_shading_and_a_shading_with_none_prints_as_it_did
     assert.ok(pattern.segs.length <= PATTERN_MAX_SEGS && pattern.dots.length <= PATTERN_MAX_DOTS, `${pattern.name} fits the shader`);
   }
 });
+
+// The Curve Catalog is one tab of the Inspector and is hidden while the Equation Editor is in
+// front. It is read when it is shown: a start-up used to read the hidden catalog three times -
+// the well's curve lists and its whole version history. Pinned from both sides: a hidden catalog
+// reads nothing, and each way of showing it unhides the tab BEFORE asking for the lists.
+test("the_curve_catalog_is_read_when_it_is_shown_and_not_while_its_tab_is_hidden", async () => {
+  const source = (await readFile(new URL("../src/ui/inspectorPanel.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const refresh = source.slice(source.indexOf("public async refreshCatalog()"));
+  const guard = refresh.indexOf("if (this.catalogTab.hidden) return;");
+  const firstRead = refresh.search(/\blist[A-Z]\w*\(/);
+  assert.ok(guard > 0 && firstRead > guard, "a hidden catalog returns before it asks the backend for anything");
+
+  const tabClick = source.slice(source.indexOf('btn.addEventListener("click", () => {'), source.indexOf("this.equationTab = tabContents"));
+  assert.ok(tabClick.indexOf("el.hidden = key !== target") < tabClick.indexOf("this.refreshCatalog()"), "choosing the tab shows it, then reads it");
+  const focus = source.slice(source.indexOf("public focusCatalog("), source.indexOf("public async refreshCatalog()"));
+  assert.ok(focus.indexOf("this.catalogTab.hidden = false") > 0 && focus.indexOf("this.catalogTab.hidden = false") < focus.indexOf("this.refreshCatalog()"), "opening the catalog from the Wells pane shows it, then reads it");
+});
