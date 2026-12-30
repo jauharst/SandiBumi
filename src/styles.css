@@ -1200,6 +1200,27 @@ textarea {
   clip-path: inset(0 round var(--r-lg) var(--r-lg) 0 0);
 }
 
+/* Drawn icons (src/ui/icons.ts). One size, the stroke colour of the text beside it. A button
+   that carries one lays it out with its label on one centred line, 4 px apart. */
+.ico {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.has-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* A `display` rule beats the `hidden` attribute, and the dock-back button is hidden most of
+   the time - so this rule needs its own way out, like every other one in this file. */
+.has-ico[hidden] {
+  display: none;
+}
+
 /* A panel's title tab. The library pads it in rem (0.25rem 0.5rem), which came out as 3 by 6 px
    at this application's 12 px root size - off the scale, and tied to a font size nobody chose
    it for. Stated here in px. The close button is the same 20 px square as the header buttons. */

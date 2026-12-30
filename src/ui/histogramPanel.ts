@@ -63,6 +63,7 @@ import {
 import { applyPlotRangePolicy, formatPlotRangePolicySummary, type PlotRangePolicyReport } from "./plotRangePolicy";
 import { registerPlotInvalidationContract } from "./plotInvalidation";
 import { beginPlotAsyncGeneration, isPlotAsyncGenerationCurrent } from "./plotAsync";
+import { setFace } from "./icons";
 
 export type HistogramMode = "bars" | "line";
 
@@ -623,7 +624,7 @@ export async function buildHistogramContent(
 
   const propsBtn = document.createElement("button");
   propsBtn.className = "plot-export-btn";
-  propsBtn.textContent = "⚙ Properties";
+  setFace(propsBtn, "icon:gear Properties");
   propsBtn.title = "Histogram properties (or double-click / right-click the plot)";
   propsBtn.addEventListener("click", () => openProps());
 

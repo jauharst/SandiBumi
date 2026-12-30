@@ -44,6 +44,7 @@ import {
   commitPlotAsyncGeneration,
   isPlotAsyncGenerationCurrent,
 } from "./plotAsync";
+import { setFace } from "./icons";
 
 const LAYOUT_STORAGE_KEY = "sandibumi.workspace";
 /** Id of the blank content-area placeholder shown only when every real content pane is closed
@@ -297,24 +298,24 @@ export class Workspace {
       const b = document.createElement("button");
       b.className = "dock-action-btn";
       b.title = title;
-      b.textContent = text;
+      setFace(b, text);
       b.addEventListener("click", onClick);
       element.appendChild(b);
       return b;
     };
 
-    const addBtn = btn("＋", "Add a panel to this window", () => this.showAddPanelMenu(addBtn, group));
-    const splitVBtn = btn("⬌", "Split this window vertically (new window on the right)", () =>
+    const addBtn = btn("icon:plus", "Add a panel to this window", () => this.showAddPanelMenu(addBtn, group));
+    const splitVBtn = btn("icon:splitRight", "Split this window vertically (new window on the right)", () =>
       this.splitGroup(group, "right"),
     );
-    const splitHBtn = btn("⬍", "Split this window horizontally (new window below)", () =>
+    const splitHBtn = btn("icon:splitDown", "Split this window horizontally (new window below)", () =>
       this.splitGroup(group, "below"),
     );
-    const maxBtn = btn("▢", "Maximize / restore this window", () => {
+    const maxBtn = btn("icon:maximize", "Maximize / restore this window", () => {
       if (group.api.isMaximized()) group.api.exitMaximized();
       else group.api.maximize();
     });
-    const floatBtn = btn("⧉", "Float this window (drag its title bar to move it)", () => {
+    const floatBtn = btn("icon:popout", "Float this window (drag its title bar to move it)", () => {
       if (group.api.location.type === "grid") {
         this.dock.addFloatingGroup(group, {
           position: { left: 80 + (this.counter % 5) * 30, top: 60 + (this.counter % 5) * 30 },
@@ -323,10 +324,10 @@ export class Workspace {
         });
       }
     });
-    const dockBtn = btn("⇱", "Dock this window back into the workspace", () => {
+    const dockBtn = btn("icon:dock", "Dock this window back into the workspace", () => {
       if (group.api.location.type !== "grid") group.api.moveTo({ position: "right" });
     });
-    const closeBtn = btn("✕", "Close this window and every panel in it", () => group.api.close());
+    const closeBtn = btn("icon:close", "Close this window and every panel in it", () => group.api.close());
 
     // An anchor group holds only sidebar anchor panes (Wells/Tops/Processing/Performance).
     const isAnchorGroup = () =>

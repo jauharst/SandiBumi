@@ -61,6 +61,7 @@ import {
 import { applyPlotRangePolicy, formatPlotRangePolicySummary, type PlotRangePolicyReport } from "./plotRangePolicy";
 import { registerPlotInvalidationContract } from "./plotInvalidation";
 import { beginPlotAsyncGeneration, isPlotAsyncGenerationCurrent } from "./plotAsync";
+import { setFace } from "./icons";
 
 /** Persisted Pickett v2 display settings (plotprops doc "pickett"). Complete axis pairs are
  *  user overrides; absent pairs continue to header/family/finite data. */
@@ -577,7 +578,7 @@ export async function buildPickettContent(
 
   const propsBtn = document.createElement("button");
   propsBtn.className = "form-control";
-  propsBtn.textContent = "⚙";
+  setFace(propsBtn, "icon:gear");
   propsBtn.title = "Pickett properties — axes, point size, Z-color (or right-click the plot)";
   propsBtn.addEventListener("click", () => openProps());
 

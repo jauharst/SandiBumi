@@ -15,6 +15,7 @@ import { recordProcess } from "../processLog";
 import { appState, bumpWellGroupsVersion } from "../state";
 import { syncWellGroups } from "./wellGroups";
 import { formRow, openModal } from "./modal";
+import { setFace } from "./icons";
 
 interface MapWell {
   id: string;
@@ -63,7 +64,7 @@ export async function buildMapContent(
   // --- Toolbar ---------------------------------------------------------------
   const toolbar = document.createElement("div");
   toolbar.className = "map-toolbar";
-  const drawBtn = mkBtn("✏ Draw polygon", "Draw a selection polygon (click vertices, click the first again to close)");
+  const drawBtn = mkBtn("icon:pencil Draw polygon", "Draw a selection polygon (click vertices, click the first again to close)");
   const clearBtn = mkBtn("Clear", "Remove the polygon");
   const assignBtn = mkBtn("Assign to group…", "Put the enclosed wells into a well group");
   const fitBtn = mkBtn("Fit", "Zoom to show every located well");
@@ -462,7 +463,7 @@ export async function buildMapContent(
 function mkBtn(label: string, title: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.className = "map-btn";
-  b.textContent = label;
+  setFace(b, label);
   b.title = title;
   return b;
 }
@@ -500,7 +501,7 @@ async function openAssignDialog(
   targetSel.className = "form-control";
   const newOpt = document.createElement("option");
   newOpt.value = "__new__";
-  newOpt.textContent = "＋ New group…";
+  newOpt.textContent = "+ New group…";
   targetSel.appendChild(newOpt);
   for (const g of groups) {
     const o = document.createElement("option");

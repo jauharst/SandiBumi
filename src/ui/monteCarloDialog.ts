@@ -25,6 +25,7 @@ import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
 import { requestRunCustody } from "./runCustody";
 import { buildParamSources, PARAM_SOURCE_TOPICS } from "./paramSources";
+import { setFace } from "./icons";
 
 const WORKFLOW_DOC_TYPE = "workflow";
 const DEFAULT_STEPS = ["vsh_gr", "phi_dn", "sw_indo"];
@@ -351,10 +352,11 @@ export async function buildMonteCarloContent(
       zoneInp.addEventListener("focus", () => void refreshZoneOptions());
       zoneInp.addEventListener("change", () => (row.zone = zoneInp.value.trim()));
 
-      const rm = mini("✕", () => {
+      const rm = mini("icon:close", () => {
         mcRows.splice(i, 1);
         renderMcRows();
       });
+      rm.title = "Remove this parameter";
       rm.classList.add("mc-rm");
 
       el.append(paramSel, kindSel, seedTag(row.param), fields, spark.el, zoneInp, rm);
@@ -426,7 +428,7 @@ export async function buildMonteCarloContent(
       const selB = mkSel(row.b, (v) => (row.b = v));
       const link = document.createElement("span");
       link.className = "mc-corr-link";
-      link.textContent = "↔";
+      setFace(link, "icon:link");
       const rhoInp = numInput(row.rho, (v) => (row.rho = Math.max(-0.99, Math.min(0.99, v))), "target Spearman rank correlation (−0.99…0.99)");
       rhoInp.classList.add("mc-corr-rho");
       rhoInp.step = "0.05";
@@ -435,10 +437,11 @@ export async function buildMonteCarloContent(
       const rhoLbl = document.createElement("span");
       rhoLbl.className = "mc-corr-rho-lbl";
       rhoLbl.textContent = "ρ";
-      const rm = mini("✕", () => {
+      const rm = mini("icon:close", () => {
         corrRows.splice(i, 1);
         renderCorrRows();
       });
+      rm.title = "Remove this correlation";
       rm.classList.add("mc-rm");
       el.append(selA, link, selB, rhoLbl, rhoInp, rm);
       corrList.appendChild(el);
@@ -1402,7 +1405,7 @@ function checkbox(label: string, def: boolean): { el: HTMLElement; checked: () =
 function button(text: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
-  b.textContent = text;
+  setFace(b, text);
   return b;
 }
 function mini(text: string, onClick: () => void): HTMLButtonElement {
@@ -1413,7 +1416,7 @@ function mini(text: string, onClick: () => void): HTMLButtonElement {
 }
 /** The ⚙ toggle that shows/hides a plot's properties panel. */
 function gearButton(): HTMLButtonElement {
-  const b = button("⚙");
+  const b = button("icon:gear");
   b.className = "mc-gear";
   b.title = "Plot properties (size, colour, axes)";
   return b;

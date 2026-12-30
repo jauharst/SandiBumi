@@ -3701,3 +3701,44 @@ test("the_dock_is_laid_out_in_its_content_box_and_from_one_place", async () => {
   }
   assert.equal(/\.layout\(\s*(?:container|this\.rootContainer)\.clientWidth/.test(source), false, "no layout at the padded client size");
 });
+
+// Icons are drawn, not typed. A button's face used to be a character - a dingbat, an arrow or
+// an emoji - which every machine draws with its own fallback font, some of them in colour.
+// `src/ui/icons.ts` draws them once. Two things keep it that way.
+test("every_icon_a_button_asks_for_is_one_that_is_drawn", async () => {
+  const { ICON_NAMES, iconSvg, setFace } = await server.ssrLoadModule("/src/ui/icons.ts");
+  const { readdir } = await import("node:fs/promises");
+  const dir = new URL("../src/ui/", import.meta.url);
+  const asked = new Map();
+  let pictographs = [];
+  for (const name of (await readdir(dir)).filter((n) => n.endsWith(".ts"))) {
+    const source = (await readFile(new URL(name, dir), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "");
+    for (const [, icon] of source.matchAll(/"icon:([A-Za-z]+)[ "]/g)) asked.set(icon, name);
+    for (const [, icon] of source.matchAll(/iconSvg\("([A-Za-z]+)"\)/g)) asked.set(icon, name);
+    // A pictograph is an emoji: Windows draws it as a colour picture, another machine as an outline.
+    for (const [glyph] of source.matchAll(/[\u{1F300}-\u{1FAFF}]/gu)) pictographs.push(`${name}: U+${glyph.codePointAt(0).toString(16).toUpperCase()}`);
+  }
+  assert.ok(asked.size >= 20, `the scan found the icons in use (${asked.size})`);
+  for (const [icon, file] of asked) assert.ok(ICON_NAMES.includes(icon), `${file} asks for the icon "${icon}", which is not drawn`);
+  assert.deepEqual(pictographs, [], "no emoji in the interface code: draw the icon in icons.ts instead");
+
+  // The drawing is decoration, and a face is the drawing plus an optional label, or plain text.
+  assert.match(iconSvg("gear"), /^<svg class="ico" viewBox="0 0 20 20"[^>]*aria-hidden="true"[^>]*><path d="[^"]+"\/><\/svg>$/);
+  const made = [];
+  const el = { textContent: "x", classList: { add: (c) => made.push(c) }, insertAdjacentHTML: (_, html) => made.push(html), appendChild: (c) => made.push(c) };
+  const keep = globalThis.document;
+  globalThis.document = { createElement: () => ({ className: "", textContent: "" }) };
+  try {
+    setFace(el, "icon:gear Properties");
+    assert.equal(el.textContent, "");
+    assert.equal(made[0], "has-ico");
+    assert.ok(String(made[1]).startsWith("<svg"));
+    assert.deepEqual(made[2], { className: "ico-label", textContent: "Properties" });
+    setFace(el, "Run");
+    assert.equal(el.textContent, "Run", "text that names no icon is shown as it is");
+    setFace(el, "icon:nosuchicon Label");
+    assert.equal(el.textContent, "icon:nosuchicon Label", "an unknown name is not silently dropped");
+  } finally {
+    globalThis.document = keep;
+  }
+});

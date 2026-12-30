@@ -1,3 +1,5 @@
+import { setFace } from "./icons";
+
 /** Minimal dialog helper: renders `content` in a centered, draggable dialog that does
  *  NOT block the rest of the app — the scrim is pointer-transparent (see styles.css),
  *  so the user can keep clicking panels/ribbon while the dialog stays open.
@@ -56,7 +58,7 @@ export function openModal(
   // multiplication sign or nothing at all. The name is translated like any other
   // visible string - i18n covers aria-label.
   closeBtn.setAttribute("aria-label", "Close");
-  closeBtn.textContent = "✕";
+  setFace(closeBtn, "icon:close");
   head.appendChild(h);
   head.appendChild(closeBtn);
 

@@ -36,6 +36,7 @@ import { buildWellScope } from "./wellScope";
 import { buildImageExportButtons } from "./plotExport";
 import { reportMlWriteOutcome } from "./reportingHonesty";
 import { requestRunCustody } from "./runCustody";
+import { setFace } from "./icons";
 
 /** Machine-learning dialog (Phase 10-4): one entry point for the whole catalog —
  *  supervised regression/classification (fit on labelled train wells, predict on apply
@@ -702,7 +703,7 @@ export async function buildMlContent(
       const gear = document.createElement("button");
       gear.type = "button";
       gear.className = "ml-also-gear";
-      gear.textContent = "⚙";
+      setFace(gear, "icon:gear");
       gear.title = `Parameters for ${a.label}`;
       gear.hidden = true;
       gear.addEventListener("click", (e) => {
@@ -760,7 +761,7 @@ export async function buildMlContent(
         ? `One model, writing one curve. Tick others to fit them on the same rows, with the same split and the same seed, and compare the curves you would actually deliver.${cannot}`
         : `${picked.length} models on the same rows, the same split and the same seed — so the scores are comparable. Each writes its own curve suffixed with its name (${picked
             .map((a) => `${outInput.value || "PRED"}_${a.id.toUpperCase()}`)
-            .join(", ")}) and saves its own model, because ${picked.length} models cannot share one curve name. Use ⚙ to tune any of them; ${
+            .join(", ")}) and saves its own model, because ${picked.length} models cannot share one curve name. Use the gear button to tune any of them; ${
             tuned.length ? `${tuned.join(", ")} ${tuned.length === 1 ? "carries" : "carry"} your own settings, and the rest run` : "untouched ones run"
           } at their defaults, which the run records as defaults.${cannot}`;
   }

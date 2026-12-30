@@ -18,6 +18,7 @@ import { recordProcess } from "../processLog";
 import { pushUndo } from "../undo";
 import { formRow } from "./modal";
 import { fitCanvasBackingStore, readTheme, canvasFont } from "./plotCanvas";
+import { setFace } from "./icons";
 
 /** Core-to-log depth registration (Data ▸ Core ▸ Register Depth…).
  *
@@ -709,7 +710,7 @@ export async function buildDepthRegContent(): Promise<{ el: HTMLElement }> {
 
       const del = document.createElement("button");
       del.className = "btn";
-      del.textContent = "✕";
+      setFace(del, "icon:close");
       del.title = "Remove this range";
       del.addEventListener("click", () => {
         const i = rows.findIndex((r) => r.top === topIn2);

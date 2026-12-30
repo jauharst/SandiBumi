@@ -31,6 +31,7 @@ import {
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
 import { openWellParamsDialog } from "./wellParamsDialog";
+import { setFace } from "./icons";
 
 const WORKFLOW_DOC_TYPE = "workflow";
 const VIEW_KEY = "sandibumi.workflowView";
@@ -253,20 +254,23 @@ export async function buildWorkflowContent(
       updateBadge(step, badge);
 
       const spec = moduleByName.get(step.module);
-      const gear = miniButton(expanded.has(step) ? "⚙▾" : "⚙", () => {
+      const gear = miniButton(expanded.has(step) ? "icon:gear ▾" : "icon:gear", () => {
         if (expanded.has(step)) expanded.delete(step);
         else expanded.add(step);
         renderSteps();
       });
       gear.title = "Edit parameters for this step";
       gear.disabled = !spec;
-      const up = miniButton("↑", () => move(i, -1));
-      const down = miniButton("↓", () => move(i, +1));
-      const rm = miniButton("✕", () => {
+      const up = miniButton("icon:up", () => move(i, -1));
+      up.title = "Move this step up";
+      const down = miniButton("icon:down", () => move(i, +1));
+      down.title = "Move this step down";
+      const rm = miniButton("icon:close", () => {
         expanded.delete(step);
         steps.splice(i, 1);
         renderSteps();
       });
+      rm.title = "Remove this step";
       up.disabled = i === 0;
       down.disabled = i === steps.length - 1;
       const ctrls = document.createElement("span");
@@ -1062,7 +1066,7 @@ export async function buildWorkflowContent(
 function button(text: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
-  b.textContent = text;
+  setFace(b, text);
   return b;
 }
 

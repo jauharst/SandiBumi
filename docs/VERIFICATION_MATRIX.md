@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **191** of 806,
+Review sections counted toward no capability: **191** of 807,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -65,7 +65,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `project-lifecycle` | Project lifecycle and sessions | Partially exercised | 3 / 38 | 2026-07-19 | 9 |
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
-| `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 83 | 2026-07-19 | 19 |
+| `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 89 | 2026-07-19 | 20 |
 | `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 107 | — | 19 |
 | `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 312 | 2026-08-13 | 82 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 249 | 2026-08-13 | 65 |

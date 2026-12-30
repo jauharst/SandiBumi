@@ -25,6 +25,7 @@ import { formRow } from "./modal";
 import { PARAM_SOURCE_TOPICS, withParamSources } from "./paramSources";
 import { buildWellScope } from "./wellScope";
 import { requestRunCustody } from "./runCustody";
+import { setFace } from "./icons";
 
 const TEMPLATE_DOC_TYPE = "report_template";
 const TEMPLATE_NAME = "default";
@@ -236,12 +237,14 @@ export async function buildReportContent(
   nav.style.display = "none";
   const prevBtn = document.createElement("button");
   prevBtn.className = "ribbon-stepbtn";
-  prevBtn.textContent = "◀";
+  setFace(prevBtn, "icon:prev");
+  prevBtn.title = "Previous page";
   const pageLabel = document.createElement("span");
   pageLabel.className = "pick-label";
   const nextBtn = document.createElement("button");
   nextBtn.className = "ribbon-stepbtn";
-  nextBtn.textContent = "▶";
+  setFace(nextBtn, "icon:next");
+  nextBtn.title = "Next page";
   nav.appendChild(prevBtn);
   nav.appendChild(pageLabel);
   nav.appendChild(nextBtn);

@@ -22519,3 +22519,31 @@ inside the panels were on the scale.
       work.
 - [ ] **Make a panel very narrow.** The header behaves as before: buttons that do not fit are
       cut off at the right (this was so before and is not fixed here).
+
+## Buttons show drawn icons, not characters (2026-12-30)
+
+Until now a button's face was a character: a cross, a plus, a gear, a download arrow, a waste
+basket, a pin. A character is drawn by whichever font the machine has, so the buttons differed
+from one machine to the next, were of different weights, and some (the waste basket, the label,
+the pin, the crayon, the torch) were emoji drawn in colour.
+
+- 29 icons are drawn once, in the same style as the ribbon's icons, and take the colour of the
+  text beside them in every theme.
+- 78 places in 29 files use them: panel headers, the log-view toolbar, the Wells toolbar,
+  remove and add buttons in the dialogs, export and copy buttons on the plots, page arrows.
+- Every icon-only button has a tooltip. Eleven that had none got one (page arrows, and the
+  remove and move buttons in Workflow and Monte Carlo).
+- Marks inside text are unchanged: the arrow in a menu path, warning and tick marks in result
+  lines, the star of a pinned well, the tree's open and close marks, sort arrows.
+- Two option labels lost their emoji and are plain words now: Daylight and Ultraviolet.
+
+- [ ] **Look at the panel headers, the log-view toolbar and the Wells toolbar.** The symbols are
+      clean line drawings of one weight.
+- [ ] **Hover each icon-only button.** A tooltip says what it does.
+- [ ] **Switch to the dark theme and one client theme.** The icons take that theme's text colour.
+- [ ] **Open Layout Properties, Workflow, Monte Carlo, Zones.** Add, remove, duplicate and move
+      buttons show icons and still work.
+- [ ] **Open a crossplot and a histogram.** Properties, Copy, Image, SVG and PDF buttons show an
+      icon beside the word and still work.
+- [ ] **Float a panel, then dock it back.** The dock-back button appears only while the panel
+      floats.

@@ -94,6 +94,7 @@ import {
   formatPlotRangePolicySummary,
   type PlotRangePolicyReport,
 } from "./plotRangePolicy";
+import { setFace } from "./icons";
 
 export type RegModel = "linear" | "power" | "logx" | "exp";
 export type RegMethod = "yx" | "xy" | "rma";
@@ -1596,7 +1597,7 @@ export async function buildCrossplotContent(
 
   const propsBtn = document.createElement("button");
   propsBtn.className = "plot-export-btn";
-  propsBtn.textContent = "⚙ Properties";
+  setFace(propsBtn, "icon:gear Properties");
   propsBtn.title = "Crossplot properties (or double-click / right-click the plot)";
   propsBtn.addEventListener("click", () => openProps());
 
@@ -2134,7 +2135,7 @@ export async function buildCrossplotContent(
 
   const lassoBtn = document.createElement("button");
   lassoBtn.className = "plot-export-btn";
-  lassoBtn.textContent = "⬡ Net polygon";
+  setFace(lassoBtn, "icon:hexagon Net polygon");
   lassoBtn.title = "Draw a free-form polygon on the cloud, then write its interior as a 0/1 net-flag curve";
   const lassoBar = document.createElement("div");
   lassoBar.style.display = "none";

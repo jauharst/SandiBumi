@@ -44,7 +44,7 @@ export async function buildAutoCorrContent(
     return messagePane(`Autocorrelate: ${err}`);
   }
   if (tops.length === 0) {
-    return messagePane(`No tops picked in ${well.well_name} yet — pick one in the log view first (🏷)`);
+    return messagePane(`No tops picked in ${well.well_name} yet — pick one in the log view first (the tag button in its toolbar)`);
   }
   let targets = filterByActiveGroup(wells).filter((w) => w.well_id !== well.well_id);
   if (targets.length === 0) {

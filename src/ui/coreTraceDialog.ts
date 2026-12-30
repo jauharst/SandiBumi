@@ -24,6 +24,7 @@ import { buildPlateStrip } from "./plateStrip";
 import { buildLogSetPicker } from "./logSetPicker";
 import { formRow } from "./modal";
 import { requestRunCustody } from "./runCustody";
+import { setFace } from "./icons";
 
 /**
  * Reading a log off core photographs (Advance ▸ Core Imaging ▸ Photo Log…).
@@ -191,13 +192,13 @@ export async function buildCoreTraceContent(): Promise<{ el: HTMLElement; dispos
     [
       {
         value: "white",
-        label: "☀ Daylight",
+        label: "Daylight",
         title:
           "White light — darkness, redness and texture: proxy measures for shale, stain and lamination.",
       },
       {
         value: "uv",
-        label: "🔦 Ultraviolet",
+        label: "Ultraviolet",
         title:
           "A UV frame — how much of each slab fluoresces. An INFERRED SHOW, never a pay flag: minerals, drilling-fluid additives and dead oil all fluoresce.",
       },
@@ -246,7 +247,7 @@ export async function buildCoreTraceContent(): Promise<{ el: HTMLElement; dispos
       if (classes.length > 1) {
         const del = document.createElement("button");
         del.className = "btn";
-        del.textContent = "✕";
+        setFace(del, "icon:close");
         del.title = "Remove this kind of fluorescence.";
         del.addEventListener("click", () => {
           // Read every card BEFORE dropping one. Filtering first and then indexing `bands` by the
@@ -563,7 +564,7 @@ export async function buildCoreTraceContent(): Promise<{ el: HTMLElement; dispos
       );
       const del = document.createElement("button");
       del.className = "btn";
-      del.textContent = "✕";
+      setFace(del, "icon:close");
       del.title = "Drop this column";
       del.addEventListener("click", () => {
         lay.lanes.splice(i, 1);

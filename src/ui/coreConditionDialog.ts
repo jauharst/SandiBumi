@@ -19,6 +19,7 @@ import { appState, bumpDataVersion, setStatus } from "../state";
 import { recordProcess } from "../processLog";
 import { pushUndo } from "../undo";
 import { formRow } from "./modal";
+import { setFace } from "./icons";
 
 /** Which kind of picture the workspace was opened for. */
 export type ConditionSubject = "core" | "plate";
@@ -538,7 +539,7 @@ export async function buildCoreConditionContent(
     val.className = "cond-val";
     const reset = document.createElement("button");
     reset.className = "btn";
-    reset.textContent = "↺";
+    setFace(reset, "icon:reset");
     reset.title = `Back to no ${label.toLowerCase()}`;
     reset.style.padding = "0 4px";
     row.append(lab, input, val, reset);

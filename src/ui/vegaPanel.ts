@@ -75,6 +75,7 @@ import {
   type PlotStatisticsRecord,
   type PlotViewKeyboardCommand,
 } from "./plotCanvas";
+import { setFace } from "./icons";
 
 export type ChartType = "scatter" | "line" | "histogram" | "density" | "raincloud";
 
@@ -1806,7 +1807,7 @@ export async function buildVegaContent(
   );
   const svgBtn = document.createElement("button");
   svgBtn.className = "plot-export-btn";
-  svgBtn.textContent = "⭳ SVG";
+  setFace(svgBtn, "icon:download SVG");
   svgBtn.title = "Export this chart as a true-vector SVG (vega renderer)";
   svgBtn.addEventListener("click", () => void exportSvg());
   exportGroup.appendChild(svgBtn);
@@ -1814,7 +1815,7 @@ export async function buildVegaContent(
   // Spec editor: reveal the effective Vega-Lite spec as JSON and let the user override the grammar.
   const specToggle = document.createElement("button");
   specToggle.className = "plot-export-btn";
-  specToggle.textContent = "⧉ Spec";
+  specToggle.textContent = "Spec";
   specToggle.title = "View / edit the Vega-Lite spec (JSON)";
   specToggle.style.marginLeft = "auto"; // push the action cluster to the right end of the toolbar
   toolbar.append(specToggle, exportGroup);
