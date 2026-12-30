@@ -22398,3 +22398,30 @@ and a net flag took the name without a word.
 - [ ] **In ML Models, type RHOB as the output curve and run.** The run ends with the refusal
       and no RHOB curve appears under the well's computed curves.
 - [ ] **Run any module and any workflow.** They work as before.
+
+## An equation can run on an imported log set, and a run on one records the curve it read (2026-12-30)
+
+Data ribbon, Equation Editor. An equation always ran on the well's standard logs, so its result
+stopped where they stop. A workflow on an imported set (for example an LQC delivery that goes
+deeper) could not get a helper curve from an equation below that depth.
+
+- The Equation Editor has an **Input log set** row above Save and Run. Blank is the well's
+  standard logs and current values, exactly as before.
+- With an imported set chosen, the equation reads that set on its own depths and writes its result
+  on those depths, the part below the standard logs included.
+- The choice stays when you pick another equation or switch language.
+- The history of the result names the set and the curve it was read from.
+
+A fault found on the way and fixed: for ANY run on an imported set (a module as well), the history
+named the wrong curve as the input when another set also held that curve name. The computed
+values were right; only the record was wrong. Records already written are not changed.
+
+- [ ] **Open the Equation Editor.** There is an Input log set row; the list shows the computed
+      sets and, under Imported sets, the deliveries.
+- [ ] **Run an equation with the row left blank.** Same result as before.
+- [ ] **Choose an imported set that goes deeper than the standard logs and run.** In a log view
+      the result reaches the bottom of that set.
+- [ ] **Open the Curve Catalog history of that result.** The input is listed under the set you
+      chose.
+- [ ] **Run a module with the same imported set as input, then look at its history.** The inputs
+      are listed under that set, not under RAW.

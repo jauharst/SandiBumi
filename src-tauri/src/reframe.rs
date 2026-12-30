@@ -1716,8 +1716,8 @@ mod tests {
             output_units: None,
             language: "python".into(),
         };
-        let rhai_result = crate::equations::run_equation(&db, &rhai, &[well_id.clone()], &custody, None);
-        let python_result = crate::python_engine::run_python_equation(&db, &python, &[well_id.clone()], &custody, None);
+        let rhai_result = crate::equations::run_equation(&db, &rhai, &[well_id.clone()], &custody, None, None);
+        let python_result = crate::python_engine::run_python_equation(&db, &python, &[well_id.clone()], &custody, None, None);
         for (language, run) in [("Rhai", rhai_result), ("Python", python_result)] {
             assert_eq!(run[0].rows_written, 0, "{language} wrote categorical arithmetic");
             let error = run[0].error.as_deref().unwrap_or("");

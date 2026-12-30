@@ -1573,6 +1573,7 @@ async fn run_equation(
     equation_id: String,
     scope: well_scope::WellScopeSelection,
     custody: crate::ancestry::RunCustody,
+    input_set: Option<String>,
 ) -> Result<Vec<equations::EquationRunResult>, String> {
     let (equation, items, well_ids) = {
         let conn = db.0.lock().unwrap();
@@ -1594,9 +1595,9 @@ async fn run_equation(
     let label = format!("equation: {}", equation.name);
     jobs::run_job(reg, "Equation", label, items, total, true, move |job| {
         if equation.language == "python" {
-            python_engine::run_python_equation(&conn, &equation, &well_ids, &custody, Some(&job))
+            python_engine::run_python_equation(&conn, &equation, &well_ids, &custody, input_set.as_deref(), Some(&job))
         } else {
-            equations::run_equation(&conn, &equation, &well_ids, &custody, Some(&job))
+            equations::run_equation(&conn, &equation, &well_ids, &custody, input_set.as_deref(), Some(&job))
         }
     })
     .await

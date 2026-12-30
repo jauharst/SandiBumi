@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **1 / 55**.
 
-Review sections counted toward no capability: **191** of 801,
+Review sections counted toward no capability: **191** of 802,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -19,7 +19,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `dlis-import` | DLIS import | Not exercised | 0 / 21 | — | 11 |
 | `delimited-intake` | Delimited-text Intake | Partially exercised | 3 / 35 | 2026-08-05 | 5 |
 | `core-point-import` | Core and point-data import | Not exercised | 0 / 71 | — | 13 |
-| `delivery-sets` | Delivery and log sets | Not exercised | 0 / 52 | — | 9 |
+| `delivery-sets` | Delivery and log sets | Not exercised | 0 / 57 | — | 10 |
 | `generic-curve-store` | Generic curve store and family resolution | Not exercised | 0 / 43 | — | 11 |
 | `data-conventions` | Depth, unit, null and encoding conventions | Partially exercised | 4 / 257 | 2026-08-13 | 81 |
 | `reframe` | Reframe and sampling alignment | Partially exercised | 1 / 62 | 2026-08-13 | 11 |
@@ -42,7 +42,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 128 | — | 41 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
 | `machine-learning` | Machine-learning models | Partially exercised | 7 / 210 | 2026-07-19 | 36 |
-| `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 48 | 2026-08-13 | 12 |
+| `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 53 | 2026-08-13 | 13 |
 | `workflow` | Multi-well workflow chains | Not exercised | 0 / 80 | — | 16 |
 | `monte-carlo` | Monte Carlo uncertainty | Partially exercised | 2 / 46 | 2026-07-18 | 13 |
 | `field-dashboard` | Field Dashboard | Not exercised | 0 / 30 | — | 8 |
