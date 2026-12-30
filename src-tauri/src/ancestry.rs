@@ -1694,12 +1694,31 @@ pub(crate) fn create_log_set(
     create_log_set_raw(conn, well_id, spec, SetWriteDiscipline::default(), None, None)
 }
 
+/// Refuses a current-store write whose output carries a standard log's name, BEFORE a log-set
+/// version is allocated for it.
+///
+/// A computed curve called GR or RHOB is never read back - the standard column answers first -
+/// and it makes the well's LAS export refuse. The module runner has always refused such a name
+/// where the user types it; an equation, an ML run and a net flag take a typed name too and did
+/// not. Both functions that mint a `CompleteSetId` call this, and nothing writes the current
+/// store without one, so no writer can be added that skips it. It is deliberately NOT part of
+/// `CurveAncestry::validate`: that also runs when stored history is READ, and on Reframe's
+/// own-frame write, where a standard log's name is correct - a re-framed GR is still GR and
+/// lives in the archive only.
+fn refuse_outputs_named_as_a_standard_log(spec: &CompleteLogSetSpec) -> Result<(), String> {
+    match spec.ancestry.outputs.iter().find_map(|output| crate::schema_vocab::shadowed_by_standard(&output.curve)) {
+        Some(reason) => Err(format!("Output curve {reason}")),
+        None => Ok(()),
+    }
+}
+
 pub(crate) fn create_complete_log_set(
     conn: &Connection,
     well_id: &str,
     spec: &CompleteLogSetSpec,
 ) -> Result<(CompleteSetId, i64), String> {
     spec.ancestry.validate()?;
+    refuse_outputs_named_as_a_standard_log(spec)?;
     validate_set_write_discipline(spec.discipline)?;
     // SB-ENV-005: every complete (production) write is manifest-era - the manifest is
     // derived from what this run already resolved and rides the version's own INSERT.
@@ -2761,6 +2780,7 @@ pub(crate) fn create_complete_log_sets_batch(
                 .map_err(|error| format!("cannot bind chain legacy inputs: {error}"))?;
         }
         spec.ancestry.validate()?;
+        refuse_outputs_named_as_a_standard_log(&spec)?;
         validate_set_write_discipline(spec.discipline)?;
         planned.push((
             well.well_id.clone(),
