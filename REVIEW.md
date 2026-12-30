@@ -22373,6 +22373,59 @@ that made one previewed page 156 million characters (4.5 million without it) and
       text editor: near the top there is a block named sandibumi-curve-ancestry-v1.
 - [ ] **Render a report (Plot, Report).** It works as before.
 
+## An equation, an ML run or a net flag cannot write its result under a standard log's name (2026-12-30)
+
+Data ribbon, Equation Editor; Advance ribbon, ML Models; the crossplot net flag. The six standard
+logs (GR, RES_DEEP, NPHI, RHOB, DT, SP) and DEPTH are always read from the imported log. A
+computed curve saved under one of those names was never the one anything read, and it made the
+well's LAS export refuse. A module has always refused such an output name. An equation, an ML run
+and a net flag took the name without a word.
+
+- Saving an equation whose output is named like a standard log is refused in the editor, with the
+  reason and what to do (give the output its own name).
+- An equation saved earlier under such a name is refused when it is run. Nothing is written and no
+  log-set version is made.
+- An ML run and a net flag with such an output name are refused when they come to write.
+  Nothing is written and no log-set version is made. (An ML run fits its model first, so the
+  refusal comes after the wait.)
+- Reframe is not affected: a re-framed GR is still called GR.
+- A curve already stored under such a name in an older project stays where it is. Delete it in
+  the Curve Catalog to make LAS export work again.
+
+- [ ] **In the Equation Editor, set the output curve to GR and press Save.** The status line says
+      the save failed because GR would be shadowed, and asks for another name.
+- [ ] **Change the output to GR_HALF and press Save, then Run.** It saves and runs as before.
+- [ ] **In ML Models, type RHOB as the output curve and run.** The run ends with the refusal
+      and no RHOB curve appears under the well's computed curves.
+- [ ] **Run any module and any workflow.** They work as before.
+
+## An equation can run on an imported log set, and a run on one records the curve it read (2026-12-30)
+
+Data ribbon, Equation Editor. An equation always ran on the well's standard logs, so its result
+stopped where they stop. A workflow on an imported set (for example an LQC delivery that goes
+deeper) could not get a helper curve from an equation below that depth.
+
+- The Equation Editor has an **Input log set** row above Save and Run. Blank is the well's
+  standard logs and current values, exactly as before.
+- With an imported set chosen, the equation reads that set on its own depths and writes its result
+  on those depths, the part below the standard logs included.
+- The choice stays when you pick another equation or switch language.
+- The history of the result names the set and the curve it was read from.
+
+A fault found on the way and fixed: for ANY run on an imported set (a module as well), the history
+named the wrong curve as the input when another set also held that curve name. The computed
+values were right; only the record was wrong. Records already written are not changed.
+
+- [ ] **Open the Equation Editor.** There is an Input log set row; the list shows the computed
+      sets and, under Imported sets, the deliveries.
+- [ ] **Run an equation with the row left blank.** Same result as before.
+- [ ] **Choose an imported set that goes deeper than the standard logs and run.** In a log view
+      the result reaches the bottom of that set.
+- [ ] **Open the Curve Catalog history of that result.** The input is listed under the set you
+      chose.
+- [ ] **Run a module with the same imported set as input, then look at its history.** The inputs
+      are listed under that set, not under RAW.
+
 ## An edited standard log is what a module run reads (2026-12-30)
 
 Curve Edit (shift, blank, interpolate, set, scale) and the Database Inspector's sample edit, on

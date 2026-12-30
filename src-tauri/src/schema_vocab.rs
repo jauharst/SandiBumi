@@ -119,6 +119,17 @@ pub(crate) fn standard_column(mnemonic: &str) -> Option<&'static StandardColumn>
         .find(|column| column.mnemonic.eq_ignore_ascii_case(mnemonic.trim()))
 }
 
+/// Why a computed curve may not be stored under `name`, when `name` is a standard log's name.
+///
+/// The ONE wording of this refusal. The module runner, a saved equation and the place every
+/// computed-curve log set is created all say it through here, so the three cannot drift into
+/// refusing the same name for three different stated reasons. `None` means the name is free.
+pub(crate) fn shadowed_by_standard(name: &str) -> Option<String> {
+    let name = name.trim();
+    standard_column(name)?;
+    Some(format!("{name} would be shadowed: {name} is read from the raw log first, so a computed copy stored under that name is never the one anything reads. Give the output its own name."))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ProvenanceAbsentState {
