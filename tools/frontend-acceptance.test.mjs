@@ -3656,7 +3656,7 @@ test("a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off"
 // On the scale: 2, 4, 6, 8, 12, 16, 20, 24, 32. A 1 px value is a hairline nudge and a negative
 // one is an optical correction; neither is spacing and neither is counted.
 const SPACING_SCALE = new Set([2, 4, 6, 8, 12, 16, 20, 24, 32]);
-const OFF_SCALE_SPACING_LEFT = 306;
+const OFF_SCALE_SPACING_LEFT = 292;
 
 function offScaleSpacing(css) {
   const found = new Map();
@@ -3683,4 +3683,21 @@ test("a_spacing_value_comes_from_the_one_scale_and_the_count_still_off_it_only_g
   const seen = offScaleSpacing(".a { padding: 5px 8px; margin-top: 7px; gap: 10px; row-gap: 3px; }");
   assert.deepEqual([...seen.entries()].sort((a, b) => a[0] - b[0]), [[3, 1], [5, 1], [7, 1], [10, 1]]);
   assert.equal(offScaleSpacing(".b { padding: 4px 12px; margin: -3px 0 1px; gap: 16px; width: 7px; border-width: 5px; } /* margin: 9px; */").size, 0);
+});
+
+// The dock is given the space it has. `clientWidth` includes padding and #dock-root carries the
+// window inset as padding, so a layout at the client size ran the rightmost card 10 px past the
+// window (measured at 1440: shell to 1430, card to 1450). One method sizes the dock, from the
+// content box, and nothing else calls dockview's layout.
+test("the_dock_is_laid_out_in_its_content_box_and_from_one_place", async () => {
+  const source = await readFile(new URL("../src/ui/workspace.ts", import.meta.url), "utf8");
+  const calls = [...source.matchAll(/this\.dock\.layout\(/g)].length;
+  assert.equal(calls, 1, "dockview's layout is called from exactly one place, Workspace.layoutDock");
+  const method = source.slice(source.indexOf("private layoutDock(force: boolean): void {"));
+  const body = method.slice(0, method.indexOf("\n  }\n"));
+  assert.ok(body.includes("this.dock.layout("), "that one call is inside layoutDock");
+  for (const side of ["paddingLeft", "paddingRight", "paddingTop", "paddingBottom"]) {
+    assert.ok(body.includes(side), `the ${side} of the container is taken off the client size`);
+  }
+  assert.equal(/\.layout\(\s*(?:container|this\.rootContainer)\.clientWidth/.test(source), false, "no layout at the padded client size");
 });

@@ -1540,8 +1540,18 @@ What the foundation established, and the rules that keep it coherent:
   by eye and never by a blanket search-and-replace: the ribbon's heights and the dock gap are
   load-bearing, and data UI must not gain air. The count of declarations still off the scale is
   pinned by `a_spacing_value_comes_from_the_one_scale_and_the_count_still_off_it_only_goes_down`
-  (306 on 2026-12-30); lower it in the change that fixes a surface, never raise it. A 1 px
+  (292 on 2026-12-30, after the forms and the ribbon); lower it in the change that fixes a
+  surface, never raise it. A 1 px
   hairline nudge and a negative optical correction are not spacing and are not counted.
+- **The ribbon on the scale (2026-12-30).** A tool is 48 px: a 20 px icon, 4, a stated 14 px
+  label line, 4 + 4 and the border; a group caption has a stated 12 px line. Both lines are
+  stated so the space around a tool is a whole number of pixels on every machine. **A lone tool
+  in a group is centred above the caption exactly as a row of tools is** (`margin-block: auto`
+  on a tool that is a direct child of the group): without it a lone tool sat 9 px and a row
+  10.5 px from the top of the ribbon, so tools in neighbouring groups did not line up and the
+  half pixel blurred their icons. **The window inset is ONE number, 8 px**, for the ribbon and
+  the dock, left, right and bottom, so the ribbon card and the panel cards share their edges.
+  `.ribbon-body` stays 82 px and the dock gap stays 7.
 - **Type**: `--font-heading` on exactly four surfaces — brand wordmark, screen/dialog
   titles, KPI numerals, start-screen wordmark — never data cells, axis labels or track
   headers. Figtree is the body/UI face (`--font-body`, and first in `--font-canvas`).
@@ -1819,6 +1829,12 @@ corruption this code defends against.
   a bare `className` option silently falls back to the dark "abyss" theme.
 - Drive `dock.layout(w, h)` from your own ResizeObserver — built-in auto-resize misses
   the initial layout and every group stays 100×100.
+- **`dock.layout` takes the container's CONTENT box, not `clientWidth` / `clientHeight`.**
+  `#dock-root` carries the window inset as padding and a client size includes padding, so the
+  dock was laid out 20 px wider and 8 px taller than its own box: at a 1440 px window the shell
+  ended at 1430 and the rightmost card at 1450, 10 px past the window with no inset. Every
+  layout goes through `Workspace.layoutDock`; pinned by
+  `the_dock_is_laid_out_in_its_content_box_and_from_one_place`.
 - `initialWidth` on addPanel is unreliable pre-layout; call `panel.api.setSize()` after.
 - Inactive tabs are DETACHED from the DOM (instances survive; querySelector only sees
   the active tab's content).
