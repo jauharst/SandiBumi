@@ -16,7 +16,7 @@ import { argumentUnitLabel } from "../depthUnitPref";
 import { buildModuleHelpCard } from "./helpCard";
 import { buildLogSetPicker } from "./logSetPicker";
 import { formRow, openModal } from "./modal";
-import { withParamSources } from "./paramSources";
+import { setSourcesShown, sourcesShown, SOURCES_SHOWN_EVENT, withParamSources } from "./paramSources";
 import { buildRunCustodyControls } from "./runCustody";
 import { buildWellScope } from "./wellScope";
 
@@ -45,7 +45,7 @@ export function maskCurveNames(curveNames: string[]): string[] {
 /** The module manifest is the user-facing custody surface for a method's preconditions. Keep the
  * statement, activation branch and source together so the dialog never shows a bare range whose
  * authority has to be guessed. */
-export function argumentHint(arg: ModuleSpec["args"][number]): string {
+export function argumentHint(arg: ModuleSpec["args"][number], withConditions = true): string {
   const defaultSource = arg.kind !== "param"
     ? ""
     : arg.default_source === "ABSENT"
@@ -69,7 +69,15 @@ export function argumentHint(arg: ModuleSpec["args"][number]): string {
   const guidance = (arg.guidance ?? []).map(
     (item) => `Guidance: ${item.text} Source: ${item.source}.`,
   );
-  return [arg.desc, aliasPreference, ...guidance, unitCustody, defaultSource, ...conditions].filter(Boolean).join(" ");
+  return [arg.desc, aliasPreference, ...guidance, unitCustody, defaultSource, ...(withConditions ? conditions : [])].filter(Boolean).join(" ");
+}
+
+/** What `argumentHint` says beyond the field's own description, without the conditions (those
+ *  have cards of their own): the input preference, the picking guidance, the unit conversion
+ *  of a default and where the default comes from. It sits under the field and is shown only
+ *  while Sources is on; the label's tooltip is the plain description. */
+export function custodyNote(arg: ModuleSpec["args"][number]): string {
+  return argumentHint(arg, false).slice(arg.desc.length).trim();
 }
 
 export interface ValidityConditionView {
@@ -178,7 +186,13 @@ export function renderValidityConditions(host: HTMLElement, views: ValidityCondi
     item.className = `module-validity-item module-validity-${view.state}`;
     const condition = document.createElement("div");
     condition.className = "module-validity-condition";
-    condition.textContent = `${view.id} — ${view.statement}`;
+    // The id is the condition's name in the record; it is shown with the source, not without.
+    const id = document.createElement("span");
+    id.className = "module-validity-id";
+    id.textContent = `${view.id} — `;
+    const statement = document.createElement("span");
+    statement.textContent = view.statement;
+    condition.append(id, statement);
     const source = document.createElement("div");
     source.className = "module-validity-source";
     source.textContent = `Source: ${view.source}`;
@@ -293,7 +307,19 @@ export async function buildModuleContent(
       openModal(`Help — ${spec.title}`, body, 480);
     });
   });
-  head.append(chip, titleEl, helpBtn);
+  // One switch for every pane and dialog: the notes on where a default comes from, what other
+  // products ship and which conditions are declared. Off, a pane shows fields and a warning
+  // only where the selected wells cannot meet a condition.
+  const sourcesBtn = document.createElement("button");
+  sourcesBtn.type = "button";
+  sourcesBtn.className = "btn module-sources-toggle";
+  sourcesBtn.textContent = "Sources";
+  sourcesBtn.title = "Show or hide the source notes and declared conditions beside the fields";
+  const syncSourcesBtn = () => sourcesBtn.setAttribute("aria-pressed", String(sourcesShown()));
+  syncSourcesBtn();
+  sourcesBtn.addEventListener("click", () => setSourcesShown(!sourcesShown()));
+  window.addEventListener(SOURCES_SHOWN_EVENT, syncSourcesBtn);
+  head.append(chip, titleEl, sourcesBtn, helpBtn);
   content.appendChild(head);
 
   // --- Well selection (scope, not a checklist) ---
@@ -314,14 +340,24 @@ export async function buildModuleContent(
   const validityHosts = new Map<string, HTMLElement>();
 
   const withVisibleValidity = (arg: ModuleSpec["args"][number], control: HTMLElement): HTMLElement => {
-    if (!(arg.validity_conditions?.length)) return control;
+    const note = custodyNote(arg);
+    if (!(arg.validity_conditions?.length) && !note) return control;
     const wrap = document.createElement("div");
     wrap.className = "module-control-with-validity";
-    const host = document.createElement("div");
-    host.className = "module-validity-list";
-    validityHosts.set(arg.name, host);
-    renderValidityConditions(host, validityConditionViews(arg, spec, {}, null, (wellId) => wellId));
-    wrap.append(control, host);
+    wrap.append(control);
+    if (note) {
+      const noteEl = document.createElement("div");
+      noteEl.className = "module-custody-note";
+      noteEl.textContent = note;
+      wrap.append(noteEl);
+    }
+    if (arg.validity_conditions?.length) {
+      const host = document.createElement("div");
+      host.className = "module-validity-list";
+      validityHosts.set(arg.name, host);
+      renderValidityConditions(host, validityConditionViews(arg, spec, {}, null, (wellId) => wellId));
+      wrap.append(host);
+    }
     return wrap;
   };
 
@@ -385,7 +421,7 @@ export async function buildModuleContent(
         : arg.required
           ? ""
           : "(optional)";
-      argsGrid.appendChild(formRow(`${arg.name} ${requirement}`, withVisibleValidity(arg, select), argumentHint(arg)));
+      argsGrid.appendChild(formRow(`${arg.name} ${requirement}`, withVisibleValidity(arg, select), arg.desc));
     } else if (arg.kind === "option") {
       const select = document.createElement("select");
       select.className = "form-control";
@@ -400,7 +436,7 @@ export async function buildModuleContent(
       );
       optSelects.set(arg.name, select);
       argsGrid.appendChild(
-        formRow(`${arg.name}${arg.required ? "" : " (optional)"}`, withVisibleValidity(arg, select), argumentHint(arg)),
+        formRow(`${arg.name}${arg.required ? "" : " (optional)"}`, withVisibleValidity(arg, select), arg.desc),
       );
     } else if (arg.kind === "text") {
       // Free-typed run option (ArgKind::Text) — the Condition family's user-named output curve.
@@ -412,7 +448,7 @@ export async function buildModuleContent(
       // placeholder is where a user looks before reading a hint.
       input.placeholder = arg.desc.includes("blank") ? arg.desc.split("—").pop()!.trim() : "";
       textInputs.set(arg.name, input);
-      argsGrid.appendChild(formRow(arg.name, withVisibleValidity(arg, input), argumentHint(arg)));
+      argsGrid.appendChild(formRow(arg.name, withVisibleValidity(arg, input), arg.desc));
     } else if (arg.kind === "param") {
       const input = document.createElement("input");
       input.className = "form-control";
@@ -452,7 +488,7 @@ export async function buildModuleContent(
       if (arg.sources_topic) {
         control = withParamSources(control, arg.sources_topic);
       }
-      argsGrid.appendChild(formRow(arg.name, withVisibleValidity(arg, control), argumentHint(arg)));
+      argsGrid.appendChild(formRow(arg.name, withVisibleValidity(arg, control), arg.desc));
     }
   }
 
@@ -949,6 +985,7 @@ export async function buildModuleContent(
     dispose: () => {
       disposed = true;
       if (ceilingTimer !== undefined) window.clearTimeout(ceilingTimer);
+      window.removeEventListener(SOURCES_SHOWN_EVENT, syncSourcesBtn);
       unsubData();
       unsubWell();
       scope.dispose();

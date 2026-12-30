@@ -53,8 +53,8 @@ Unit of the density-correction threshold; required when DRHO is present
 | Name | Description |
 |---|---|
 | BADHOLE | Bad-hole flag (1 = bad, 0 = good) *(flag: EXCLUSION_MASK)* |
-| BADHOLE_CALI | Caliper departure fired (DEC-060 bad-hole cause group; MISSING where the criterion was not evaluable) *(flag: DIAGNOSTIC_INDICATOR)* |
-| BADHOLE_DRHO_POS | Density correction fired with positive sign (DEC-060 bad-hole cause group; MISSING where DRHO was not evaluable) *(flag: DIAGNOSTIC_INDICATOR)* |
-| BADHOLE_DRHO_NEG | Density correction fired with negative sign (DEC-060 bad-hole cause group; MISSING where DRHO was not evaluable) *(flag: DIAGNOSTIC_INDICATOR)* |
+| BADHOLE_CALI | Caliper departure fired (MISSING where the criterion was not evaluable) *(flag: DIAGNOSTIC_INDICATOR)* |
+| BADHOLE_DRHO_POS | Density correction fired with positive sign (MISSING where DRHO was not evaluable) *(flag: DIAGNOSTIC_INDICATOR)* |
+| BADHOLE_DRHO_NEG | Density correction fired with negative sign (MISSING where DRHO was not evaluable) *(flag: DIAGNOSTIC_INDICATOR)* |
 | BADHOLE_CALI_EVALUATED | Caliper criterion availability (1 = evaluated, 0 = unavailable) *(flag: DIAGNOSTIC_INDICATOR)* |
 | BADHOLE_DRHO_EVALUATED | Density-correction criterion availability (1 = evaluated, 0 = unavailable) *(flag: DIAGNOSTIC_INDICATOR)* |

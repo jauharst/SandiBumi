@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **191** of 817,
+Review sections counted toward no capability: **191** of 818,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -31,9 +31,9 @@ this table, so every figure above reads low by whatever those sections cover.
 | `core-depth-registration` | Core-depth registration | Not exercised | 0 / 69 | — | 11 |
 | `core-imaging` | Core-photo conditioning and traces | Not exercised | 0 / 72 | — | 9 |
 | `petrography` | Petrography measurement and QC | Not exercised | 0 / 123 | — | 20 |
-| `shale-volume` | Shale-volume interpretation | Not exercised | 0 / 86 | — | 17 |
-| `porosity` | Porosity interpretation | Not exercised | 0 / 129 | — | 31 |
-| `saturation` | Water-saturation interpretation | Partially exercised | 3 / 254 | 2026-08-13 | 61 |
+| `shale-volume` | Shale-volume interpretation | Not exercised | 0 / 92 | — | 18 |
+| `porosity` | Porosity interpretation | Not exercised | 0 / 135 | — | 32 |
+| `saturation` | Water-saturation interpretation | Partially exercised | 3 / 260 | 2026-08-13 | 62 |
 | `permeability` | Permeability interpretation | Not exercised | 0 / 52 | — | 8 |
 | `thin-beds` | Thin-bed and sand-silt-clay interpretation | Not exercised | 0 / 20 | — | 4 |
 | `rock-typing` | Rock typing and flow units | Not exercised | 0 / 51 | — | 10 |
@@ -61,12 +61,12 @@ this table, so every figure above reads low by whatever those sections cover.
 | `report` | Report deliverables | Partially exercised | 8 / 130 | 2026-08-14 | 29 |
 | `office-deliverables` | Workbook, document and deck deliverables | Not exercised | 0 / 39 | — | 4 |
 | `las-export` | LAS export | Not exercised | 0 / 23 | — | 8 |
-| `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 240 | — | 42 |
+| `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 246 | — | 43 |
 | `project-lifecycle` | Project lifecycle and sessions | Partially exercised | 3 / 38 | 2026-07-19 | 9 |
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
 | `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 115 | 2026-07-19 | 25 |
 | `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 137 | — | 25 |
 | `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 312 | 2026-08-13 | 82 |
-| `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 249 | 2026-08-13 | 65 |
+| `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 255 | 2026-08-13 | 66 |
 | `installation-deployment` | Installation, offline runtime and recovery on a clean machine | Not exercised | 0 / 15 | — | 4 |

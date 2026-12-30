@@ -9525,7 +9525,9 @@ mod tests")
         // a partially covered caliper now runs with the gap on the state channel instead.
         assert!(error.contains("has a finite sample"), "the anywhere-condition missing: {error}");
         assert!(error.contains("DEC-031"), "the narrowing ruling missing: {error}");
-        assert!(error.contains("SB-ENV-006"), "contract source missing: {error}");
+        // The statement a pane shows carries no requirement code since 2026-12-31; the refusal
+        // still names the specification it comes from, beside the ruling above.
+        assert!(error.contains("environmental-correction specification"), "contract source missing: {error}");
         assert!(refused[0].output_curves.is_empty());
         assert_eq!(refused[0].rows_written, 0);
         {

@@ -2,6 +2,37 @@ import { paramSources, type ParamSource } from "../ipc";
 
 type ParamSourceLoader = (topic: string) => Promise<ParamSource[]>;
 
+const SHOW_SOURCES_KEY = "sandibumi.showSources";
+/** Fired on `window` when the switch changes, so every open pane's button agrees. */
+export const SOURCES_SHOWN_EVENT = "sandibumi:sources-shown";
+
+/** Whether source notes, declared conditions and default sources are shown beside the fields.
+ *  OFF unless the user turns it on (Jauhar, 2026-12-31: a pane is for setting values and running,
+ *  and a standing note under every field buried the fields). Nothing is removed: the notes are
+ *  built as before and one stylesheet rule keeps them off the pane until this is on. */
+export function sourcesShown(): boolean {
+  try {
+    return localStorage.getItem(SHOW_SOURCES_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Marks the document so the stylesheet shows or hides the notes. Called at load and on change. */
+export function applySourcesShown(): void {
+  document.documentElement.toggleAttribute("data-show-sources", sourcesShown());
+}
+
+export function setSourcesShown(on: boolean): void {
+  try {
+    localStorage.setItem(SHOW_SOURCES_KEY, on ? "1" : "0");
+  } catch {
+    // A machine that refuses storage keeps the default, which is off.
+  }
+  applySourcesShown();
+  window.dispatchEvent(new Event(SOURCES_SHOWN_EVENT));
+}
+
 /** Topic identities shared by non-module editors. Module editors receive the same keys from the
  * Rust manifest, so no scientific value is duplicated in TypeScript. */
 export const PARAM_SOURCE_TOPICS = {

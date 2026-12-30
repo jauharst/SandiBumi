@@ -57,8 +57,8 @@ VSH from gamma ray method
   - `STIEBER3` — Stieber, IGR/(4−3·IGR)
   - `LARINOV1_NORM` — Larionov, Mesozoic and older (exact, reaches 1.0)
   - `LARINOV2_NORM` — Larionov, Tertiary / unconsolidated (exact, reaches 1.0)
-  - `LARINOV1` — Larionov, Mesozoic and older (published 0.33 — parity only, 0.990 at IGR 1)
-  - `LARINOV2` — Larionov, Tertiary / unconsolidated (published 0.083 — parity only, 0.996 at IGR 1)
+  - `LARINOV1` — Larionov, Mesozoic and older (published 0.33, reaches 0.990)
+  - `LARINOV2` — Larionov, Tertiary / unconsolidated (published 0.083, reaches 0.996)
   - `LARINOV3` — 0.127·(3.15^(2·IGR) − 1)
   - `CLAVIER` — Clavier et al.
 - **Default:** `LINEAR`
@@ -72,4 +72,4 @@ VSH from gamma ray method
 |---|---|
 | VSH_GR | VSH from gamma ray (unlimited) |
 | VSH | Limited volume of shale |
-| VSH_PROV | CLY provenance registry v1 (SB-CLY-001, DEC-036): 0 COMPUTED, 1 MISSING_INPUT, 2 MASKED_INPUT, 3 ENDPOINT_INVALID, 4 COAL (reserved for the SB-CLY-036 coal branch); MISSING outside the run. Categorical - the reason, never a mask. |
+| VSH_PROV | Why each sample has a value or has none: 0 COMPUTED, 1 MISSING_INPUT, 2 MASKED_INPUT, 3 ENDPOINT_INVALID, 4 COAL (reserved, not written yet); MISSING outside the run. Categorical - the reason, never a mask. |
