@@ -22799,3 +22799,33 @@ reload is now back in 1.2 s.
 - [ ] **Right-click a curve in the Wells pane, Open in Curve Catalog.** The catalog opens
       filtered to that curve.
 - [ ] **Press Ancestry on a version.** The record opens.
+
+## A Workflow version holds a curve once, so a version whose steps share a check flag can be restored (2026-12-30)
+
+A workflow writes all its steps into one stored version. Where two steps wrote the same curve,
+the working store kept the later one and the stored version kept both. It happens with the check
+flags (a curve named `<MODULE>_PRECONDITION_FLAG`, written when a step is told to flag samples
+that fail its checks): several steps of one module share one flag name.
+
+- **Measured on a 57-well field study, one well at a time.** 762 flag curves in 150 stored
+  versions on 49 wells were held more than once per depth, up to ten times: 23.7 million extra
+  rows. Their copies agree at every depth. No other curve is affected.
+- **What it cost.** Such a version could not be restored. A restore refuses two rows at one depth,
+  which is right, so every one of those versions answered Restore with a refusal.
+- **The fix.** A later step of a run now replaces the curve an earlier step of the same run
+  wrote, in the stored version as it always did in the working store. No other version is touched.
+- **Seen in the running application.** Ten shale-volume steps on one well: the earlier version
+  holds the flag 155,570 times for 15,557 depths; the new one holds it 15,557 times, and Restore
+  on it works.
+- **Not changed.** Versions written before this keep their copies and still cannot be restored;
+  run the workflow again to get a version that can. The flag is still named after the module, so
+  of several steps of one module the stored flag is the last step's.
+
+- [ ] **Run a workflow with two steps of the same module, with the check flag on.** It finishes
+      as before.
+- [ ] **Open Versions (or Inspector, Curve Catalog) for the well and press Restore on that new
+      version.** It restores; a new version appears.
+- [ ] **Press Restore on a workflow version made before this change that has such steps.** It is
+      still refused.
+- [ ] **Plot the check flag of the new version in a flag track.** One block per flagged
+      interval, as before.

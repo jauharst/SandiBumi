@@ -1942,6 +1942,32 @@ fn validate_archived_continuous_depth_uniqueness(
     Ok(())
 }
 
+/// A version holds a curve ONCE. Its set's write discipline already says so - two rows at one
+/// depth are refused - but that was checked inside one write and never across the steps of one
+/// run. A workflow writes every step into ONE version, and a later step that writes a curve an
+/// earlier step of the same run wrote ADDED its rows to the archive beside the earlier step's:
+/// two steps of one module share that module's check-flag name, so ten shale-volume steps left
+/// the flag ten times per depth. The current store showed it once, the stored version held it
+/// once per step, and that version could never be restored: a restore refuses two rows at one
+/// depth (`validate_archived_continuous_depth_uniqueness`), rightly.
+///
+/// The later write replaces the earlier one of the SAME version here, as it does in the current
+/// store. The delete names this run's own set ids, so no other version's rows are ever touched.
+/// Pinned by `a_later_step_of_one_run_replaces_the_curve_an_earlier_step_wrote_and_other_versions_keep_theirs`.
+fn drop_own_earlier_copy(conn: &Connection, set_ids: &[&str], well_ids: &[&str], curves_upper: &[String]) -> duckdb::Result<()> {
+    if set_ids.is_empty() || well_ids.is_empty() || curves_upper.is_empty() {
+        return Ok(());
+    }
+    let marks = |count: usize| std::iter::repeat("?").take(count).collect::<Vec<_>>().join(", ");
+    let sql = format!("DELETE FROM computed_curves_archive WHERE set_id IN ({}) AND well_id IN ({}) AND upper(curve_name) IN ({})", marks(set_ids.len()), marks(well_ids.len()), marks(curves_upper.len()));
+    let mut values: Vec<String> = Vec::with_capacity(set_ids.len() + well_ids.len() + curves_upper.len());
+    values.extend(set_ids.iter().map(|id| id.to_string()));
+    values.extend(well_ids.iter().map(|id| id.to_string()));
+    values.extend(curves_upper.iter().cloned());
+    conn.execute(&sql, params_from_iter(values))?;
+    Ok(())
+}
+
 /// Versioned batch write, and THE discipline the PK-less `computed_curves` table rests on:
 /// refreshes the CURRENT store (delete-then-append, rows tagged with `set_id`) and appends the
 /// identical rows to the append-only archive, all inside one transaction. Prior versions' archive
@@ -1991,6 +2017,8 @@ fn write_versioned_rows_raw(
         }
         current.flush()?;
 
+        let written: Vec<String> = curves.iter().map(|(name, _)| name.to_uppercase()).collect();
+        drop_own_earlier_copy(conn, &[set_id], &[well_id], &written)?;
         let mut archive = conn.appender("computed_curves_archive")?;
         for (name, values) in curves {
             for (d, v) in depth.iter().zip(values.iter()) {
@@ -2129,6 +2157,8 @@ pub(crate) fn write_computed_curves_with_ancestry_clearing(
             }
         }
         current.flush()?;
+        let written: Vec<String> = curves.iter().map(|(name, _)| name.to_uppercase()).collect();
+        drop_own_earlier_copy(conn, &[set_id.value.as_str()], &[well_id], &written)?;
         let mut archive = conn.appender("computed_curves_archive")?;
         for (name, values) in curves {
             for (d, value) in depth.iter().zip(values.iter()) {
@@ -3019,6 +3049,9 @@ fn write_versioned_rows_batch_raw(conn: &Connection, wells: &[WellWrite]) -> Res
             #[cfg(test)]
             let _phase_archive = crate::lock_probe::w_archive();
             for (curves, well_ids) in &groups {
+                let own_sets: Vec<&str> = wells.iter().filter(|w| !w.curves.is_empty() && well_ids.contains(&w.well_id.as_str())).map(|w| w.set_id.as_str()).collect();
+                let written: Vec<String> = curves.iter().map(|name| name.to_uppercase()).collect();
+                drop_own_earlier_copy(conn, &own_sets, well_ids, &written)?;
                 let wph = std::iter::repeat("?").take(well_ids.len()).collect::<Vec<_>>().join(", ");
                 let cph = std::iter::repeat("?").take(curves.len()).collect::<Vec<_>>().join(", ");
                 let sql = format!(
@@ -4017,6 +4050,54 @@ mod tests").next().expect("a split always yields one piece");
         assert!(set_log_set_comment(&conn, &v1, "   ").is_err());
         // D. A comment on a version that does not exist is an error, not a silent no-op.
         assert!(set_log_set_comment(&conn, "no-such-set", "text").is_err());
+    }
+
+    /// A workflow writes all its steps into one version. Where two steps write the same curve,
+    /// the version must end holding the LATER step's rows once, through each of the two writers a
+    /// run uses, and an earlier version's rows of that curve must be exactly as they were.
+    #[test]
+    fn a_later_step_of_one_run_replaces_the_curve_an_earlier_step_wrote_and_other_versions_keep_theirs() {
+        use crate::db;
+        let conn = Connection::open_in_memory().unwrap();
+        db::create_schema(&conn).unwrap();
+        let well_id = uuid::Uuid::new_v4();
+        db::insert_well(&conn, well_id, "SANDI-STEPS", None, None, Some(0.0)).unwrap();
+        let well_id = well_id.to_string();
+        let depth = [1000.0_f32, 1000.5];
+        let spec = LogSetSpec { set_name: "CHAIN".into(), module: "two-step fixture".into(), params_json: "[]".into(), inputs_json: "[]".into() };
+        let stored = |set_id: &str, curve: &str| -> Vec<(f32, f32)> {
+            let mut statement = conn.prepare("SELECT depth, value FROM computed_curves_archive WHERE set_id = ?1 AND curve_name = ?2 ORDER BY depth, value").unwrap();
+            statement.query_map(duckdb::params![set_id, curve], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().map(Result::unwrap).collect()
+        };
+
+        // Version 1: an earlier run. Its rows are history and must not move.
+        let (first, _) = create_log_set(&conn, &well_id, &spec).unwrap();
+        write_computed_curves_versioned(&conn, &well_id, &depth, &[("STEP_FLAG", &[9.0, 9.0][..])], &first).unwrap();
+
+        // Version 2, the single-well writer: two steps write the flag, one of them also a curve.
+        let (second, _) = create_log_set(&conn, &well_id, &spec).unwrap();
+        write_computed_curves_versioned(&conn, &well_id, &depth, &[("STEP_FLAG", &[0.0, 1.0][..]), ("VSH_A", &[0.2, 0.3][..])], &second).unwrap();
+        write_computed_curves_versioned(&conn, &well_id, &depth, &[("STEP_FLAG", &[1.0, 0.0][..])], &second).unwrap();
+        assert_eq!(stored(&second, "STEP_FLAG"), vec![(1000.0, 1.0), (1000.5, 0.0)], "the version holds the later step's flag, once");
+        assert_eq!(stored(&second, "VSH_A"), vec![(1000.0, 0.2), (1000.5, 0.3)], "a curve the later step did not write stays");
+
+        // Version 3, the batch writer a workflow uses.
+        let (third, _) = create_log_set(&conn, &well_id, &spec).unwrap();
+        let step = |values: [f32; 2]| vec![WellWrite { well_id: well_id.clone(), depth: depth.to_vec(), curves: vec![("STEP_FLAG".to_string(), values.to_vec())], set_id: third.clone(), degradation_module: None, degradations: None }];
+        write_computed_curves_versioned_batch(&conn, &step([0.0, 0.0])).unwrap();
+        write_computed_curves_versioned_batch(&conn, &step([1.0, 1.0])).unwrap();
+        assert_eq!(stored(&third, "STEP_FLAG"), vec![(1000.0, 1.0), (1000.5, 1.0)]);
+
+        // The other side: no other version lost or gained a row, and the current store is the last write.
+        assert_eq!(stored(&first, "STEP_FLAG"), vec![(1000.0, 9.0), (1000.5, 9.0)]);
+        assert_eq!(stored(&second, "STEP_FLAG"), vec![(1000.0, 1.0), (1000.5, 0.0)]);
+        let current: i64 = conn.query_row("SELECT count(*) FROM computed_curves WHERE well_id = ?1 AND curve_name = 'STEP_FLAG'", duckdb::params![well_id], |row| row.get(0)).unwrap();
+        assert_eq!(current, 2);
+
+        // What it means for the user: a restore refuses a version holding two rows at one depth,
+        // so before this a workflow version whose steps shared a curve could never be restored.
+        let receipt = restore_log_set(&conn, &third).expect("a version whose steps shared a curve restores");
+        assert_eq!(receipt.rows_restored, 2);
     }
 
     /// CORRECTNESS — SB-DBM-035 / SB-DBM-T35. The exact v1/v2 archive plus current v3,
