@@ -560,6 +560,41 @@ depth of its frame with a missing sample as NULL; a writer that skipped those ro
 holes joined by a line here, so do not add one. Pinned from both sides by
 `a_computed_curve_is_drawn_on_its_own_stored_depths_past_the_standard_frame`.
 
+The printed track header lists every curve (2026-12-30) — the print used to state the scale of
+the FIRST curve of a track and nothing about the others, so a neutron-density track could not be
+read on paper and a mineral column had no colour key. `composite.rs draw_track_header` now lists
+what `header_rows` returns: every curve a CURVE track draws by value, then every point series
+drawn by value. Six rules. **A curve track with one curve prints the header it always did** -
+frame, title, the two scale ends - wherever those fit its width. (A point track with one series
+used to print no scale at all and now prints its ends.) **With several, each name
+has a line (a swatch of the colour, the name in ink) and the scale has a line of its own UNDER
+the names it belongs to**: neighbours on the same ends and axis share one scale line, so a scale
+line is always the scale of the names above it back to the scale line before. Beside the name an
+ordinary track has no room for the name; and thirteen stack layers cost fourteen lines, not
+twenty-six. **A stack is one quantity**: every layer is listed with its FILL colour, at the
+strength the layer is printed, and carries the first layer's scale and axis, whatever its own
+min and max say - a converted scale reaches it through the first layer. A shading coloured by a
+curve's value shows its RAMP where the plain swatch would be (the seven steps the screen's header
+shows, low to high), where the track has room; a narrow track keeps the plain swatch. **Not listed**: a class
+display (facies blocks, a flag), a point series shown as text, and the curves of a track that is
+no longer a curve track - the saved layout keeps them and nothing draws them. **The band has ONE
+height for the whole layout** (`track_header_h`: the old 12 mm while no track lists more than one
+entry, else the title and every line of the fullest track, at most `HEADER_MAX_LINES`, the last
+then counting what is left out) and the page arithmetic uses that same height, so the stated
+print scale stays true. It is measured with the CONVERTED scales the headers are drawn with: two
+curves on one stored scale stop sharing a scale line when one is shown in another unit, and a
+band measured before that prints the names over the title. **Every header text is fitted to its track** (`fit_text`: smaller down to
+a floor, then cut with two dots; the two scale ends shrink together and are left out under
+1.2 mm rather than printed over each other; the log note goes before the ends drop under
+1.7 mm). Width is `text_w`, the Helvetica advance widths, and **the PDF writer places a centred
+or right-aligned text by that same function** - it used to assume half a type size a character,
+so a title "fitted" by one rule was placed by another and still crossed the edge. Do not give
+either its own estimate again; `report.rs` wraps a table cell by the same function
+(`wrap_to_width`) for the same reason - a right-aligned value wider than its cell now starts
+inside the cell beside it. Screen and print are NOT pinned to each other here: the screen
+header has its own rows and scrolls. Pinned from both sides by
+`a_printed_track_header_lists_every_curve_with_its_own_scale_and_one_curve_prints_as_it_did`.
+
 A chain step reads the step before it below the standard frame (2026-12-30) — a run that names an
 imported log set works on that set's depths, which can reach deeper than the well's standard
 frame, and writes its outputs there. The next step used to get that output back through the

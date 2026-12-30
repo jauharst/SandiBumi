@@ -22303,3 +22303,54 @@ On one field study that left 34 zones, mostly basement, with no result.
 - [ ] **Run the same workflow with no input set.** The results are what they were.
 - [ ] **Compare the upper part of the well between the two runs.** Same values where the two
       depth frames coincide.
+
+## The printed log names every curve in its track header, with its colour and scale (2026-12-30)
+
+Plot ribbon, Composite. Until now the header above a printed track gave the track title and the
+scale of the first curve only. A track with two or more curves could not be read on paper, and a
+mineral column had no colour key.
+
+- A track with several curves now lists each one: a small box of its colour, its name, and under
+  it the scale. Curves next to each other on the same scale share one scale line, written under
+  their names. So each scale line belongs to the names above it, back to the scale line before.
+- Mineral or fluid columns (stacked curves) list every layer with its fill colour and one scale.
+- Core points drawn in a track are listed the same way.
+- A shading coloured by a curve's value shows its colour ramp, low to high, in place of the
+  small box, where the track is wide enough. In a narrow track the plain box stays.
+- A track with one curve prints as before. (A track that holds one series of core points and
+  no curve used to print no scale; it now prints the two ends.)
+- Facies blocks and flags are not listed (they have no scale). Text labels are not listed.
+- The header band is as tall as the fullest track needs, the same for every track, at most 14
+  lines. If a track has more, the last line says how many are left out.
+- Long titles and names are made smaller, then cut with two dots, so they stay inside the track.
+  In a very narrow track the "(log)" note is dropped before the scale numbers get too small.
+- In the PDF, centred and right-aligned text now sits where it should. Before, wide text
+  (capitals, long numbers) was placed too far right. This affects every printed PDF, including
+  reports: text moves by a small amount.
+- In report tables, text in a cell is now broken into lines by its printed width, not by a count
+  of letters. A line of capitals breaks earlier than before, so a row can be a line taller. The
+  well name at the top right of a report page is made smaller, then cut, when the section title
+  leaves it little room.
+- A formation top at the very top of a page has its name under its line, not over the headers.
+  If the next top is close below, its name goes under its own line as well.
+- A control character in a typed curve name or title no longer breaks the SVG.
+- A scale end below 0.01 is printed in full (0.001), not as 0.00.
+
+Known limits: a page loses some depth to a tall header (a 14-line header is about 47 mm against
+12 mm).
+
+- [ ] **Print a layout with a neutron-density track.** Both curves are named with their colour
+      and each has its own scale.
+- [ ] **Print a layout with a mineral volume column.** Every mineral is named with its colour;
+      the scale is written once under the names.
+- [ ] **Print a mud-gas track with several gases on one log scale.** All are named; one scale
+      line with "(log)".
+- [ ] **Print a track with a shading coloured by a curve, beside another curve.** The header
+      shows the ramp next to that curve's name.
+- [ ] **Print a layout where every track has one curve.** The page is as it was before.
+- [ ] **Check a track with a long title in a narrow column.** The title is cut with two dots and
+      does not run into the next track.
+- [ ] **Open the PDF and the SVG of the same page.** Titles are centred in both.
+- [ ] **Print a page that starts exactly at a formation top.** The top's name is under its line.
+- [ ] **Print a report (Plot, Report) and look at the tables.** Right-aligned numbers end at the
+      column edge.
