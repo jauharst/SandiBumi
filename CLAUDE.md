@@ -1237,6 +1237,16 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   which flags every one; an output is never the input's own mnemonic.
 - **Every output name is resolved in ONE place** (`workflow::resolve_output_names`) and **a module
   returns its DECLARED key**, never a name it built itself.
+- **A computed curve is never stored under a standard log's name, by any writer.** GR, RHOB and
+  the other standard columns are read from the imported log first, so a computed copy under that
+  name is never read and makes the well's LAS export refuse. The refusal is worded once
+  (`schema_vocab::shadowed_by_standard`) and sits where a current-store log set is created
+  (`ancestry::create_complete_log_set` and `create_complete_log_sets_batch`), before a version is
+  allocated, so an equation, an ML run, a net flag and any later writer are covered; a saved
+  equation is also refused at save. It is deliberately NOT in `CurveAncestry::validate`: that runs
+  on every read of stored history and on Reframe's own-frame write, where a re-framed GR is
+  correctly still GR. Pinned from both sides by
+  `a_computed_curve_cannot_be_stored_under_a_standard_logs_name`.
 - **Reframe writes to the ARCHIVE only.** The ordinary write path DELETEs a curve's rows first, so a
   re-frame through it would blank the readable interpretation and report success doing it.
 - **Changing a frame is Reframe's job and cannot be a module.** A module returns a vector aligned to

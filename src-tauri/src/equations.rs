@@ -488,7 +488,12 @@ pub fn fetch_core_series(
 }
 
 /// Upserts an equation by (unique) name and returns its authoritative equation_id.
-pub fn save_equation(conn: &Connection, def: &EquationDef) -> duckdb::Result<String> {
+pub fn save_equation(conn: &Connection, def: &EquationDef) -> Result<String, String> {
+    // Refused where the name is typed, not at the first run: an equation that can be saved and
+    // then never run is a worse answer than one that cannot be saved.
+    if let Some(reason) = crate::schema_vocab::shadowed_by_standard(&def.output_curve) {
+        return Err(format!("Output curve {reason}"));
+    }
     let id = if def.equation_id.is_empty() {
         Uuid::new_v4().to_string()
     } else {
@@ -508,13 +513,15 @@ pub fn save_equation(conn: &Connection, def: &EquationDef) -> duckdb::Result<Str
             language = excluded.language,
             updated_at = now()",
         params![id, def.name, def.description, def.script, input_curves, def.output_curve, def.output_units, def.language],
-    )?;
+    )
+    .map_err(|error| error.to_string())?;
 
     conn.query_row(
         "SELECT equation_id FROM equations WHERE name = ?1",
         params![def.name],
         |row| row.get(0),
     )
+    .map_err(|error| error.to_string())
 }
 
 pub fn list_equations(conn: &Connection) -> duckdb::Result<Vec<EquationDef>> {
@@ -2614,9 +2621,14 @@ mod tests {
         write_computed_curve(&conn, &wid, &delivered, "VSH", &[0.1, f32::NAN, 0.3, 0.35, 0.4]).unwrap();
         write_computed_curve(&conn, &wid, &standard, "AVG", &avg).unwrap();
         write_computed_curve(&conn, &wid, &delivered, "DEEP", &[f32::NAN, f32::NAN, f32::NAN, f32::NAN, 0.7]).unwrap();
-        write_computed_curve(&conn, &wid, &delivered, "GR", &[1.0; 5]).unwrap();
         write_computed_curve(&conn, &wid, &delivered, "KLOG", &[7.0; 5]).unwrap();
-        write_computed_curve(&conn, &wid, &delivered, "RHOB", &[9.9; 5]).unwrap();
+        // A computed curve under a standard log's name can no longer be written, but an older
+        // project may still hold one, so these two are put in directly, as they would be found.
+        for (name, value) in [("GR", 1.0f32), ("RHOB", 9.9f32)] {
+            for depth in delivered {
+                conn.execute("INSERT INTO computed_curves (well_id, depth, curve_name, value) VALUES (?1, ?2, ?3, ?4)", params![wid, depth, name, value]).unwrap();
+            }
+        }
 
         let names: Vec<String> = ["GR", "KLOG", "VSH", "AVG", "DEEP", "RHOB"].iter().map(|name| name.to_string()).collect();
         let (depth, columns) = fetch_curve_frame_from_set(&conn, &wid, &names, Some("DELIVERED"), None).unwrap();
@@ -3201,6 +3213,95 @@ mod tests {
         assert_eq!(rows(&no_nphi), 0, "the failed well must leave no curve behind, not an all-MISSING one");
         assert_eq!(rows(&good_a), 4);
         assert_eq!(rows(&good_b), 4);
+    }
+
+    /// **A computed curve cannot be stored under a standard log's name, by an equation or by any
+    /// other writer.** Such a curve is never read back - the standard column answers first - and
+    /// it makes the well's LAS export refuse. The name is refused where it is typed and again
+    /// where the log set for it would be created, before a version is allocated.
+    ///
+    /// Both sides. The same equation under its own name saves and runs, so a guard that refused
+    /// every equation would fail here. And a re-framed standard log keeps its name, so a guard
+    /// placed in the ancestry record's own validation - which Reframe and every read of stored
+    /// history also pass through - would fail here too.
+    #[test]
+    fn a_computed_curve_cannot_be_stored_under_a_standard_logs_name() {
+        use crate::db;
+        use uuid::Uuid;
+        let conn = Connection::open_in_memory().unwrap();
+        db::create_schema(&conn).unwrap();
+        let wid = Uuid::new_v4();
+        db::insert_well(&conn, wid, "SANDI-EQ-NAME", None, None, Some(0.0)).unwrap();
+        let depths = vec![1000.0f32, 1000.5, 1001.0, 1001.5];
+        let n = depths.len();
+        db::insert_standard_curves_as_opened_project(
+            &conn, wid, depths.clone(),
+            vec![40.0; n], vec![f32::NAN; n], vec![f32::NAN; n],
+            vec![f32::NAN; n], vec![f32::NAN; n], vec![f32::NAN; n],
+        )
+        .unwrap();
+        let w = wid.to_string();
+        let eq = |output: &str| EquationDef {
+            equation_id: Uuid::new_v4().to_string(),
+            name: format!("half as {}", output.trim()),
+            description: None,
+            script: "gr / 2.0".into(),
+            input_curves: vec!["GR".into()],
+            output_curve: output.into(),
+            output_units: None,
+            language: "rhai".into(),
+        };
+        let count = |conn: &Connection, sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+
+        // Where it is typed: any spelling of a standard log's name, and nothing is stored.
+        for name in ["GR", "rhob", " Res_Deep ", "DEPTH"] {
+            let error = save_equation(&conn, &eq(name)).expect_err("a standard log's name must not save");
+            assert!(error.contains("would be shadowed"), "the refusal must say which condition fired: {error}");
+            assert!(error.contains(name.trim()), "and name the output it refused: {error}");
+        }
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM equations"), 0, "a refused equation is not stored");
+        save_equation(&conn, &eq("GR_HALF")).expect("the same equation under its own name saves");
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM equations"), 1);
+
+        // An equation saved before this refusal existed is refused at the run, and the refusal
+        // comes before a log-set version is allocated: a failed run must not version anything.
+        let custody = crate::workflow::test_run_custody();
+        let dbm = Mutex::new(conn);
+        let refused = run_equation(&dbm, &eq("GR"), &[w.clone()], &custody, None);
+        let error = refused[0].error.as_ref().expect("an output named GR must not be written");
+        assert!(error.contains("would be shadowed"), "the run refuses in the same words: {error}");
+        {
+            let conn = dbm.lock().unwrap();
+            assert_eq!(count(&conn, "SELECT COUNT(*) FROM log_sets"), 0, "no version for a refused run");
+            assert_eq!(count(&conn, "SELECT COUNT(*) FROM computed_curves"), 0, "and no rows");
+        }
+        let ran = run_equation(&dbm, &eq("GR_HALF"), &[w.clone()], &custody, None);
+        assert!(ran[0].error.is_none(), "the same equation under its own name runs: {:?}", ran[0].error);
+        assert_eq!(ran[0].rows_written, n);
+
+        // The other side: a re-framed standard log is still that log, and lives in the archive
+        // on its own frame. Its name is correct there and must stay accepted.
+        let conn = dbm.lock().unwrap();
+        let spec = crate::ancestry::complete_curve_run_spec(
+            &conn, &w, "RESAMPLED", "reframe", &custody,
+            &[(w.clone(), "SOURCE".into(), "GR".into())],
+            None,
+            serde_json::json!({ "operation": "resample" }),
+            AncestryZoneScope::WholeWell,
+            &["GR".to_string()],
+        )
+        .unwrap();
+        // Any other writer: the same record is refused by both functions that create a log set
+        // for the current store, one well at a time or a batch of them.
+        let sets_before = count(&conn, "SELECT COUNT(*) FROM log_sets");
+        let one = crate::ancestry::create_complete_log_set(&conn, &w, &spec).expect_err("one well");
+        let batch_of = [crate::ancestry::CompleteWellLogSet { well_id: w.clone(), spec: spec.clone() }];
+        let many = crate::ancestry::create_complete_log_sets_batch(&conn, &batch_of).err().expect("a batch");
+        assert!(one.contains("would be shadowed") && many.contains("would be shadowed"), "{one} / {many}");
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM log_sets"), sets_before, "neither allocated a version");
+        crate::ancestry::write_complete_own_frame(&conn, &w, &spec, &[1000.0, 1001.0], &[("GR".to_string(), vec![40.0, 40.0])])
+            .expect("a re-framed GR keeps its name");
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM computed_curves WHERE upper(curve_name) = 'GR'"), 0, "and it is not in the current store");
     }
 
     /// The other half of T-AUX-17, and the half the manual step does not say out loud: the

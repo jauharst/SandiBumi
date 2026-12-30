@@ -680,12 +680,8 @@ fn validate_output_name(
              Reframe to emit a different depth basis as a new OWN frame."
         ));
     }
-    if crate::schema_vocab::standard_column(name).is_some() {
-        return Err(format!(
-            "{argument} = {name} would be shadowed: {name} is read from the raw log first, so a \
-             computed copy stored under that name is never the one anything reads. Give the \
-             output its own name."
-        ));
+    if let Some(reason) = crate::schema_vocab::shadowed_by_standard(name) {
+        return Err(format!("{argument} = {reason}"));
     }
     if let Some((other, _)) = resolved.iter().find(|(_, resolved_name)| resolved_name == name) {
         return Err(format!(
