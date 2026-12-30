@@ -151,6 +151,8 @@ export async function buildVersionsContent(
       labelInput.className = "form-control";
       labelInput.style.minWidth = "10em";
       labelInput.value = entry.comment ?? "";
+      // A long label scrolls inside the field; the whole of it reads on hover.
+      labelInput.title = entry.comment ?? "";
       labelInput.placeholder = "label (Enter saves)";
       labelInput.setAttribute("aria-label", `Label for ${entry.set_name}_${entry.version}`);
       labelInput.addEventListener("keydown", (event) => {
@@ -247,7 +249,7 @@ export async function buildVersionsContent(
   const keepControls = document.createElement("div");
   keepControls.hidden = true;
   keepControls.style.display = "flex";
-  keepControls.style.gap = "0.75em";
+  keepControls.style.gap = "8px";
   keepControls.style.alignItems = "center";
   keepControls.style.flexWrap = "wrap";
 

@@ -2275,6 +2275,11 @@ textarea {
   grid-template-columns: 1.2fr 0.8fr 1fr;
 }
 
+/* A label written as a heading (the Versions pane) keeps the label's look and takes the
+   heading's spacing, not the browser's 1.33 em. Before `.field-label`, which sets no margin. */
+h4.field-label {
+  margin: 12px 0 4px;
+}
 .field-label {
   display: block;
   font-size: var(--fs-xs);
@@ -2904,7 +2909,10 @@ textarea {
   overflow-y: auto;
 }
 
-.modal-body h4 {
+/* A section heading in the Zones pane is the heading a dialog has. Without a rule it kept the
+   browser's own margin, 1.33 em above and below (15.96 px measured). */
+.modal-body h4,
+.zones-pane h4 {
   margin: 12px 0 4px;
   font-size: var(--fs-md);
   color: var(--text);

@@ -1619,11 +1619,16 @@ What the foundation established, and the rules that keep it coherent:
   rule or a class on the control. Pinned by
   `a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed`. **A run button is
   as wide as its label, in a pane as in a dialog**: Monte Carlo's was `width: 100%`, sized for a
-  520 px dialog, and in a pane it was an orange bar across the window. Known and left: the
-  Zones pane's `h4` headings keep the browser's 15.96 px margin, and the Versions pane sets a
-  9 px gap and a 13.3 px margin in the element's own style and cuts off two long branch
-  buttons - both in the TypeScript, not the stylesheet. The ML pane and the Field Map drew no
-  content in the sweep and were not measured.
+  520 px dialog, and in a pane it was an orange bar across the window. **A heading in a pane
+  takes the heading spacing a dialog has (12 px above, 4 px below), stated in the stylesheet**:
+  an `h4` with no rule keeps the browser's 1.33 em, which is 15.96 px here and off the scale.
+  The Zones pane and the Versions pane had such headings; `.zones-pane h4` and
+  `h4.field-label` now cover them. **A gap set in code is set in px, never in em**: the root
+  size is 12 px, so 0.75 em is 9 px. **A pane that loads its content after it opens is
+  measured after the content is there**: Zones, Versions and the ML pane were first measured
+  empty and reported as clean or as blank. After this, Zones (6,306 values), Versions (6,480),
+  the ML pane and the Field Map's toolbar are all on the scale. The Field Map was measured
+  with no wells on it, because the project it was opened on holds no well locations.
 - **Type**: `--font-heading` on exactly four surfaces — brand wordmark, screen/dialog
   titles, KPI numerals, start-screen wordmark — never data cells, axis labels or track
   headers. Figtree is the body/UI face (`--font-body`, and first in `--font-canvas`).
