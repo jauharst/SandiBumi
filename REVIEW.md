@@ -22649,3 +22649,30 @@ during the sweep, so they were not measured.
       nothing overlapping.
 - [ ] **Open Zones and Versions.** They work as before; their leftover spacing is listed above.
 - [ ] **Open ML Models and the Field Map.** They were not measured; say if anything looks off.
+
+## Zones, Versions, ML Models and the Field Map on the spacing scale: the leftover theme work (2026-12-30)
+
+The four panes the last step left. Measured in the running application on a real project, each
+one after its content had loaded.
+
+- **Zones.** The two headings (Zones, Zone parameters) kept a browser margin of 15.96 px. They
+  now have 12 px above and 4 px below, like a heading in a dialog. 6,306 spacing values measured
+  in the pane, none off the scale.
+- **Versions.** Its two headings had a 13.3 px browser margin and the row under "Purge
+  superseded versions" a 9 px gap. Both are on the scale now. 6,480 values measured, none off.
+- **Versions, the label field.** A long label does not fit its field and scrolls inside it.
+  That is how a text field works, so it is not changed; the whole label now shows when the
+  pointer rests on the field.
+- **ML Models.** Measured with its content this time: 128 of 129 paddings and 36 of 37 gaps
+  from the scale. The two others are the indent under a label and the gap between its two
+  columns, which are left as they are.
+- **Field Map.** Its toolbar is on the scale. The map itself was empty, because the project
+  it was opened on has no well locations loaded.
+
+- [ ] **Open Zones on a well with zones.** The two headings sit a little closer to their
+      tables than before; nothing else changed.
+- [ ] **Open Versions.** Headings and the purge row are evenly spaced. Rest the pointer on a
+      long label: the whole label appears.
+- [ ] **Open ML Models and go through its five tabs.** Even spacing, nothing cut off.
+- [ ] **Open the Field Map on a project with well locations.** Say if anything looks off; it
+      was only seen empty.

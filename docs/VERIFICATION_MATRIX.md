@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **191** of 810,
+Review sections counted toward no capability: **191** of 811,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -41,7 +41,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 134 | — | 42 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
-| `machine-learning` | Machine-learning models | Partially exercised | 7 / 210 | 2026-07-19 | 36 |
+| `machine-learning` | Machine-learning models | Partially exercised | 7 / 214 | 2026-07-19 | 37 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 53 | 2026-08-13 | 13 |
 | `workflow` | Multi-well workflow chains | Not exercised | 0 / 80 | — | 16 |
 | `monte-carlo` | Monte Carlo uncertainty | Partially exercised | 2 / 46 | 2026-07-18 | 13 |
@@ -65,8 +65,8 @@ this table, so every figure above reads low by whatever those sections cover.
 | `project-lifecycle` | Project lifecycle and sessions | Partially exercised | 3 / 38 | 2026-07-19 | 9 |
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
-| `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 99 | 2026-07-19 | 22 |
-| `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 123 | — | 22 |
+| `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 103 | 2026-07-19 | 23 |
+| `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 127 | — | 23 |
 | `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 312 | 2026-08-13 | 82 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 249 | 2026-08-13 | 65 |
 | `installation-deployment` | Installation, offline runtime and recovery on a clean machine | Not exercised | 0 / 15 | — | 4 |
