@@ -22895,3 +22895,34 @@ labels. They are now off the pane unless you turn them on.
       with Sources off.
 - [ ] **Open Cutoffs or Monte Carlo.** No "Shipped values elsewhere" under the fields with
       Sources off.
+
+## A run record counts the samples held at a porosity limit instead of listing each one (2026-12-31)
+
+Whenever a module holds a calculated value at a limit, the run's record says so. The note used
+to print the two limits as numbers. Where a limit is different at every depth - the porosity
+ceiling, which depends on that depth's shale volume - every held sample got a note of its own,
+so one workflow version of one well carried thousands of notes that each said almost the same
+thing. Such a limit is now named in the note, and the note counts the samples.
+
+- **Measured on one well, the 26-step deterministic workflow run before and after.** The record
+  held 2,003 notes and holds 58. Both say the same 269,434 samples were affected. The text of
+  the notes went from 157,215 characters to 3,977.
+- **No value moved.** The 94 curves of the two runs were compared depth by depth: 1,021,592
+  values, none different.
+- **What a note says now**, for density porosity in the default limiting mode:
+  "calculated value was clamped to the existing range [0.001, PHIE_MAX x (1 - VSH) at the
+  sample]", 806 times. Before, that was 789 notes, each with its own number in place of the
+  name.
+- **A limit that is one number for the zone is still printed**, in the words it always had:
+  "[0, 1]", "[0.001, 0.3]".
+- **Three places changed:** the porosity ceiling of the three density and neutron-density
+  porosity modules (in the shale-reduced and smooth modes), sonic effective porosity held under
+  that depth's total porosity, and the Archie irreducible water saturation carried from total
+  to effective.
+- **Not changed:** versions written before this keep their notes. Run the workflow again to
+  get a version with the short record.
+
+- [ ] **Run density porosity on a well with shaly sand, then open the Curve Catalog, Versions,
+      and press Ancestry on the new version.** The clamp note names the ceiling and gives a
+      count. There is one such note, not one per depth.
+- [ ] **Compare PHIE of the new version with the version before it.** The values are the same.

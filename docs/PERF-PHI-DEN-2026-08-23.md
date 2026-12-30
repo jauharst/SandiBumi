@@ -181,3 +181,12 @@ Full numbers, verdicts and the safety argument: `PERF-DEGRADATION-BATCH-2026-08-
 
 **The 896-into-1 question in §6 is still open and still Jauhar’s.** It was never the performance
 fix and is not needed as one now — it is a question about what the provenance record should say.
+
+## 9. The 896-into-1 question, answered (added 2026-12-31)
+
+Jauhar said yes on 2026-12-31, after the same cause was met again from the other side: one
+workflow version of one well held 6,023 events, and a density-porosity step alone 789 events for
+806 clamped samples. A limit that is the sample's own value is now NAMED in the event's text
+(`modules::limit_named`), so the clamped samples share one event and its count says how many.
+A limit that is one number for the zone is still printed, in the words quoted in section 4. The
+values written are unchanged. A version written before the change keeps its events.
