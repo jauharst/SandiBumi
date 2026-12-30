@@ -707,11 +707,9 @@ export class InspectorPanel {
     // immutable here, so there is deliberately no ordinary Delete action.
     const setRows = this.logSets
       .map((s) => {
-        const degradationText = s.degradations
-          .map((event) => `${event.module} ${event.kind}: ${event.detail} (${event.occurrences})`)
-          .join("; ");
+        // The list sends a short account of each version; the whole record is behind Ancestry.
         const tip = escapeAttr(
-          `outcome: ${s.outcome_state ?? "legacy unclassified"}\ndegradations: ${degradationText || "—"}\nparams: ${s.params_json ?? "—"}\ninputs: ${s.inputs_json ?? "—"}\ncurves: ${s.curve_names.join(", ") || "—"}`,
+          `outcome: ${s.outcome_state ?? "legacy unclassified"}\ndegradations: ${s.degradations_brief ?? "—"}\nparameters: ${s.params_brief ?? "—"}\ninputs: ${s.inputs_brief ?? "—"}\ncurves: ${s.curve_names.join(", ") || "—"}${s.has_ancestry ? "\nAncestry shows the whole record." : ""}`,
         );
         return (
           `<div class="catalog-set-row" title="${tip}">` +

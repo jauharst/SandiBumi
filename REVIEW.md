@@ -22829,3 +22829,32 @@ that fail its checks): several steps of one module share one flag name.
       still refused.
 - [ ] **Plot the check flag of the new version in a flag track.** One block per flagged
       interval, as before.
+
+## The Curve Catalog's version tooltip is short, and the version list no longer carries each run's stored text (2026-12-31)
+
+Hovering a version in the Curve Catalog (Inspector) shows a tooltip. It used to hold the run's
+whole stored text, its input list and every degradation event of the run, one after another.
+For a long workflow that is more than a megabyte, of which a tooltip shows about the first
+thousand characters, and all of it was sent with the version list every time the list was read.
+
+- **Measured on one well of a 57-well field study (206 versions).** The list was 8,936,688
+  characters and is 191,152. The stored texts were 6.3 million of that and the degradation
+  events 1.6 million: four workflow versions held 11,230 events between them, one of them 6,023.
+- **What the tooltip says now.** The outcome; the degradation events counted by module and kind;
+  the parameters by name (a number or a short text by its value, a list or a group by its size);
+  each input curve once, with the log set and version it was read from; the curves written. A
+  single event keeps its own words. What does not fit is counted (`+5 more`), never cut.
+- **Nothing is lost.** The Ancestry button on the same row shows the whole record, as before
+  (1,527,366 characters for the workflow version checked). A re-run still reads the whole
+  stored text.
+- **Not changed.** The time to read the list is the same (about 1.5 to 1.9 s for that well in a
+  debug build). It goes into reading the curve names from the archive and into checking every
+  version's record, not into sending the list.
+
+- [ ] **Open Inspector, Curve Catalog, on a well with a workflow version, and hover that
+      version.** The tooltip is a few lines: outcome, degradations by module and kind,
+      parameters, inputs, curves, and a last line saying Ancestry shows the whole record.
+- [ ] **Hover a version of a single module or of SandiMin.** The parameters are listed by name
+      with their values; a list or a group shows its size.
+- [ ] **Press Ancestry on the same row.** The whole record opens, as before.
+- [ ] **Open the Versions pane for the same well.** It lists the versions as before.

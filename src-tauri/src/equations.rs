@@ -2549,8 +2549,7 @@ mod tests {
         assert!(log_set_ancestry(&conn, &set_id).unwrap().is_none());
     }
 
-    /// The version list is sent to a screen without the parsed record: the stored text beside it
-    /// is the same record, so sending both doubled a list that was already 12 MB for one well.
+    /// The version list is sent to a screen without the parsed record, which is read by its run.
     /// A caller in this process still gets the parsed record, because a re-run reads it.
     #[test]
     fn the_version_list_sends_no_parsed_record_and_a_caller_in_process_still_reads_it() {
@@ -2568,7 +2567,6 @@ mod tests {
         let sent = serde_json::to_value(&versions).unwrap();
         assert!(sent[0].get("ancestry").is_none(), "the parsed record must not be sent: {sent}");
         assert_eq!(sent[0]["has_ancestry"], true);
-        assert!(sent[0]["params_json"].is_string(), "the stored text still tells versions apart");
         // Side two: in process the record is whole, and it is the one read by its run.
         let record = versions[0].ancestry.clone().expect("a re-run reads the parsed record");
         assert_eq!(Some(record), log_set_ancestry(&conn, &versions[0].set_id).unwrap());
@@ -2577,6 +2575,76 @@ mod tests {
         conn.execute("UPDATE log_sets SET params_json = 'not a record'", []).unwrap();
         let versions = crate::ancestry::list_log_sets(&conn, well).unwrap();
         assert!(!versions[0].has_ancestry && versions[0].ancestry.is_none());
+    }
+
+    /// The version list is sent with a SHORT account of each version - its parameters by name,
+    /// its inputs once each, its degradation events by module and kind - and without the stored
+    /// text or the events themselves. One well's list was 8.9 million characters, of which a
+    /// tooltip showed the first thousand. A caller in this process still reads all of it.
+    #[test]
+    fn the_version_list_sends_a_short_account_of_each_version_and_a_caller_in_process_reads_the_stored_text() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let well = "78787878-7878-7878-7878-787878787878";
+        conn.execute_batch(&format!("INSERT INTO wells (well_id, well_name) VALUES ('{well}', 'SANDI-TIP');")).unwrap();
+        let depths = [1000.0f32, 1000.5];
+        let values = [0.21f32, 0.19];
+        write_computed_curves_batch(&conn, well, &depths, &[("PHIE_T", &values[..])]).unwrap();
+
+        // A run as a long workflow leaves it: parameters beside the record, one of them a long
+        // text, a list and a group; two hundred more; inputs with one curve read twice; and
+        // three events, two of one module and kind.
+        let (set_id, stored): (String, String) = conn.query_row("SELECT CAST(set_id AS VARCHAR), params_json FROM log_sets", [], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+        let mut record: serde_json::Value = serde_json::from_str(&stored).unwrap();
+        let fields = record.as_object_mut().unwrap();
+        fields.insert("AA_OPTION".into(), serde_json::json!("LINEAR"));
+        fields.insert("AB_COUNT".into(), serde_json::json!(3));
+        fields.insert("AC_SCRIPT".into(), serde_json::json!("x".repeat(50_000)));
+        fields.insert("AD_STEPS".into(), serde_json::json!([1, 2, 3]));
+        fields.insert("AE_FLUID".into(), serde_json::json!({ "a": 1, "b": 2 }));
+        for index in 0..200 {
+            fields.insert(format!("P{index:03}"), serde_json::json!(index));
+        }
+        let inputs = serde_json::json!([
+            { "argument": "step[1].GR", "curve": "GR", "log_set": "RAW", "set_version": 1 },
+            { "argument": "step[2].GR", "curve": "GR", "log_set": "RAW", "set_version": 1 },
+            { "argument": "step[2].RHOB", "curve": "RHOB", "log_set": "EDIT", "set_version": 2 }
+        ]);
+        conn.execute("UPDATE log_sets SET params_json = ?1, inputs_json = ?2", params![record.to_string(), inputs.to_string()]).unwrap();
+        for (position, (module, kind, detail, occurrences)) in [("vsh_gr", "CLAMPED", "clamped to the range", 4), ("vsh_gr", "CLAMPED", "clamped to the range", 3), ("phi_den", "DEFAULTED", "a default was used", 5)].into_iter().enumerate() {
+            conn.execute("INSERT INTO run_degradations (set_id, position, module, kind, detail, occurrences) VALUES (CAST(?1 AS UUID), ?2, ?3, ?4, ?5, ?6)", params![set_id, position as i64, module, kind, detail, occurrences]).unwrap();
+        }
+
+        let versions = crate::ancestry::list_log_sets(&conn, well).unwrap();
+        let sent = serde_json::to_value(&versions).unwrap();
+        // Side one: what is sent is short, and carries neither the stored text nor the events.
+        for key in ["params_json", "inputs_json", "degradations", "ancestry"] {
+            assert!(sent[0].get(key).is_none(), "{key} must not be sent with the list");
+        }
+        assert!(sent.to_string().len() < 2_000, "the list of one version must be short: {} characters", sent.to_string().len());
+        // Side two: it still says what the version is. A value by name, a long text shortened,
+        // a list and a group by their size, the run record left out, and the rest COUNTED.
+        let brief = sent[0]["params_brief"].as_str().unwrap();
+        assert!(brief.starts_with("AA_OPTION=LINEAR, AB_COUNT=3, AC_SCRIPT=xxx"), "{brief}");
+        assert!(brief.contains("xxx..., AD_STEPS: 3 items, AE_FLUID: 2 fields, P000=0"), "{brief}");
+        assert!(!brief.contains("curve_ancestry") && !brief.contains("rust-test-fixture"), "{brief}");
+        assert!(brief.ends_with(" more)") && brief.len() < 430, "what does not fit is counted, never cut: {brief}");
+        let left_out: usize = brief.rsplit("(+").next().unwrap().trim_end_matches(" more)").parse().unwrap();
+        assert_eq!(brief.matches('=').count() + 2 + left_out, 205, "every parameter is shown or counted: {brief}");
+        assert_eq!(sent[0]["inputs_brief"], "GR (RAW v1), RHOB (EDIT v2)");
+        assert_eq!(sent[0]["degradations_brief"], "vsh_gr CLAMPED: 2 events, 7 occurrences; phi_den DEFAULTED: a default was used (5)");
+
+        // In this process nothing is shortened: the stored text, the events, the parsed record.
+        assert_eq!(versions[0].params_json.as_deref().map(str::len), Some(record.to_string().len()));
+        assert_eq!(versions[0].degradations.len(), 3);
+        assert!(versions[0].ancestry.is_some());
+
+        // A version that stores nothing says nothing, and one that cannot be read says so.
+        conn.execute("DELETE FROM run_degradations", []).unwrap();
+        conn.execute("UPDATE log_sets SET params_json = NULL, inputs_json = 'not a list'", []).unwrap();
+        let versions = crate::ancestry::list_log_sets(&conn, well).unwrap();
+        assert!(versions[0].params_brief.is_none() && versions[0].degradations_brief.is_none());
+        assert_eq!(versions[0].inputs_brief.as_deref(), Some("the stored inputs cannot be read"));
     }
 
     /// SB-ENV-005 (DEC-031(b), signed DRAFT_ENV005 under DEC-076): the applied-step
