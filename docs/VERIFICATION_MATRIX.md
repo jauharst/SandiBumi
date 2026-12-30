@@ -9,13 +9,13 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **191** of 811,
+Review sections counted toward no capability: **191** of 812,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
 | Capability ID | Capability | Status | Checked scenarios | Ledger date | Review sections |
 |---|---|---|---:|---|---:|
-| `las-import` | LAS import | Not exercised | 0 / 160 | — | 48 |
+| `las-import` | LAS import | Not exercised | 0 / 164 | — | 49 |
 | `dlis-import` | DLIS import | Not exercised | 0 / 21 | — | 11 |
 | `delimited-intake` | Delimited-text Intake | Partially exercised | 3 / 35 | 2026-08-05 | 5 |
 | `core-point-import` | Core and point-data import | Not exercised | 0 / 71 | — | 13 |
@@ -46,7 +46,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `workflow` | Multi-well workflow chains | Not exercised | 0 / 80 | — | 16 |
 | `monte-carlo` | Monte Carlo uncertainty | Partially exercised | 2 / 46 | 2026-07-18 | 13 |
 | `field-dashboard` | Field Dashboard | Not exercised | 0 / 30 | — | 8 |
-| `cutoffs-pay` | Cutoffs, net flags and pay summaries | Not exercised | 0 / 82 | — | 20 |
+| `cutoffs-pay` | Cutoffs, net flags and pay summaries | Not exercised | 0 / 86 | — | 21 |
 | `well-scope` | Well scope, groups and multi-selection | Partially exercised | 4 / 13 | 2026-08-13 | 5 |
 | `log-view` | Interactive log views and tracks | Partially exercised | 5 / 148 | 2026-07-19 | 28 |
 | `histogram` | Histogram | Partially exercised | 5 / 48 | 2026-07-20 | 11 |
@@ -65,7 +65,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `project-lifecycle` | Project lifecycle and sessions | Partially exercised | 3 / 38 | 2026-07-19 | 9 |
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
-| `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 103 | 2026-07-19 | 23 |
+| `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 107 | 2026-07-19 | 24 |
 | `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 127 | — | 23 |
 | `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 312 | 2026-08-13 | 82 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 249 | 2026-08-13 | 65 |

@@ -22676,3 +22676,30 @@ one after its content had loaded.
 - [ ] **Open ML Models and go through its five tabs.** Even spacing, nothing cut off.
 - [ ] **Open the Field Map on a project with well locations.** Say if anything looks off; it
       was only seen empty.
+
+## Run buttons, Statistics and Cutoff Sensitivity: the last open theme cases (2026-12-30)
+
+Measured in the running application on a real project, pane maximised at 1440 px.
+
+- **Run buttons.** Run Curve Summary (Statistics) and Compute (Cutoff Sensitivity) were bars
+  1,400 px wide. They are 146 and 85 px now, as wide as their labels. The rule is on the run
+  button itself, so it holds in every pane.
+- **One height.** A run button is 26 px high everywhere. It was 26 in one pane and 28 in the
+  next.
+- **Labels on one line.** In a pane narrower than a button's label the label wrapped and the
+  button grew to 42 or 62 px. Labels stay on one line now; 211 buttons checked, none taller
+  than its row.
+- **Statistics.** The row of options (Curve Summary, Pair Summary, ...) sat on the field labels
+  under it; there is a 12 px gap now. The Per zone tick box was in the middle of its cell; it
+  sits at the left under its label.
+- **Cutoff Sensitivity.** The fields keep a form's width (620 px) and the plot still fills the
+  pane. The number boxes were 66, 289 and 432 px wide (1,200 px before the form was capped);
+  they are all 138 px, the width of the From and To pair.
+
+- [ ] **Open Statistics.** Run Curve Summary is a normal button at the left. The tick under
+      Per zone sits at the left. Run it once: the table appears as before.
+- [ ] **Open Cutoff Sensitivity.** The fields are a column at the left, the numbers all one
+      width, Compute a normal button, and the plot below fills the pane. Compute once.
+- [ ] **Open three or four other panes and look at their run buttons** (a module pane, Monte
+      Carlo, Workflow Builder, Zones). Same height, label on one line.
+- [ ] **Drag a pane very narrow.** A button's label does not wrap; it may run past the edge.
