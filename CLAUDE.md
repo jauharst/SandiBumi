@@ -1194,11 +1194,22 @@ it. Measured on the same query: 0.11 s without the record in the grouping, 69 s 
   the data version is called once per subscription as it is built**: anything costly it reads
   there is read at every start, shown or not.
 - **The version list is sent without the parsed record.** `LogSetEntry.ancestry` stays for a
-  caller in this process (a re-run reads it) and is not serialised; `has_ancestry` is. The stored
-  text `params_json` is still sent, because the version tooltip shows it: 7.5 million characters
-  for a well with 205 versions where it was 12 million. Replacing that tooltip text by a short
-  list of the parameters is the change that would make this list small, and it is a decision
-  about what the tooltip says, not a fix.
+  caller in this process (a re-run reads it) and is not serialised; `has_ancestry` is.
+- **The version list is sent with a short account of each version, not its stored text
+  (2026-12-31).** A screen gets `params_brief`, `inputs_brief` and `degradations_brief`: the
+  parameters stored beside the run record by name (a number or short text by its value, a list
+  or a group by its size), each input curve once with the set and version it was read from,
+  and the degradation events counted by module and kind. `params_json` and `degradations`
+  stay on `LogSetEntry` for a caller in this process and are not serialised; the stored inputs
+  had no reader in this process and are no longer held on the entry.
+  One well's list was 8.9 million characters and is 0.19 million; a single workflow version
+  held 6,023 events, and the tooltip that was the only reader showed about the first thousand
+  characters of it all. **What does not fit is counted, never cut** (`join_brief`): half a
+  parameter reads as a different parameter. The whole record is behind the Ancestry button.
+  **The time to build the list did not change** (about 1.5 to 1.9 s for that well in a debug
+  build): it goes into reading the curve names from the archive and parsing every version's
+  record to say whether it is complete, not into sending. Do not put a stored text, an event
+  list or any per-version column of that size back into what is sent.
 - **How it was found, because the first attempt found nothing:** a command cannot be timed by
   wrapping `window.__TAURI_INTERNALS__.invoke` (it cannot be replaced). The commands travel as
   requests to `ipc.localhost`, so the WebView's own network events give each command's send and
@@ -1207,8 +1218,9 @@ it. Measured on the same query: 0.11 s without the record in the grouping, 69 s 
 
 Pinned from both sides by
 `the_computed_curve_list_carries_no_run_record_and_the_record_is_read_by_its_run`,
-`the_version_list_sends_no_parsed_record_and_a_caller_in_process_still_reads_it` and
-`the_curve_catalog_is_read_when_it_is_shown_and_not_while_its_tab_is_hidden`.
+`the_version_list_sends_no_parsed_record_and_a_caller_in_process_still_reads_it`,
+`the_version_list_sends_a_short_account_of_each_version_and_a_caller_in_process_reads_the_stored_text`
+and `the_curve_catalog_is_read_when_it_is_shown_and_not_while_its_tab_is_hidden`.
 
 ## The build record — the contracts, and where the reasoning lives
 

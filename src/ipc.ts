@@ -1534,8 +1534,11 @@ export interface LogSetEntry {
   set_name: string;
   version: number;
   module: string;
-  params_json: string | null;
-  inputs_json: string | null;
+  /** The stored parameters and inputs in short, for the version tooltip. The stored text is not
+   *  sent with the list (one workflow version holds a megabyte of it): read the whole record
+   *  with `getLogSetAncestry`. Null when the version stores none. */
+  params_brief: string | null;
+  inputs_brief: string | null;
   created_at: string;
   curve_names: string[];
   /** True while any current curve value still comes from this version. */
@@ -1548,7 +1551,8 @@ export interface LogSetEntry {
   restored_from: LogSetRestoreRecord | null;
   /** Null only for a pre-contract run that cannot honestly be classified after the fact. */
   outcome_state: "CLEAN" | "DEGRADED" | null;
-  degradations: Array<RunDegradation & { module: string }>;
+  /** The run's degradation events by module and kind, in short; null when it has none. */
+  degradations_brief: string | null;
   /** The per-version free-text label (DEC-045); null when never labelled. */
   comment: string | null;
 }

@@ -1560,21 +1560,31 @@ pub struct LogSetEntry {
     pub set_name: String,
     pub version: i64,
     pub module: String,
+    /// The stored text of the run, for a caller in this process (a re-run reads it). It is NOT
+    /// sent with the list: one workflow version holds a megabyte of it. A screen is sent
+    /// `params_brief`, and reads the whole record by its run (`equations::log_set_ancestry`).
+    #[serde(skip_serializing)]
     pub params_json: Option<String>,
-    pub inputs_json: Option<String>,
+    /// What the version list says of the stored parameters and inputs: short, for a tooltip.
+    /// The stored inputs themselves are not held here: nothing in this process read them.
+    pub params_brief: Option<String>,
+    pub inputs_brief: Option<String>,
     pub created_at: String,
     pub curve_names: Vec<String>,
     pub is_current: bool,
     /// The parsed record, for a caller in this process (a re-run reads it). It is NOT sent with
-    /// the list: `params_json` beside it is the same record, and `has_ancestry` says whether it
-    /// is complete. A screen reads the record by its run (`equations::log_set_ancestry`).
+    /// the list, and `has_ancestry` says whether it is complete.
     #[serde(skip_serializing)]
     pub ancestry: Option<CurveAncestry>,
     pub has_ancestry: bool,
     pub restored_from: Option<LogSetRestoreRecord>,
     /// `None` is a pre-contract run whose result cannot honestly be classified after the fact.
     pub outcome_state: Option<String>,
+    /// Every event of the run, for a caller in this process. NOT sent with the list: one workflow
+    /// version held six thousand. A screen is sent `degradations_brief`.
+    #[serde(skip_serializing)]
     pub degradations: Vec<StoredRunDegradation>,
+    pub degradations_brief: Option<String>,
     /// DEC-045/DEC-039: this version's own free-text comment. Versions never inherit it.
     pub comment: Option<String>,
 }
@@ -3237,6 +3247,105 @@ pub(crate) fn write_computed_curves_with_ancestry_batch(
 }
 
 
+/// The longest account of a version's parameters, inputs or degradations sent with the version
+/// list, and the longest single text value inside it. Display limits, not limits on the record:
+/// the whole record is read by its run.
+const VERSION_BRIEF_CHARS: usize = 400;
+const VERSION_BRIEF_VALUE_CHARS: usize = 48;
+
+/// Joins the parts up to `VERSION_BRIEF_CHARS` and COUNTS what is left out. A part is never cut
+/// in the middle: half a parameter reads as a different parameter.
+fn join_brief(parts: &[String], separator: &str) -> Option<String> {
+    let mut text = parts.first()?.clone();
+    for (index, part) in parts.iter().enumerate().skip(1) {
+        if text.len() + separator.len() + part.len() > VERSION_BRIEF_CHARS {
+            text.push_str(&format!(" (+{} more)", parts.len() - index));
+            break;
+        }
+        text.push_str(separator);
+        text.push_str(part);
+    }
+    Some(text)
+}
+
+/// The parameters stored beside the run record, each by name: a number or a short text by its
+/// value, a list or a group by its size. The run record itself is left out.
+fn brief_parameters(params_json: Option<&str>) -> Option<String> {
+    let Ok(serde_json::Value::Object(stored)) = serde_json::from_str::<serde_json::Value>(params_json?) else {
+        return Some("the stored parameters cannot be read".into());
+    };
+    let parts: Vec<String> = stored
+        .iter()
+        .filter(|(key, _)| key.as_str() != CURVE_ANCESTRY_KEY)
+        .map(|(key, value)| match value {
+            // Parameters that are not a named group (a workflow's steps) are stored under this
+            // wrapper name, which is the store's and means nothing to a reader.
+            serde_json::Value::Array(items) if key == "legacy_parameters" => format!("{} items", items.len()),
+            serde_json::Value::Array(items) => format!("{key}: {} items", items.len()),
+            serde_json::Value::Object(fields) => format!("{key}: {} fields", fields.len()),
+            serde_json::Value::String(text) if text.chars().count() > VERSION_BRIEF_VALUE_CHARS => {
+                format!("{key}={}...", text.chars().take(VERSION_BRIEF_VALUE_CHARS).collect::<String>())
+            }
+            serde_json::Value::String(text) => format!("{key}={text}"),
+            other => format!("{key}={other}"),
+        })
+        .collect();
+    join_brief(&parts, ", ")
+}
+
+/// The input curves of a run, each once, with the log set and version it was read from where
+/// the run recorded them.
+fn brief_inputs(inputs_json: Option<&str>) -> Option<String> {
+    let Ok(serde_json::Value::Array(items)) = serde_json::from_str::<serde_json::Value>(inputs_json?) else {
+        return Some("the stored inputs cannot be read".into());
+    };
+    let mut parts: Vec<String> = Vec::new();
+    for item in &items {
+        let part = match item {
+            serde_json::Value::String(curve) => curve.clone(),
+            serde_json::Value::Object(input) => {
+                let Some(curve) = input.get("curve").and_then(|value| value.as_str()) else { continue };
+                let set = input.get("log_set").and_then(|value| value.as_str());
+                let version = input.get("set_version").and_then(|value| value.as_i64());
+                match (set, version) {
+                    (Some(set), Some(version)) => format!("{curve} ({set} v{version})"),
+                    (Some(set), None) => format!("{curve} ({set})"),
+                    _ => curve.to_string(),
+                }
+            }
+            _ => continue,
+        };
+        if !parts.contains(&part) {
+            parts.push(part);
+        }
+    }
+    join_brief(&parts, ", ")
+}
+
+/// The events of a run by module and kind. One event keeps its own words; several of one module
+/// and kind are counted, because a workflow version holds thousands that say the same thing.
+fn brief_degradations(events: &[StoredRunDegradation]) -> Option<String> {
+    let mut groups: Vec<(String, usize, usize, &str)> = Vec::new();
+    for event in events {
+        let label = format!("{} {}", event.module, event.kind.as_str());
+        match groups.iter_mut().find(|group| group.0 == label) {
+            Some(group) => {
+                group.1 += 1;
+                group.2 += event.occurrences;
+            }
+            None => groups.push((label, 1, event.occurrences, event.detail.as_str())),
+        }
+    }
+    let parts: Vec<String> = groups
+        .iter()
+        .map(|(label, count, occurrences, detail)| match count {
+            1 => format!("{label}: {detail} ({occurrences})"),
+            _ => format!("{label}: {count} events, {occurrences} occurrences"),
+        })
+        .collect();
+    join_brief(&parts, "; ")
+}
+
 /// Every run event for a well, newest first, with the curves it wrote and whether any of
 /// its rows still provide the current values.
 pub(crate) fn list_log_sets(conn: &Connection, well_id: &str) -> duckdb::Result<Vec<LogSetEntry>> {
@@ -3255,13 +3364,15 @@ pub(crate) fn list_log_sets(conn: &Connection, well_id: &str) -> duckdb::Result<
             .as_deref()
             .and_then(|text| parse_curve_ancestry(text).ok());
         let restored_from = restore_record(params_json.as_deref());
+        let inputs_json: Option<String> = r.get(5)?;
         Ok(LogSetEntry {
             set_id: r.get(0)?,
             set_name: r.get(1)?,
             version: r.get(2)?,
             module: r.get(3)?,
+            params_brief: brief_parameters(params_json.as_deref()),
+            inputs_brief: brief_inputs(inputs_json.as_deref()),
             params_json,
-            inputs_json: r.get(5)?,
             created_at: r.get(6)?,
             curve_names: Vec::new(),
             is_current: r.get(7)?,
@@ -3270,6 +3381,7 @@ pub(crate) fn list_log_sets(conn: &Connection, well_id: &str) -> duckdb::Result<
             restored_from,
             outcome_state: r.get(8)?,
             degradations: Vec::new(),
+            degradations_brief: None,
             comment: r.get(9)?,
         })
     })?;
@@ -3333,6 +3445,7 @@ pub(crate) fn list_log_sets(conn: &Connection, well_id: &str) -> duckdb::Result<
     }
     for entry in &mut entries {
         if let Some(events) = degradations.remove(&entry.set_id) {
+            entry.degradations_brief = brief_degradations(&events);
             entry.degradations = events;
         }
     }
