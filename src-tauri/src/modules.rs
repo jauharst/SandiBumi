@@ -4806,7 +4806,7 @@ fn phi_dn_spec() -> ModuleSpec {
               for gas-bearing zones. QUICK-LOOK COMPARISON ONLY - neither combination is a crossplot \
               porosity method: no vendor ships either as one, and IP says of the field shortcuts that \
               they should not be used for anything other than this. The chart-free analytic \
-              neutron-density method is a separate contract (SB-POR-021). \
+              neutron-density method is a separate method, not this one. \
               PHIE = PHIX*(1-VSH); PHIT = PHIE + VSH*PHIT_SH."
             .into(),
         args: vec![
@@ -5277,26 +5277,26 @@ fn phi_son_spec() -> ModuleSpec {
         name: "phi_son".into(),
         title: "Porosity from Sonic".into(),
         category: "Porosity".into(),
-        doc: "Sonic porosity, three transforms each named for what it computes (SB-POR-014). \
+        doc: "Sonic porosity, three transforms each named for what it computes. \
               WYLLIE: PHIT = (DT - DT_MA)/(DT_FL - DT_MA), shale-corrected SUBTRACTIVELY for \
-              PHIE - the one convention both vendors agree on exactly (SB-POR-013). RHG80: the \
-              genuine three-segment Raymer-Hunt-Gardner 1980 transform (DEC-017; primary \
+              PHIE - the one convention both vendors agree on exactly. RHG80: the \
+              genuine three-segment Raymer-Hunt-Gardner 1980 transform (primary \
               source: Raymer, Hunt & Gardner, SPWLA 21st Annual Logging Symposium 1980, paper \
-              P, copy held in the project library; constants paper-verified under DEC-079): phi < 37% \
+              P, copy held in the project library; constants checked against the paper): phi < 37% \
               inverts V = (1-phi)^2*Vma + phi*Vf as the quadratic root, phi > 47% inverts the \
               fluid-suspension form (needs RHO_MA/RHO_FL, the paper's own density pairings), \
               37-47% is the paper's dt-linear interpolation. FIELD_OBSERVED: \
               PHI = CFO*(DT - DT_MA)/DT with a CITED coefficient (Geolog CFO default 0.67, \
-              normal range 0.625-0.70; Techlog ships 0.625) - the transform the pre-DEC-017 \
+              normal range 0.625-0.70; Techlog ships 0.625) - the transform an earlier \
               build mislabelled RHG; the old option value RHG no longer resolves. Non-Wyllie \
-              methods use the NORMALISED shale convention per Geolog's EXECUTED code \
-              (SB-POR-013/-015, F4): dtsr = (DT - VSH*DT_SH)/(1 - VSH) floored at DT_MA (the \
-              Jul-1997 floor, F5), then PHIE = transform(dtsr)*(1 - VSH). OPT_CP=ON applies \
+              methods use the NORMALISED shale convention per Geolog's EXECUTED code: \
+              dtsr = (DT - VSH*DT_SH)/(1 - VSH) floored at DT_MA (the \
+              Jul-1997 floor), then PHIE = transform(dtsr)*(1 - VSH). OPT_CP=ON applies \
               the Wyllie lack-of-compaction correction (Cp = DT_SH/100) to WYLLIE only: it \
-              requires DT_SH >= 100 us/ft (Cp >= 1) and the run is refused otherwise (DEC-012, \
-              SB-POR-017) - below 100 the division would inflate porosity, the opposite of its \
+              requires DT_SH >= 100 us/ft (Cp >= 1) and the run is refused otherwise \
+              - below 100 the division would inflate porosity, the opposite of its \
               purpose. RHG80 and FIELD_OBSERVED are self-compacting and never Cp-corrected. \
-              DT_MA must be strictly below DT_SH (DEC-063) - an inverted pair turns the shale \
+              DT_MA must be strictly below DT_SH - an inverted pair turns the shale \
               subtraction into an addition and is refused before the run. PHIT_SON/PHIE_SON \
               are the bare unlimited expressions; PHIT/PHIE carry the unit-interval and \
               ordering clamps."
@@ -5854,9 +5854,9 @@ fn precalc_spec() -> ModuleSpec {
               PGRAD*TVDSS, both linear in true vertical depth. Gradients — and the TREND \
               fit below — are per depth unit of the TVDSS curve: enter per-metre values \
               (and a metric refit) for metric wells. The shipped 77 degF / 0.026 deg/ft \
-              starting values are one study's feet-based fits, attributed to the owner by \
-              DEC-077 — refit per basin, and convert before a metric well (SB-ENV-045 \
-              records the 66 degC cost of skipping that). \
+              starting values are one study's feet-based fits \
+              — refit per basin, and convert before a metric well (skipping the \
+              conversion has a recorded cost of 66 degC). \
               SURF_TEMP / TEMP_GRAD / RMF_TEMP are entered in OPT_TU \
               units, but the FTEMP curve is always written in degC (the unit every \
               downstream module assumes); FTEMP_F is the same trend in degF for SandiMin \
@@ -6006,7 +6006,7 @@ fn badhole_spec() -> ModuleSpec {
               evaluated. The two \
               BADHOLE_*_EVALUATED companions record criterion availability with 1 = evaluated and \
               0 = unavailable; the BADHOLE_CALI / BADHOLE_DRHO_POS / BADHOLE_DRHO_NEG cause \
-              flags record which criterion fired, with the DRHO sign carried natively (DEC-060). Feed BADHOLE to any \
+              flags record which criterion fired, with the DRHO sign carried natively. Feed BADHOLE to any \
               module run as a mask so flagged intervals go missing instead of polluting results."
             .into(),
         args: vec![
@@ -6249,7 +6249,7 @@ fn condflag_spec() -> ModuleSpec {
               be corrected rather than discarded); feed it as the Mask on later module \
               runs, but leave the Mask empty on the condflag run itself — masking this run \
               with BADHOLE would blank COND_FLAG exactly where it must read 1. MIN_THICK \
-              and SHOULDER are in the depth curve's declared unit; their DEC-077 starting \
+              and SHOULDER are in the depth curve's declared unit; their starting \
               values are metre-scale conventions - rescale for feet wells. Run the \
               badhole module first so its flag is \
               available here."
@@ -6578,7 +6578,7 @@ fn nphimat_spec() -> ModuleSpec {
               density-neutron work (NPHI_SS with RHO_MA 2.65) — that removes the \
               limestone-vs-sandstone convention offset before a sourced XOVER_MIN is applied. \
               SALINITY picks the TNPH curve pair only; the other \
-              tools have a single chart curve. SALINITY = INTERPOLATE (SB-POR-025) evaluates \
+              tools have a single chart curve. SALINITY = INTERPOLATE evaluates \
               the fresh and the 250-kppm chart COMPLETELY and interpolates the finished \
               answers linearly on the declared RHO_FL, per Geolog's phi_dn two-call structure \
               — TNPH only, since only that family carries both digitized curves. Apply environmental corrections \
@@ -7081,7 +7081,7 @@ fn nphi_env_corr_spec() -> ModuleSpec {
         category: "Prep".into(),
         doc: "NPHI_EC = NPHI + K_TEMP*(FTEMP - T_REF) + K_SAL*(SALW/100000): linearized \
               formation-temperature and formation-salinity terms. The coefficients ship as \
-              DEC-077 practitioner starting values - replace them with values read from the \
+              practitioner starting values - replace them with values read from the \
               applicable CNL chart for the tool in hand where one is available. Requires FTEMP \
               (run Formation Temperature first) for the temperature \
               term; without it only the salinity term applies. SALW defaults to the chart \
@@ -7390,11 +7390,11 @@ fn sw_arch_spec() -> ModuleSpec {
         name: "sw_arch".into(),
         title: "SW — Archie".into(),
         category: "Saturation".into(),
-        doc: "Archie (1942) as two separately named methods (SB-SAT-002). archie_total: \
+        doc: "Archie (1942) as two separately named methods. archie_total: \
               SWT = (A*Rw/(PHIT^M*RT))^(1/N) on total porosity, SWE by the back-out \
               max((SWT-Swb)/(1-Swb), 0) with Swb = 1-PHIE/PHIT. archie_effective: \
               SWE = (A*Rw/(PHIE^M*RT))^(1/N) directly on effective porosity, SWT lifted \
-              through the inverse SwT = Sw*(1-Swb)+Swb. On the dossier reference case the \
+              through the inverse SwT = Sw*(1-Swb)+Swb. On a worked reference case the \
               two differ by 25.0 saturation units - both are Archie, so the identity must \
               be declared, never inferred."
             .into(),
@@ -10201,6 +10201,73 @@ mod tests {
             1,
             "a second flag-polarity type would recreate the convention split T38 forbids"
         );
+    }
+
+    /// A module's help text is read by the user: it is the tooltip of the module in the ribbon
+    /// menus, and the Help card falls back to it. It names the method, its published source and
+    /// the products it was checked against. It does not carry this project's own requirement,
+    /// decision and finding numbers, which mean nothing to the person reading the tooltip.
+    ///
+    /// Pinned from both sides: stripping every bracket would pass the first half and take the
+    /// published source with it, and an attribution stays while what it describes ships.
+    #[test]
+    fn a_modules_help_text_carries_no_internal_code_and_keeps_its_published_source() {
+        // An internal code: DEC-<digits>, SB-<LETTERS>-<digits>, or a finding number such as F4
+        // standing as a word of its own.
+        fn internal_code(text: &str) -> Option<String> {
+            let bytes = text.as_bytes();
+            let word = |from: usize| -> String {
+                text[from..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect()
+            };
+            for i in 0..bytes.len() {
+                let starts_word = i == 0 || !bytes[i - 1].is_ascii_alphanumeric();
+                if !starts_word || !text.is_char_boundary(i) {
+                    continue;
+                }
+                let rest = &text[i..];
+                if rest.starts_with("DEC-") && rest[4..].starts_with(|c: char| c.is_ascii_digit()) {
+                    return Some(word(i));
+                }
+                if rest.starts_with("SB-") {
+                    let letters = rest[3..].chars().take_while(|c| c.is_ascii_uppercase()).count();
+                    let after = &rest[3 + letters..];
+                    if letters >= 2 && after.starts_with('-') && after[1..].starts_with(|c: char| c.is_ascii_digit()) {
+                        return Some(word(i));
+                    }
+                }
+                if rest.starts_with('F') {
+                    let digits = rest[1..].chars().take_while(|c| c.is_ascii_digit()).count();
+                    let ends_word = !rest[1 + digits..].starts_with(|c: char| c.is_ascii_alphanumeric());
+                    if (1..=3).contains(&digits) && ends_word {
+                        return Some(word(i));
+                    }
+                }
+            }
+            // A pointer into the repository, or the name of one of its own documents: the
+            // person reading a tooltip in the installed application has neither.
+            ["docs/", ".rs)", ".md", "dossier"]
+                .into_iter()
+                .find(|needle| text.contains(needle))
+                .map(str::to_string)
+        }
+        assert_eq!(internal_code("refused otherwise (DEC-012, SB-POR-017)").as_deref(), Some("DEC-012"));
+        assert_eq!(internal_code("See docs/ref_unconventional.md").as_deref(), Some("docs/"));
+        assert_eq!(internal_code("the Jul-1997 floor, F5").as_deref(), Some("F5"));
+        assert_eq!(internal_code("70 degF at 2.65 g/cc, PEF and RHG80").as_deref(), None);
+
+        let modules = module_catalog();
+        let coded: Vec<String> = modules
+            .iter()
+            .filter_map(|spec| internal_code(&spec.doc).map(|code| format!("{}: {code}", spec.name)))
+            .collect();
+        assert!(coded.is_empty(), "help texts that still carry an internal code: {coded:?}");
+
+        let doc = |name: &str| modules.iter().find(|spec| spec.name == name).unwrap().doc.clone();
+        let sonic = doc("phi_son");
+        assert!(sonic.contains("Raymer, Hunt & Gardner, SPWLA 21st Annual Logging Symposium 1980"), "{sonic}");
+        assert!(sonic.contains("Geolog") && sonic.contains("Techlog"), "{sonic}");
+        assert!(doc("sw_arch").contains("Archie (1942)"));
+        assert!(doc("toc_passey").contains("Passey, Creaney, Kulla, Moretti & Stroud 1990, AAPG Bull. 74(12)"));
     }
 
     /// A clamp writes its two limits into the event's text, and events are grouped by text. Where

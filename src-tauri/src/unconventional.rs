@@ -32,7 +32,7 @@ pub fn toc_passey_spec() -> ModuleSpec {
               (1983) density-TOC 154.497/RHOB−57.261 as an independent cross-check whenever RHOB is \
               present. TOC in wt%. LOM 6..12 (Passey is calibrated to LOM≤12). Cite: Passey, Creaney, \
               Kulla, Moretti & Stroud 1990, AAPG Bull. 74(12); Schmoker & Hester 1983, AAPG Bull. \
-              67(12). See docs/ref_unconventional.md §1. (Neutron overlay deferred — sign convention \
+              67(12). (Neutron overlay deferred — sign convention \
               needs core verification.)"
             .into(),
         args: vec![
@@ -143,9 +143,9 @@ pub fn kerogen_spec() -> ModuleSpec {
               then VKER = TOM·RHOB/ρ_kero (kerogen volume fraction of the BULK rock — the Passey/Vernik \
               bulk-density conversion, directly comparable to SandiMin VOL_KEROGEN). PHIT_OMC = \
               PHIT − VKER removes kerogen's apparent-porosity contribution (ρ_kero≈ρ_fluid, first \
-              order). ρ_kero default 1.10 g/cc matches the SandiMin Kerogen mineral (sandimin.rs), so \
+              order). ρ_kero default 1.10 g/cc matches the SandiMin Kerogen mineral, so \
               VKER reconciles with VOL_KEROGEN (IP's RHOTOC seed is 1.25 — override if you prefer it). \
-              Cite: Passey et al. 2010 (SPE 131350); Vernik & Nur 1992. See docs/ref_unconventional.md §2."
+              Cite: Passey et al. 2010 (SPE 131350); Vernik & Nur 1992."
             .into(),
         args: vec![
             param(
@@ -280,8 +280,8 @@ pub fn gip_spec() -> ModuleSpec {
               GIP_ADS·(1−F_ASH−F_MOIST) and, given a measured in-situ gas content GC, emits the \
               critical desorption pressure PCD = PL·GC/(VL−GC). Langmuir VL/PL ship absent and \
               require matching core desorption/isotherm data. Ambrose pore-volume correction deferred. \
-              Cite: Langmuir 1918; Ambrose et al. 2010; GRI/Mavor-Nelson 1996. See \
-              docs/ref_unconventional.md §3."
+              Cite: Langmuir 1918; Ambrose et al. 2010; GRI/Mavor-Nelson \
+              1996."
             .into(),
         args: vec![
             opt("MODE", "Reservoir type (cbm adds ash/moisture + critical desorption)", "shale",
@@ -536,7 +536,7 @@ pub fn brittleness_spec() -> ModuleSpec {
               dolomite counts brittle. Mineral volumes come from a SandiMin run (VOL_*); a missing \
               mineral is treated as absent. Elastic E,ν are DYNAMIC (apply a static correlation before \
               geomechanics). Cite: Rickman et al. 2008 (SPE 115258); Jarvie et al. 2007; Wang & Gale \
-              2009. See docs/ref_unconventional.md §4."
+              2009."
             .into(),
         args: vec![
             opt("METHOD", "Brittleness basis", "elastic",

@@ -4,7 +4,7 @@
 
 Module id `kerogen` · category **Unconventional** · [reference index](README.md)
 
-Converts TOC (weight %) to kerogen VOLUME and corrects total porosity for the organic matter that low-density kerogen inflates on the density log. TOM = k_toc2om·TOC/100 (organic-matter weight fraction; k_toc2om≈1.2 accounts for the H/O/N/S beyond carbon), then VKER = TOM·RHOB/ρ_kero (kerogen volume fraction of the BULK rock — the Passey/Vernik bulk-density conversion, directly comparable to SandiMin VOL_KEROGEN). PHIT_OMC = PHIT − VKER removes kerogen's apparent-porosity contribution (ρ_kero≈ρ_fluid, first order). ρ_kero default 1.10 g/cc matches the SandiMin Kerogen mineral (sandimin.rs), so VKER reconciles with VOL_KEROGEN (IP's RHOTOC seed is 1.25 — override if you prefer it). Cite: Passey et al. 2010 (SPE 131350); Vernik & Nur 1992. See docs/ref_unconventional.md §2.
+Converts TOC (weight %) to kerogen VOLUME and corrects total porosity for the organic matter that low-density kerogen inflates on the density log. TOM = k_toc2om·TOC/100 (organic-matter weight fraction; k_toc2om≈1.2 accounts for the H/O/N/S beyond carbon), then VKER = TOM·RHOB/ρ_kero (kerogen volume fraction of the BULK rock — the Passey/Vernik bulk-density conversion, directly comparable to SandiMin VOL_KEROGEN). PHIT_OMC = PHIT − VKER removes kerogen's apparent-porosity contribution (ρ_kero≈ρ_fluid, first order). ρ_kero default 1.10 g/cc matches the SandiMin Kerogen mineral, so VKER reconciles with VOL_KEROGEN (IP's RHOTOC seed is 1.25 — override if you prefer it). Cite: Passey et al. 2010 (SPE 131350); Vernik & Nur 1992.
 
 ## Input curves
 

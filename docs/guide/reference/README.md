@@ -50,7 +50,7 @@ One page per petrophysics module, generated from the same manifests the applicat
 | [`phi_den`](phi_den.md) | Porosity from Density | PHIE = (RHO_MA - RHOB)/(RHO_MA - RHO_FL) - VSH*(RHO_MA - RHO_SH)/(RHO_MA - RHO_FL). |
 | [`phi_dn`](phi_dn.md) | Porosity from Density-Neutron | Shale-corrects RHOB and NPHI to 'shale reduced' values, then combines density porosity and neutron porosity: AVERAGE = (PHID+PHIN)/2, GAS_RMS = sqrt((PHID²+PHIN²)/2) for gas-bearing zones. |
 | [`phi_dnbk`](phi_dnbk.md) | Porosity from Bateman-Konen N-D Crossplot | The chart-free ANALYTIC neutron-density crossplot (Bateman & Konen 1977, Appendix B), solved as a two-pseudo-mineral system rather than looked up in a transcribed chart. |
-| [`phi_son`](phi_son.md) | Porosity from Sonic | Sonic porosity, three transforms each named for what it computes (SB-POR-014). |
+| [`phi_son`](phi_son.md) | Porosity from Sonic | Sonic porosity, three transforms each named for what it computes. |
 | [`phimax`](phimax.md) | Porosity Ceiling (φmax) | Caps an input porosity at a maximum ceiling — the field's compaction-controlled upper limit (the crossplot 'max core porosity' line). |
 | [`ssc`](ssc.md) | SSC — Sand-Silt-Clay (Kuttan) | Sand-Silt-Clay model on the N-D crossplot (Kuttan Malay Basin, SandiBumi edit). |
 | [`sspw`](sspw.md) | SSPW — Sandstone Petrophysical Workflow | Three-component sandstone workflow (quartz + shale + water). |
@@ -86,7 +86,7 @@ One page per petrophysics module, generated from the same manifests the applicat
 
 | Module | Title | What it does |
 |---|---|---|
-| [`sw_arch`](sw_arch.md) | SW — Archie | Archie (1942) as two separately named methods (SB-SAT-002). |
+| [`sw_arch`](sw_arch.md) | SW — Archie | Archie (1942) as two separately named methods. |
 | [`sw_indo`](sw_indo.md) | SW — Indonesia (Poupon-Leveaux) | 1/RT = (v/RT_SH + PHIE^M/(A*Rw) + 2*sqrt(v*PHIE^M/(A*Rw*RT_SH))) * SW^N, v = VSH^(2-VSH) (FULL), VSH^2 (SIMPLE), VSH^(2-2*VSH) (TAR_SAND). |
 | [`sw_sim`](sw_sim.md) | SW — typed Simandoux equations | Each persisted id names one equation. |
 | [`sw_rtc`](sw_rtc.md) | SW — RtC (Clay + Capillary Correction) | LRLC RtC method: excess conductivity from clay chemistry and capillary (micropore) water is regressed as Cex = (A_CAP·CAPBW + B_QV·Qv + C0)·PHIT·RSF and removed from the measured conductivity before Archie: Sw = [Rw·(1/Rt − Cex)/PHIT^M]^(1/N). |

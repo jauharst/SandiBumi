@@ -1569,9 +1569,17 @@ started; a standing note under every field buried the fields.
   clay provenance flag's description). The code belongs in the comment above the line and in
   the record of the run. An option label still has to tell two methods apart: the two rounded
   Larionov forms say what they reach at a gamma-ray index of 1, which is the difference.
-- **Not swept: the Help cards.** Sixteen sentences in nine modules' help texts still carry such
-  codes. They are opened on demand, they hold the cited sources of defaults, and rewording
-  method help is its own piece of work.
+- **A module's help text follows the same rule** (`ModuleSpec.doc`). It is the tooltip of the
+  module in every ribbon menu, and the Help card falls back to it, so it is on screen without
+  anyone asking for a source. Thirteen modules' texts were reworded: requirement, decision and
+  finding numbers out of nine, a pointer to a file under `docs/` or to a source file out of four,
+  and "the dossier" out of one. **What stays is the attribution**: the published paper a method
+  comes from and the products a default was checked against (the provenance rule - an
+  attribution is not stripped while what it describes ships). The numbers stay in the comment
+  above the line. Pinned from both sides by
+  `a_modules_help_text_carries_no_internal_code_and_keeps_its_published_source`. **Not swept:**
+  the text of a refusal, and a parameter's `default_source`, which is a source note and is
+  already behind the Sources switch.
 
 Pinned from both sides by
 `a_pane_keeps_source_notes_off_its_face_until_sources_is_on_and_a_condition_the_wells_cannot_meet_stays`:

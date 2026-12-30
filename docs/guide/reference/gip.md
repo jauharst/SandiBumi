@@ -4,7 +4,7 @@
 
 Module id `gip` · category **Unconventional** · [reference index](README.md)
 
-Per-sample gas-in-place as gas CONTENT (scf per ton of rock), so it composites like any curve. Adsorbed via the Langmuir isotherm GIP_ADS = VL·P/(PL+P); free via GIP_FREE = 32.0368·φ·(1−Sw)/(RHOB·Bg) with Bg = 0.02827·z·T/P (T in Rankine); GIP_TOTAL = free + adsorbed. MODE=cbm applies the dry-ash-free correction GIP_ADS·(1−F_ASH−F_MOIST) and, given a measured in-situ gas content GC, emits the critical desorption pressure PCD = PL·GC/(VL−GC). Langmuir VL/PL ship absent and require matching core desorption/isotherm data. Ambrose pore-volume correction deferred. Cite: Langmuir 1918; Ambrose et al. 2010; GRI/Mavor-Nelson 1996. See docs/ref_unconventional.md §3.
+Per-sample gas-in-place as gas CONTENT (scf per ton of rock), so it composites like any curve. Adsorbed via the Langmuir isotherm GIP_ADS = VL·P/(PL+P); free via GIP_FREE = 32.0368·φ·(1−Sw)/(RHOB·Bg) with Bg = 0.02827·z·T/P (T in Rankine); GIP_TOTAL = free + adsorbed. MODE=cbm applies the dry-ash-free correction GIP_ADS·(1−F_ASH−F_MOIST) and, given a measured in-situ gas content GC, emits the critical desorption pressure PCD = PL·GC/(VL−GC). Langmuir VL/PL ship absent and require matching core desorption/isotherm data. Ambrose pore-volume correction deferred. Cite: Langmuir 1918; Ambrose et al. 2010; GRI/Mavor-Nelson 1996.
 
 ## Input curves
 
