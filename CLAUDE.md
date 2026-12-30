@@ -1461,6 +1461,23 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   and the chain refused, and the chain's own record named a curve that was never written.
   Pinned, with the zone refusal, by
   `a_prefixed_step_feeds_the_next_step_and_a_zone_of_no_thickness_is_refused_by_name`.
+- **A version holds a curve once, across the steps of a run.** A workflow writes every step into
+  ONE version. A later step that writes a curve an earlier step of the same run wrote used to ADD
+  its rows to the archive beside the earlier step's, while the current store showed the curve
+  once. Two steps of one module share that module's check-flag name, so ten shale-volume steps
+  left the flag ten times per depth: 23.7 million extra rows on one field study, and 150 versions
+  that could never be restored, because a restore refuses two rows at one depth. The later write
+  now replaces the earlier one of the SAME version (`ancestry::drop_own_earlier_copy`, called by
+  each of the three writers that append to an existing version). It is the one place the write
+  path removes archive rows: it names the run's own set ids and must never name another's.
+  **A version written before this still holds its copies and a restore still refuses it** - do
+  not relax that refusal to let it through; running the workflow again makes a version that
+  restores. **The check flag keeps the module's name, so of several steps of one module the
+  stored flag is the last step's**; giving each step its own flag is a naming decision, not a
+  fix. **Count the archive of a field study one well at a time**: a single grouped query over all
+  of it needed more scratch space than the disk had and took the application down. Pinned from
+  both sides by
+  `a_later_step_of_one_run_replaces_the_curve_an_earlier_step_wrote_and_other_versions_keep_theirs`.
 
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 
