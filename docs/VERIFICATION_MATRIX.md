@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **1 / 55**.
 
-Review sections counted toward no capability: **191** of 800,
+Review sections counted toward no capability: **191** of 801,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -66,7 +66,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
 | `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 83 | 2026-07-19 | 19 |
-| `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 94 | — | 16 |
+| `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 98 | — | 17 |
 | `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 308 | 2026-08-13 | 81 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 249 | 2026-08-13 | 65 |
 | `installation-deployment` | Installation, offline runtime and recovery on a clean machine | Not exercised | 0 / 15 | — | 4 |

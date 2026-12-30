@@ -259,8 +259,10 @@ export class InspectorPanel {
           </label>
         </div>
 
-        <label class="field-label">Script</label>
-        <div id="eq-script-host" class="eq-editor"></div>
+        <div class="eq-script">
+          <label class="field-label">Script</label>
+          <div id="eq-script-host" class="eq-editor"></div>
+        </div>
 
         <div class="eq-footer">
           <label class="field-checkbox">
