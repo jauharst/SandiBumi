@@ -23037,3 +23037,28 @@ against the code before anything was changed.
       message is the database's own, about the column.
 - [ ] **Print a layout whose hatched mineral column is narrow.** Names are whole or the box is
       absent; no name is cut to two letters beside a box.
+
+## Save As and Compact Project work on a large project file (2026-12-31)
+
+Save Project As failed on a 15 GB field-study project after four minutes: "Out of Memory
+Error: could not allocate block". Compact Project and the backup SandiBumi makes before a
+storage upgrade use the same copy and failed the same way. The cause was one table, the
+store of imported curves (134 million rows). It carries a key, and the database engine keeps
+the key's index in memory while it copies a table in one go: more than 9 GB for that table,
+against the 4 GB SandiBumi allows itself.
+
+A large table is now copied in pieces of eight million rows. Measured on that project, with the same 4 GB: Save Project As finished in 731 seconds and wrote a 13.5 GB copy. The copy was compared with the original: all 47 tables have the same number of rows (1,181,689,510 in total), every row of the three large tables is the same, and the rows are in the same order at the fifteen places sampled.
+
+- **The copy is the same as before, row for row.** A test compares a copy made in pieces with
+  the database engine's own copy of the same project: tables, keys, every row in the same
+  order, and the counters that decide which curve was changed last.
+- **A second fault found on the way:** the engine's own copy failed when the project held rows
+  set aside by an integrity clean-up, because it copied them before the batch they belong to.
+  Tables are now copied in the order that satisfies such links.
+- **Small projects are copied as before**, one statement per table.
+
+- [ ] **File, Save Project As, on your large project.** It finishes, and the copy opens.
+- [ ] **Data, Tools, Compact Project, on a project that has grown large.** It finishes and
+      reports the size before and after.
+- [ ] **Open the saved copy and look at a well's logs and results.** They are the same as in
+      the original.
