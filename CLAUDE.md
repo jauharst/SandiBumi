@@ -1353,6 +1353,17 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   wrong for the other.** `sw_height`'s measured-depth fallback fires only when the well carries no
   TVD curve at all; a gap in one it does carry withholds the sample, because switching depth
   reference mid-well is not a fallback. Same rule as `sw_rtc`'s `has_cbw`.
+- **An edit of a standard log is written to both stores, or to neither.** The log view and an
+  equation read a standard log from the standard column; a module run reads its imported copy
+  (`overlay_resolved_native_standard_inputs`). An edit that rewrote the column alone showed on
+  screen and was ignored by every run. Both writers of an edited standard value - `curve_edit`'s
+  standard arm, which the undo also goes through, and `db::update_standard_sample` - ask
+  `equations::imported_copy_of_standard_log` BEFORE they write and then write both in one
+  transaction. Where the copy is not sampled at the well's standard depths the edit is refused
+  by name with nothing changed: made to the column alone it would be the half-applied edit this
+  ends. A well with no imported copy is edited as before, because a run then reads the column.
+  **A new writer of `standard_curves` after import must do the same.** Pinned from both sides by
+  `an_edited_standard_log_is_what_a_module_run_reads`.
 - **A read path never writes, and the generic-store back-fill belongs to the OPEN.**
   `ancestry::try_resolve_ancestry_input` used to run `db::migrate_standard_curves_to_generic_store`
   - the whole project's back-fill - lazily whenever a curve was missing, then retry. One shared

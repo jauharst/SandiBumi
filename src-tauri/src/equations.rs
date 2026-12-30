@@ -1066,6 +1066,55 @@ fn fetch_generic_curve_aligned(
     Ok(depth_grid.iter().map(|d| by_depth.get(&d.to_bits()).copied().unwrap_or(f32::NAN)).collect())
 }
 
+/// The imported curve a module run reads for standard log `mnemonic`, so that an edit of the
+/// standard log can be written into it too - or `None` when the well has no such curve.
+///
+/// A module run does not read a standard log from the standard column. It reads the imported
+/// curve [`resolve_generic_curve_decision`] chooses for the name
+/// ([`overlay_resolved_native_standard_inputs`]); the log view and an equation read the column.
+/// An edit that rewrote the column alone was therefore shown on screen and ignored by every run.
+/// Both writers of an edited standard value (`curve_edit` and `db::update_standard_sample`) ask
+/// here BEFORE they write, and then write both stores in one transaction.
+///
+/// The two can be kept equal sample for sample only where they share one sampling, which is
+/// every well whose standard logs and RAW set came from the same file. Where they do not, the
+/// edit is refused before anything is written: made to the column alone it would be the
+/// half-applied edit this exists to end. Both stores hold canonical units (DEC-089), so the
+/// values are carried across as they are.
+pub(crate) fn imported_copy_of_standard_log(
+    conn: &Connection,
+    well_id: &str,
+    mnemonic: &str,
+) -> Result<Option<String>, String> {
+    let Some(decision) = resolve_generic_curve_decision(conn, well_id, mnemonic, CurveRequest::SemanticFamily)
+        .map_err(|error| error.to_string())?
+    else {
+        return Ok(None);
+    };
+    let chosen = decision.chosen;
+    let (standard, copy, shared): (i64, i64, i64) = conn
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM standard_curves WHERE well_id = ?1),
+                    (SELECT COUNT(*) FROM curve_samples WHERE curve_id = ?2),
+                    (SELECT COUNT(*) FROM curve_samples c
+                     JOIN standard_curves s ON s.well_id = ?1 AND s.depth = c.depth
+                     WHERE c.curve_id = ?2)",
+            params![well_id, chosen.curve_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .map_err(|error| error.to_string())?;
+    if standard == copy && copy == shared {
+        return Ok(Some(chosen.curve_id));
+    }
+    let upper = mnemonic.trim().to_uppercase();
+    let fix = if chosen.mnemonic.eq_ignore_ascii_case(&upper) {
+        "It carries the standard log's own name, so Curve Edit cannot reach it: correct it at the source and import it again.".to_string()
+    } else {
+        format!("Edit it under its own name, {}.", chosen.mnemonic)
+    };
+    Err(format!("{upper} edit refused: a run reads {upper} from the imported curve {} in log set {}, and that curve is not sampled at the well's standard depths ({copy} samples against {standard}, {shared} of them at the same depth). The edit cannot be made to both, and made to the standard log alone it would show on screen while every run went on reading the unedited values. {fix}", chosen.mnemonic, chosen.set_name))
+}
+
 /// DEC-089's second half: brings an EXISTING project's standard columns onto the canonical
 /// domain the generic store already holds.
 ///

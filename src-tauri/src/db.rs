@@ -10000,18 +10000,40 @@ pub fn update_standard_sample(conn: &Connection, well_id: &str, depth: f32, colu
     if !EDITABLE.contains(&column) {
         return Err(format!("column '{column}' is not editable"));
     }
-    let n = conn
-        .execute(
-            &format!("UPDATE standard_curves SET {column} = ?1 WHERE well_id = ?2 AND depth = ?3"),
-            params![value, well_id, depth],
-        )
-        .map_err(|e| e.to_string())?;
-    if n == 0 {
-        return Err(format!(
-            "no standard-curve sample matched depth {depth} — the row may have moved or been rewritten; refresh and retry"
-        ));
+    // A run reads this log from its imported copy, so the one sample is written to both, or to
+    // neither: see `equations::imported_copy_of_standard_log`, which also refuses a well where
+    // the two do not share one sampling before anything is written.
+    let imported_copy = crate::equations::imported_copy_of_standard_log(conn, well_id, &column.to_uppercase())?;
+    conn.execute_batch("BEGIN").map_err(|e| e.to_string())?;
+    let written = (|| -> Result<(), String> {
+        let n = conn
+            .execute(
+                &format!("UPDATE standard_curves SET {column} = ?1 WHERE well_id = ?2 AND depth = ?3"),
+                params![value, well_id, depth],
+            )
+            .map_err(|e| e.to_string())?;
+        if n == 0 {
+            return Err(format!(
+                "no standard-curve sample matched depth {depth} — the row may have moved or been rewritten; refresh and retry"
+            ));
+        }
+        if let Some(curve_id) = &imported_copy {
+            let copied = conn
+                .execute("UPDATE curve_samples SET value = ?1 WHERE curve_id = ?2 AND depth = ?3", params![value, curve_id, depth])
+                .map_err(|e| e.to_string())?;
+            if copied != 1 {
+                return Err(format!("the imported copy of {} holds {copied} samples at depth {depth}, not one; nothing was changed - refresh and retry", column.to_uppercase()));
+            }
+        }
+        Ok(())
+    })();
+    match written {
+        Ok(()) => conn.execute_batch("COMMIT").map_err(|e| e.to_string()),
+        Err(error) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            Err(error)
+        }
     }
-    Ok(())
 }
 
 /// What a core depth shift moved. Reported in two parts because the second one is easy to
