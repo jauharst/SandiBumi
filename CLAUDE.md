@@ -1540,8 +1540,8 @@ What the foundation established, and the rules that keep it coherent:
   by eye and never by a blanket search-and-replace: the ribbon's heights and the dock gap are
   load-bearing, and data UI must not gain air. The count of declarations still off the scale is
   pinned by `a_spacing_value_comes_from_the_one_scale_and_the_count_still_off_it_only_goes_down`
-  (292 on 2026-12-30, after the forms and the ribbon); lower it in the change that fixes a
-  surface, never raise it. A 1 px
+  (284 on 2026-12-30, after the forms, the ribbon and the panel headers); lower it in the
+  change that fixes a surface, never raise it. A 1 px
   hairline nudge and a negative optical correction are not spacing and are not counted.
 - **The ribbon on the scale (2026-12-30).** A tool is 48 px: a 20 px icon, 4, a stated 14 px
   label line, 4 + 4 and the border; a group caption has a stated 12 px line. Both lines are
@@ -1552,6 +1552,13 @@ What the foundation established, and the rules that keep it coherent:
   half pixel blurred their icons. **The window inset is ONE number, 8 px**, for the ribbon and
   the dock, left, right and bottom, so the ribbon card and the panel cards share their edges.
   `.ribbon-body` stays 82 px and the dock gap stays 7.
+- **Panel headers on the scale (2026-12-30).** A header button is a fixed 20 px square with its
+  glyph centred, never padding around a glyph: padded, the buttons took their glyphs' widths
+  (22, 16.5 and 20 px in one row) and no two panels' buttons lined up. The Wells toolbar buttons
+  are the height of the dropdown beside them (26 px; they were 21). **A size the docking library
+  states in rem is restated in px in our theme**: the application's root size is 12 px, so the
+  library's 0.25rem 0.5rem tab padding came out as 3 by 6 px, off the scale and tied to a font
+  size nobody chose it for. The log-view toolbar keeps its own dense 20 px controls.
 - **Type**: `--font-heading` on exactly four surfaces — brand wordmark, screen/dialog
   titles, KPI numerals, start-screen wordmark — never data cells, axis labels or track
   headers. Figtree is the body/UI face (`--font-body`, and first in `--font-canvas`).

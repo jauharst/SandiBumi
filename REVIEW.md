@@ -22496,3 +22496,26 @@ the workspace was laid out 20 px wider and 8 px taller than its space, so the ri
       before.
 - [ ] **Resize the window and split a few panes.** Panels keep their sizes and stay inside the
       margin.
+
+## One spacing scale, third step: panel headers and the Wells toolbar (2026-12-30)
+
+Measured in the running app before this step: the small buttons in a panel's header were 22,
+16.5 and 20 px wide in turn, because each was padded around its own symbol; the three buttons
+beside the Wells dropdown were 21 px tall against the dropdown's 26; and 149 of 283 paddings
+inside the panels were on the scale.
+
+- Every header button is the same 20 px square, so the buttons of two panels line up.
+- The Wells toolbar buttons are as tall as the dropdown beside them.
+- The Inspector's inner tabs are the height of the other controls (26 px).
+- A panel's title sits 8 px from the panel's edge (it was 6).
+- All paddings inside the panels are on the scale now (186 of 186 in the default window).
+- The log-view toolbar is not touched.
+
+- [ ] **Look along the headers of several panels.** The small buttons are evenly sized and
+      evenly spaced.
+- [ ] **Look at the Wells pane toolbar.** The pin, sync and settings buttons are level with the
+      dropdown.
+- [ ] **Drag a panel by its title, split one, float one, close one.** All header buttons still
+      work.
+- [ ] **Make a panel very narrow.** The header behaves as before: buttons that do not fit are
+      cut off at the right (this was so before and is not fixed here).
