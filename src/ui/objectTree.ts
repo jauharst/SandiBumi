@@ -35,6 +35,7 @@ import { activateWellGroup, openWellGroupManager, syncWellGroups } from "./wellG
 import { showContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { openCurveMetaDialog } from "./curveMetaDialog";
 import { ensureSessionOperator } from "./runCustody";
+import { setFace } from "./icons";
 
 /** Project object tree: Wells, and (later) their curves/zones.
  *  A group bar at the top scopes the list to the active well group (for large fields the
@@ -821,7 +822,7 @@ export class ObjectTree {
     pinBtn.className = "tree-group-manage tree-lock-btn";
     const pinned = appState.wellPinned.get();
     pinBtn.classList.toggle("active", pinned);
-    pinBtn.textContent = "📌";
+    setFace(pinBtn, "icon:pin");
     pinBtn.title = pinned
       ? "Pin ON — selecting a well drives the whole workspace. Click to switch to working-pane mode (only the active panel follows)."
       : "Pin OFF — viewers keep their wells; only the active panel follows selection. Click to make everything follow again.";
@@ -838,7 +839,7 @@ export class ObjectTree {
 
     const invertBtn = document.createElement("button");
     invertBtn.className = "tree-group-manage";
-    invertBtn.textContent = "⇄";
+    setFace(invertBtn, "icon:swap");
     invertBtn.title = "Invert the multi-selection within the visible wells";
     invertBtn.addEventListener("click", () => {
       const current = new Set(appState.multiSelectedWellIds.get());
@@ -847,7 +848,7 @@ export class ObjectTree {
 
     const manageBtn = document.createElement("button");
     manageBtn.className = "tree-group-manage";
-    manageBtn.textContent = "⚙";
+    setFace(manageBtn, "icon:gear");
     manageBtn.title = "Manage well groups…";
     manageBtn.addEventListener("click", () => void openWellGroupManager());
 

@@ -46,6 +46,7 @@ import {
 import { applyPlotRangePolicy, formatPlotRangePolicySummary, type PlotRangePolicyReport } from "./plotRangePolicy";
 import { registerPlotInvalidationContract } from "./plotInvalidation";
 import { beginPlotAsyncGeneration, isPlotAsyncGenerationCurrent } from "./plotAsync";
+import { setFace } from "./icons";
 
 /** Default marker colors per contact type (a stored color overrides these). */
 const CONTACT_COLORS: Record<string, string> = {
@@ -1019,7 +1020,7 @@ export async function buildCorrelationContent(
   const mkBtn = (label: string, title: string, onClick: () => void): HTMLButtonElement => {
     const b = document.createElement("button");
     b.className = "form-control";
-    b.textContent = label;
+    setFace(b, label);
     b.title = title;
     b.addEventListener("click", onClick);
     return b;
@@ -1186,7 +1187,7 @@ export async function buildCorrelationContent(
 
         const del = document.createElement("button");
         del.className = "form-control contacts-del";
-        del.textContent = "✕";
+        setFace(del, "icon:close");
         del.title = "Delete contact";
         del.addEventListener("click", () => {
           void deleteFluidContact(c.contact_id).then(() => {
@@ -1203,7 +1204,7 @@ export async function buildCorrelationContent(
 
     const addBtn = document.createElement("button");
     addBtn.className = "form-control contacts-add";
-    addBtn.textContent = "＋ Add contact";
+    setFace(addBtn, "icon:plus Add contact");
     addBtn.addEventListener("click", () => {
       const c: FluidContact = {
         contact_id: crypto.randomUUID(),
@@ -1429,10 +1430,10 @@ export async function buildCorrelationContent(
   props.appendChild(depthModeSel);
   props.appendChild(mkBtn("Contacts…", "Add / edit fluid contacts (OWC, GWC, …)", openContactsEditor));
   props.appendChild(mkBtn("Fit", "Fit all wells vertically", fit));
-  props.appendChild(mkBtn("＋", "Zoom in", () => {
+  props.appendChild(mkBtn("icon:plus", "Zoom in", () => {
     zoomAtCenter(1.25);
   }));
-  props.appendChild(mkBtn("−", "Zoom out", () => {
+  props.appendChild(mkBtn("icon:minus", "Zoom out", () => {
     zoomAtCenter(1 / 1.25);
   }));
   const exportGroup = buildImageExportButtons(

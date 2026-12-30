@@ -49,6 +49,7 @@ import {
 import type { WellScope } from "./wellScope";
 
 import { ensureSessionOperator } from "./runCustody";
+import { setFace } from "./icons";
 /** Shared pieces for the parameter-selection dialogs: curve/zone selectors and the
  *  "apply picked value to a zone parameter" row. */
 
@@ -458,7 +459,7 @@ export function buildPlotTemplateBar<T>(
 
   const saveBtn = document.createElement("button");
   saveBtn.className = "plot-export-btn";
-  saveBtn.textContent = "★ Save template";
+  setFace(saveBtn, "icon:star Save template");
   saveBtn.title = "Save the current settings as a named template";
   saveBtn.addEventListener("click", () => {
     const body = document.createElement("div");
@@ -494,7 +495,7 @@ export function buildPlotTemplateBar<T>(
 
   const delBtn = document.createElement("button");
   delBtn.className = "plot-export-btn";
-  delBtn.textContent = "🗑";
+  setFace(delBtn, "icon:trash");
   delBtn.title = "Delete the selected template";
   delBtn.addEventListener("click", async () => {
     const name = select.value;

@@ -256,7 +256,7 @@
     {
       "id": "themes-language-accessibility",
       "title": "Themes, language and accessibility",
-      "review_section_patterns": ["theme", "language", "typography", "accessibility", "brand", "Organic"]
+      "review_section_patterns": ["theme", "language", "typography", "accessibility", "brand", "Organic", "drawn icons"]
     },
     {
       "id": "portfolio-performance",

@@ -1559,6 +1559,20 @@ What the foundation established, and the rules that keep it coherent:
   states in rem is restated in px in our theme**: the application's root size is 12 px, so the
   library's 0.25rem 0.5rem tab padding came out as 3 by 6 px, off the scale and tied to a font
   size nobody chose it for. The log-view toolbar keeps its own dense 20 px controls.
+- **A button's face is a drawn icon, never a character (2026-12-30).** `src/ui/icons.ts` holds
+  the drawings, in the ribbon icons' own style (20 by 20 box, 1.5 stroke, round ends,
+  `currentColor`), written by hand for this project and taken from no icon set. A character is
+  drawn by whichever font the machine falls back to, so the same button was an outline on one
+  machine and a colour picture on the next - the waste basket, label, pin, crayon and torch were
+  emoji. `setFace(el, "icon:gear")` or `"icon:gear Properties"` sets a face; a helper that takes
+  a button's text takes the same string. **An icon-only button carries a `title` or an
+  `aria-label`**: the drawing is hidden from a screen reader, so without one the button has no
+  name. **`.has-ico` sets `display`, so it is paired with `[hidden]`** - the dock-back button is
+  hidden most of the time. **A mark inside text stays a character**: the arrow in a menu path,
+  the warning and tick of a result line, a pinned well's star, a tree's twisty, a sort arrow.
+  Those are read as part of a sentence or a cell. Pinned by
+  `every_icon_a_button_asks_for_is_one_that_is_drawn`, which also fails on any emoji in
+  `src/ui`.
 - **Type**: `--font-heading` on exactly four surfaces — brand wordmark, screen/dialog
   titles, KPI numerals, start-screen wordmark — never data cells, axis labels or track
   headers. Figtree is the body/UI face (`--font-body`, and first in `--font-canvas`).

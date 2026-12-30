@@ -17,6 +17,7 @@ import {
   type WellSummary,
 } from "../ipc";
 import { appState, bumpDataVersion, setStatus } from "../state";
+import { iconSvg } from "./icons";
 import { messageNode } from "./safeDom";
 import { pushUndo } from "../undo";
 import { requestRunCustody } from "./runCustody";
@@ -100,9 +101,9 @@ export class DbInspectorPanel {
         <label class="chk-field">Table <select class="form-control dbi-table"></select></label>
         <span class="dbi-scope"></span>
         <span class="dbi-spacer"></span>
-        <button class="lp-btn dbi-prev">◀</button>
+        <button class="lp-btn dbi-prev has-ico" title="Previous page">${iconSvg("prev")}</button>
         <span class="dbi-pageinfo"></span>
-        <button class="lp-btn dbi-next">▶</button>
+        <button class="lp-btn dbi-next has-ico" title="Next page">${iconSvg("next")}</button>
       </div>
       <section class="dbi-integrity" aria-label="Project integrity">
         <div class="dbi-integrity-head">

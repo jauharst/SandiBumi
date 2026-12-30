@@ -13,6 +13,7 @@ import { pushUndo } from "../undo";
 import { formRow } from "./modal";
 import { buildPlateDetails } from "./plateDetails";
 import { openScaleBarDialog, scaleBarAppliedToAll } from "./scaleBarDialog";
+import { setFace } from "./icons";
 
 /** Plate depth, scale and preparation editing (Advance ▸ Petrography ▸ Plate Details…).
  *
@@ -235,7 +236,7 @@ export async function buildPlateDetailsContent(): Promise<{ el: HTMLElement }> {
       // like any other typed value.
       const calBtn = document.createElement("button");
       calBtn.className = "btn";
-      calBtn.textContent = "⇹";
+      setFace(calBtn, "icon:calibrate");
       calBtn.title = "Measure the plate's own scale bar";
       calBtn.addEventListener("click", () => {
         void (async () => {

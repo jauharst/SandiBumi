@@ -46,6 +46,7 @@ import {
   type PlotDisplayRange,
 } from "./plotTypes";
 import { ViewportRefetchCoordinator, widenViewport } from "./viewportRefetch";
+import { setFace } from "./icons";
 
 type HeaderMode = "full" | "compact" | "collapsed";
 type BorderStyle = { style: "solid" | "dashed" | "none"; width: number; color: string };
@@ -281,7 +282,7 @@ export class LogViewPanel {
       const b = document.createElement("button");
       b.className = "lv-btn";
       b.title = title;
-      b.textContent = text;
+      setFace(b, text);
       b.addEventListener("click", onClick);
       bar.appendChild(b);
       return b;
@@ -312,8 +313,8 @@ export class LogViewPanel {
     });
     this.scaleSel = scaleSel;
     bar.appendChild(scaleSel);
-    btn("−", "Zoom out", () => this.stepZoom(1 / 1.25));
-    btn("＋", "Zoom in", () => this.stepZoom(1.25));
+    btn("icon:minus", "Zoom out", () => this.stepZoom(1 / 1.25));
+    btn("icon:plus", "Zoom in", () => this.stepZoom(1.25));
 
     // Display-unit toggle. Purely a view setting — it converts what is SHOWN and never
     // touches stored depths, which stay in the project's declared unit. The 1:N scale
@@ -370,18 +371,18 @@ export class LogViewPanel {
     widthLabel.textContent = "Tracks";
     bar.appendChild(widthLabel);
     const pct = document.createElement("span");
-    btn("−", "Narrow all tracks", () => (pct.textContent = `${this.scaleAllTracks(0.9).pct}%`));
-    btn("＋", "Widen all tracks", () => (pct.textContent = `${this.scaleAllTracks(1 / 0.9).pct}%`));
+    btn("icon:minus", "Narrow all tracks", () => (pct.textContent = `${this.scaleAllTracks(0.9).pct}%`));
+    btn("icon:plus", "Widen all tracks", () => (pct.textContent = `${this.scaleAllTracks(1 / 0.9).pct}%`));
     pct.className = "lv-label";
     pct.textContent = "100%";
     bar.appendChild(pct);
     sep();
 
     btn("⟳", "Reset view (top of well, default scale)", () => this.resetView());
-    btn("⚙", "Layout properties…", () => void this.openProperties());
+    btn("icon:gear", "Layout properties…", () => void this.openProperties());
     sep();
 
-    const headerBtn = btn("▤", "Track headers: full → compact → titles only", () => {
+    const headerBtn = btn("icon:headerRows", "Track headers: full → compact → titles only", () => {
       this.headerMode = this.headerMode === "full" ? "compact" : this.headerMode === "compact" ? "collapsed" : "full";
       this.applyHeaderMode();
       headerBtn.classList.toggle("active", this.headerMode !== "full");
@@ -394,10 +395,10 @@ export class LogViewPanel {
             : "Track headers: titles only",
       );
     });
-    btn("▦", "Track borders…", () => this.openBordersDialog());
+    btn("icon:borders", "Track borders…", () => this.openBordersDialog());
     sep();
 
-    const topsBtn = btn("🏷", "Edit tops: click to add, drag to move, double-click to rename/delete", () => {
+    const topsBtn = btn("icon:tag", "Edit tops: click to add, drag to move, double-click to rename/delete", () => {
       const on = !this.topsEditor.editing;
       this.topsEditor.setEditMode(on);
       topsBtn.classList.toggle("active", on);
@@ -409,7 +410,7 @@ export class LogViewPanel {
       setStatus(on ? "Tops editing ON — click adds, drag moves, double-click edits" : "Tops editing off");
     });
     const highlightsBtn = btn(
-      "🖍",
+      "icon:highlighter",
       "Highlight intervals: drag to paint a colored band; double-click a band to recolor / label / convert to zone / delete",
       () => {
         const on = !this.highlightsOverlay.editing;

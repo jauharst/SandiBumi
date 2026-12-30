@@ -3,6 +3,7 @@ import { availableTrackSets, hasTrackCurve, trackCurveKey } from "../trackCurveR
 import { openModal } from "./modal";
 import { COLOUR_FILL_OPACITY, fillColourBy, pointDisplayIn } from "./plotCanvas";
 import { depthReference } from "../depthScale";
+import { setFace } from "./icons";
 
 /** One point series the loaded well actually carries — a core plug property, or an item of
  *  a point dataset — used to seed and suggest in the point-track editor. */
@@ -90,7 +91,7 @@ export function openLayoutPropsDialog(
   const iconBtn = (label: string, title: string, onClick: () => void): HTMLButtonElement => {
     const b = document.createElement("button");
     b.className = "lp-iconbtn";
-    b.textContent = label;
+    setFace(b, label);
     b.title = title;
     b.addEventListener("click", onClick);
     return b;
@@ -115,14 +116,14 @@ export function openLayoutPropsDialog(
   }
 
   colHead.appendChild(
-    iconBtn("＋", "Insert track after the selected one", () => {
+    iconBtn("icon:plus", "Insert track after the selected one", () => {
       working.tracks.splice(selected + 1, 0, newTrack());
       selected = Math.min(selected + 1, working.tracks.length - 1);
       renderAll();
     }),
   );
   colHead.appendChild(
-    iconBtn("✕", "Delete the selected track", () => {
+    iconBtn("icon:close", "Delete the selected track", () => {
       if (working.tracks.length <= 1) return;
       working.tracks.splice(selected, 1);
       selected = Math.max(0, selected - 1);
@@ -130,7 +131,7 @@ export function openLayoutPropsDialog(
     }),
   );
   colHead.appendChild(
-    iconBtn("⧉", "Duplicate the selected track", () => {
+    iconBtn("icon:copy", "Duplicate the selected track", () => {
       const copy = structuredClone(working.tracks[selected]);
       copy.title = uniqueTitle(copy.title);
       working.tracks.splice(selected + 1, 0, copy);
@@ -520,7 +521,7 @@ export function openLayoutPropsDialog(
       );
       cell(opacity, "lp-num");
       cell(
-        iconBtn("✕", "Remove this curve", () => {
+        iconBtn("icon:close", "Remove this curve", () => {
           track.curves.splice(ci, 1);
           renderAll();
         }),
@@ -538,7 +539,7 @@ export function openLayoutPropsDialog(
 
     const addBtn = document.createElement("button");
     addBtn.className = "lp-btn";
-    addBtn.textContent = "＋ Add curve";
+    setFace(addBtn, "icon:plus Add curve");
     addBtn.addEventListener("click", () => {
       // Seed the persisted default from the LIVE theme accent (hex-validated — this value
       // feeds <input type=color> and is stored), so new curves match the active palette
@@ -695,7 +696,7 @@ export function openLayoutPropsDialog(
         grid.appendChild(field("Show samples", chk));
       }
 
-      const del = iconBtn("✕", "Remove this point series", () => {
+      const del = iconBtn("icon:close", "Remove this point series", () => {
         track.points?.splice(pi, 1);
         renderAll();
       });
@@ -706,7 +707,7 @@ export function openLayoutPropsDialog(
 
     const addBtn = document.createElement("button");
     addBtn.className = "lp-btn";
-    addBtn.textContent = "＋ Add point series";
+    setFace(addBtn, "icon:plus Add point series");
     addBtn.addEventListener("click", () => {
       const seed = availablePoints[0];
       track.points ??= [];
@@ -795,7 +796,7 @@ export function openLayoutPropsDialog(
         );
       }
 
-      const del = iconBtn("✕", "Remove this array series", () => {
+      const del = iconBtn("icon:close", "Remove this array series", () => {
         track.arrays?.splice(ai, 1);
         renderAll();
       });
@@ -806,7 +807,7 @@ export function openLayoutPropsDialog(
 
     const addBtn = document.createElement("button");
     addBtn.className = "lp-btn";
-    addBtn.textContent = "＋ Add array series";
+    setFace(addBtn, "icon:plus Add array series");
     addBtn.addEventListener("click", () => {
       track.arrays ??= [];
       track.arrays.push({
@@ -971,7 +972,7 @@ export function openLayoutPropsDialog(
       borderChk.addEventListener("change", () => (im.border = borderChk.checked));
       grid.appendChild(field("Frame", borderChk));
 
-      const del = iconBtn("✕", "Remove this image series", () => {
+      const del = iconBtn("icon:close", "Remove this image series", () => {
         track.images?.splice(ii, 1);
         renderAll();
       });
@@ -982,7 +983,7 @@ export function openLayoutPropsDialog(
 
     const addBtn = document.createElement("button");
     addBtn.className = "lp-btn";
-    addBtn.textContent = "＋ Add image series";
+    setFace(addBtn, "icon:plus Add image series");
     addBtn.addEventListener("click", () => {
       track.images ??= [];
       track.images.push({ dataset: availableImages[0] ?? "THIN SECTION" });
@@ -1010,7 +1011,7 @@ export function openLayoutPropsDialog(
   const footBtn = (label: string, primary: boolean, onClick: () => void): void => {
     const b = document.createElement("button");
     b.className = "lp-btn" + (primary ? " primary" : "");
-    b.textContent = label;
+    setFace(b, label);
     b.addEventListener("click", onClick);
     foot.appendChild(b);
   };

@@ -20,6 +20,7 @@ import { recordProcess } from "../processLog";
 import { buildColourBand } from "./colourBand";
 import { buildPlateStrip } from "./plateStrip";
 import { formRow } from "./modal";
+import { setFace } from "./icons";
 
 /**
  * Pore area from blue-dyed epoxy (Advance ▸ Petrography ▸ Pore Area…).
@@ -211,7 +212,7 @@ export async function buildPoreAreaContent(): Promise<{ el: HTMLElement; dispose
     zoneSelects.push(ref);
     const del = document.createElement("button");
     del.className = "btn";
-    del.textContent = "✕";
+    setFace(del, "icon:close");
     del.title = "Remove this interval";
     del.addEventListener("click", () => {
       const i = zoneRows.findIndex((z) => z.row === row);

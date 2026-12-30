@@ -12,6 +12,7 @@ import {
 import { recordProcess } from "../processLog";
 import { escapeHtml } from "./safeDom";
 import { ensureSessionOperator } from "./runCustody";
+import { setFace } from "./icons";
 
 /** Zone manager for the selected well: build zones from tops, add/edit/delete zones,
  *  and set per-zone interval parameter overrides (interval-parameter model —
@@ -43,7 +44,7 @@ export async function buildZonesContent(
       const tr = document.createElement("tr");
       const del = document.createElement("button");
       del.className = "zone-del";
-      del.textContent = "✕";
+      setFace(del, "icon:close");
       del.title = "Delete zone";
       del.addEventListener("click", async () => {
         await deleteZone(well.well_id, zone.zone_name);
@@ -75,7 +76,7 @@ export async function buildZonesContent(
         tr.innerHTML = `<td>${escapeHtml(p.zone_name)}</td><td>${escapeHtml(p.param_name)}</td><td>${escapeHtml(String(p.value_num ?? p.value_text ?? ""))}</td>`;
         const del = document.createElement("button");
         del.className = "zone-del";
-        del.textContent = "✕";
+        setFace(del, "icon:close");
         del.title = "Remove override";
         del.addEventListener("click", async () => {
           const op = await ensureSessionOperator("Remove zone override");

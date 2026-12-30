@@ -1,4 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
+import { iconSvg } from "./icons";
 import { listCurveEditRecords, savePng, type CurveEditRecord } from "../ipc";
 import { appState, setStatus } from "../state";
 import {
@@ -34,8 +35,8 @@ export class HistoryPanel {
       <div class="history-toolbar">
         <span class="history-count"></span>
         <span class="history-spacer"></span>
-        <button class="plot-export-btn history-export">⭳ Export…</button>
-        <button class="plot-export-btn history-clear">🗑 Clear activity</button>
+        <button class="plot-export-btn history-export has-ico">${iconSvg("download")}<span class="ico-label">Export…</span></button>
+        <button class="plot-export-btn history-clear has-ico">${iconSvg("trash")}<span class="ico-label">Clear activity</span></button>
       </div>
       <div class="history-list"></div>`;
     this.list = host.querySelector<HTMLElement>(".history-list")!;

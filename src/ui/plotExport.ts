@@ -12,6 +12,7 @@ import { buildPaperExportRecord, paperProvenanceFooter as provenanceFooter } fro
 import { paperExportRecordFromSvg, saveSvg } from "./svgExport";
 import { savePdf, type PlotPdf } from "./pdfExport";
 import type { PlotReductionExport } from "./plotTypes";
+import { setFace } from "./icons";
 
 export type PlotExportSurface = "copy" | "save" | "print" | "svg" | "pdf";
 type PlotScopeProvider = (surface: PlotExportSurface) => PlotAncestryScope;
@@ -395,20 +396,20 @@ export function buildImageExportButtons(
   const mk = (label: string, title: string, onClick: () => void) => {
     const b = document.createElement("button");
     b.className = "plot-export-btn";
-    b.textContent = label;
+    setFace(b, label);
     b.title = title;
     b.addEventListener("click", onClick);
     wrap.appendChild(b);
   };
-  mk("⧉ Copy", "Copy this plot as an image to the clipboard", () => imageAction("copy", getCanvas(), name, setStatus, scope));
-  mk("⭳ Image", "Export this plot as a PNG image", () => imageAction("save", getCanvas(), name, setStatus, scope));
-  if (getSvg) mk("⭳ SVG", "Export this plot as a true-vector SVG", () => svgAction(getSvg, name, setStatus, scope));
-  if (getPdf) mk("⭳ PDF", "Export this plot as a true-vector PDF", () => pdfAction(getPdf, name, setStatus, scope));
+  mk("icon:copy Copy", "Copy this plot as an image to the clipboard", () => imageAction("copy", getCanvas(), name, setStatus, scope));
+  mk("icon:download Image", "Export this plot as a PNG image", () => imageAction("save", getCanvas(), name, setStatus, scope));
+  if (getSvg) mk("icon:download SVG", "Export this plot as a true-vector SVG", () => svgAction(getSvg, name, setStatus, scope));
+  if (getPdf) mk("icon:download PDF", "Export this plot as a true-vector PDF", () => pdfAction(getPdf, name, setStatus, scope));
   if (getReductionManifest) {
-    mk("⭳ Manifest", "Export reduction counts, algorithm, stride and endpoint handling", () =>
+    mk("icon:download Manifest", "Export reduction counts, algorithm, stride and endpoint handling", () =>
       reductionManifestAction(getReductionManifest, name, setStatus));
   }
-  mk("⎙ Raster", "Print this plot through the labelled raster path", () => imageAction("print", getCanvas(), name, setStatus, scope));
+  mk("icon:print Raster", "Print this plot through the labelled raster path", () => imageAction("print", getCanvas(), name, setStatus, scope));
   queueMicrotask(() => {
     const canvas = getCanvas();
     if (canvas) canvasScopes.set(canvas, scope);

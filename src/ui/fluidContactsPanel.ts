@@ -18,6 +18,7 @@ import { recordProcess } from "../processLog";
 import { pushUndo } from "../undo";
 import { formRow } from "./modal";
 import { metresInStored, shownDepthLabel, storedDepthLabel, toShownDepth } from "../depthUnitPref";
+import { setFace } from "./icons";
 
 /**
  * Fluid contacts — the stored table, and whether it can be trusted
@@ -221,7 +222,7 @@ export async function buildFluidContactsContent(): Promise<{ el: HTMLElement }> 
 
       const del = document.createElement("button");
       del.className = "btn";
-      del.textContent = "✕";
+      setFace(del, "icon:close");
       del.title = "Delete this contact";
       del.addEventListener("click", () => {
         void (async () => {

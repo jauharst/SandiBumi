@@ -52,6 +52,7 @@ import { openDeckDialog } from "./deckDialog";
 import { refuseWithoutWell, requireCapability, requireWell } from "./needWell";
 import { openInstallationSupportDialog } from "./installationSupportDialog";
 import { registerDepthReframeRoute } from "./plotCommon";
+import { setFace } from "./icons";
 
 interface RibbonMenuItem {
   label: string;
@@ -404,7 +405,7 @@ export class Ribbon {
     // --- View --- (depth scale / zoom / track width live in each log view's own toolbar)
     q<HTMLButtonElement>("#new-window-btn")?.addEventListener("click", () => {
       workspace.newWindow();
-      setStatus("New window added — fill it with its ＋ button or drag panel tabs into it");
+      setStatus("New window added — fill it with its + button or drag panel tabs into it");
     });
     q<HTMLButtonElement>("#reset-workspace-btn")?.addEventListener("click", () => {
       workspace.resetWorkspace();
@@ -1211,7 +1212,7 @@ export class Ribbon {
         });
         const delBtn = document.createElement("button");
         delBtn.className = "session-del-btn";
-        delBtn.textContent = "🗑";
+        setFace(delBtn, "icon:trash");
         delBtn.title = `Delete session "${session.name}"`;
         delBtn.addEventListener("click", () => {
           void deleteDocument("session", session.name)

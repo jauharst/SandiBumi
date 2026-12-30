@@ -11,6 +11,7 @@ import {
   type ZoneEntry,
 } from "../ipc";
 import { shownDepthLabel, toShownDepth } from "../depthUnitPref";
+import { setFace } from "./icons";
 import { appState } from "../state";
 import { loadCutoffDefaults } from "./cutoffs";
 import { formRow } from "./modal";
@@ -686,7 +687,7 @@ export async function buildResultsQcContent(
   runBtn.textContent = "Recompute";
   const csvBtn = document.createElement("button");
   csvBtn.className = "plot-export-btn rqc-csv";
-  csvBtn.textContent = "⭳ CSV";
+  setFace(csvBtn, "icon:download CSV");
   csvBtn.title = "Export the per-zone scorecard as CSV";
   controls.append(runBtn, csvBtn);
   content.append(controls);

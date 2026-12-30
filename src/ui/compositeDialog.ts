@@ -13,6 +13,7 @@ import {
 import { storedDepthLabel } from "../depthUnitPref";
 import { appState } from "../state";
 import { formRow } from "./modal";
+import { setFace } from "./icons";
 
 /** Composite log deliverable: pick a layout, print scale, page size and depth
  *  window, preview the rendered vector pages, and export to SVG. The composite is
@@ -118,12 +119,14 @@ export async function buildCompositeContent(
   nav.style.display = "none";
   const prevBtn = document.createElement("button");
   prevBtn.className = "ribbon-stepbtn";
-  prevBtn.textContent = "◀";
+  setFace(prevBtn, "icon:prev");
+  prevBtn.title = "Previous page";
   const pageLabel = document.createElement("span");
   pageLabel.className = "pick-label";
   const nextBtn = document.createElement("button");
   nextBtn.className = "ribbon-stepbtn";
-  nextBtn.textContent = "▶";
+  setFace(nextBtn, "icon:next");
+  nextBtn.title = "Next page";
   nav.appendChild(prevBtn);
   nav.appendChild(pageLabel);
   nav.appendChild(nextBtn);
