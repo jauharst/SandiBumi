@@ -560,6 +560,28 @@ depth of its frame with a missing sample as NULL; a writer that skipped those ro
 holes joined by a line here, so do not add one. Pinned from both sides by
 `a_computed_curve_is_drawn_on_its_own_stored_depths_past_the_standard_frame`.
 
+A chain step reads the step before it below the standard frame (2026-12-30) — a run that names an
+imported log set works on that set's depths, which can reach deeper than the well's standard
+frame, and writes its outputs there. The next step used to get that output back through the
+standard frame and so cut at its base: on one field study 34 zones, mostly basement, had no
+result past the first step, with nothing to say so. `fetch_verified_import_set_frame` now reads a
+computed input at its OWN stored rows - under three conditions, and each is what keeps the fix
+from changing a read that was never wrong. **The curve was written on this frame**: a row at
+every depth of the frame and at no other. A curve computed on another frame keeps the resampled
+read; taking its samples where depths happen to coincide would turn an average into a sample and
+splice the two elsewhere. **The standard-frame read already means this curve by that name**: it
+has a value on a standard depth. An input's UNIT (`workflow::resolved_module_input_unit`) and the
+identity a run RECORDS for it (`ancestry::resolve_ancestry_input`) are decided by that same test,
+and a value read under one rule with a unit and a name resolved under another is the worst
+outcome available - so a curve those two cannot see is left exactly as it was. That is a known
+limit, not an oversight: a curve whose only values are below the standard frame, or on a frame
+that shares no depth with it, is still not read. **The name is not a standard column and not a
+curve the named set holds.** The first is answered from the well's own log by every read; the
+second is what naming an input set means. Do not widen any of the three without moving the unit
+and the recorded identity with it. `fetch_curve_frame` itself, and every run that names no
+import set, are untouched. Pinned from both sides by
+`a_run_on_an_import_sets_frame_reads_a_computed_input_at_its_own_depths_past_the_standard_frame`.
+
 Curve axis, thickness and dash (2026-12-30) — `CurveStyle` gained three optional fields, all
 `#[serde(default)]` and left out of the saved layout when unset, so every older layout loads and
 saves as it did: `scale` (`"linear"` | `"log"`, the curve's OWN axis; left out it follows the
