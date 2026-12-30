@@ -3,6 +3,7 @@ import { availableTrackSets, hasTrackCurve, trackCurveKey } from "../trackCurveR
 import { openModal } from "./modal";
 import { COLOUR_FILL_OPACITY, fillColourBy, pointDisplayIn } from "./plotCanvas";
 import { depthReference } from "../depthScale";
+import { FILL_PATTERNS, fillPattern, patternCssImage } from "../fillPatterns";
 import { setFace } from "./icons";
 
 /** One point series the loaded well actually carries — a core plug property, or an item of
@@ -487,6 +488,8 @@ export function openLayoutPropsDialog(
       // One swatch for edge shading; two for crossover — left-of and right-of the reference.
       const shade = document.createElement("div");
       shade.className = "lp-shade";
+      // Redraws the hatch control when the shading's colour changes; set where the control is made.
+      let showHatch: () => void = () => {};
       if (colourBy) {
         // The colour comes from the ramp, so the choice here is which ramp.
         const palette = selectInput(c.fill_palette ?? "viridis", [["viridis", "Viridis"], ["earth", "Sand to shale"]], (v) => {
@@ -495,7 +498,12 @@ export function openLayoutPropsDialog(
         palette.title = "The colours the shading runs through, from the low end of the colouring curve's scale to the high end";
         shade.appendChild(palette);
       } else {
-        shade.appendChild(colorInput(c.fill_color ?? c.color, (v) => (c.fill_color = v)));
+        shade.appendChild(
+          colorInput(c.fill_color ?? c.color, (v) => {
+            c.fill_color = v;
+            showHatch();
+          }),
+        );
       }
       if (isCrossover) {
         const left = shade.firstElementChild as HTMLInputElement;
@@ -503,6 +511,28 @@ export function openLayoutPropsDialog(
         const right = colorInput(c.fill_color2 ?? c.fill_color ?? c.color, (v) => (c.fill_color2 = v));
         right.title = "Where this curve reads RIGHT of the reference curve";
         shade.appendChild(right);
+      }
+      // A hatch over the shading, for the shadings that take one (one colour: to an edge,
+      // between two curves, a stack layer).
+      if ((isEdgeFill || isCrossover || c.fill === "stack") && !colourBy) {
+        // The control shows the tile itself on the shading's colour - a name does not say what
+        // a hatch looks like, and a name beside a sample would push the table off the dialog.
+        // With no hatch it is an empty dashed box. The list it opens has the names.
+        const pattern = selectInput(c.fill_pattern ?? "", [["", "No hatch"], ...FILL_PATTERNS.map((p): [string, string] => [p.name, p.label])], (v) => {
+          c.fill_pattern = v || undefined;
+          showHatch();
+        });
+        pattern.classList.add("lp-pattern");
+        pattern.title = "Hatch over the shading, on screen and in print: the lithology patterns of a mineral column";
+        pattern.setAttribute("aria-label", "Hatch over the shading");
+        showHatch = (): void => {
+          const tile = fillPattern(c);
+          pattern.classList.toggle("lp-pattern-none", !tile);
+          pattern.style.backgroundColor = tile ? (c.fill_color ?? c.color) : "";
+          pattern.style.backgroundImage = tile ? patternCssImage(tile) : "";
+        };
+        showHatch();
+        shade.appendChild(pattern);
       }
       if (c.fill === "flag") {
         (shade.firstElementChild as HTMLInputElement).title = "Where the flag is not zero";

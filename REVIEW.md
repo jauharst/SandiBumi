@@ -22703,3 +22703,38 @@ Measured in the running application on a real project, pane maximised at 1440 px
 - [ ] **Open three or four other panes and look at their run buttons** (a module pane, Monte
       Carlo, Workflow Builder, Zones). Same height, label on one line.
 - [ ] **Drag a pane very narrow.** A button's label does not wrap; it may run past the edge.
+
+## A shading can carry a hatch: lithology patterns on screen and in print, with the theme of the choice (2026-12-30)
+
+A curve's shading can now have a hatch drawn over its colour: dots, dashes, bricks, slanted
+bricks, diagonal lines, crossed lines, horizontal lines and plus signs. It is what the mineral
+column of the reference suite's layout uses. Seen in the running application on a real project,
+and in a printed page rendered by two different PDF readers.
+
+- **Where it is set.** Layout properties, the Shading column of a curve: a small box beside the
+  colour box. It shows the hatch itself on the shading's colour, and an empty dashed box when
+  there is none. Clicking it lists the hatches by name.
+- **Which shadings take one.** A shading in one colour: to a track edge, between two curves, and
+  a layer of a stacked column. A shading coloured by a curve's value takes none, and facies
+  blocks and a flag take none.
+- **Screen.** The hatch scrolls with the log; it does not stay still while the log moves under
+  it. It keeps its size when the depth scale changes.
+- **Print.** The same hatch at the same size in the SVG and in the PDF. One printed page of a
+  well with a 13-layer mineral column and a 13-layer cuttings column gained 8 hatch shapes, not
+  thousands: a layer's hatch is one shape for each unbroken stretch.
+- **Nothing else changed.** A layout with no hatch draws and prints exactly as before.
+- **Not done.** The track header does not show the hatch (its colour mark is smaller than one
+  tile). The ink is one colour for every hatch.
+
+- [ ] **Open Layout properties on a track with a stacked column.** Each layer has a colour box
+      and a hatch box. Pick Dots for the sand, Dashes for the clay, Apply.
+- [ ] **Look at the log view.** The hatch is over the colour, under the curve lines. Scroll:
+      it moves with the log. Change the depth scale: the hatch keeps its size.
+- [ ] **Change a layer's colour in Layout properties.** Its hatch box takes the new colour.
+- [ ] **Set a hatch on a shading to a track edge and on a neutron-density crossover.** Both
+      draw it.
+- [ ] **Set Colour by on an edge shading.** The hatch box goes away for that curve.
+- [ ] **Print the composite to PDF and to SVG.** The hatch is there, the same size as on
+      screen at 100 %.
+- [ ] **Save the layout, close and reopen the project.** The hatches are still set.
+- [ ] **Open a layout that has no hatch.** It looks and prints as before.

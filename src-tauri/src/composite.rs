@@ -158,6 +158,10 @@ pub(crate) enum DrawOp {
     Poly { pts: Vec<(f64, f64)>, stroke: String, sw: f64, dash: Option<(f64, f64)> },
     /// Closed filled polygon (a curve edge fill / shading).
     Fill { pts: Vec<(f64, f64)>, fill: String, opacity: f64 },
+    /// A hatch over a shading: the same closed polygon as the `Fill` it follows, painted with a
+    /// repeating tile (`layout::FILL_PATTERNS`, by name). Always a second shape AFTER the plain
+    /// fill, so a shading with no hatch writes exactly what it always wrote.
+    Hatch { pts: Vec<(f64, f64)>, pattern: &'static str },
     Text { x: f64, y: f64, size: f64, anchor: Anchor, color: String, bold: bool, s: String },
 }
 
@@ -1507,7 +1511,7 @@ fn draw_curve(
                 pts.push((edge_x, run[0].1));
                 pts.extend_from_slice(&run);
                 pts.push((edge_x, run.last().unwrap().1));
-                ops.push(DrawOp::Fill { pts, fill: fill_color.clone(), opacity });
+                push_shading(ops, pts, fill_color.clone(), opacity, cs.pattern());
             }
         }
         _ => {}
@@ -1553,6 +1557,25 @@ fn draw_crossover(
     let opacity = cs.fill_opacity.unwrap_or(0.3) as f64;
     let step = cs.draw_style.as_deref() == Some("step");
 
+    // The hatch is ONE shape for each unbroken stretch of the shading - this curve's side going
+    // down, the reference's side coming back - and not one per sample interval: a column of
+    // thirteen minerals would otherwise carry its shapes twice. Where the two curves cross, the
+    // shape crosses itself and both halves are still painted, because the fill rule of both
+    // files counts a crossing either way. A gap ends a stretch, as it ends the shading.
+    let pattern = cs.pattern();
+    let mut hatch_a: Vec<(f64, f64)> = Vec::new();
+    let mut hatch_b: Vec<(f64, f64)> = Vec::new();
+    let mut hatch_last: Option<usize> = None;
+    let flush_hatch = |ops: &mut Vec<DrawOp>, a: &mut Vec<(f64, f64)>, b: &mut Vec<(f64, f64)>| {
+        if let (Some(pattern), true) = (pattern, a.len() >= 2) {
+            let mut pts = std::mem::take(a);
+            pts.extend(b.drain(..).rev());
+            ops.push(DrawOp::Hatch { pts, pattern: pattern.name });
+        }
+        a.clear();
+        b.clear();
+    };
+
     let aligned_reference = interpolate_display_series(rdepth, rvals, depth);
     let n = vals.len().min(depth.len()).min(aligned_reference.len());
     for i in 0..n.saturating_sub(1) {
@@ -1586,6 +1609,14 @@ fn draw_crossover(
         let (a0, b0) = (at(t0, a_top, a_bot), at(t0, b_top, b_bot));
         let (a1, b1) = (at(t1, a_top, a_bot), at(t1, b_top, b_bot));
         let (y0, y1) = (y_of(c0), y_of(c1));
+        if pattern.is_some() {
+            if i == 0 || hatch_last != Some(i - 1) {
+                flush_hatch(ops, &mut hatch_a, &mut hatch_b);
+            }
+            hatch_a.extend([(a0, y0), (a1, y1)]);
+            hatch_b.extend([(b0, y0), (b1, y1)]);
+            hatch_last = Some(i);
+        }
         let (s0, s1) = (a0 - b0, a1 - b1);
         let side = |s: f64| if s < 0.0 { left.clone() } else { right.clone() };
         if (s0 < 0.0) != (s1 < 0.0) && s0 != s1 {
@@ -1609,6 +1640,7 @@ fn draw_crossover(
             });
         }
     }
+    flush_hatch(ops, &mut hatch_a, &mut hatch_b);
 }
 
 /// The colours one ramp is cut into. A shading coloured by a curve takes one of these per
@@ -3220,6 +3252,66 @@ fn fmt_num(v: f32) -> String {
 // SVG serializer.
 // ---------------------------------------------------------------------------
 
+/// A shading and, when the curve asks for one, its hatch over it.
+fn push_shading(ops: &mut Vec<DrawOp>, pts: Vec<(f64, f64)>, fill: String, opacity: f64, pattern: Option<&'static crate::layout::FillPattern>) {
+    match pattern {
+        Some(pattern) => {
+            ops.push(DrawOp::Fill { pts: pts.clone(), fill, opacity });
+            ops.push(DrawOp::Hatch { pts, pattern: pattern.name });
+        }
+        None => ops.push(DrawOp::Fill { pts, fill, opacity }),
+    }
+}
+
+/// The name a hatch tile has inside a PDF: this and the pattern's own name.
+const PDF_PATTERN_PREFIX: &str = "SBP_";
+
+/// The hatch tiles a page uses, as SVG patterns in millimetres. Empty when the page has none,
+/// so a page with no hatch is the text it always was.
+fn svg_pattern_defs(ops: &[DrawOp]) -> String {
+    let k = crate::layout::MM_PER_CSS_PX;
+    let ink = crate::layout::PATTERN_INK;
+    let alpha = crate::layout::PATTERN_INK_OPACITY;
+    let mut defs = String::new();
+    for pattern in crate::layout::FILL_PATTERNS {
+        if !ops.iter().any(|op| matches!(op, DrawOp::Hatch { pattern: name, .. } if *name == pattern.name)) {
+            continue;
+        }
+        let _ = write!(defs, r##"<pattern id="sbpat-{}" patternUnits="userSpaceOnUse" width="{:.4}" height="{:.4}">"##, pattern.name, pattern.w * k, pattern.h * k);
+        for [x1, y1, x2, y2] in pattern.segs {
+            let _ = write!(defs, r##"<line x1="{:.4}" y1="{:.4}" x2="{:.4}" y2="{:.4}" stroke="{ink}" stroke-opacity="{alpha}" stroke-width="{:.4}" stroke-linecap="round"/>"##, x1 * k, y1 * k, x2 * k, y2 * k, crate::layout::PATTERN_STROKE_PX * k);
+        }
+        for [x, y, r] in pattern.dots {
+            let _ = write!(defs, r##"<circle cx="{:.4}" cy="{:.4}" r="{:.4}" fill="{ink}" fill-opacity="{alpha}"/>"##, x * k, y * k, r * k);
+        }
+        defs.push_str("</pattern>");
+    }
+    if defs.is_empty() { defs } else { format!("<defs>{defs}</defs>") }
+}
+
+/// One hatch tile as a PDF tiling pattern. It is drawn in screen pixels and its matrix places
+/// it on the page: one pixel is 0.75 point, and the tile counts down from the TOP of the page
+/// (`page_h_pt`), as every other shape of the page does. A PDF fill has no transparency here
+/// (see `blend_white`), so the ink is the colour the screen's ink has over white.
+fn pdf_pattern_object(pattern: &crate::layout::FillPattern, page_h_pt: f64) -> String {
+    let s = crate::layout::MM_PER_CSS_PX * PT_PER_MM;
+    let (r, g, b) = blend_white(hex_rgb(crate::layout::PATTERN_INK), crate::layout::PATTERN_INK_OPACITY);
+    let mut body = format!("{r:.3} {g:.3} {b:.3} RG\n{r:.3} {g:.3} {b:.3} rg\n1 J\n{:.2} w\n", crate::layout::PATTERN_STROKE_PX);
+    for [x1, y1, x2, y2] in pattern.segs {
+        let _ = write!(body, "{x1:.2} {y1:.2} m\n{x2:.2} {y2:.2} l\nS\n");
+    }
+    // A dot is a stroke of no length with round ends, which a PDF paints as a filled circle.
+    for [x, y, radius] in pattern.dots {
+        let _ = write!(body, "{:.2} w\n{x:.2} {y:.2} m\n{x:.2} {y:.2} l\nS\n", radius * 2.0);
+    }
+    format!(
+        "<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 {w:.2} {h:.2}] /XStep {w:.2} /YStep {h:.2} /Resources << >> /Matrix [{s:.4} 0 0 -{s:.4} 0 {page_h_pt:.2}] /Length {} >>\nstream\n{body}endstream",
+        body.len(),
+        w = pattern.w,
+        h = pattern.h,
+    )
+}
+
 pub(crate) fn svg_page(ops: &[DrawOp], pw: f64, ph: f64) -> String {
     let mut s = String::with_capacity(16 * 1024);
     let _ = write!(
@@ -3227,6 +3319,7 @@ pub(crate) fn svg_page(ops: &[DrawOp], pw: f64, ph: f64) -> String {
         r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{pw}mm" height="{ph}mm" viewBox="0 0 {pw} {ph}" font-family="Helvetica, Arial, sans-serif">"##,
     );
     let _ = write!(s, r##"<rect x="0" y="0" width="{pw}" height="{ph}" fill="#ffffff"/>"##);
+    s.push_str(&svg_pattern_defs(ops));
     for op in ops {
         match op {
             DrawOp::Rect { x, y, w, h, fill, stroke, sw } => {
@@ -3278,6 +3371,14 @@ pub(crate) fn svg_page(ops: &[DrawOp], pw: f64, ph: f64) -> String {
                 }
                 d.push_str(" Z");
                 let _ = write!(s, r##"<path d="{d}" fill="{}" fill-opacity="{opacity:.3}" stroke="none"/>"##, esc(fill));
+            }
+            DrawOp::Hatch { pts, pattern } => {
+                let mut d = String::new();
+                for (i, (x, y)) in pts.iter().enumerate() {
+                    let _ = write!(d, "{}{x:.2},{y:.2}", if i == 0 { "M" } else { " L" });
+                }
+                d.push_str(" Z");
+                let _ = write!(s, r##"<path d="{d}" fill="url(#sbpat-{pattern})" stroke="none"/>"##);
             }
             DrawOp::Text { x, y, size, anchor, color, bold, s: txt } => {
                 let anc = match anchor {
@@ -3474,6 +3575,18 @@ pub(crate) fn pdf_content(ops: &[DrawOp], _pw: f64, ph: f64) -> String {
                 }
                 s.push_str("f\n");
             }
+            DrawOp::Hatch { pts, pattern } => {
+                if pts.len() < 3 {
+                    continue;
+                }
+                // The tile is a pattern object of the file (see `assemble_pdf_with_images`); the
+                // fill colour after it is set again by the next shape's own `rg`.
+                let _ = write!(s, "/Pattern cs /{PDF_PATTERN_PREFIX}{pattern} scn\n");
+                for (i, (x, y)) in pts.iter().enumerate() {
+                    let _ = write!(s, "{:.2} {:.2} {}\n", tx(*x), ty(*y), if i == 0 { "m" } else { "l" });
+                }
+                s.push_str("f\n");
+            }
             DrawOp::Text { x, y, size, anchor, color, bold, s: txt } => {
                 let (r, g, b) = hex_rgb(color);
                 let size_pt = size * PT_PER_MM;
@@ -3589,11 +3702,26 @@ pub(crate) fn assemble_pdf_with_images(
         body.extend_from_slice(b"\nendstream");
         objects.push(body);
     }
-    let resources = if xobjects.is_empty() {
-        "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >>".to_string()
-    } else {
-        format!("/Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << {} >> >>", xobjects.trim_end())
-    };
+    // The hatch tiles the pages paint with, found by the name a page writes. They are objects
+    // AFTER the last page, so a file with no hatch has the objects, the numbers and the bytes
+    // it always had.
+    let used_patterns: Vec<&crate::layout::FillPattern> = crate::layout::FILL_PATTERNS
+        .iter()
+        .filter(|pattern| streams.iter().any(|stream| stream.contains(&format!("/{PDF_PATTERN_PREFIX}{} scn", pattern.name))))
+        .collect();
+    let first_pattern_obj = first_page_obj + 2 * n;
+    let mut pattern_names = String::new();
+    for (pos, pattern) in used_patterns.iter().enumerate() {
+        let _ = write!(pattern_names, "/{PDF_PATTERN_PREFIX}{} {} 0 R ", pattern.name, first_pattern_obj + pos);
+    }
+    let mut resource_parts = String::from("/Font << /F1 3 0 R /F2 4 0 R >>");
+    if !xobjects.is_empty() {
+        let _ = write!(resource_parts, " /XObject << {} >>", xobjects.trim_end());
+    }
+    if !pattern_names.is_empty() {
+        let _ = write!(resource_parts, " /Pattern << {} >>", pattern_names.trim_end());
+    }
+    let resources = format!("/Resources << {resource_parts} >>");
 
     // Per page: content stream object then page object.
     for (i, stream) in streams.iter().enumerate() {
@@ -3606,6 +3734,10 @@ pub(crate) fn assemble_pdf_with_images(
             )
             .into_bytes(),
         );
+    }
+
+    for pattern in &used_patterns {
+        objects.push(pdf_pattern_object(pattern, hp).into_bytes());
     }
 
     // Serialize with a cross-reference table.
@@ -4281,6 +4413,126 @@ mod tests {
             !pair.iter().any(|s| s == "class blocks"),
             "and with a real scale present there is nothing to name: {pair:?}"
         );
+    }
+
+    /// A shading may carry a hatch: the lithology patterns of a mineral column. Pinned from both
+    /// sides. One: the hatch is the shading's own shape painted a second time with a repeating
+    /// tile, in the SVG and in the PDF, at the size the screen draws it. The other: a shading
+    /// with no hatch adds nothing - not a shape, not a definition, not an object of the file -
+    /// so every layout saved before prints as it did. And which shadings take a hatch is one
+    /// rule, asked through `CurveStyle::pattern`.
+    #[test]
+    fn a_hatch_is_drawn_over_its_shading_and_a_shading_with_none_prints_as_it_did() {
+        let vals = [0.2f32, 0.8, 0.8];
+        let depth = [100.0f32, 101.0, 102.0];
+        let y = |d: f32| d as f64;
+        let mut plain = saved_style("VOL_QUARTZ");
+        plain.fill = Some("right".into());
+        let mut hatched = plain.clone();
+        hatched.fill_pattern = Some("dots".into());
+        let draw = |cs: &crate::layout::CurveStyle| {
+            let mut ops = Vec::new();
+            draw_curve(&mut ops, cs, ScaleType::Linear, &vals, &depth, None, 0.0, 10.0, 0.0, 1000.0, &y);
+            ops
+        };
+        let (plain_ops, hatched_ops) = (draw(&plain), draw(&hatched));
+
+        // The hatch follows its shading and is the same shape.
+        let at = hatched_ops.iter().position(|op| matches!(op, DrawOp::Fill { .. })).expect("the shading is drawn");
+        match (&hatched_ops[at], &hatched_ops[at + 1]) {
+            (DrawOp::Fill { pts: shaded, .. }, DrawOp::Hatch { pts, pattern }) => {
+                assert_eq!(pts, shaded, "the hatch covers exactly what the shading covers");
+                assert_eq!(*pattern, "dots");
+            }
+            _ => panic!("the shape after a hatched shading is its hatch"),
+        }
+
+        // In the SVG: one definition of the tile, 8 screen pixels = 2.1167 mm, and the shape
+        // painted with it.
+        let svg = svg_page(&hatched_ops, 100.0, 300.0);
+        assert!(svg.contains(r##"<pattern id="sbpat-dots" patternUnits="userSpaceOnUse" width="2.1167" height="2.1167">"##), "{svg}");
+        assert_eq!(svg.matches("<circle ").count(), 2, "the two dots of the tile");
+        assert!(svg.contains(r##"fill="url(#sbpat-dots)""##));
+
+        // In the PDF: the page paints with a named pattern, and the file holds that pattern as
+        // an object after the page, placed from the top of the page at 0.75 point a pixel.
+        let stream = pdf_content(&hatched_ops, 100.0, 300.0);
+        assert!(stream.contains("/Pattern cs /SBP_dots scn\n"), "{stream}");
+        let pdf = String::from_utf8_lossy(&assemble_pdf(&[stream], 100.0, 300.0)).into_owned();
+        assert!(pdf.contains("/Pattern << /SBP_dots 7 0 R >>"), "objects 1 to 4 are fixed, 5 and 6 are the page, 7 is the tile");
+        assert!(pdf.contains("7 0 obj\n<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 8.00 8.00] /XStep 8.00 /YStep 8.00"));
+        assert!(pdf.contains("/Matrix [0.7500 0 0 -0.7500 0 850.39]"), "300 mm is 850.39 points");
+
+        // The other side: no hatch, nothing added anywhere.
+        assert_eq!(plain_ops.len() + 1, hatched_ops.len(), "the hatch is the only shape more");
+        assert!(!plain_ops.iter().any(|op| matches!(op, DrawOp::Hatch { .. })));
+        let plain_svg = svg_page(&plain_ops, 100.0, 300.0);
+        assert!(!plain_svg.contains("<defs>") && !plain_svg.contains("pattern"));
+        let plain_pdf = String::from_utf8_lossy(&assemble_pdf(&[pdf_content(&plain_ops, 100.0, 300.0)], 100.0, 300.0)).into_owned();
+        assert!(!plain_pdf.contains("Pattern"));
+        assert!(plain_pdf.contains("/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >>"), "a page's resources are the text they always were");
+
+        // Which shadings take a hatch.
+        for fill in ["left", "right", "curve", "stack"] {
+            let mut cs = hatched.clone();
+            cs.fill = Some(fill.into());
+            assert_eq!(cs.pattern().map(|p| p.name), Some("dots"), "{fill}");
+        }
+        let with = |change: &dyn Fn(&mut crate::layout::CurveStyle)| {
+            let mut cs = hatched.clone();
+            change(&mut cs);
+            cs.pattern().is_some()
+        };
+        assert!(!with(&|cs| cs.fill_by = Some("VOL_QUARTZ".into())), "a shading coloured by a curve's value takes none");
+        assert!(!with(&|cs| cs.fill = Some("blocks".into())) && !with(&|cs| cs.fill = Some("flag".into())), "facies blocks and a flag take none");
+        assert!(!with(&|cs| cs.fill = None), "no shading, no hatch");
+        assert!(!with(&|cs| cs.fill_pattern = Some("zigzag".into())), "a name that is not a pattern draws no hatch");
+
+        // A stack layer: ONE hatch shape for each unbroken stretch, not one per sample interval,
+        // and a gap in the layer ends the stretch.
+        let depth = [100.0f32, 101.0, 102.0, 103.0, 104.0, 105.0];
+        let quartz = [0.2f32; 6];
+        let clay = [0.3f32, 0.3, f32::NAN, 0.3, 0.3, 0.3];
+        let mut layer = saved_style("VOL_CLAY");
+        layer.fill = Some("stack".into());
+        layer.fill_pattern = Some("dashes".into());
+        let mut ops = Vec::new();
+        draw_stack_layer(&mut ops, &layer, (0.0, 1.0), ScaleType::Linear, &[(&depth, &quartz)], &depth, &clay, 0.0, 10.0, 0.0, 1000.0, &y);
+        let hatches: Vec<&Vec<(f64, f64)>> = ops.iter().filter_map(|op| match op { DrawOp::Hatch { pts, pattern } if *pattern == "dashes" => Some(pts), _ => None }).collect();
+        assert_eq!(fills(&ops).len(), 3, "three shaded intervals");
+        assert_eq!(hatches.len(), 2, "two stretches, one above the gap and one below it");
+        assert_eq!(round_pts(hatches[0]), vec![(5.0, 100.0), (5.0, 101.0), (2.0, 101.0), (2.0, 100.0)], "down the layer's own edge and back up the layer below");
+        assert_eq!(round_pts(hatches[1]).len(), 8, "the two intervals below the gap are one shape");
+    }
+
+    /// The screen and the print draw a hatch from two statements of the same tiles: this file's
+    /// `layout::FILL_PATTERNS` and `src/fillPatterns.ts`. A tile changed in one place only would
+    /// print a different rock from the one on screen, so the build reads the other file.
+    #[test]
+    fn the_screen_and_the_print_draw_the_same_hatch_tiles() {
+        let ts = include_str!("../../src/fillPatterns.ts").replace("\r\n", "\n");
+        let table = &ts[ts.find("export const FILL_PATTERNS").expect("fillPatterns.ts lost its table")..];
+        let table = &table[..table.find("\n];").expect("the table ends")];
+        assert_eq!(table.matches("name: \"").count(), crate::layout::FILL_PATTERNS.len(), "the two tables hold a different number of patterns");
+        let numbers = |text: &str| -> Vec<f64> {
+            text.split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-')).filter(|t| !t.is_empty()).map(|t| t.parse().unwrap_or_else(|_| panic!("not a number: {t}"))).collect()
+        };
+        for pattern in crate::layout::FILL_PATTERNS {
+            let marker = format!("name: \"{}\"", pattern.name);
+            let line = table.lines().find(|line| line.contains(&marker)).unwrap_or_else(|| panic!("the screen has no pattern named {}", pattern.name));
+            let screen = numbers(&line[line.find(" w: ").expect("w: comes before the numbers")..]);
+            let mut print = vec![pattern.w, pattern.h];
+            print.extend(pattern.segs.iter().flatten());
+            print.extend(pattern.dots.iter().flatten());
+            assert_eq!(screen, print, "the tile of {} differs between the screen and the print", pattern.name);
+            assert!(pattern.segs.len() <= 8 && pattern.dots.len() <= 4, "{} holds more than the screen's shader reads", pattern.name);
+        }
+        let constant = |name: &str| ts.lines().find(|line| line.starts_with(&format!("export const {name} = "))).unwrap_or_else(|| panic!("fillPatterns.ts lost {name}")).to_string();
+        assert!(constant("PATTERN_INK").contains(&format!("\"{}\"", crate::layout::PATTERN_INK)));
+        assert_eq!(numbers(&constant("PATTERN_INK_OPACITY")), vec![crate::layout::PATTERN_INK_OPACITY]);
+        assert_eq!(numbers(&constant("PATTERN_STROKE_PX")), vec![crate::layout::PATTERN_STROKE_PX]);
+        assert_eq!(numbers(&constant("PATTERN_MAX_SEGS")), vec![8.0]);
+        assert_eq!(numbers(&constant("PATTERN_MAX_DOTS")), vec![4.0]);
     }
 
     #[test]

@@ -7,6 +7,7 @@ import { appState } from "./state";
 import { pxPerUnitAt1to1 } from "./units";
 import { trackCurveKey } from "./trackCurveRequest";
 import { STACK_OPACITY, makeSampler, sampleAtDepths, stackLayerBounds } from "./stackLayers";
+import { PATTERN_INK, PATTERN_INK_OPACITY, PATTERN_MAX_DOTS, PATTERN_MAX_SEGS, fillPattern, patternUniform, type FillPattern } from "./fillPatterns";
 
 /** Where a value sits across a track, in NDC, or null when it has no position at all. The
  *  question is the print's (`composite.rs::value_frac`) and is asked through `valueFrac`, so the
@@ -93,6 +94,65 @@ struct ColorUniform {
 @fragment
 fn main() -> @location(0) vec4<f32> {
   return colorU.color;
+}
+`;
+
+// A hatch over a shading. It is a SECOND draw of the shading's own triangles: the plain colour
+// first, by the shader above, then this one, which paints the ink where a stroke or a dot of the
+// tile lies and nothing elsewhere. So a shading with no hatch is drawn exactly as it always was.
+//
+// The tile repeats in screen pixels, and its rows are counted from depth zero, not from the top
+// of the pane: the hatch then scrolls with the rock under it and does not swim over it. A point
+// is tested against the tile it is in and the eight around it, because a stroke may run past
+// its own tile. The canvas has one drawing pixel for each screen pixel (see `resize`), so the
+// position the shader is given is already in the units the tile is stated in.
+const PATTERN_FRAGMENT_SHADER = /* wgsl */ `
+struct Transform {
+  topDepth: f32,
+  pxPerUnit: f32,
+  canvasHeightPx: f32,
+  _pad: f32,
+};
+@group(0) @binding(0) var<uniform> transform: Transform;
+
+struct PatternUniform {
+  ink: vec4<f32>,
+  tile: vec4<f32>,
+  counts: vec4<f32>,
+  segs: array<vec4<f32>, ${PATTERN_MAX_SEGS}>,
+  dots: array<vec4<f32>, ${PATTERN_MAX_DOTS}>,
+};
+@group(0) @binding(1) var<uniform> pat: PatternUniform;
+
+fn strokeDistance(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
+  let ab = b - a;
+  let t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.000001), 0.0, 1.0);
+  return length(p - a - ab * t);
+}
+
+@fragment
+fn main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+  let size = pat.tile.xy;
+  let at = vec2<f32>(frag.x, frag.y + transform.topDepth * transform.pxPerUnit);
+  let p = at - floor(at / size) * size;
+  var d = 1000000.0;
+  for (var oy = -1; oy <= 1; oy++) {
+    for (var ox = -1; ox <= 1; ox++) {
+      let q = p - vec2<f32>(f32(ox), f32(oy)) * size;
+      for (var i = 0; i < i32(pat.counts.x); i++) {
+        d = min(d, strokeDistance(q, pat.segs[i].xy, pat.segs[i].zw) - pat.tile.z);
+      }
+      for (var i = 0; i < i32(pat.counts.y); i++) {
+        d = min(d, length(q - pat.dots[i].xy) - pat.dots[i].z);
+      }
+    }
+  }
+  // Half a pixel of soft edge, so a slanted stroke is not a staircase.
+  let cover = clamp(0.5 - d, 0.0, 1.0);
+  if (cover <= 0.0) {
+    discard;
+  }
+  return vec4<f32>(pat.ink.rgb, pat.ink.a * cover);
 }
 `;
 
@@ -224,6 +284,9 @@ interface CurveGeometry {
   fillVertexBuffer?: GPUBuffer;
   fillVertexCount?: number;
   fillBindGroup?: GPUBindGroup;
+  /** The hatch drawn over the shading, when the curve asks for one: the same triangles drawn a
+   *  second time with the pattern pipeline. */
+  patternBindGroup?: GPUBindGroup;
 }
 
 interface ReadoutSample {
@@ -264,8 +327,10 @@ export class LogCanvasRenderer {
   private pipeline!: GPURenderPipeline;
   private fillPipeline!: GPURenderPipeline;
   private styledPipeline!: GPURenderPipeline;
+  private patternPipeline!: GPURenderPipeline;
   private uniformBuffer!: GPUBuffer;
   private bindGroupLayout!: GPUBindGroupLayout;
+  private patternBindGroupLayout!: GPUBindGroupLayout;
 
   private curves: CurveGeometry[] = [];
   private depthMin = 0;
@@ -351,6 +416,33 @@ export class LogCanvasRenderer {
       vertex: vertexState,
       fragment: {
         module: fragmentModule,
+        entryPoint: "main",
+        targets: [
+          {
+            format,
+            blend: {
+              color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
+              alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+            },
+          },
+        ],
+      },
+      primitive: { topology: "triangle-list" },
+    });
+
+    // A hatch over a shading: the fill's triangles and vertex shader, its own fragment shader.
+    // The view (pan and zoom) is read by the fragment shader too, so the layout differs.
+    this.patternBindGroupLayout = this.device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+        { binding: 1, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+      ],
+    });
+    this.patternPipeline = this.device.createRenderPipeline({
+      layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.patternBindGroupLayout] }),
+      vertex: vertexState,
+      fragment: {
+        module: this.device.createShaderModule({ code: PATTERN_FRAGMENT_SHADER }),
         entryPoint: "main",
         targets: [
           {
@@ -495,7 +587,7 @@ export class LogCanvasRenderer {
           const stackAxis = axisOf(stack[0]);
           const shading = this.buildCrossoverGeometries(
             total, layerStyle, { series: base, ...scale, log: stackAxis === "log" }, stackAxis,
-            trackLeftNdc, trackRightNdc, seriesKey,
+            trackLeftNdc, trackRightNdc, seriesKey, fillPattern(curveStyle),
           );
           const line = this.buildCurveGeometry(total, layerStyle, stackAxis, trackLeftNdc, trackRightNdc, seriesKey);
           for (const g of line ? [...shading, line] : shading) {
@@ -710,6 +802,7 @@ export class LogCanvasRenderer {
             { binding: 1, resource: { buffer: fillColorBuffer } },
           ],
         });
+        geometry.patternBindGroup = this.patternBindGroupFor(fillPattern(style));
       }
     }
 
@@ -888,6 +981,9 @@ export class LogCanvasRenderer {
     trackLeftNdc: number,
     trackRightNdc: number,
     seriesKey: string,
+    /** The hatch over the shading. A stack layer hands its own in, because the style it is
+     *  built with no longer says it is a stack layer. */
+    pattern: FillPattern | null = fillPattern(style),
   ): CurveGeometry[] {
     // Shared with the print (`composite.rs::draw_crossover`, through `value_frac`), like the
     // curve line above: a non-positive value or scale end on a log axis has NO position, so the
@@ -982,9 +1078,28 @@ export class LogCanvasRenderer {
         fillVertexBuffer,
         fillVertexCount: fillData.length / 2,
         fillBindGroup: bindGroup,
+        patternBindGroup: this.patternBindGroupFor(pattern),
       });
     }
     return out;
+  }
+
+  /** What the pattern pipeline needs to draw one hatch: the view and the tile. Nothing when
+   *  the shading has no hatch. */
+  private patternBindGroupFor(pattern: FillPattern | null): GPUBindGroup | undefined {
+    if (!pattern) return undefined;
+    const ink = hexToRgba(PATTERN_INK);
+    ink[3] = PATTERN_INK_OPACITY;
+    const data = patternUniform(pattern, ink as [number, number, number, number]);
+    const buffer = this.device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.device.queue.writeBuffer(buffer, 0, data);
+    return this.device.createBindGroup({
+      layout: this.patternBindGroupLayout,
+      entries: [
+        { binding: 0, resource: { buffer: this.uniformBuffer } },
+        { binding: 1, resource: { buffer } },
+      ],
+    });
   }
 
   /** Sets the vertical scale directly (px per depth unit). Prefer setScaleRatio for "1:N". */
@@ -1230,6 +1345,14 @@ export class LogCanvasRenderer {
     for (const curve of this.curves) {
       if (curve.hidden || !curve.fillVertexBuffer || !curve.fillBindGroup) continue;
       pass.setBindGroup(0, curve.fillBindGroup);
+      pass.setVertexBuffer(0, curve.fillVertexBuffer);
+      pass.draw(curve.fillVertexCount!);
+    }
+    // Then the hatches, over the shadings and under every line.
+    pass.setPipeline(this.patternPipeline);
+    for (const curve of this.curves) {
+      if (curve.hidden || !curve.fillVertexBuffer || !curve.patternBindGroup) continue;
+      pass.setBindGroup(0, curve.patternBindGroup);
       pass.setVertexBuffer(0, curve.fillVertexBuffer);
       pass.draw(curve.fillVertexCount!);
     }
