@@ -22473,3 +22473,26 @@ different spacing values.
 - [ ] **Look at buttons across the app.** They are slightly slimmer than before and no label is
       clipped.
 - [ ] **Check the dark theme and one client theme.** Same spacing, their own colours.
+
+## One spacing scale, second step: the ribbon and the window edge (2026-12-30)
+
+Measured in the running app before this step: the ribbon's paddings were 5, 10 and 14 px (23 of
+83 on the scale); tools in different groups sat at two heights, 9 and 10.5 px from the top; and
+the workspace was laid out 20 px wider and 8 px taller than its space, so the rightmost panel ran
+10 px past the window edge with no margin and the bottom row sat low.
+
+- Every padding in the ribbon is from the scale now (83 of 83). The Project tab is 92 px narrower,
+  so the Language control is no longer cut off at 1440 px wide.
+- Tools line up across groups: all of them 10 px from the top, in every tab.
+- The workspace fits its space. There is the same 8 px margin at the left, the right and the
+  bottom, and the ribbon and the panels share their left and right edges.
+- The ribbon is 1 px shorter. Tool height (48 px) and ribbon body height are unchanged.
+
+- [ ] **Look at the right edge of the window.** The rightmost panel has a margin and its close
+      button is fully visible. Before, it touched the edge.
+- [ ] **Look at the bottom edge.** The panels end just above the status bar with a small margin.
+- [ ] **Click through all six ribbon tabs.** Tools are at one height; no caption is cut off.
+- [ ] **Narrow the window until the ribbon needs its arrows.** The arrows scroll the tools as
+      before.
+- [ ] **Resize the window and split a few panes.** Panels keep their sizes and stay inside the
+      margin.

@@ -136,13 +136,13 @@ export class Workspace {
 
     // Drive the dock's layout from the container size explicitly — the built-in
     // auto-resize does not reliably fire an initial layout, leaving groups at 100px.
-    this.dock.layout(container.clientWidth, container.clientHeight);
+    this.layoutDock(false);
     // Reflow on resize. `forceResize=true` is essential: without it dockview no-ops when it
     // thinks its cached size is unchanged, so the inner grid never redistributes and the panes
     // "stay" as the window grows. We drive it from BOTH a ResizeObserver (catches container
     // changes: ribbon height, devtools) AND the window resize event (the reliable signal when
     // the whole application window is resized — the ResizeObserver alone was not firing for it).
-    const relayout = () => this.dock.layout(container.clientWidth, container.clientHeight, true);
+    const relayout = () => this.layoutDock(true);
     const resizeObserver = new ResizeObserver(() => relayout());
     resizeObserver.observe(container);
     window.addEventListener("resize", relayout);
@@ -181,7 +181,7 @@ export class Workspace {
     this.lockAnchorGroups();
     // Settle all sizes after the build (locks + any placeholder) so a layout restored in a
     // stretched/zero-width state comes up correctly.
-    this.dock.layout(container.clientWidth, container.clientHeight, true);
+    this.layoutDock(true);
 
     // Constructor's own restore/default build happens above this subscription, so it
     // never marks the workspace dirty; only later (user) arrangement changes do.
@@ -248,6 +248,21 @@ export class Workspace {
     }
   }
 
+  /** Lays the dock out in the space it actually has: the container's CONTENT box.
+   *
+   *  `clientWidth` and `clientHeight` include padding, and `#dock-root` carries the inset from
+   *  the window edge as padding. Laid out at the client size the dock was 20 px
+   *  wider and 8 px taller than its own box - measured at a 1440 px window: the shell ended at
+   *  1430 and the rightmost card at 1450, so that card ran 10 px past the window with no inset,
+   *  and the bottom row sat 8 px low. Every layout call goes through here so the four of them
+   *  cannot disagree about the size again. */
+  private layoutDock(force: boolean): void {
+    const box = getComputedStyle(this.rootContainer);
+    const width = this.rootContainer.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+    const height = this.rootContainer.clientHeight - parseFloat(box.paddingTop) - parseFloat(box.paddingBottom);
+    this.dock.layout(Math.max(0, width), Math.max(0, height), force);
+  }
+
   /** Keeps a blank "Workspace" pane in the CONTENT area whenever every real content pane (log
    *  views, plots, tools) has been closed, so the fixed-width sidebar (Wells & Tops / Processing /
    *  Performance) never has to stretch to fill the window — Jauhar asked for blank space there
@@ -264,7 +279,7 @@ export class Workspace {
       this.dock.addPanel({ id: CANVAS_ID, component: "canvas", title: "Workspace", position: { direction: "right" } });
       // Next to the width-locked sidebar dockview can create the new pane at width 0; force a
       // relayout so it fills the free space instead of leaving the window mostly blank.
-      this.dock.layout(this.rootContainer.clientWidth, this.rootContainer.clientHeight, true);
+      this.layoutDock(true);
     } else if (hasContent && hasCanvas) {
       this.muteDirty();
       this.dock.panels.find((p) => p.id === CANVAS_ID)?.api.close();

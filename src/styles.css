@@ -510,8 +510,9 @@ body {
   /* Organic: panels float as white cards on the cream ground. The 7px gap
      BETWEEN groups is the dockview theme's `gap` (workspace.ts); this padding
      is the inset from the window edge. Tight on purpose — engineers on small
-     screens are the audience (design 1a). */
-  padding: 0 10px 8px;
+     screens are the audience (design 1a). The SAME 8 px as the ribbon's, left, right and
+     bottom, so the ribbon card and the panel cards share their edges. */
+  padding: 0 8px 8px;
   background: var(--bg-app);
 }
 
@@ -734,7 +735,7 @@ textarea {
 #ribbon {
   background: transparent;
   border-bottom: none;
-  padding: 0 10px 8px;
+  padding: 0 8px 8px;
   user-select: none;
 }
 
@@ -742,7 +743,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 0 6px;
+  padding: 4px 0 6px;
   background: transparent;
   border-bottom: none;
   /* Narrow the app and the brand + quick-access + tabs stay reachable by scroll instead of
@@ -765,7 +766,7 @@ textarea {
   font-weight: var(--fw-wordmark);
   font-size: var(--fs-lg);
   color: var(--brand);
-  padding: 0 14px 0 4px;
+  padding: 0 12px 0 4px;
   letter-spacing: -0.01em;
 }
 
@@ -782,8 +783,10 @@ textarea {
 .ribbon-tab {
   border: none;
   background: none;
-  padding: 4px 14px;
+  padding: 4px 12px;
   font-size: var(--fs-md);
+  /* Stated, so a tab is 22 px on every machine instead of whatever the font's own line gives. */
+  line-height: 14px;
   color: var(--text-dim);
   cursor: pointer;
   border-radius: var(--r-pill);
@@ -844,7 +847,7 @@ textarea {
   display: flex;
   align-items: stretch;
   gap: 0;
-  padding: 6px 10px 4px;
+  padding: 6px 8px 4px;
   height: 100%;
   /* When the window is too narrow to show every group, the panel still scrolls — but the raw
      scrollbar is hidden in favour of the ‹ › overflow chevrons (see .ribbon-overflow), so the
@@ -912,7 +915,16 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 2px 14px;
+  padding: 2px 12px;
+}
+
+/* A tool that sits in a group on its own is centred in the space above the caption, exactly as
+   a row of tools is. Without this a lone tool sat at the top and a row sat centred, 1.5 px
+   lower (measured: 9 and 10.5 px from the top of the ribbon), so tools in neighbouring groups
+   did not line up and the half pixel blurred their icons. */
+.ribbon-group > .ribbon-btn,
+.ribbon-group > .ribbon-dropdown {
+  margin-block: auto;
 }
 
 /* Office-style group divider: a short vertical rule, not a full-height border. */
@@ -932,6 +944,8 @@ textarea {
 
 .ribbon-group-caption {
   font-size: var(--fs-2xs);
+  /* Stated: with the tool's 14 px label line it leaves a whole number of pixels around a tool. */
+  line-height: 12px;
   color: var(--text-dim);
   text-align: center;
   white-space: nowrap;
@@ -941,13 +955,15 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 5px 10px;
+  gap: 4px;
+  padding: 4px 8px;
   background: none;
   border: 1px solid transparent;
   border-radius: var(--r-md);
   color: var(--text);
   font-size: var(--fs-sm);
+  /* 20 px icon + 4 + a 14 px label line + 4 + 4 + border = 48 px, the height a tool always had. */
+  line-height: 14px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -976,7 +992,7 @@ textarea {
 
 .ribbon-btn-compact {
   flex-direction: row;
-  padding: 4px 9px;
+  padding: 4px 8px;
   font-size: var(--fs-xs);
   border: 1px solid var(--border);
 }
@@ -1026,7 +1042,7 @@ textarea {
   font-family: inherit;
   font-size: var(--fs-md);
   color: var(--text);
-  padding: 7px 10px;
+  padding: 6px 12px;
   border-radius: var(--r-md);
   cursor: pointer;
   white-space: nowrap;
@@ -1052,7 +1068,7 @@ textarea {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
-  padding: 3px 6px;
+  padding: 4px 6px;
   font-size: var(--fs-sm);
   font-family: inherit;
 }
