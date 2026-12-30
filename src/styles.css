@@ -528,7 +528,7 @@ body {
 /* --- Start sheet (Organic design 1g), on the blank-canvas placeholder ------ */
 .start-sheet {
   display: flex;
-  gap: 18px;
+  gap: 16px;
   align-items: stretch;
   justify-content: center;
   width: min(720px, 92%);
@@ -541,7 +541,7 @@ body {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  padding: 18px 6px;
+  padding: 16px 6px;
 }
 .start-logo {
   border-radius: 18px;
@@ -562,7 +562,7 @@ body {
 }
 .start-action {
   width: 200px;
-  padding: 7px 16px;
+  padding: 6px 16px;
   margin-bottom: 4px;
 }
 .start-recents {
@@ -574,7 +574,7 @@ body {
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  padding: 14px 16px;
+  padding: 16px;
   overflow: auto;
 }
 .start-heading {
@@ -592,11 +592,11 @@ body {
 .start-recent-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   border: none;
   background: transparent;
   border-radius: 10px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   cursor: pointer;
   text-align: left;
   color: var(--text);
@@ -639,7 +639,7 @@ body {
   margin-left: auto;
   flex: 0 0 auto;
   font-size: var(--fs-xs);
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: var(--r-pill);
   background: var(--accent2-soft);
   color: color-mix(in srgb, var(--accent2) 70%, var(--text));
@@ -664,7 +664,7 @@ body {
   background: var(--bg-panel-alt);
   border-radius: var(--r-lg);
   padding: 8px 12px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   max-height: 150px;
   overflow-y: auto;
 }
@@ -699,13 +699,15 @@ body {
   background: var(--accent2-soft);
   color: color-mix(in srgb, var(--accent2) 60%, var(--text));
   border-radius: 10px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   font-size: var(--fs-sm);
-  margin: 10px 0 4px;
+  margin: 12px 0 4px;
 }
 
 #status-bar {
-  padding: 3px 12px;
+  padding: 2px 12px;
+  /* 2 + 15 + 2 and the 1 px rule above it: the 20 px the bar has always been. */
+  line-height: 15px;
   font-size: var(--fs-sm);
   color: var(--text-dim);
   /* Organic: a white strip, matching the panel cards above it. */
@@ -1324,7 +1326,7 @@ textarea {
 }
 
 .dock-plot {
-  padding: 10px 12px;
+  padding: 12px;
 }
 
 .dock-wells,
@@ -1363,7 +1365,7 @@ textarea {
 .dock-lorenz,
 .dock-facies-tie,
 .dock-sandimin {
-  padding: 10px 12px;
+  padding: 12px;
 }
 
 /* Reframe (reframePanel.ts): the report is a per-well table, so it opts out of the form-column
@@ -1387,7 +1389,7 @@ textarea {
 
 /* The unfold correlogram. Drawn rather than reduced to its peak, so a flat scan looks flat. */
 .unfold-scan {
-  margin: 6px 0 10px;
+  margin: 6px 0 12px;
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
@@ -1458,7 +1460,7 @@ textarea {
 }
 
 .stats-table-wrap {
-  margin-top: 10px;
+  margin-top: 12px;
   /* Wide content scrolls inside its own box; the pane itself must never scroll
      sideways, which would take the well scope and the tabs off screen. */
   overflow-x: auto;
@@ -1516,7 +1518,7 @@ textarea {
 
 .logview-report {
   display: flex;
-  gap: 22px;
+  gap: 24px;
   padding: 4px 12px;
   background: var(--bg-panel-alt);
   border-bottom: 1px solid var(--border);
@@ -1593,7 +1595,7 @@ textarea {
   flex-basis: 0;
   min-width: 36px;
   position: relative;
-  padding: 3px 6px 4px;
+  padding: 2px 6px 4px;
   border-right: 1px solid var(--border);
   /* Many-curve tracks scroll inside the capped header strip instead of growing it. */
   overflow-y: auto;
@@ -1627,7 +1629,7 @@ textarea {
 .curve-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   cursor: pointer;
   padding: 1px 0;
 }
@@ -1735,7 +1737,7 @@ textarea {
   height: 8px;
   border-top: none;
   border-radius: 50%;
-  margin: 0 3px;
+  margin: 0 2px;
 }
 
 /* Discrete block curves (facies) show a striped palette swatch instead of a line color. */
@@ -1844,12 +1846,12 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 /* Autocorrelate dialog: proposals table + Apply button. */
 .autocorr-results {
-  margin-top: 10px;
+  margin-top: 12px;
   max-height: 260px;
   overflow-y: auto;
 }
@@ -1901,7 +1903,7 @@ textarea {
   position: absolute;
   left: 64px;
   bottom: 8px;
-  padding: 3px 10px;
+  padding: 2px 8px;
   font-size: var(--fs-xs);
   border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--text) 80%, transparent);
@@ -1977,7 +1979,7 @@ textarea {
    -------------------------------------------------------------------------- */
 
 .sidebar-section {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .sidebar-title {
@@ -1987,7 +1989,7 @@ textarea {
   color: var(--text-dim);
   padding: 4px 2px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .sidebar-body {
@@ -1995,7 +1997,7 @@ textarea {
 }
 
 .tree-node {
-  padding: 3px 6px;
+  padding: 2px 6px;
   border-radius: var(--r-sm);
   cursor: pointer;
   white-space: nowrap;
@@ -2254,11 +2256,11 @@ textarea {
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
   border-radius: var(--r-md);
-  padding: 7px 9px;
+  padding: 8px;
 }
 
 .field-row {
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 
 /* Multi-column field arrangements (Output / Units / Language etc.). */
@@ -2454,7 +2456,7 @@ textarea {
   border: 1px solid var(--border-strong);
   border-radius: var(--r-lg);
   box-shadow: var(--el-2);
-  padding: 5px;
+  padding: 4px;
   display: flex;
   flex-direction: column;
 }
@@ -2465,7 +2467,7 @@ textarea {
   text-transform: uppercase;
   letter-spacing: 0.6px;
   color: var(--text-dim);
-  padding: 5px 9px 3px;
+  padding: 4px 8px 2px;
 }
 
 .context-menu-item {
@@ -2474,7 +2476,7 @@ textarea {
   background: none;
   color: var(--text);
   font-size: var(--fs-md);
-  padding: 6px 10px;
+  padding: 6px 12px;
   border-radius: var(--r-md);
   cursor: pointer;
 }
@@ -2508,12 +2510,12 @@ textarea {
   text-align: left;
   color: var(--text-dim);
   font-weight: 600;
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-bottom: 1px solid var(--border-strong);
 }
 
 .catalog-table td {
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -2638,7 +2640,7 @@ textarea {
 }
 
 .lp-item {
-  padding: 7px 9px;
+  padding: 6px 8px;
   border-radius: var(--r-md);
   font-size: var(--fs-md);
   cursor: pointer;
@@ -2668,7 +2670,7 @@ textarea {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 14px 18px;
+  padding: 16px;
   min-height: 0;
   background: var(--bg-panel);
 }
@@ -2728,7 +2730,7 @@ textarea {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-md);
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .lp-curvetable th {
@@ -2753,7 +2755,7 @@ textarea {
 .lp-curvetable select {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--fs-md);
-  padding: 4px 5px;
+  padding: 4px;
   border-radius: var(--r-md);
   border: 1px solid var(--border-strong);
   background: var(--bg-app);
@@ -2773,7 +2775,7 @@ textarea {
 /* The line cell holds the dash and the thickness side by side. */
 .lp-curvetable .lp-line {
   display: flex;
-  gap: 3px;
+  gap: 4px;
 }
 
 .lp-curvetable .lp-line input[type="number"] {
@@ -2830,7 +2832,7 @@ textarea {
    the reference curve), so the cell widens only when crossover is actually chosen. */
 .lp-shade {
   display: flex;
-  gap: 3px;
+  gap: 4px;
   justify-content: center;
 }
 
@@ -2924,9 +2926,9 @@ textarea {
 .depth-reframe-handoff {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin: 8px 0;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--border-strong);
   border-left: 3px solid var(--warn);
   border-radius: 4px;
@@ -2978,7 +2980,7 @@ textarea {
   background: var(--bg-panel-alt);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  padding: 8px 10px;
+  padding: 8px 12px;
   margin: 0 0 12px;
   white-space: pre-wrap;
   overflow-x: auto;
@@ -2992,7 +2994,7 @@ textarea {
   padding: 1px 0;
 }
 .help-guide-link {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .form-row {
@@ -3055,7 +3057,7 @@ textarea {
 .core-import-extras {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 14px;
+  gap: 2px 16px;
   margin: 4px 0 8px;
   padding: 6px 8px;
   border: 1px solid var(--border);
@@ -3066,7 +3068,7 @@ textarea {
 .core-import-extras label {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: var(--fs-xs);
   color: var(--text-dim);
   white-space: nowrap;
@@ -3085,7 +3087,7 @@ textarea {
 }
 .set-table th,
 .set-table td {
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   color: var(--text-dim);
@@ -3105,7 +3107,7 @@ textarea {
 }
 /* Dataset sub-header inside the point-data section (XRD, CEC, …). */
 .set-table td.set-group {
-  padding-top: 7px;
+  padding-top: 8px;
   font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -3127,7 +3129,7 @@ textarea {
   color: var(--text-dim);
   border-bottom: 1px solid var(--border);
   padding-bottom: 2px;
-  margin: 12px 0 7px;
+  margin: 12px 0 8px;
 }
 
 .props-section:first-child {
@@ -3187,7 +3189,7 @@ textarea {
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
-  padding: 4px 7px;
+  padding: 4px 8px;
   background: var(--bg-app);
 }
 
@@ -3235,12 +3237,12 @@ textarea {
   text-align: left;
   color: var(--text-dim);
   font-weight: 600;
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-bottom: 1px solid var(--border-strong);
 }
 
 .zone-table td {
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--text);
 }
@@ -3305,7 +3307,7 @@ textarea {
 
 .summary-table td {
   text-align: right;
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -3333,8 +3335,8 @@ textarea {
 .dashboard-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px 0;
+  gap: 8px;
+  padding: 12px 16px 0;
   flex-wrap: wrap;
 }
 .dashboard-title {
@@ -3347,7 +3349,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   font-size: var(--fs-sm);
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: var(--r-pill);
   background: var(--accent2-soft);
   color: color-mix(in srgb, var(--accent2) 70%, var(--text));
@@ -3364,9 +3366,9 @@ textarea {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 10px;
-  margin: 10px 14px 0;
-  padding: 8px 12px 10px;
+  gap: 8px;
+  margin: 12px 16px 0;
+  padding: 8px 12px 12px;
   background: var(--bg-panel-alt);
   border-radius: var(--r-lg);
 }
@@ -3374,7 +3376,7 @@ textarea {
 .dash-field {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.3px;
@@ -3431,7 +3433,7 @@ textarea {
    the display face — KPI numerals are one of its four sanctioned surfaces. */
 .dash-kpis {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   padding: 12px 0 0;
   flex-wrap: wrap;
 }
@@ -3488,17 +3490,17 @@ textarea {
 .dashboard-status {
   font-size: var(--fs-sm);
   color: var(--text-dim);
-  padding: 6px 14px 0;
+  padding: 6px 16px 0;
 }
 
 .dashboard-body {
   flex: 1;
   overflow: auto;
-  padding: 4px 14px 16px;
+  padding: 4px 16px 16px;
 }
 
 .dashboard-section {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .dashboard-section h4 {
   margin: 0 0 4px;
@@ -3509,7 +3511,7 @@ textarea {
 }
 
 .dashboard-empty {
-  padding: 18px 4px;
+  padding: 16px 4px;
   font-size: var(--fs-md);
   font-style: italic;
   color: var(--text-dim);
@@ -3614,7 +3616,7 @@ textarea {
   color: var(--text);
   border-radius: var(--r-md);
   cursor: pointer;
-  padding: 3px 9px;
+  padding: 4px 8px;
   font-size: var(--fs-md);
 }
 .map-btn:hover:not(:disabled) {
@@ -3670,7 +3672,7 @@ textarea {
 
 .plot-toolbar {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
   margin-bottom: 8px;
 }
@@ -3696,7 +3698,7 @@ textarea {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 8px 10px;
+  padding: 8px 12px;
   gap: 6px;
   overflow: hidden;
 }
@@ -3741,7 +3743,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 7px 9px;
+  padding: 8px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel-alt);
 }
@@ -3753,11 +3755,11 @@ textarea {
 }
 
 .dbi-integrity-results.placeholder-note {
-  padding: 10px;
+  padding: 12px;
 }
 
 .dbi-integrity-summary {
-  padding: 6px 9px;
+  padding: 6px 8px;
   font-weight: 600;
 }
 
@@ -3780,7 +3782,7 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 7px 9px;
+  padding: 8px;
   border-top: 1px solid var(--border);
 }
 
@@ -3923,7 +3925,7 @@ textarea {
   border: 1px solid var(--border-strong);
   background: none;
   border-radius: var(--r-pill);
-  padding: 3px 10px;
+  padding: 2px 8px;
   font-size: var(--fs-xs);
   font-family: inherit;
   color: var(--text-dim);
@@ -3949,7 +3951,7 @@ textarea {
 .chk-field {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: var(--fs-sm);
   color: var(--text);
   cursor: pointer;
@@ -3966,7 +3968,7 @@ textarea {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 8px 10px;
+  padding: 8px 12px;
 }
 
 .correlation-canvas-host {
@@ -3995,7 +3997,7 @@ textarea {
 
 /* Well checklist inside the floating menu (reuses the module dialog's row style). */
 .dock-add-menu .well-check {
-  padding: 3px 8px;
+  padding: 4px 8px;
   white-space: nowrap;
 }
 
@@ -4003,7 +4005,7 @@ textarea {
 .contacts-editor {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .contacts-show,
 .contacts-ss {
@@ -4059,7 +4061,7 @@ textarea {
 .contacts-suggest,
 .contacts-consistency {
   margin-top: 12px;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -4114,7 +4116,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
+  padding: 12px;
   height: 100%;
   overflow: auto;
 }
@@ -4140,7 +4142,7 @@ textarea {
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--bg-panel-alt);
-  padding: 8px 10px;
+  padding: 8px 12px;
 }
 .rqc-card-active {
   border-color: var(--accent);
@@ -4241,7 +4243,7 @@ textarea {
   min-width: 260px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 .rqc-plot-title {
   font-size: var(--fs-sm);
@@ -4271,7 +4273,7 @@ textarea {
   background: var(--bg-panel);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
-  padding: 4px 7px;
+  padding: 4px 8px;
   box-shadow: var(--el-1);
   white-space: nowrap;
   max-width: 260px;
@@ -4324,17 +4326,17 @@ textarea {
 .vega-toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   row-gap: 6px;
   flex-wrap: wrap;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--border);
   flex: 0 0 auto;
 }
 .vega-field {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: var(--fs-md);
   color: var(--text-dim);
 }
@@ -4423,7 +4425,7 @@ textarea {
 .well-group-manager {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .wg-list {
@@ -4480,7 +4482,7 @@ textarea {
   color: var(--text);
   border-radius: var(--r-md);
   cursor: pointer;
-  padding: 2px 7px;
+  padding: 2px 6px;
   font-size: var(--fs-md);
 }
 .wg-btn:hover {
@@ -4530,7 +4532,7 @@ textarea {
 .wg-save-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-top: 8px;
 }
 .wg-save-row span {
@@ -4581,7 +4583,7 @@ textarea {
 
 .pick-set {
   margin-top: 0;
-  padding: 3px 12px;
+  padding: 4px 12px;
 }
 
 /* --------------------------------------------------------------------------
@@ -4617,7 +4619,7 @@ textarea {
   max-height: 46vh;
   overflow: auto;
   background: var(--bg-panel-alt);
-  padding: 10px;
+  padding: 12px;
   border-radius: var(--r-lg);
   display: flex;
   justify-content: center;
@@ -4667,7 +4669,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 5px 8px;
+  padding: 4px 8px;
 }
 .workflow-step-title {
   font-size: var(--fs-lg);
@@ -4683,7 +4685,7 @@ textarea {
 }
 .workflow-step-ctrls {
   display: flex;
-  gap: 3px;
+  gap: 2px;
 }
 .workflow-step-editor {
   padding: 6px 8px 8px;
@@ -4717,6 +4719,43 @@ textarea {
   gap: 4px;
   margin: 6px 0 0;
 }
+/* The small buttons of a workflow step and a Monte Carlo row (move, remove, parameters, add).
+   They had a class that set only a size, so they too kept the browser's grey outset face. Stated
+   BEFORE the active state below, which has the same weight and must win. */
+.workflow-mini,
+.mc-mini {
+  font-family: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  cursor: pointer;
+}
+.workflow-mini:hover:not(:disabled),
+.mc-mini:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* A field or a dropdown written without a class in the Workflow Builder: the same control as
+   `.form-control`, which is what the pane's other fields already are. */
+.workflow-dialog input:not([class]):not([type="checkbox"]):not([type="radio"]),
+.workflow-dialog select:not([class]) {
+  background: var(--bg-app);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 4px 8px;
+  line-height: 16px;
+  font-size: var(--fs-md);
+  font-family: inherit;
+}
+.workflow-dialog input:not([class]):focus,
+.workflow-dialog select:not([class]):focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
 .workflow-mini-active {
   background: var(--accent-soft);
   border-color: var(--accent);
@@ -4737,7 +4776,7 @@ textarea {
 }
 .workflow-grid th,
 .workflow-grid td {
-  padding: 3px 6px;
+  padding: 2px 6px;
   border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
   white-space: nowrap;
@@ -4780,7 +4819,7 @@ textarea {
   font-style: italic;
 }
 .workflow-grid-unit {
-  margin-left: 3px;
+  margin-left: 4px;
   font-size: var(--fs-xs);
   font-weight: 400;
   color: var(--text-dim);
@@ -4829,7 +4868,7 @@ textarea {
   color: var(--text-dim);
 }
 .workflow-empty {
-  padding: 10px;
+  padding: 12px;
   color: var(--text-dim);
   font-size: var(--fs-md);
   text-align: center;
@@ -4846,13 +4885,13 @@ textarea {
 .workflow-wells {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px 10px;
+  gap: 2px 8px;
   max-height: 130px;
   overflow-y: auto;
   padding: 6px 8px;
   border: 1px solid var(--border, #d8d2c4);
   border-radius: var(--r-md);
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   font-size: var(--fs-lg);
 }
 .workflow-wells-head {
@@ -4874,7 +4913,8 @@ textarea {
   padding: 6px 24px;
   background: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: var(--r-md);
+  /* A pill, like every other primary action in the application. */
+  border-radius: var(--r-pill);
   color: var(--on-accent);
   font-weight: 600;
   cursor: pointer;
@@ -4918,7 +4958,7 @@ textarea {
 }
 /* Saved ML models: a scrolling list of artifacts, each with its own actions. */
 .mc-section {
-  margin: 14px 0 4px;
+  margin: 16px 0 4px;
 }
 .mc-section > h4 {
   margin: 0 0 6px;
@@ -4937,7 +4977,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--border, #d8d2c4);
 }
 .mc-saved-row:last-child {
@@ -4995,7 +5035,7 @@ textarea {
    glance at, and it sits under the algorithm it describes. */
 .ml-determinism-note {
   margin: 4px 0 8px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--text);
@@ -5023,7 +5063,7 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--border, #e6e0d2);
 }
 .mc-param-row:last-child {
@@ -5036,7 +5076,8 @@ textarea {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
-  padding: 3px 6px;
+  padding: 2px 6px;
+  line-height: 16px;
   font-size: var(--fs-md);
   font-family: inherit;
 }
@@ -5061,7 +5102,7 @@ textarea {
   color: var(--accent);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
-  padding: 0 3px;
+  padding: 0 4px;
   opacity: 0.85;
   cursor: help;
 }
@@ -5103,7 +5144,8 @@ textarea {
 .mc-field select {
   width: 76px;
   font-size: var(--fs-md);
-  padding: 3px 5px;
+  padding: 4px 8px;
+  line-height: 16px;
   background: var(--bg-app);
   color: var(--text);
   border: 1px solid var(--border);
@@ -5135,7 +5177,7 @@ textarea {
   align-self: flex-end;
   background: none;
   border: none;
-  padding: 0 0 3px;
+  padding: 0 0 2px;
   font-family: inherit;
   font-size: var(--fs-sm);
   color: var(--text-dim);
@@ -5149,7 +5191,7 @@ textarea {
   margin-left: auto;
 }
 .mc-empty {
-  padding: 10px;
+  padding: 12px;
   text-align: center;
   font-size: var(--fs-md);
   color: var(--text-dim);
@@ -5158,7 +5200,8 @@ textarea {
   flex: 0 0 96px;
   width: 96px;
   font-size: var(--fs-sm);
-  padding: 3px 5px;
+  padding: 2px 4px;
+  line-height: 16px;
   background: var(--bg-app);
   color: var(--text);
   border: 1px solid var(--border);
@@ -5179,7 +5222,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--border, #e6e0d2);
 }
 .mc-corr-row:last-child {
@@ -5192,7 +5235,8 @@ textarea {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
-  padding: 3px 6px;
+  padding: 2px 6px;
+  line-height: 16px;
   font-size: var(--fs-md);
   font-family: inherit;
 }
@@ -5205,7 +5249,8 @@ textarea {
   flex: 0 0 64px;
   width: 64px;
   font-size: var(--fs-md);
-  padding: 3px 5px;
+  padding: 2px 4px;
+  line-height: 16px;
   background: var(--bg-app);
   color: var(--text);
   border: 1px solid var(--border);
@@ -5214,12 +5259,12 @@ textarea {
 }
 /* Convergence sparkline block + backend advisory notes. */
 .mc-conv-well {
-  margin: 6px 0 10px;
+  margin: 6px 0 12px;
 }
 .mc-conv-caption {
   font-size: var(--fs-sm);
   color: var(--text-dim);
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 .mc-conv-warn {
   color: var(--warn, #b5651d);
@@ -5253,7 +5298,7 @@ textarea {
   flex-wrap: wrap;
 }
 .shf-tab {
-  padding: 2px 10px;
+  padding: 2px 12px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--bg-panel-alt);
@@ -5321,7 +5366,7 @@ textarea {
 .mc-wells {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px 10px;
+  gap: 2px 8px;
   margin-bottom: 8px;
   font-size: var(--fs-md);
 }
@@ -5334,21 +5379,25 @@ textarea {
 .mc-settings {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 8px 12px;
 }
 /* Full-width brown run button (matches the Cutoff panel's Compute), status underneath it. */
 .mc-run-row {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
+  gap: 4px;
   margin: 12px 0 6px;
 }
 .mc-run-btn {
-  width: 100%;
+  /* As wide as its label, like the other run buttons. At `width: 100%` it was sized for a
+     520 px dialog; in a pane it became an orange bar the width of the window (1400 px measured). */
+  width: auto;
+  min-width: min(180px, 100%);
+  align-self: flex-start;
   margin-top: 0;
   font-size: var(--fs-md);
-  padding: 8px 18px;
+  padding: 6px 24px;
 }
 .mc-status {
   font-size: var(--fs-md);
@@ -5366,7 +5415,7 @@ textarea {
 .mc-table th,
 .mc-table td {
   border: 1px solid var(--border, #e6e0d2);
-  padding: 3px 6px;
+  padding: 2px 6px;
   text-align: right;
   white-space: nowrap;
 }
@@ -5433,10 +5482,10 @@ textarea {
   background: var(--accent-soft, #f1ddc4);
 }
 .ml-detail {
-  margin-top: 10px;
+  margin-top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 .ml-imp-row {
   display: flex;
@@ -5523,7 +5572,7 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 2;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   padding: 6px 0 8px;
   background: var(--bg-panel);
   display: flex;
@@ -5536,7 +5585,7 @@ textarea {
 .ml-footer {
   position: sticky;
   bottom: 0;
-  margin-top: 10px;
+  margin-top: 12px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
   background: var(--bg-panel);
@@ -5708,7 +5757,7 @@ textarea {
 .ml-also {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
   /* `.form-row` is itself a flex container, so without this the wrapper shrink-wraps to its widest
      chip and every chip then wraps onto its own line - the stacked column this replaced, rebuilt out
      of chips. `min-width: 0` so a long algorithm name cannot push the row past the pane. */
@@ -5721,8 +5770,8 @@ textarea {
 .ml-also-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
+  gap: 4px;
+  padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: var(--r-pill);
   background: var(--bg-panel);
@@ -5764,7 +5813,7 @@ textarea {
    chip that opened it rather than to the form field below. */
 .ml-also-params {
   margin-top: 6px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
   border-radius: var(--r-md);
@@ -5786,7 +5835,7 @@ textarea {
 .ml-cov {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 .ml-cov > .mc-field {
   flex-direction: row;
@@ -5823,7 +5872,7 @@ textarea {
 .ml-interval-num {
   flex-direction: row;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 .ml-interval-num input {
   width: 84px;
@@ -5837,7 +5886,7 @@ textarea {
 }
 .ml-qc-item {
   margin: 6px 0;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border-left: 3px solid var(--border);
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
   background: var(--bg-panel-alt, #f0e7d5);
@@ -5871,8 +5920,8 @@ textarea {
    the pane: they are a picture of the table above, and the ground says "this is a plot" the same way
    every other plot surface in the app does. Data density stays professional - no extra air. */
 .ml-chart {
-  margin: 10px 0 4px;
-  padding: 8px 10px;
+  margin: 12px 0 4px;
+  padding: 8px 12px;
   background: var(--plot-bg, #f2ead9);
   border: 1px solid var(--border, #d9cbb0);
   border-radius: var(--r-lg, 12px);
@@ -6075,7 +6124,7 @@ textarea {
  * reading (they answer over different rock). Cards also wrap their text, so the skip reason stays a
  * whole sentence inside a 620px form column instead of being clipped into a cell. */
 .ml-seg {
-  margin: 10px 0 6px;
+  margin: 12px 0 6px;
 }
 .ml-seg-cap {
   font-size: var(--fs-sm);
@@ -6136,7 +6185,7 @@ textarea {
   background: transparent;
   color: var(--accent-dim, #a4551f);
   border-radius: var(--r-pill, 999px);
-  padding: 3px 12px;
+  padding: 4px 12px;
   font-size: var(--fs-sm);
   cursor: pointer;
   transition: background-color 0.12s, border-color 0.12s;
@@ -6149,7 +6198,7 @@ textarea {
 /* What each curve is worth. Sits above the model leaderboard, so it needs to read as its own
    answer rather than as a header for the table below it. */
 .ml-curve-value {
-  margin: 10px 0 14px;
+  margin: 12px 0 16px;
 }
 .ml-curve-value-table td {
   font-variant-numeric: tabular-nums;
@@ -6175,7 +6224,7 @@ textarea {
    warm and rounded, grids and tables keep their professional density. A field with forty-six
    clusters has to fit on a laptop. */
 .ml-clusters {
-  margin: 10px 0 6px;
+  margin: 12px 0 6px;
 }
 .ml-cluster-table {
   width: 100%;
@@ -6231,7 +6280,7 @@ textarea {
 .ml-seg-card {
   border: 1px solid var(--border, #e6ded0);
   border-radius: var(--r-lg, 12px);
-  padding: 10px 12px;
+  padding: 12px;
   margin-bottom: 8px;
   background: var(--bg-panel);
 }
@@ -6259,7 +6308,7 @@ textarea {
 .ml-seg-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 6px 16px;
   margin-top: 8px;
 }
 .ml-seg-cell {
@@ -6283,7 +6332,7 @@ textarea {
 }
 .ml-seg-foot {
   margin-top: 8px;
-  padding-top: 7px;
+  padding-top: 8px;
   border-top: 1px solid var(--border, #e6ded0);
   font-size: var(--fs-sm);
   color: var(--text-dim, #6f6857);
@@ -6303,12 +6352,12 @@ textarea {
 }
 
 .mc-hist-wrap {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .mc-hist-caption {
   font-size: var(--fs-sm);
   color: var(--text-dim, #6f6857);
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 .mc-hist {
   width: 100%;
@@ -6332,7 +6381,7 @@ textarea {
   cursor: pointer;
 }
 .mc-sens {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .mc-sens:empty {
   margin-top: 0;
@@ -6352,7 +6401,7 @@ textarea {
 .mc-sens-caption {
   font-size: var(--fs-sm);
   color: var(--text-dim, #6f6857);
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 .mc-tornado {
   width: 100%;
@@ -6396,7 +6445,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 .mc-plot-head .mc-hist-caption {
   flex: 1;
@@ -6407,7 +6456,7 @@ textarea {
 .fit-scatter-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px 10px;
+  gap: 4px 8px;
   margin-top: 4px;
   font-size: var(--fs-sm);
   color: var(--text-dim);
@@ -6425,7 +6474,7 @@ textarea {
 }
 /* "Apply to…" row under an accepted calibration (calibrationApply.ts). */
 .calib-apply {
-  margin-top: 10px;
+  margin-top: 12px;
   border-top: 1px solid var(--border);
   padding-top: 8px;
 }
@@ -6454,7 +6503,7 @@ textarea {
   border-radius: var(--r-md);
   font-size: var(--fs-md);
   line-height: 1;
-  padding: 3px 7px;
+  padding: 2px 6px;
   cursor: pointer;
 }
 .mc-gear:hover {
@@ -6465,8 +6514,8 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  padding: 8px 10px;
+  gap: 6px 16px;
+  padding: 8px 12px;
   margin-bottom: 6px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
@@ -6475,7 +6524,7 @@ textarea {
 .mc-prop {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: var(--fs-sm);
   color: var(--text-dim);
   white-space: nowrap;
@@ -6503,12 +6552,12 @@ textarea {
   cursor: pointer;
 }
 .mc-table-host {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .mc-table-caption {
   font-size: var(--fs-sm);
   color: var(--text-dim);
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 .mc-sens-controls .mc-gear {
   margin-left: auto;
@@ -6543,7 +6592,7 @@ textarea {
   z-index: 1;
   background: var(--bg-panel-alt);
   border-bottom: 1px solid var(--border);
-  padding: 5px 8px;
+  padding: 4px 8px;
   text-align: right;
   white-space: nowrap;
 }
@@ -6565,7 +6614,7 @@ textarea {
 }
 .wellparams-grid td {
   border-bottom: 1px solid var(--border);
-  padding: 3px 8px;
+  padding: 2px 8px;
   text-align: right;
   white-space: nowrap;
 }
@@ -6727,9 +6776,9 @@ textarea {
   color: var(--text);
   border-radius: var(--r-md);
   cursor: pointer;
-  padding: 3px 8px;
+  padding: 2px 8px;
   font-size: var(--fs-md);
-  line-height: 1.2;
+  line-height: 16px;
   white-space: nowrap;
 }
 .plot-export-btn:hover {
@@ -6787,7 +6836,7 @@ textarea {
   padding: 2px 0;
 }
 .history-empty {
-  padding: 14px;
+  padding: 16px;
   color: var(--text-dim);
   font-size: var(--fs-md);
   line-height: 1.5;
@@ -6797,7 +6846,7 @@ textarea {
   grid-template-columns: 64px 74px 1fr;
   gap: 8px;
   align-items: baseline;
-  padding: 3px 8px;
+  padding: 2px 8px;
   font-size: var(--fs-md);
   border-bottom: 1px solid var(--border);
 }
@@ -6806,7 +6855,7 @@ textarea {
 }
 .history-row-durable {
   border-left: 3px solid var(--accent2);
-  padding-left: 5px;
+  padding-left: 4px;
 }
 .history-time {
   color: var(--text-dim);
@@ -6840,7 +6889,7 @@ textarea {
   margin-top: 6px;
 }
 .session-empty {
-  padding: 14px;
+  padding: 16px;
   color: var(--text-dim);
   font-size: var(--fs-md);
   text-align: center;
@@ -6853,7 +6902,7 @@ textarea {
 .session-open-btn {
   flex: 1 1 auto;
   text-align: left;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--bg-panel);
@@ -7020,18 +7069,27 @@ textarea {
 }
 /* A button the pane builds without a class of its own (Read, Apply to clay) takes the app's
    secondary pill, not the browser's square grey one. */
-.sm-dialog button:not([class]) {
+/* A button written without a class, in SandiMin, the Workflow Builder and the Monte Carlo family
+   of panes. Only SandiMin's were styled; the other two showed the browser's own grey buttons with
+   a 2 px outset edge (measured in the running application: nine of them in the Workflow Builder).
+   One rule for all three, the same secondary pill as `.btn`. */
+.sm-dialog button:not([class]),
+.mc-dialog button:not([class]),
+.workflow-dialog button:not([class]) {
   font-family: inherit;
   font-size: var(--fs-md);
   font-weight: 500;
   padding: 4px 12px;
+  line-height: 16px;
   border-radius: var(--r-pill);
   border: 1px solid var(--border-strong);
   background: var(--bg-panel);
   color: var(--text);
   cursor: pointer;
 }
-.sm-dialog button:not([class]):hover {
+.sm-dialog button:not([class]):hover,
+.mc-dialog button:not([class]):hover,
+.workflow-dialog button:not([class]):hover {
   background: var(--accent-soft);
   border-color: var(--accent);
 }
@@ -7291,7 +7349,7 @@ input[type="number"].num-editing:focus {
   border-radius: var(--r-xl);
   box-shadow: var(--el-3);
   max-width: 420px;
-  padding: 16px 18px;
+  padding: 16px;
   font-size: var(--fs-lg);
   line-height: 1.45;
 }
@@ -7299,7 +7357,7 @@ input[type="number"].num-editing:focus {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .guard-confirm button.danger {
   background: var(--warn);
@@ -7320,7 +7378,7 @@ input[type="number"].num-editing:focus {
 
 /* Workflow Builder as a dock pane (was a popup dialog). */
 .dock-workflow {
-  padding: 10px 12px;
+  padding: 12px;
 }
 .dock-workflow .workflow-dialog {
   max-width: 640px;
@@ -7351,7 +7409,7 @@ input[type="number"].num-editing:focus {
 .dock-autocorr,
 .dock-composite,
 .dock-report {
-  padding: 10px 12px;
+  padding: 12px;
 }
 
 /* --- Cutoff Sensitivity pane (Wave E item 21) ------------------------------ */
@@ -7372,7 +7430,7 @@ input[type="number"].num-editing:focus {
   overflow: hidden;
 }
 .cutoff-seg-btn {
-  padding: 3px 12px;
+  padding: 4px 12px;
   border: none;
   border-right: 1px solid var(--border-strong);
   background: var(--bg-inset, var(--bg-app));
@@ -7425,7 +7483,7 @@ input[type="number"].num-editing:focus {
 .cutoff-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: var(--fs-md);
   color: var(--text);
 }
@@ -7599,11 +7657,11 @@ input[type="number"].num-editing:focus {
   text-align: left;
   color: var(--text-dim);
   font-weight: 600;
-  padding: 3px 8px 3px 0;
+  padding: 2px 8px 2px 0;
   border-bottom: 1px solid var(--border-strong);
 }
 .versions-table td {
-  padding: 3px 8px 3px 0;
+  padding: 2px 8px 2px 0;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
@@ -7612,7 +7670,7 @@ input[type="number"].num-editing:focus {
  * report aligns its columns with spaces; scrolls inside its own box in both directions so a long
  * operation label never makes the pane itself scroll sideways. */
 .diagnostics-option {
-  margin: 4px 0 10px;
+  margin: 4px 0 12px;
 }
 .diagnostics-actions {
   display: flex;
@@ -7626,11 +7684,11 @@ input[type="number"].num-editing:focus {
   display: none;
 }
 .diagnostics-status {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .diagnostics-report {
-  margin: 10px 0 0;
-  padding: 10px 12px;
+  margin: 12px 0 0;
+  padding: 12px;
   max-height: 60vh;
   overflow: auto;
   background: var(--bg-panel);
@@ -7901,7 +7959,8 @@ input[type="number"].num-editing:focus {
 }
 .guard-confirm-row button {
   border-radius: var(--r-pill);
-  padding: 5px 14px;
+  padding: 4px 12px;
+  line-height: 16px;
 }
 .guard-confirm button.primary {
   background: var(--accent);
@@ -7963,7 +8022,7 @@ input[type="number"].num-editing:focus {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 0;
+  padding: 2px 0;
   font-size: var(--fs-md);
   border-bottom: 1px dotted var(--border, #d8d2c4);
 }
@@ -8017,7 +8076,7 @@ input[type="number"].num-editing:focus {
 .catalog-badge {
   display: inline-block;
   margin-left: 6px;
-  padding: 0 5px;
+  padding: 0 4px;
   border-radius: var(--r-pill);
   font-size: var(--fs-2xs);
   font-weight: 600;
@@ -8075,7 +8134,7 @@ input[type="number"].num-editing:focus {
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--bg-panel);
-  padding: 8px 10px;
+  padding: 8px 12px;
 }
 .proc-job-running {
   border-color: var(--accent);
@@ -8156,7 +8215,7 @@ input[type="number"].num-editing:focus {
   font-variant-numeric: tabular-nums;
 }
 .proc-cancel {
-  padding: 2px 10px;
+  padding: 2px 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
   background: var(--bg-panel-alt);
@@ -8181,7 +8240,7 @@ input[type="number"].num-editing:focus {
   cursor: help;
 }
 .proc-sub {
-  margin-top: 5px;
+  margin-top: 4px;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -8271,13 +8330,13 @@ input[type="number"].num-editing:focus {
 .proc-group.proc-item-failed .proc-group-summary { color: var(--proc-fail); }
 .proc-group.proc-item-warned .proc-group-summary { color: var(--proc-warn); }
 .proc-group-wells {
-  padding-left: 18px;
+  padding-left: 16px;
   color: var(--text-dim);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 .proc-group-advice {
-  padding-left: 18px;
+  padding-left: 16px;
   color: var(--text);
   font-size: var(--fs-xs);
   font-style: italic;
@@ -8383,7 +8442,7 @@ input[type="number"].num-editing:focus {
 }
 
 .boot-body {
-  padding: 18px 30px 16px;
+  padding: 16px 32px 16px;
 }
 
 /* Organic 1g: the launch identity — rounded logo, display-face wordmark. */
@@ -8394,7 +8453,7 @@ input[type="number"].num-editing:focus {
 
 .boot-foot {
   margin-top: 16px;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
   font-size: var(--fs-sm);
   color: var(--text-dim);
@@ -8423,7 +8482,7 @@ input[type="number"].num-editing:focus {
 }
 
 .boot-msg {
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--text);
 }
 
@@ -8451,7 +8510,7 @@ input[type="number"].num-editing:focus {
 }
 
 .boot-time {
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-sm);
@@ -8520,7 +8579,7 @@ input[type="number"].num-editing:focus {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 1px 3px;
+  padding: 1px 4px;
   font-size: 10px;
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
@@ -8537,7 +8596,7 @@ input[type="number"].num-editing:focus {
   min-height: 260px;
   /* Room for the corner handles to sit ON the picture's edge without being clipped away — a
      handle you cannot grab is a corner you cannot place. */
-  padding: 14px;
+  padding: 16px;
   background: var(--bg-panel-alt);
   border-radius: var(--r-sm);
   overflow: hidden;
@@ -8573,7 +8632,7 @@ input[type="number"].num-editing:focus {
 .fluor-class {
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  padding: 8px 10px;
+  padding: 8px 12px;
   margin: 6px 0;
   /* The pane's own ground is --bg-panel (the dock group is a white card), so a card ON it takes
      the warm-neutral alt — the same card-on-card step .cond-stage and --plot-bg take. */
@@ -8736,7 +8795,7 @@ input[type="number"].num-editing:focus {
 }
 
 .intake-grid-wrap {
-  margin: 10px 0;
+  margin: 12px 0;
   /* Wide content scrolls inside its own box; the pane must never scroll sideways,
      which would take the role pickers off screen. Capped in height so the
      destination fields and the Import button stay reachable without scrolling
@@ -8829,7 +8888,7 @@ input[type="number"].num-editing:focus {
 }
 .ml-split-fields {
   display: flex;
-  gap: 14px;
+  gap: 16px;
   align-items: center;
   flex-wrap: wrap;
 }
@@ -8849,7 +8908,7 @@ input[type="number"].num-editing:focus {
   margin-left: 4px;
 }
 .ml-split-mode .seg-opt {
-  padding: 3px 10px;
+  padding: 4px 12px;
   font-size: var(--fs-sm);
 }
 .ml-split-fields label {
@@ -8860,7 +8919,7 @@ input[type="number"].num-editing:focus {
 /* The balance table proves the "similar statistics" claim, so it reads as evidence attached to the
  * split rather than as a second result — smaller, and set in beside it. */
 .ml-balance-head {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .ml-balance-table {
   font-size: var(--fs-sm);
@@ -8908,7 +8967,7 @@ input[type="number"].num-editing:focus {
 .ml-split-report {
   border: 1px solid var(--border, #d9cbb0);
   border-radius: var(--r-lg, 12px);
-  padding: 10px 12px;
+  padding: 12px;
   margin: 8px 0;
 }
 .ml-split-head {

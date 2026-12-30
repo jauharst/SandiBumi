@@ -22605,3 +22605,47 @@ Processing and Performance panels, whose own bodies were cream.
       what is computed.
 - [ ] **Check the dark theme and one colour theme.** The ground between panels is that theme's
       ground colour.
+
+## The other tool panes on the spacing scale, and plain buttons themed (2026-12-30)
+
+Measured in the running application on a real project: 33 ribbon tools were opened one after the
+other, before the change and after it.
+
+**Spacing.** 190 spacing values in the stylesheet were moved onto the scale. Of the 32 panes
+measured both times, 30 now have every padding and every gap from the scale. Some examples,
+paddings on the scale before and after: Histogram 41 of 95, now 95 of 95; Processing History 118
+of 230, now 230 of 230; Register Depth 58 of 118, now 84 of 84; Fluid Contacts 27 of 55, now 55
+of 55; Crossplot 77 of 105, now 105 of 105. No dropdown is drawn taller than its row, and no
+field cuts off its value; two buttons in Versions do, as named below.
+
+**Rows of data are 2 px shorter.** The Wells tree, the history list and the zone, catalog,
+version and parameter tables had 3 px above and below each row; they have 2 px. A row of the
+Wells tree is 18 px high and was 20. Nothing was given more room.
+
+**Workflow Builder and Monte Carlo.** Their Load, Delete, Add step, Save, Cancel, Per-well
+parameters, Add uncertain parameter and Add correlation buttons, the small step buttons, and the
+Workflow Builder's name box and two dropdowns were the browser's own grey buttons and white
+boxes. They now look like every other button and field. The Run chain button is a pill. The Run
+Monte Carlo button is as wide as its label; it used to span the whole pane.
+
+**Left as they are, on purpose.** Eleven values are indents and offsets, not spacing: the indent
+of each level of the Wells tree, two label-column indents, room for a button over a card, one
+column gap in the ML pane and one half-pixel alignment.
+
+**Not fixed here.** The Zones pane's four small headings keep a browser margin of 15.96 px. The
+Versions pane has a 9 px gap and a 13.3 px margin set in its own code, and two long branch
+buttons there are cut off (they were before). The ML pane and the Field Map showed no content
+during the sweep, so they were not measured.
+
+- [ ] **Open the Workflow Builder.** Load, Delete, Add step and Save look like the other
+      buttons; the name box and the dropdowns look like the other fields. Add two steps and use
+      the small buttons on a step (move, parameters, remove); they work as before.
+- [ ] **Open Monte Carlo.** The two Add buttons look like buttons; Run Monte Carlo is a normal
+      button at the left, not a bar across the pane.
+- [ ] **Look at the Wells tree and the Processing History list.** Rows are slightly closer
+      together and still easy to read and to click.
+- [ ] **Open six or seven other tools** (Histogram, Crossplot, Field Dashboard, Statistics,
+      Register Depth, Fluid Contacts, Database Inspector). Even spacing, nothing cut off,
+      nothing overlapping.
+- [ ] **Open Zones and Versions.** They work as before; their leftover spacing is listed above.
+- [ ] **Open ML Models and the Field Map.** They were not measured; say if anything looks off.

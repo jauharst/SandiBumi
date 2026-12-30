@@ -3656,7 +3656,7 @@ test("a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off"
 // On the scale: 2, 4, 6, 8, 12, 16, 20, 24, 32. A 1 px value is a hairline nudge and a negative
 // one is an optical correction; neither is spacing and neither is counted.
 const SPACING_SCALE = new Set([2, 4, 6, 8, 12, 16, 20, 24, 32]);
-const OFF_SCALE_SPACING_LEFT = 224;
+const OFF_SCALE_SPACING_LEFT = 11;
 
 function offScaleSpacing(css) {
   const found = new Map();
@@ -3798,4 +3798,29 @@ test("panels_sit_on_the_application_ground_and_no_panel_body_is_painted_in_it", 
     assert.match(block(panel), /background:\s*var\(--bg-panel\)/, `${panel} is the card's colour`);
     assert.doesNotMatch(block(panel), /var\(--bg-app\)/, `${panel} is not painted in the ground colour`);
   }
+});
+
+// A control written without a class is still a control. The Workflow Builder and the Monte Carlo
+// panes build most of their buttons, and some fields, with no class; only SandiMin's were styled,
+// so the others kept the browser's grey outset buttons and white inset boxes (measured in the
+// running application, 2026-12-30). The rules that reach them are pinned here by name.
+test("a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed", async () => {
+  const css = (await readFile(new URL("../src/styles.css", import.meta.url), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\r/g, "");
+  const ruleFor = (selector) => {
+    const hit = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, sel]) => sel.split(",").map((s) => s.trim()).includes(selector));
+    assert.ok(hit, `a rule names ${selector}`);
+    return hit[2];
+  };
+  for (const pane of [".sm-dialog", ".mc-dialog", ".workflow-dialog"]) {
+    const body = ruleFor(`${pane} button:not([class])`);
+    assert.match(body, /border:\s*1px solid var\(--border-strong\)/, `${pane}: a plain button has the application's border`);
+    assert.match(body, /border-radius:\s*var\(--r-pill\)/, `${pane}: and is a pill`);
+  }
+  for (const mini of [".workflow-mini", ".mc-mini"]) {
+    assert.match(ruleFor(mini), /border:\s*1px solid var\(--border-strong\)[\s\S]*background:\s*var\(--bg-panel\)/, `${mini} has a border and a face of its own`);
+  }
+  assert.match(ruleFor('.workflow-dialog input:not([class]):not([type="checkbox"]):not([type="radio"])'), /background:\s*var\(--bg-app\)/, "a plain field in the Workflow Builder is themed");
+  assert.match(ruleFor(".sm-dialog input:not([type])"), /background:\s*var\(--bg-app\)/, "and so is a field written without a type in SandiMin");
+  // The small-button base look must come BEFORE the active state, which has the same weight.
+  assert.ok(css.indexOf(".workflow-mini,\n.mc-mini {") < css.indexOf(".workflow-mini-active {"), "the active state is stated after the base look so it wins");
 });
