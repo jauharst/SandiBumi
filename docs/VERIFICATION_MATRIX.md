@@ -7,9 +7,9 @@ This matrix is generated mechanically from `REVIEW.md` and
 against real well data. **Ledger date** is the date on the newest dated review section
 containing a checked scenario; it is not a more precise test timestamp.
 
-Capabilities with recorded exercise: **20 / 55**. Fully exercised: **1 / 55**.
+Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **191** of 800,
+Review sections counted toward no capability: **191** of 801,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -25,7 +25,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `reframe` | Reframe and sampling alignment | Partially exercised | 1 / 62 | 2026-08-13 | 11 |
 | `conditioning` | Log conditioning and masking | Partially exercised | 1 / 129 | 2026-08-13 | 28 |
 | `formation-temperature` | Formation-temperature curves | Not exercised | 0 / 5 | — | 2 |
-| `curve-editing` | Depth shift, splice and curve editing | Exercised | 5 / 5 | 2026-07-19 | 1 |
+| `curve-editing` | Depth shift, splice and curve editing | Partially exercised | 5 / 9 | 2026-07-19 | 2 |
 | `array-logs` | Array-log storage and displays | Not exercised | 0 / 16 | — | 1 |
 | `image-data` | Depth-registered image data | Not exercised | 0 / 33 | — | 4 |
 | `core-depth-registration` | Core-depth registration | Not exercised | 0 / 69 | — | 11 |

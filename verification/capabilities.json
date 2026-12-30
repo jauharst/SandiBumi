@@ -56,7 +56,7 @@
     {
       "id": "curve-editing",
       "title": "Depth shift, splice and curve editing",
-      "review_section_patterns": ["Log.view layout interaction"]
+      "review_section_patterns": ["Log.view layout interaction", "An edited standard log"]
     },
     {
       "id": "array-logs",

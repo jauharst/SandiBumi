@@ -22372,3 +22372,27 @@ that made one previewed page 156 million characters (4.5 million without it) and
 - [ ] **Save SVG and save PDF from the same pane.** Both files are written. Open the SVG in a
       text editor: near the top there is a block named sandibumi-curve-ancestry-v1.
 - [ ] **Render a report (Plot, Report).** It works as before.
+
+## An edited standard log is what a module run reads (2026-12-30)
+
+Curve Edit (shift, blank, interpolate, set, scale) and the Database Inspector's sample edit, on
+one of the six standard logs. The log view showed the edit, and an equation used it, but every
+module run and SandiMin went on computing from the values before the edit. Measured on a test
+well: gamma ray shifted by 5, the screen read 1045 at 1050 m and the run still read 1050.
+
+- An edit is now written to the log a run reads as well, in the same step. Undo goes the same
+  way.
+- A project that was edited before this fix catches up on the next edit of that log: the whole
+  edited log is written across, earlier edits included.
+- Where the curve a run reads is not sampled at the well's standard depths, the edit is refused
+  with the reason, the set and the curve named, and nothing is changed. That is the case in a
+  well whose standard logs came from one delivery and whose working curve came from another.
+- A well with no imported copy is edited as before.
+
+- [ ] **Shift GR by a few metres in Curve Edit, then run Shale Volume.** The result follows the
+      shifted log. Before, it followed the unshifted one.
+- [ ] **Press Undo, run again.** The result is back to the first one.
+- [ ] **Edit one GR sample in the Database Inspector, run again.** The result changes at that
+      depth.
+- [ ] **On a well whose curves live in an imported set with another sampling, try to edit GR.**
+      It is refused, and the message names the set and the curve.

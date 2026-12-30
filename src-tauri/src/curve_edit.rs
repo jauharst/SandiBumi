@@ -556,6 +556,15 @@ fn write_curve_inner(
 ) -> Result<(), String> {
     match store {
         CurveStore::Standard(col) => {
+            // A run reads this log from its imported copy, not from the column rewritten below,
+            // so the copy is found first - which also refuses, before anything is written, a
+            // well where the two do not share one sampling.
+            let mnemonic = crate::schema_vocab::STANDARD_COLUMNS
+                .iter()
+                .find(|column| column.storage_column == *col)
+                .map(|column| column.mnemonic)
+                .expect("known column");
+            let imported_copy = crate::equations::imported_copy_of_standard_log(conn, well_id, mnemonic)?;
             // Read every column of the well's grid, patch the edited one, rewrite whole
             // rows. NaN in a nullable column is stored as NULL to keep the import
             // discipline (dt/sp arrive as NULL where absent).
@@ -610,6 +619,12 @@ fn write_curve_inner(
                     .map_err(|e| e.to_string())?;
             }
             appender.flush().map_err(|e| e.to_string())?;
+            // The same values into the copy, inside the caller's transaction. It shares the
+            // standard frame's depths, so the order is the same and the count check in the
+            // imported-curve arm still guards against a curve that changed meanwhile.
+            if let Some(curve_id) = imported_copy {
+                write_curve_inner(conn, &CurveStore::Generic(curve_id), well_id, depth, new_values)?;
+            }
         }
         CurveStore::Computed(_) => unreachable!("computed writers require complete ancestry")
                 , CurveStore::Generic(curve_id) => {
@@ -1103,6 +1118,104 @@ mod tests {
         db::insert_standard_curves_as_opened_project(conn, id, depth, gr, nan.clone(), nan.clone(), nan.clone(), nan.clone(), nan)
             .unwrap();
         id.to_string()
+    }
+
+    /// **An edit of a standard log is what a module run reads.**
+    ///
+    /// The log view and an equation read a standard log from the standard column; a module run
+    /// reads its imported copy. An edit used to rewrite the column alone, so it showed on screen
+    /// and every run went on computing from the values before it. Both writers of an edited
+    /// standard value - the curve edit and the single-sample edit - now write both, and the
+    /// undo goes the same way.
+    ///
+    /// Both sides: a well with no imported copy is edited as before, and a well where the copy
+    /// is sampled differently is refused with NOTHING changed, so a fix that wrote the column
+    /// first and the copy if it could would fail here.
+    #[test]
+    fn an_edited_standard_log_is_what_a_module_run_reads() {
+        let names = vec!["GR".to_string()];
+        let screen = |conn: &Connection, w: &str| crate::equations::fetch_curve_frame(conn, w, &names).unwrap().1["GR"].clone();
+        let run = |conn: &Connection, w: &str| crate::equations::fetch_curve_frame_from_set(conn, w, &names, None, None).unwrap().1["GR"].clone();
+        let same = |a: &[f32], b: &[f32]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits() || (x.is_nan() && y.is_nan()));
+        let shift = |w: &str| CurveEditRequest { well_id: w.to_string(), curve: "GR".into(), op: "shift".into(), delta: 5.0, top: 0.0, bottom: 0.0, value: 0.0, mul: 1.0, add: 0.0, custody: None };
+
+        let conn = open_db();
+        let w = seed_ramp_well(&conn);
+        let original = screen(&conn, &w);
+        assert!(same(&original, &run(&conn, &w)), "before any edit the two reads agree");
+
+        // The curve edit: both reads show it.
+        let res = edit_curve(&conn, &shift(&w)).unwrap();
+        assert_eq!(res.store, "standard");
+        let edited = screen(&conn, &w);
+        assert!(!same(&edited, &original), "the edit changed the log");
+        assert!(same(&edited, &run(&conn, &w)), "a run reads the edited log, not the one before the edit");
+
+        // One sample edited in the table: both reads show it.
+        db::update_standard_sample(&conn, &w, 1050.0, "gr", 77.5).unwrap();
+        let i = (0..201).position(|i| 1000.0 + i as f32 * 0.5 == 1050.0).unwrap();
+        assert_eq!((screen(&conn, &w)[i], run(&conn, &w)[i]), (77.5, 77.5));
+        db::update_standard_sample(&conn, &w, 1050.0, "gr", edited[i]).unwrap();
+
+        // The undo: both reads are the original again.
+        let (prev_depth, prev_value) = unpack_pairs(res.point_count, &res.data).unwrap();
+        restore_curve_values(&conn, &w, "GR", &prev_depth, &prev_value, &res.edit_id, &res.curve_sha256, None).unwrap();
+        assert!(same(&screen(&conn, &w), &original) && same(&run(&conn, &w), &original), "undo restores what a run reads too");
+
+        // A well with no imported copy: a run reads the column itself, and the edit works as before.
+        let bare = Uuid::new_v4();
+        db::insert_well(&conn, bare, "EDIT-BARE", None, None, None).unwrap();
+        let depth: Vec<f32> = (0..21).map(|i| 1000.0 + i as f32 * 0.5).collect();
+        let nan = vec![f32::NAN; depth.len()];
+        db::insert_standard_curves(&conn, bare, depth.clone(), depth.clone(), nan.clone(), nan.clone(), nan.clone(), nan.clone(), nan).unwrap();
+        let bare = bare.to_string();
+        edit_curve(&conn, &shift(&bare)).unwrap();
+        assert!(same(&screen(&conn, &bare), &run(&conn, &bare)));
+        assert!((screen(&conn, &bare)[20] - 1005.0).abs() < 1e-3);
+
+        // The copy is a relative of the log - another mnemonic of the same family, which is what
+        // a run reads where the name itself was never delivered. The edit reaches it too.
+        let rel = Uuid::new_v4();
+        db::insert_well(&conn, rel, "EDIT-REL", None, None, None).unwrap();
+        let nan = vec![f32::NAN; depth.len()];
+        db::insert_standard_curves(&conn, rel, depth.clone(), depth.clone(), nan.clone(), nan.clone(), nan.clone(), nan.clone(), nan).unwrap();
+        let rel = rel.to_string();
+        let grn = db::upsert_curve_meta(&conn, &rel, "RAW", "GRN", Some("GAPI"), Some("GR"), None, None).unwrap();
+        db::insert_curve_samples(&conn, &grn, &depth, &depth).unwrap();
+        edit_curve(&conn, &shift(&rel)).unwrap();
+        assert!(same(&screen(&conn, &rel), &run(&conn, &rel)), "a run that reads GRN for GR reads the edit");
+        assert!((run(&conn, &rel)[20] - 1005.0).abs() < 1e-3);
+
+        // The copy sampled differently: refused by name, and neither store is touched. Twice,
+        // because "differently" has two shapes - a sample at another depth with the count
+        // unchanged, and a sample missing - and a check that counted only one would pass the other.
+        let copy_now = |conn: &Connection, curve: &str| -> Vec<(f32, f32)> {
+            let mut stmt = conn.prepare("SELECT depth, value FROM curve_samples WHERE curve_id = ?1 ORDER BY depth").unwrap();
+            let rows = stmt.query_map(params![curve], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+            rows.map(|row| row.unwrap()).collect()
+        };
+        let copy: String = conn.query_row("SELECT curve_id FROM curve_meta WHERE well_id = ?1 AND upper(mnemonic) = 'GR'", params![w], |row| row.get(0)).unwrap();
+        for (change, how) in [
+            ("UPDATE curve_samples SET depth = 1100.25 WHERE curve_id = ?1 AND depth = 1100.0", "201 samples against 201, 200 of them at the same depth"),
+            ("DELETE FROM curve_samples WHERE curve_id = ?1 AND depth = 1100.25", "200 samples against 201, 200 of them at the same depth"),
+        ] {
+            conn.execute(change, params![copy]).unwrap();
+            let copy_before = copy_now(&conn, &copy);
+            for error in [
+                edit_curve(&conn, &shift(&w)).expect_err("a curve edit that cannot reach the copy"),
+                db::update_standard_sample(&conn, &w, 1050.0, "gr", 1.0).expect_err("a sample edit that cannot reach the copy"),
+            ] {
+                assert!(error.contains("GR edit refused") && error.contains("log set RAW"), "the refusal names the log and the set: {error}");
+                assert!(error.contains(how), "and says how the two differ: {error}");
+                assert!(error.contains("import it again"), "and what to do: {error}");
+            }
+            assert!(same(&screen(&conn, &w), &original), "a refused edit leaves the standard log as it was");
+            assert_eq!(copy_now(&conn, &copy), copy_before, "and the copy as it was");
+        }
+        // Where the copy has a name of its own, that name is the way to it.
+        conn.execute("DELETE FROM curve_samples WHERE curve_id = ?1 AND depth = 1010.0", params![grn]).unwrap();
+        let error = edit_curve(&conn, &shift(&rel)).expect_err("the relative no longer shares the frame");
+        assert!(error.contains("Edit it under its own name, GRN."), "{error}");
     }
 
     fn read_gr(conn: &Connection, well_id: &str) -> (Vec<f32>, Vec<f32>) {
