@@ -1200,6 +1200,29 @@ textarea {
   clip-path: inset(0 round var(--r-lg) var(--r-lg) 0 0);
 }
 
+/* A panel's title tab. The library pads it in rem (0.25rem 0.5rem), which came out as 3 by 6 px
+   at this application's 12 px root size - off the scale, and tied to a font size nobody chose
+   it for. Stated here in px. The close button is the same 20 px square as the header buttons. */
+.dockview-theme-sandibumi .dv-tab {
+  padding: 4px 8px;
+}
+
+.dockview-theme-sandibumi .dv-tab .dv-default-tab .dv-default-tab-action {
+  width: 20px;
+  height: 20px;
+  padding: 4px;
+}
+
+/* The "more tabs" control, padded in rem by the library for the same reason. Kept as narrow
+   as it was sideways, because it shows exactly when a panel has no width to spare. */
+.dockview-theme-sandibumi .dv-tabs-overflow-dropdown-default {
+  padding: 4px 6px;
+}
+
+.dockview-theme-sandibumi .dv-tabs-overflow-dropdown-default > span {
+  padding-left: 4px;
+}
+
 /* Float / maximize buttons on each dock group's tab bar. */
 .dock-group-actions {
   display: flex;
@@ -1210,12 +1233,21 @@ textarea {
 }
 
 .dock-action-btn {
+  /* ONE size for every header button. Padded around its glyph a button took the glyph's own
+     width, so the row was 22, 16.5 and 20 px wide in turn (measured) and the buttons of two
+     panels never lined up. A fixed 20 px square with the glyph centred does not depend on it. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   background: none;
   border: none;
   color: var(--text-dim);
   font-size: var(--fs-md);
   line-height: 1;
-  padding: 3px 5px;
   border-radius: var(--r-sm);
   cursor: pointer;
 }
@@ -2101,7 +2133,7 @@ textarea {
 .tree-empty {
   color: var(--text-dim);
   font-style: italic;
-  padding: 3px 6px;
+  padding: 4px 6px;
 }
 
 .top-node {
@@ -2143,7 +2175,9 @@ textarea {
 .tab-btn {
   border: none;
   background: none;
-  padding: 5px 10px;
+  /* 4 + a 16 px line + 4 + the 2 px underline: 26 px, the height of every other control. */
+  padding: 4px 8px;
+  line-height: 16px;
   font-size: var(--fs-sm);
   color: var(--text-dim);
   cursor: pointer;
@@ -4329,7 +4363,14 @@ textarea {
   color: var(--text);
   border-radius: var(--r-md);
   cursor: pointer;
-  padding: 3px 7px;
+  /* The height of the dropdown they sit beside (26 px); they were 21. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 6px;
   font-size: var(--fs-lg);
   line-height: 1;
 }
@@ -8187,7 +8228,7 @@ input[type="number"].num-editing:focus {
   background: var(--bg-app);
   color: var(--text);
   font-size: var(--fs-md);
-  padding: 10px 12px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;

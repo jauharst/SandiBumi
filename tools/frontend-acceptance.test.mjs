@@ -3656,7 +3656,7 @@ test("a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off"
 // On the scale: 2, 4, 6, 8, 12, 16, 20, 24, 32. A 1 px value is a hairline nudge and a negative
 // one is an optical correction; neither is spacing and neither is counted.
 const SPACING_SCALE = new Set([2, 4, 6, 8, 12, 16, 20, 24, 32]);
-const OFF_SCALE_SPACING_LEFT = 292;
+const OFF_SCALE_SPACING_LEFT = 284;
 
 function offScaleSpacing(css) {
   const found = new Map();
