@@ -1407,7 +1407,7 @@ export async function buildMlContent(
       // The default is on the field itself rather than in a separate column: a "default" column
       // doubles the width of the grid to carry a number that is only interesting when it differs
       // from the one beside it.
-      input.title = `${spec.label} — default ${spec.def}. The run records whether this value was yours or the default (SB-MLA-001).`;
+      input.title = `${spec.label} — default ${spec.def}. The run records whether this value was yours or the default.`;
       const mark = () => {
         label.classList.toggle("mc-field-changed", String(input.value) !== String(spec.def));
         paramsReset.hidden = !paramInputs.some((p) => p.changed());

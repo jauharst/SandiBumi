@@ -4026,3 +4026,22 @@ test("the_field_map_fits_its_pane_until_the_user_moves_the_view", async () => {
   assert.ok(wheel.includes("viewIsUsers = true;") && pan.includes("viewIsUsers = true;"), "zooming and panning make the view the user's");
   assert.ok(source.includes('fitBtn.addEventListener("click", () => { viewIsUsers = false; fitView(); redraw(); });'), "Fit gives the view back to the map");
 });
+
+// On the Field Map a name is left out where it would be drawn over one already placed: the
+// wells of one pad used to carry a pile of names nobody could read. Pinned from both sides:
+// names that have room are all drawn, and of two that collide the first listed is the one kept.
+test("a_field_map_name_is_left_out_where_it_would_cover_another_and_the_rest_are_drawn", async () => {
+  const { namesThatFit } = await load("/src/ui/mapPanel.ts");
+  const box = (x, y, w = 60) => ({ x, y, w, h: 13 });
+  assert.deepEqual(namesThatFit([box(0, 0), box(200, 0), box(0, 40)]), [true, true, true], "names with room are all drawn");
+  assert.deepEqual(namesThatFit([box(0, 0), box(30, 5), box(200, 0)]), [true, false, true], "the second of two that collide is left out");
+  assert.deepEqual(namesThatFit([box(30, 5), box(0, 0)]), [true, false], "and which one is kept follows the order given");
+  assert.deepEqual(namesThatFit([box(0, 0), box(60, 0), box(0, 13)]), [true, true, true], "touching is not covering");
+  assert.deepEqual(namesThatFit([box(0, 0), box(30, 5), box(80, 8)]), [true, false, true], "a name left out takes no room from the next");
+  // A name is not drawn across another well's marker either: it would read as that well's.
+  assert.deepEqual(namesThatFit([box(0, 0), box(200, 0)], [{ x: 220, y: 2, w: 10, h: 10 }]), [true, false], "a name over a marker is left out");
+  assert.deepEqual(namesThatFit([box(0, 0)], [{ x: -12, y: 2, w: 10, h: 10 }]), [true], "its own marker, beside it, is not in its way");
+  const source = (await readFile(new URL("../src/ui/mapPanel.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  assert.ok(source.includes("const rank = (wl: MapWell) => (enclosed.has(wl.id) ? 0 : activeIds.has(wl.id) ? 1 : 2);"), "a selection is the last to lose its names");
+  assert.ok(source.includes("hidden, zoom in"), "the pane says how many names are hidden and what to do");
+});
