@@ -1631,7 +1631,9 @@ textarea {
 .logview-tools {
   display: flex;
   align-items: center;
-  gap: 3px;
+  /* 2 px, the gap between a panel's header buttons just above it. This toolbar stays dense on
+     purpose: a log view is the pane that is made narrow most often. */
+  gap: 2px;
   padding: 2px 6px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel);
@@ -1695,7 +1697,7 @@ textarea {
   width: 1px;
   height: 14px;
   background: var(--border);
-  margin: 0 3px;
+  margin: 0 2px;
 }
 
 /* The colour ramp of a shading coloured by a curve, beside the curve's own mark. */

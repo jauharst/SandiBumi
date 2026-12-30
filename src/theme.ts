@@ -43,10 +43,20 @@ const LEGACY_THEME_IDS: Record<string, ThemeChoice> = {
 
 const STORAGE_KEY = "sandibumi.theme";
 
+/** The theme a machine opens in when nobody has chosen one: the one the menu calls Default.
+ *
+ *  It was "system" until 2026-12-30, so the theme named Default was not the default: on a
+ *  Windows set to dark the application opened dark, and the Organic look it was designed in was
+ *  something the user had to go and find. Following the operating system is still there to be
+ *  chosen, and a machine where it WAS chosen keeps it - only a machine with nothing stored
+ *  changes. `index.html` carries the same value on `<html>`, so the first paint is already this
+ *  theme and not a dark frame that flips when the script runs. */
+export const DEFAULT_THEME: ThemeChoice = "light";
+
 export function getTheme(): ThemeChoice {
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored && stored in LEGACY_THEME_IDS) return LEGACY_THEME_IDS[stored];
-  return stored && (THEMES as string[]).includes(stored) ? (stored as ThemeChoice) : "system";
+  return stored && (THEMES as string[]).includes(stored) ? (stored as ThemeChoice) : DEFAULT_THEME;
 }
 
 export function setTheme(choice: ThemeChoice): void {

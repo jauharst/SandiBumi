@@ -22547,3 +22547,21 @@ the pin, the crayon, the torch) were emoji drawn in colour.
       icon beside the word and still work.
 - [ ] **Float a panel, then dock it back.** The dock-back button appears only while the panel
       floats.
+
+## The theme called Default is the default, and the log-view toolbar is on the spacing scale (2026-12-30)
+
+Project tab, Theme. The menu has a theme called Default (the cream Organic one), but a machine
+where nobody had chosen a theme followed the operating system instead. On a Windows set to dark
+the application opened dark.
+
+- A machine with no theme chosen now opens in Default.
+- A machine where a theme was chosen keeps it, System included. System is still in the menu.
+- The window is drawn in the Default theme from its first frame, so there is no dark flash.
+- The log-view toolbar's gaps are from the spacing scale (2 px, the same as the panel header
+  buttons above it). Its controls keep their dense 20 px height.
+
+- [ ] **On a machine or profile that never chose a theme, start the app.** It opens in the cream
+      Default theme, whatever Windows is set to.
+- [ ] **Choose System, restart.** It follows Windows again and stays that way.
+- [ ] **Choose Dark, restart.** It stays dark.
+- [ ] **Look at a log view's toolbar.** Evenly spaced; every control still works.
