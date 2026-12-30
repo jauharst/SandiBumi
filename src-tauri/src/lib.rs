@@ -1782,6 +1782,14 @@ fn list_computed_catalog(db: tauri::State<DbState>, well_id: String) -> Result<V
     equations::list_computed_catalog(&conn, &well_id).map_err(|e| e.to_string())
 }
 
+/// The complete record of one run, read when the catalog's Ancestry button is pressed. The
+/// computed-curve list says only whether a run holds one.
+#[tauri::command]
+fn get_log_set_ancestry(db: tauri::State<DbState>, set_id: String) -> Result<Option<crate::ancestry::CurveAncestry>, String> {
+    let conn = db.0.lock().unwrap();
+    equations::log_set_ancestry(&conn, &set_id).map_err(|e| e.to_string())
+}
+
 /// Phase 6: lists every curve in the generic curve store (`curve_meta`/`curve_samples`)
 /// for one well, across RAW/EDIT/FINAL sets — units/family/set-aware, unlike the legacy
 /// `list_curve_catalog` above.
@@ -5022,6 +5030,7 @@ pub fn run() {
             export_report_docx_batch,
             export_deck,
             get_curve_ancestry_disclosures,
+            get_log_set_ancestry,
             save_png,
             save_plot_pdf,
             serialize_plot_binding_export,

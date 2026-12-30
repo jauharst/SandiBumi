@@ -1688,12 +1688,20 @@ export interface ComputedCatalogEntry {
   min: number | null;
   max: number | null;
   mean: number | null;
-  /** Complete SB-CORE-010 record exposed on demand in the catalog. */
-  ancestry: CurveAncestry | null;
+  /** The run that wrote the curve's current values; null for a legacy curve. */
+  set_id: string | null;
+  /** Whether that run holds a complete SB-CORE-010 record. The record is not carried in the
+   *  list (one run writes many curves); read it with `getLogSetAncestry`. */
+  has_ancestry: boolean;
 }
 
 export function listComputedCatalog(wellId: string): Promise<ComputedCatalogEntry[]> {
   return invoke<ComputedCatalogEntry[]>("list_computed_catalog", { wellId });
+}
+
+/** The complete record of one run; null where the run is pre-contract and holds none. */
+export function getLogSetAncestry(setId: string): Promise<CurveAncestry | null> {
+  return invoke<CurveAncestry | null>("get_log_set_ancestry", { setId });
 }
 
 export async function getChainStatus(jobId: string): Promise<ChainStatus | null> {

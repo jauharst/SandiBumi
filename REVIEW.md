@@ -22738,3 +22738,34 @@ and in a printed page rendered by two different PDF readers.
       screen at 100 %.
 - [ ] **Save the layout, close and reopen the project.** The hatches are still set.
 - [ ] **Open a layout that has no hatch.** It looks and prints as before.
+
+## A large project no longer freezes for minutes when it opens (2026-12-30)
+
+On a field study of 57 wells (99 million computed samples) the application took about three
+minutes after every start, and after every page reload, before any screen answered. Measured in
+the running application on that project: the backend's first answer came after 176 s, and now
+comes as soon as the window is up; a reload settles in about 7 s where it took 177 s.
+
+- **The cause.** The Database Inspector asks for the list of the selected well's computed
+  curves. That list carried the complete run record with every curve. A run writes many curves
+  and holds one record, so one well's list repeated 12 records over 145 curves: 98 million
+  characters, 68 s, asked for twice at start, and every other screen waited behind it.
+- **The fix.** The list now says which run wrote a curve and whether that run holds a record.
+  The record is read when the Ancestry button is pressed. The same list for the same well is
+  71 thousand characters in 0.36 s.
+- **A second, smaller one.** The project-wide list of curve names (every curve picker asks for
+  it, 18 times at start) took 2.7 s and takes 0.12 s. It returns the same 836 names.
+- **Nothing shown has changed.** The Curve Catalog lists the same curves with the same numbers,
+  and the Ancestry button shows the same record.
+- **Not done.** The list of a well's versions still carries every version's record (12 million
+  characters, 1.6 s for a well with 205 versions) and is asked for twice at start. It is most of
+  the 7 s that remain.
+
+- [ ] **Open a large project.** The Wells list, the log view and the tools answer within
+      seconds of the window appearing, not minutes.
+- [ ] **Open Inspector, Curve Catalog, on a well with computed curves.** The curves are listed
+      with their set, version, module, date and statistics as before.
+- [ ] **Press Ancestry on a computed curve.** The record opens. Press Ancestry on the version
+      that wrote it, lower in the same catalog: it is the same record.
+- [ ] **Open any curve picker (a module pane, a crossplot axis).** The same curves are offered
+      as before.

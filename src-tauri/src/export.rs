@@ -2461,14 +2461,14 @@ mod tests {
             .expect("the current computed curve must remain catalogued");
         assert_eq!(recorded["provenance_class"], "RECORDED");
         assert_eq!(recorded["provenance_row_count"], depth.len());
-        assert!(recorded["ancestry"].is_object());
+        assert_eq!(recorded["has_ancestry"], true);
         let legacy = catalog
             .iter()
             .find(|row| row["curve_name"] == "LEGACY_PHIE")
             .expect("a legacy curve must not disappear from the catalog");
         assert_eq!(legacy["provenance_class"], "LEGACY_UNRECORDED");
         assert_eq!(legacy["provenance_row_count"], 2);
-        assert!(legacy["ancestry"].is_null());
+        assert_eq!(legacy["has_ancestry"], false);
 
         let disclosures = serde_json::to_value(
             crate::ancestry::curve_ancestry_disclosures(&conn, &[well_id.clone()], None)
