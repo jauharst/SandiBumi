@@ -3643,3 +3643,44 @@ test("a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off"
   assert.equal(isClassDisplay("blocks"), true);
   for (const fill of ["stack", "curve", "left", "none", undefined]) assert.equal(isClassDisplay(fill), false);
 });
+
+// The spacing scale, and the count of declarations still off it.
+//
+// The stylesheet declares one spacing scale (--s-1 to --s-6: 2, 4, 6, 8, 12, 16) and until
+// 2026-12-30 used it seven times against 963 raw pixel values, 31 different ones. Measured on
+// screen that was a form whose twelve fields sat 3, 6, 8, 10, 13, 17 and 18 px apart. Putting
+// the whole application on the scale is done surface by surface, each one measured before and
+// after; this number is what is left. LOWER it in the same change that fixes a surface. It is
+// never raised: a new rule takes its padding, margin and gap from the scale.
+//
+// On the scale: 2, 4, 6, 8, 12, 16, 20, 24, 32. A 1 px value is a hairline nudge and a negative
+// one is an optical correction; neither is spacing and neither is counted.
+const SPACING_SCALE = new Set([2, 4, 6, 8, 12, 16, 20, 24, 32]);
+const OFF_SCALE_SPACING_LEFT = 306;
+
+function offScaleSpacing(css) {
+  const found = new Map();
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const [, , value] of rules.matchAll(/(?<![\w-])((?:padding|margin)(?:-(?:top|right|bottom|left|inline|block))?|gap|row-gap|column-gap)\s*:\s*([^;{}]+);/g)) {
+    for (const [, px] of value.matchAll(/(?<![\w.-])(\d*\.?\d+)px/g)) {
+      const size = Number(px);
+      if (size <= 1 || SPACING_SCALE.has(size)) continue;
+      found.set(size, (found.get(size) ?? 0) + 1);
+    }
+  }
+  return found;
+}
+
+test("a_spacing_value_comes_from_the_one_scale_and_the_count_still_off_it_only_goes_down", async () => {
+  const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+  const found = offScaleSpacing(css);
+  const left = [...found.values()].reduce((a, b) => a + b, 0);
+  const detail = [...found.entries()].sort((a, b) => a[0] - b[0]).map(([size, n]) => `${size}px x${n}`).join(", ");
+  assert.equal(left, OFF_SCALE_SPACING_LEFT, `spacing declarations off the scale: ${detail}. If this went DOWN, lower OFF_SCALE_SPACING_LEFT to ${left}. If it went up, take the new value from the scale instead.`);
+
+  // The counter itself, from both sides: it sees an off-scale value in any of the properties,
+  // and it does not count the scale, a hairline, a negative nudge, a width or a comment.
+  const seen = offScaleSpacing(".a { padding: 5px 8px; margin-top: 7px; gap: 10px; row-gap: 3px; }");
+  assert.deepEqual([...seen.entries()].sort((a, b) => a[0] - b[0]), [[3, 1], [5, 1], [7, 1], [10, 1]]);
+  assert.equal(offScaleSpacing(".b { padding: 4px 12px; margin: -3px 0 1px; gap: 16px; width: 7px; border-width: 5px; } /* margin: 9px; */").size, 0);
+});

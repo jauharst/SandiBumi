@@ -22449,3 +22449,27 @@ well: gamma ray shifted by 5, the screen read 1045 at 1050 m and the run still r
       depth.
 - [ ] **On a well whose curves live in an imported set with another sampling, try to edit GR.**
       It is refused, and the message names the set and the curve.
+
+## One spacing scale, first step: forms and dialogs (2026-12-30)
+
+The gaps in the interface were never put on one scale. Measured in the running app: the Equation
+Editor's fields sat 3, 6, 8, 10, 13, 17 and 18 px apart, a dialog's rows 10, 7, 7 and 12 px, and
+buttons, fields and dropdowns were 24, 26 and 28 px tall in the same form. The stylesheet used 31
+different spacing values.
+
+- Equation Editor: every field is 12 px from the next and every caption 4 px above its control.
+- Dialogs: one inset on every side (12 by 16 px), rows 8 px apart.
+- A button, a field and a dropdown are all 26 px tall, so they line up in a row.
+- Fields have one corner radius everywhere.
+- The colours, the fonts and the layout are unchanged. Log tracks, tables, trees and the ribbon
+  are not touched in this step.
+- A check in the gate counts the spacing values still off the scale (306, down from 323) and
+  fails if the count goes up.
+
+- [ ] **Open the Inspector's Equation Editor.** The fields are evenly spaced; Save and Run are
+      the same height as the fields.
+- [ ] **Open a few dialogs and panes with forms (Shift Core, Well Header, a module pane).** Rows
+      are evenly spaced and nothing is cut off or overlapping.
+- [ ] **Look at buttons across the app.** They are slightly slimmer than before and no label is
+      clipped.
+- [ ] **Check the dark theme and one client theme.** Same spacing, their own colours.

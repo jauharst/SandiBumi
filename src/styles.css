@@ -2150,7 +2150,10 @@ textarea {
 .eq-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  /* ONE gap between fields. Nothing inside a field adds a margin of its own to it: with a
+     margin under each caption and around the script box, twelve fields sat 3, 6, 8, 10, 13,
+     17 and 18 px apart (measured), which is what made the form look unplanned. */
+  gap: 12px;
   padding: 2px 2px 12px;
 }
 
@@ -2189,7 +2192,6 @@ textarea {
   letter-spacing: 0.3px;
   text-transform: uppercase;
   color: var(--text-dim);
-  margin-bottom: 3px;
 }
 
 .field-hint {
@@ -2214,13 +2216,14 @@ textarea {
 .eq-form > label.field-label > select {
   width: 100%;
   box-sizing: border-box;
-  margin-top: 3px;
+  margin-top: 4px;
   background: var(--bg-app);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  padding: 5px 8px;
+  padding: 4px 8px;
   font-size: var(--fs-md);
+  line-height: 16px;
   font-family: inherit;
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
@@ -2263,7 +2266,7 @@ textarea {
 .eq-input-set .form-row {
   flex-direction: column;
   align-items: stretch;
-  gap: 3px;
+  gap: 4px;
   margin-bottom: 0;
 }
 
@@ -2283,7 +2286,7 @@ textarea {
   justify-content: space-between;
   gap: 12px;
   border-top: 1px solid var(--border);
-  padding-top: 10px;
+  padding-top: 12px;
 }
 
 .eq-actions {
@@ -2300,8 +2303,11 @@ textarea {
   color: var(--text);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-pill);
-  padding: 5px 14px;
+  /* 4 + 4 around a 16 px line and a 1 px border: 26 px, the height of a field and a dropdown,
+     so a button beside either lines up without a nudge. */
+  padding: 4px 12px;
   font-size: var(--fs-md);
+  line-height: 16px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.12s ease, border-color 0.12s ease;
@@ -2335,7 +2341,7 @@ textarea {
   color: var(--text);
   background: var(--bg-panel-alt);
   border-radius: var(--r-md);
-  padding: 6px 9px;
+  padding: 6px 8px;
 }
 .eq-status.error {
   color: var(--warn);
@@ -2477,7 +2483,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel);
   border-radius: var(--r-xl) var(--r-xl) 0 0;
@@ -2802,7 +2808,7 @@ textarea {
 }
 
 .modal-body {
-  padding: 12px 14px;
+  padding: 12px 16px;
   overflow-y: auto;
 }
 
@@ -2815,7 +2821,7 @@ textarea {
 .modal-doc {
   font-size: var(--fs-sm);
   color: var(--text-dim);
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   line-height: 1.45;
 }
 
@@ -2846,7 +2852,7 @@ textarea {
 }
 
 .modal-result {
-  margin-top: 10px;
+  margin-top: 12px;
   font-size: var(--fs-sm);
 }
 
@@ -2902,8 +2908,8 @@ textarea {
 .form-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 7px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 /* A `display` rule beats the `hidden` attribute, so every one of them needs its own escape hatch
@@ -2923,7 +2929,7 @@ textarea {
 .form-hint {
   font-size: var(--fs-xs);
   color: var(--text-dim);
-  margin: -3px 0 7px;
+  margin: -4px 0 8px;
 }
 
 /* Core import wizard: the sample-rows preview grid. Wide lab exports overflow the
@@ -3044,9 +3050,11 @@ textarea {
   background: var(--bg-app);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  padding: 4px 7px;
+  /* The same radius and padding as a field in the equation form: one kind of control, one shape. */
+  border-radius: var(--r-md);
+  padding: 4px 8px;
   font-size: var(--fs-md);
+  line-height: 16px;
   font-family: inherit;
 }
 
@@ -3765,8 +3773,14 @@ textarea {
 .eq-editor {
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
-  margin: 4px 0 8px;
+  margin: 4px 0 0;
   overflow: hidden;
+}
+
+/* The script's caption and its editor are ONE field, like every caption and control above. */
+.eq-script {
+  display: flex;
+  flex-direction: column;
 }
 
 .eq-editor .cm-editor {

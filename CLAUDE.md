@@ -1528,6 +1528,20 @@ What the foundation established, and the rules that keep it coherent:
 - **Shape is theme-INDEPENDENT** (client skins recolor, never reshape): pills
   (`--r-pill`) for buttons, ribbon tabs, segments and chips; 12px (`--r-lg`) panel cards;
   16px (`--r-xl`) dialogs; `--r-sm`/`--r-md` for dense inline controls unchanged.
+- **Spacing comes from ONE scale: 2, 4, 6, 8, 12, 16, 20, 24, 32** (`--s-1` to `--s-6` name the
+  first six). Until 2026-12-30 the scale was declared and used seven times against 963 raw pixel
+  values, 31 different ones, and it showed: the Equation Editor's twelve fields sat 3, 6, 8, 10,
+  13, 17 and 18 px apart. Three rules. **A container sets the gap between its children and a
+  child adds no margin of its own to it** - stacked margins are how one form grew seven gaps.
+  **A button, a field and a dropdown are one height, 26 px** (4 + 4 around a stated 16 px line
+  and a 1 px border), so controls in a row line up without a nudge; the dense log-view toolbar
+  keeps its own smaller controls. **A surface is moved onto the scale whole and MEASURED before
+  and after** in the running preview (gaps between consecutive children, control heights), never
+  by eye and never by a blanket search-and-replace: the ribbon's heights and the dock gap are
+  load-bearing, and data UI must not gain air. The count of declarations still off the scale is
+  pinned by `a_spacing_value_comes_from_the_one_scale_and_the_count_still_off_it_only_goes_down`
+  (306 on 2026-12-30); lower it in the change that fixes a surface, never raise it. A 1 px
+  hairline nudge and a negative optical correction are not spacing and are not counted.
 - **Type**: `--font-heading` on exactly four surfaces — brand wordmark, screen/dialog
   titles, KPI numerals, start-screen wordmark — never data cells, axis labels or track
   headers. Figtree is the body/UI face (`--font-body`, and first in `--font-canvas`).
