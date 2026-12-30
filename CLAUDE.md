@@ -1237,6 +1237,31 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   which flags every one; an output is never the input's own mnemonic.
 - **Every output name is resolved in ONE place** (`workflow::resolve_output_names`) and **a module
   returns its DECLARED key**, never a name it built itself.
+- **A computed curve is never stored under a standard log's name, by any writer.** GR, RHOB and
+  the other standard columns are read from the imported log first, so a computed copy under that
+  name is never read and makes the well's LAS export refuse. The refusal is worded once
+  (`schema_vocab::shadowed_by_standard`) and sits where a current-store log set is created
+  (`ancestry::create_complete_log_set` and `create_complete_log_sets_batch`), before a version is
+  allocated, so an equation, an ML run, a net flag and any later writer are covered; a saved
+  equation is also refused at save. It is deliberately NOT in `CurveAncestry::validate`: that runs
+  on every read of stored history and on Reframe's own-frame write, where a re-framed GR is
+  correctly still GR. Pinned from both sides by
+  `a_computed_curve_cannot_be_stored_under_a_standard_logs_name`.
+- **An equation run may name an input log set, and its result is written on the depths it read.**
+  `run_equation` takes `input_set` (the editor's Input log set row). An imported set is read on its
+  own depths, so a helper curve can reach rock the standard logs stop short of. Both engines read
+  through `equations::fetch_equation_frame`; with no set named it is `fetch_curve_frame`, the call
+  an equation has always made, and NOT `fetch_curve_frame_from_set` with an empty name, which is a
+  different read. Pinned from both sides by
+  `an_equation_run_on_an_imported_set_reads_and_writes_on_that_sets_depths`.
+- **A run on an imported log set records the curve of that set it read.** The reader takes a
+  curve the named imported set holds from that set by exact mnemonic, whatever else carries the
+  name; `ancestry::try_resolve_ancestry_input` now decides it the same way and FIRST, before the
+  run's own earlier step, because that is the reader's order. It used to fall through to the
+  general choice and name RAW's curve for a value read from the delivery. The arm applies only
+  where the reader uses the imported frame: no computed log set of that name on the well, and the
+  set holds the mnemonic itself, never a relative of the same family. Pinned from both sides by
+  `a_run_on_an_imported_set_records_the_curve_of_that_set_it_read`.
 - **Reframe writes to the ARCHIVE only.** The ordinary write path DELETEs a curve's rows first, so a
   re-frame through it would blank the readable interpretation and report success doing it.
 - **Changing a frame is Reframe's job and cannot be a module.** A module returns a vector aligned to
@@ -1328,6 +1353,17 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   wrong for the other.** `sw_height`'s measured-depth fallback fires only when the well carries no
   TVD curve at all; a gap in one it does carry withholds the sample, because switching depth
   reference mid-well is not a fallback. Same rule as `sw_rtc`'s `has_cbw`.
+- **An edit of a standard log is written to both stores, or to neither.** The log view and an
+  equation read a standard log from the standard column; a module run reads its imported copy
+  (`overlay_resolved_native_standard_inputs`). An edit that rewrote the column alone showed on
+  screen and was ignored by every run. Both writers of an edited standard value - `curve_edit`'s
+  standard arm, which the undo also goes through, and `db::update_standard_sample` - ask
+  `equations::imported_copy_of_standard_log` BEFORE they write and then write both in one
+  transaction. Where the copy is not sampled at the well's standard depths the edit is refused
+  by name with nothing changed: made to the column alone it would be the half-applied edit this
+  ends. A well with no imported copy is edited as before, because a run then reads the column.
+  **A new writer of `standard_curves` after import must do the same.** Pinned from both sides by
+  `an_edited_standard_log_is_what_a_module_run_reads`.
 - **A read path never writes, and the generic-store back-fill belongs to the OPEN.**
   `ancestry::try_resolve_ancestry_input` used to run `db::migrate_standard_curves_to_generic_store`
   - the whole project's back-fill - lazily whenever a curve was missing, then retry. One shared

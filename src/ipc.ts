@@ -73,8 +73,9 @@ export function runEquation(
   equationId: string,
   scope: BackendWellScope,
   custody: RunCustody,
+  inputSet?: string,
 ): Promise<EquationRunResult[]> {
-  return invoke<EquationRunResult[]>("run_equation", { equationId, scope, custody });
+  return invoke<EquationRunResult[]>("run_equation", { equationId, scope, custody, inputSet: inputSet ?? null });
 }
 
 export function listCurveCatalog(): Promise<CurveCatalogEntry[]> {

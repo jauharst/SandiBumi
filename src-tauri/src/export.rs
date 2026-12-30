@@ -2698,29 +2698,17 @@ mod tests {
         // be described truthfully as one LAS curve. SB-DIO-051 requires the file to distinguish
         // measured from computed; exporting two GR columns as "measured" would satisfy the happy
         // fixture above while lying about the second column. Refusal is the only truthful result.
-        let shadow_spec = crate::ancestry::complete_curve_run_spec(
-            &conn,
-            &well_id,
-            "RECONSTRUCTED",
-            "synthetic:reconstruction",
-            &custody,
-            &[(well_id.clone(), "SOURCE".into(), "GR".into())],
-            None,
-            serde_json::json!({ "operation": "identity" }),
-            crate::ancestry::AncestryZoneScope::WholeWell,
-            &["GR".into()],
-        )
-        .unwrap();
-        let (shadow_set_id, _) =
-            crate::ancestry::create_complete_log_set(&conn, &well_id, &shadow_spec).unwrap();
-        crate::ancestry::write_computed_curves_with_ancestry(
-            &conn,
-            &well_id,
-            &depth,
-            &[("GR", predicted.as_slice())],
-            &shadow_set_id,
-        )
-        .unwrap();
+        //
+        // No writer can store such a curve any more - the log set for it is refused before it
+        // is created - but a project made before that refusal may still hold one, so the rows
+        // are put in directly, the way they would be found.
+        for (d, value) in depth.iter().zip(predicted.iter()) {
+            conn.execute(
+                "INSERT INTO computed_curves (well_id, depth, curve_name, value) VALUES (?1, ?2, 'GR', ?3)",
+                params![well_id, d, value],
+            )
+            .unwrap();
+        }
         let shadow_dest = tmp_path("shadowed-standard-provenance");
         let error = export_las(&conn, &well_id, shadow_dest.to_str().unwrap())
             .expect_err("a measured/computed mnemonic collision must be refused");

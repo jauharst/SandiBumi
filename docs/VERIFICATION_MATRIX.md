@@ -7,9 +7,9 @@ This matrix is generated mechanically from `REVIEW.md` and
 against real well data. **Ledger date** is the date on the newest dated review section
 containing a checked scenario; it is not a more precise test timestamp.
 
-Capabilities with recorded exercise: **20 / 55**. Fully exercised: **1 / 55**.
+Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **191** of 801,
+Review sections counted toward no capability: **191** of 804,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -19,13 +19,13 @@ this table, so every figure above reads low by whatever those sections cover.
 | `dlis-import` | DLIS import | Not exercised | 0 / 21 | — | 11 |
 | `delimited-intake` | Delimited-text Intake | Partially exercised | 3 / 35 | 2026-08-05 | 5 |
 | `core-point-import` | Core and point-data import | Not exercised | 0 / 71 | — | 13 |
-| `delivery-sets` | Delivery and log sets | Not exercised | 0 / 52 | — | 9 |
+| `delivery-sets` | Delivery and log sets | Not exercised | 0 / 57 | — | 10 |
 | `generic-curve-store` | Generic curve store and family resolution | Not exercised | 0 / 43 | — | 11 |
 | `data-conventions` | Depth, unit, null and encoding conventions | Partially exercised | 4 / 257 | 2026-08-13 | 81 |
 | `reframe` | Reframe and sampling alignment | Partially exercised | 1 / 62 | 2026-08-13 | 11 |
 | `conditioning` | Log conditioning and masking | Partially exercised | 1 / 129 | 2026-08-13 | 28 |
 | `formation-temperature` | Formation-temperature curves | Not exercised | 0 / 5 | — | 2 |
-| `curve-editing` | Depth shift, splice and curve editing | Exercised | 5 / 5 | 2026-07-19 | 1 |
+| `curve-editing` | Depth shift, splice and curve editing | Partially exercised | 5 / 9 | 2026-07-19 | 2 |
 | `array-logs` | Array-log storage and displays | Not exercised | 0 / 16 | — | 1 |
 | `image-data` | Depth-registered image data | Not exercised | 0 / 33 | — | 4 |
 | `core-depth-registration` | Core-depth registration | Not exercised | 0 / 69 | — | 11 |
@@ -41,12 +41,12 @@ this table, so every figure above reads low by whatever those sections cover.
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 128 | — | 41 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
-| `machine-learning` | Machine-learning models | Partially exercised | 7 / 206 | 2026-07-19 | 35 |
-| `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 44 | 2026-08-13 | 11 |
+| `machine-learning` | Machine-learning models | Partially exercised | 7 / 210 | 2026-07-19 | 36 |
+| `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 53 | 2026-08-13 | 13 |
 | `workflow` | Multi-well workflow chains | Not exercised | 0 / 80 | — | 16 |
 | `monte-carlo` | Monte Carlo uncertainty | Partially exercised | 2 / 46 | 2026-07-18 | 13 |
 | `field-dashboard` | Field Dashboard | Not exercised | 0 / 30 | — | 8 |
-| `cutoffs-pay` | Cutoffs, net flags and pay summaries | Not exercised | 0 / 78 | — | 19 |
+| `cutoffs-pay` | Cutoffs, net flags and pay summaries | Not exercised | 0 / 82 | — | 20 |
 | `well-scope` | Well scope, groups and multi-selection | Partially exercised | 4 / 13 | 2026-08-13 | 5 |
 | `log-view` | Interactive log views and tracks | Partially exercised | 5 / 144 | 2026-07-19 | 27 |
 | `histogram` | Histogram | Partially exercised | 5 / 48 | 2026-07-20 | 11 |
@@ -67,6 +67,6 @@ this table, so every figure above reads low by whatever those sections cover.
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
 | `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 83 | 2026-07-19 | 19 |
 | `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 98 | — | 17 |
-| `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 308 | 2026-08-13 | 81 |
+| `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 312 | 2026-08-13 | 82 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 249 | 2026-08-13 | 65 |
 | `installation-deployment` | Installation, offline runtime and recovery on a clean machine | Not exercised | 0 / 15 | — | 4 |

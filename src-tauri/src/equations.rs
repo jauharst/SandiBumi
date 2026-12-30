@@ -488,7 +488,12 @@ pub fn fetch_core_series(
 }
 
 /// Upserts an equation by (unique) name and returns its authoritative equation_id.
-pub fn save_equation(conn: &Connection, def: &EquationDef) -> duckdb::Result<String> {
+pub fn save_equation(conn: &Connection, def: &EquationDef) -> Result<String, String> {
+    // Refused where the name is typed, not at the first run: an equation that can be saved and
+    // then never run is a worse answer than one that cannot be saved.
+    if let Some(reason) = crate::schema_vocab::shadowed_by_standard(&def.output_curve) {
+        return Err(format!("Output curve {reason}"));
+    }
     let id = if def.equation_id.is_empty() {
         Uuid::new_v4().to_string()
     } else {
@@ -508,13 +513,15 @@ pub fn save_equation(conn: &Connection, def: &EquationDef) -> duckdb::Result<Str
             language = excluded.language,
             updated_at = now()",
         params![id, def.name, def.description, def.script, input_curves, def.output_curve, def.output_units, def.language],
-    )?;
+    )
+    .map_err(|error| error.to_string())?;
 
     conn.query_row(
         "SELECT equation_id FROM equations WHERE name = ?1",
         params![def.name],
         |row| row.get(0),
     )
+    .map_err(|error| error.to_string())
 }
 
 pub fn list_equations(conn: &Connection) -> duckdb::Result<Vec<EquationDef>> {
@@ -1057,6 +1064,55 @@ fn fetch_generic_curve_aligned(
         by_depth.insert(d.to_bits(), v);
     }
     Ok(depth_grid.iter().map(|d| by_depth.get(&d.to_bits()).copied().unwrap_or(f32::NAN)).collect())
+}
+
+/// The imported curve a module run reads for standard log `mnemonic`, so that an edit of the
+/// standard log can be written into it too - or `None` when the well has no such curve.
+///
+/// A module run does not read a standard log from the standard column. It reads the imported
+/// curve [`resolve_generic_curve_decision`] chooses for the name
+/// ([`overlay_resolved_native_standard_inputs`]); the log view and an equation read the column.
+/// An edit that rewrote the column alone was therefore shown on screen and ignored by every run.
+/// Both writers of an edited standard value (`curve_edit` and `db::update_standard_sample`) ask
+/// here BEFORE they write, and then write both stores in one transaction.
+///
+/// The two can be kept equal sample for sample only where they share one sampling, which is
+/// every well whose standard logs and RAW set came from the same file. Where they do not, the
+/// edit is refused before anything is written: made to the column alone it would be the
+/// half-applied edit this exists to end. Both stores hold canonical units (DEC-089), so the
+/// values are carried across as they are.
+pub(crate) fn imported_copy_of_standard_log(
+    conn: &Connection,
+    well_id: &str,
+    mnemonic: &str,
+) -> Result<Option<String>, String> {
+    let Some(decision) = resolve_generic_curve_decision(conn, well_id, mnemonic, CurveRequest::SemanticFamily)
+        .map_err(|error| error.to_string())?
+    else {
+        return Ok(None);
+    };
+    let chosen = decision.chosen;
+    let (standard, copy, shared): (i64, i64, i64) = conn
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM standard_curves WHERE well_id = ?1),
+                    (SELECT COUNT(*) FROM curve_samples WHERE curve_id = ?2),
+                    (SELECT COUNT(*) FROM curve_samples c
+                     JOIN standard_curves s ON s.well_id = ?1 AND s.depth = c.depth
+                     WHERE c.curve_id = ?2)",
+            params![well_id, chosen.curve_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .map_err(|error| error.to_string())?;
+    if standard == copy && copy == shared {
+        return Ok(Some(chosen.curve_id));
+    }
+    let upper = mnemonic.trim().to_uppercase();
+    let fix = if chosen.mnemonic.eq_ignore_ascii_case(&upper) {
+        "It carries the standard log's own name, so Curve Edit cannot reach it: correct it at the source and import it again.".to_string()
+    } else {
+        format!("Edit it under its own name, {}.", chosen.mnemonic)
+    };
+    Err(format!("{upper} edit refused: a run reads {upper} from the imported curve {} in log set {}, and that curve is not sampled at the well's standard depths ({copy} samples against {standard}, {shared} of them at the same depth). The edit cannot be made to both, and made to the standard log alone it would show on screen while every run went on reading the unedited values. {fix}", chosen.mnemonic, chosen.set_name))
 }
 
 /// DEC-089's second half: brings an EXISTING project's standard columns onto the canonical
@@ -1757,16 +1813,41 @@ pub(crate) fn categorical_equation_errors(
     Ok(errors)
 }
 
+/// The frame an equation run reads its inputs on, and so the depths its result is written at.
+///
+/// With no input set named it is the well's standard frame through [`fetch_curve_frame`], the
+/// call an equation run has always made - deliberately NOT [`fetch_curve_frame_from_set`] with an
+/// empty name, which also overlays natively resolved standard inputs and so is not the same read.
+/// With a set named it is that set's frame: an imported set is read on its own depths, which is
+/// what lets an equation reach rock the standard logs stop short of. Both engines call this, so
+/// a Rhai and a Python equation cannot disagree about where the same run reads.
+pub(crate) fn fetch_equation_frame(
+    conn: &Connection,
+    well_id: &str,
+    input_curves: &[String],
+    input_set: Option<&str>,
+) -> duckdb::Result<CurveFrame> {
+    match input_set.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(set_name) => fetch_curve_frame_from_set(conn, well_id, input_curves, Some(set_name), None),
+        None => fetch_curve_frame(conn, well_id, input_curves),
+    }
+}
+
 /// Runs `equation` across every well in `well_ids` concurrently via `rayon`. The Rhai
 /// script is compiled once and shared (via `Arc`, using rhai's `sync` feature) across
 /// worker threads; each depth sample gets a fresh `Scope` with input curve values bound
 /// as lowercase variables. Any NaN input short-circuits straight to a NaN output, so the
 /// script itself never has to special-case missing data.
+///
+/// `input_set` names the log set the inputs are read from; `None` is the well's standard
+/// logs and current values, the read an equation has always made. See
+/// [`fetch_equation_frame`].
 pub fn run_equation(
     db: &Mutex<Connection>,
     equation: &EquationDef,
     well_ids: &[String],
     custody: &RunCustody,
+    input_set: Option<&str>,
     progress: Option<&crate::jobs::JobHandle>,
 ) -> Vec<EquationRunResult> {
     if let Err(error) = custody.validate() {
@@ -1852,7 +1933,7 @@ pub fn run_equation(
             }
             let (depth, columns) = {
                 let conn = db.lock().unwrap();
-                match fetch_curve_frame(&conn, well_id, &equation.input_curves) {
+                match fetch_equation_frame(&conn, well_id, &equation.input_curves, input_set) {
                     Ok(v) => v,
                     Err(e) => {
                         if let Some(p) = progress {
@@ -1929,7 +2010,7 @@ pub fn run_equation(
             }
 
             let conn = db.lock().unwrap();
-            if let Err(e) = write_equation_output(&conn, well_id, &depth, equation, &output, custody) {
+            if let Err(e) = write_equation_output(&conn, well_id, &depth, equation, &output, custody, input_set) {
                 if let Some(p) = progress {
                     p.finish_item(well_id, crate::jobs::ItemState::Failed, Some(e.to_string()));
                 }
@@ -1968,7 +2049,11 @@ pub(crate) fn write_equation_output(
     equation: &EquationDef,
     values: &[f32],
     custody: &RunCustody,
+    input_set: Option<&str>,
 ) -> Result<(), String> {
+    // The set the run READ from is the set its recorded inputs are resolved in: a record that
+    // named the standard log for a value read from a delivery would trace to the wrong curve.
+    let input_set = input_set.map(str::trim).filter(|name| !name.is_empty());
     let module= format!("equation:{}", equation.name);
     let inputs = equation.input_curves.iter().map(|curve| (well_id.to_string()
     , curve.clone(), curve.clone()))
@@ -1987,7 +2072,7 @@ pub(crate) fn write_equation_output(
         &module,
         custody,
         &inputs,
-        None,
+        input_set,
         parameters,
         AncestryZoneScope::WholeWell,
         &outputs,
@@ -2614,9 +2699,14 @@ mod tests {
         write_computed_curve(&conn, &wid, &delivered, "VSH", &[0.1, f32::NAN, 0.3, 0.35, 0.4]).unwrap();
         write_computed_curve(&conn, &wid, &standard, "AVG", &avg).unwrap();
         write_computed_curve(&conn, &wid, &delivered, "DEEP", &[f32::NAN, f32::NAN, f32::NAN, f32::NAN, 0.7]).unwrap();
-        write_computed_curve(&conn, &wid, &delivered, "GR", &[1.0; 5]).unwrap();
         write_computed_curve(&conn, &wid, &delivered, "KLOG", &[7.0; 5]).unwrap();
-        write_computed_curve(&conn, &wid, &delivered, "RHOB", &[9.9; 5]).unwrap();
+        // A computed curve under a standard log's name can no longer be written, but an older
+        // project may still hold one, so these two are put in directly, as they would be found.
+        for (name, value) in [("GR", 1.0f32), ("RHOB", 9.9f32)] {
+            for depth in delivered {
+                conn.execute("INSERT INTO computed_curves (well_id, depth, curve_name, value) VALUES (?1, ?2, ?3, ?4)", params![wid, depth, name, value]).unwrap();
+            }
+        }
 
         let names: Vec<String> = ["GR", "KLOG", "VSH", "AVG", "DEEP", "RHOB"].iter().map(|name| name.to_string()).collect();
         let (depth, columns) = fetch_curve_frame_from_set(&conn, &wid, &names, Some("DELIVERED"), None).unwrap();
@@ -3109,13 +3199,13 @@ mod tests {
 
         // Typo'd input "GRX" resolves to an all-NaN column → output all-NaN → error.
         let bad = eq("bad", "GRX", "VSHX", "grx / 100.0");
-        let r = run_equation(&dbm, &bad, &[w.clone()], &crate::workflow::test_run_custody(),
+        let r = run_equation(&dbm, &bad, &[w.clone()], &crate::workflow::test_run_custody(), None,
             None);
         assert!(r[0].error.is_some(), "all-NaN equation must report an error");
 
         // A resolvable input computes a real value → success with the full sample count.
         let good = eq("good", "GR", "GRSCALE", "gr / 100.0");
-        let r = run_equation(&dbm, &good, &[w], &crate::workflow::test_run_custody(),
+        let r = run_equation(&dbm, &good, &[w], &crate::workflow::test_run_custody(), None,
             None);
         assert!(r[0].error.is_none(), "good equation: {:?}", r[0].error);
         assert_eq!(r[0].rows_written, n);
@@ -3171,7 +3261,7 @@ mod tests {
             language: "rhai".into(),
         };
         let wells = [no_nphi.clone(), good_a.clone(), good_b.clone()];
-        let res = run_equation(&dbm, &eq, &wells, &crate::workflow::test_run_custody(),
+        let res = run_equation(&dbm, &eq, &wells, &crate::workflow::test_run_custody(), None,
             None);
 
         assert_eq!(res.len(), 3);
@@ -3201,6 +3291,253 @@ mod tests {
         assert_eq!(rows(&no_nphi), 0, "the failed well must leave no curve behind, not an all-MISSING one");
         assert_eq!(rows(&good_a), 4);
         assert_eq!(rows(&good_b), 4);
+    }
+
+    /// **An equation run on an imported log set reads that set on its own depths and writes its
+    /// result on those depths; with no set named it runs on the well's standard logs as before.**
+    ///
+    /// The delivery here is sampled differently from the well's own frame and goes on below it,
+    /// which is the case the option exists for: a helper curve a later step needs in rock the
+    /// standard logs stop short of. Both sides are pinned - a run that ignored the set would
+    /// write four rows of the standard log's values, and a run that always used a set would
+    /// change every equation ever saved.
+    #[test]
+    fn an_equation_run_on_an_imported_set_reads_and_writes_on_that_sets_depths() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let well = uuid::Uuid::new_v4();
+        crate::db::insert_well(&conn, well, "SANDI-EQ-SET", None, None, None).unwrap();
+        let wid = well.to_string();
+        let standard = [1000.0f32, 1001.0, 1002.0, 1002.25];
+        crate::db::insert_standard_curves_as_opened_project(&conn, well, standard.to_vec(), vec![10.0, 20.0, 30.0, 32.0], vec![f32::NAN; 4], vec![f32::NAN; 4], vec![f32::NAN; 4], vec![f32::NAN; 4], vec![f32::NAN; 4]).unwrap();
+        let delivered = [1000.0f32, 1000.5, 1001.0, 1002.0, 1003.0];
+        let curve = crate::db::upsert_curve_meta(&conn, &wid, "DELIVERED", "GR", Some("GAPI"), Some("GR"), Some("fixture"), None).unwrap();
+        crate::db::insert_curve_samples(&conn, &curve, &delivered, &[50.0, 55.0, 60.0, 70.0, 80.0]).unwrap();
+        conn.execute(
+            "INSERT INTO import_sets (well_id, set_name, declared_sampling_style, effective_sampling_style, sampling_verified) VALUES (?1, 'DELIVERED', 'CONTINUOUS_IRREGULAR', 'CONTINUOUS_IRREGULAR', true)",
+            params![wid],
+        )
+        .unwrap();
+        let inputs = vec!["GR".to_string()];
+        // The standard log is changed after import, the way a curve edit changes it, so that the
+        // standard column and its imported copy differ and the two reads can be told apart: with
+        // no set named an equation reads the standard log as the log view shows it.
+        conn.execute("UPDATE standard_curves SET gr = gr + 1.0 WHERE well_id = ?1", params![wid]).unwrap();
+
+        // The frame, which both engines read through this one function.
+        assert_eq!(fetch_equation_frame(&conn, &wid, &inputs, None).unwrap().0, standard.to_vec());
+        assert_eq!(fetch_equation_frame(&conn, &wid, &inputs, Some("  ")).unwrap().0, standard.to_vec(), "a blank name is no set");
+        let (on_set_depth, on_set) = fetch_equation_frame(&conn, &wid, &inputs, Some("DELIVERED")).unwrap();
+        assert_eq!(on_set_depth, delivered.to_vec());
+        assert_eq!(on_set["GR"], vec![50.0, 55.0, 60.0, 70.0, 80.0]);
+        for (file, call) in [
+            (include_str!("python_engine.rs"), "fetch_equation_frame(&conn, well_id, &equation.input_curves, input_set)"),
+            (include_str!("python_engine.rs"), "write_equation_output(&conn, well_id, &depth, equation, &result, custody, input_set)"),
+            (include_str!("lib.rs"), "run_python_equation(&conn, &equation, &well_ids, &custody, input_set.as_deref(), Some(&job))"),
+            (include_str!("lib.rs"), "equations::run_equation(&conn, &equation, &well_ids, &custody, input_set.as_deref(), Some(&job))"),
+        ] {
+            assert!(file.contains(call), "the Python engine and the run command must pass the input set on: {call}");
+        }
+
+        let eq = EquationDef {
+            equation_id: uuid::Uuid::new_v4().to_string(),
+            name: "half".into(),
+            description: None,
+            script: "gr / 2.0".into(),
+            input_curves: inputs.clone(),
+            output_curve: "GR_HALF".into(),
+            output_units: None,
+            language: "rhai".into(),
+        };
+        let custody = crate::workflow::test_run_custody();
+        let dbm = Mutex::new(conn);
+        let stored = |dbm: &Mutex<Connection>| -> Vec<(f32, f32)> {
+            let conn = dbm.lock().unwrap();
+            let mut stmt = conn.prepare("SELECT depth, value FROM computed_curves WHERE well_id = ?1 AND curve_name = 'GR_HALF' ORDER BY depth").unwrap();
+            let rows = stmt.query_map(params![wid], |row| Ok((row.get::<_, f32>(0)?, row.get::<_, f32>(1)?))).unwrap();
+            rows.map(|row| row.unwrap()).collect()
+        };
+        let read_set = |dbm: &Mutex<Connection>| -> String {
+            let conn = dbm.lock().unwrap();
+            crate::ancestry::curve_ancestry(&conn, &wid, "GR_HALF").unwrap().inputs[0].log_set.clone()
+        };
+
+        // No set named: the standard logs, on the standard frame.
+        let plain = run_equation(&dbm, &eq, &[wid.clone()], &custody, None, None);
+        assert!(plain[0].error.is_none(), "{:?}", plain[0].error);
+        assert_eq!(stored(&dbm), vec![(1000.0, 5.5), (1001.0, 10.5), (1002.0, 15.5), (1002.25, 16.5)]);
+        let plain_set = read_set(&dbm);
+        assert_ne!(plain_set, "DELIVERED");
+
+        // The delivery named: its values, at its depths, the one below the standard base included,
+        // and the earlier result is replaced, not added to.
+        let ran = run_equation(&dbm, &eq, &[wid.clone()], &custody, Some("DELIVERED"), None);
+        assert!(ran[0].error.is_none(), "{:?}", ran[0].error);
+        assert_eq!(ran[0].rows_written, 5);
+        assert_eq!(stored(&dbm), vec![(1000.0, 25.0), (1000.5, 27.5), (1001.0, 30.0), (1002.0, 35.0), (1003.0, 40.0)]);
+        assert_eq!(read_set(&dbm), "DELIVERED", "the record names the set the values were read from");
+
+        // What it is for: a later step on the same set reads the result at every one of its depths.
+        let conn = dbm.lock().unwrap();
+        let (depth, columns) = fetch_curve_frame_from_set(&conn, &wid, &["GR_HALF".to_string()], Some("DELIVERED"), None).unwrap();
+        assert_eq!(depth, delivered.to_vec());
+        assert_eq!(columns["GR_HALF"], vec![25.0, 27.5, 30.0, 35.0, 40.0]);
+    }
+
+    /// **A run on an imported log set records, as its input, the curve of that set it read.**
+    ///
+    /// The reader takes a curve the named imported set holds from that set, whatever else carries
+    /// the name. The record used to fall through to the general choice and name RAW's curve - the
+    /// values were right and the trace was not. Each case below is one the reader decides, and
+    /// the record must decide it the same way; the last three are the cases where the reader does
+    /// NOT use the imported set, so a record that always named it would fail here.
+    #[test]
+    fn a_run_on_an_imported_set_records_the_curve_of_that_set_it_read() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let well = uuid::Uuid::new_v4();
+        crate::db::insert_well(&conn, well, "SANDI-REC-SET", None, None, None).unwrap();
+        let wid = well.to_string();
+        let standard = [1000.0f32, 1001.0, 1002.0];
+        crate::db::insert_standard_curves_as_opened_project(&conn, well, standard.to_vec(), vec![10.0, 20.0, 30.0], vec![f32::NAN; 3], vec![f32::NAN; 3], vec![2.3, 2.4, 2.5], vec![f32::NAN; 3], vec![f32::NAN; 3]).unwrap();
+        let delivered = [1000.0f32, 1000.5, 1001.0, 1002.0, 1003.0];
+        let gr = crate::db::upsert_curve_meta(&conn, &wid, "DELIVERED", "GR", Some("GAPI"), Some("GR"), Some("fixture"), None).unwrap();
+        crate::db::insert_curve_samples(&conn, &gr, &delivered, &[50.0, 55.0, 60.0, 70.0, 80.0]).unwrap();
+        let klog = crate::db::upsert_curve_meta(&conn, &wid, "DELIVERED", "KLOG", Some("MD"), None, Some("fixture"), None).unwrap();
+        crate::db::insert_curve_samples(&conn, &klog, &delivered, &[1.0, 2.0, 3.0, 4.0, 5.0]).unwrap();
+        conn.execute(
+            "INSERT INTO import_sets (well_id, set_name, declared_sampling_style, effective_sampling_style, sampling_verified) VALUES (?1, 'DELIVERED', 'CONTINUOUS_IRREGULAR', 'CONTINUOUS_IRREGULAR', true)",
+            params![wid],
+        )
+        .unwrap();
+        let record = |curve: &str, set: Option<&str>, own: Option<&str>| {
+            crate::ancestry::try_resolve_ancestry_input(&conn, &wid, "INPUT", curve, set, own).unwrap().expect("the input resolves")
+        };
+
+        // The imported set named: its own curve, by its identity.
+        let from_set = record("GR", Some("DELIVERED"), None);
+        assert_eq!((from_set.log_set.as_str(), from_set.chosen_curve_id.as_deref()), ("DELIVERED", Some(gr.as_str())));
+        assert_eq!(from_set.rule, Some(CurveResolutionRule::WorkingInputSet));
+        assert_eq!(record("gr", Some(" delivered "), None).chosen_curve_id.as_deref(), Some(gr.as_str()), "the set and the curve are matched as the reader matches them");
+        // And it is what the reader read.
+        let (_, read) = fetch_curve_frame_from_set(&conn, &wid, &["GR".to_string(), "KLOG".to_string()], Some("DELIVERED"), None).unwrap();
+        assert_eq!(read["GR"], vec![50.0, 55.0, 60.0, 70.0, 80.0]);
+
+        // An earlier step of the same run wrote a curve of a name the set holds: the reader still
+        // reads the set's, so the record names the set's.
+        write_computed_curve(&conn, &wid, &delivered, "KLOG", &[7.0; 5]).unwrap();
+        let own: String = conn.query_row("SELECT CAST(set_id AS VARCHAR) FROM computed_curves WHERE well_id = ?1 AND curve_name = 'KLOG' LIMIT 1", params![wid], |row| row.get(0)).unwrap();
+        assert_eq!(read["KLOG"], vec![1.0, 2.0, 3.0, 4.0, 5.0]);
+        assert_eq!(record("KLOG", Some("DELIVERED"), Some(&own)).chosen_curve_id.as_deref(), Some(klog.as_str()));
+
+        // No set named: as it always was.
+        assert_eq!(record("GR", None, None).log_set, "RAW");
+        assert_eq!(record("KLOG", None, Some(&own)).set_id, own, "without the imported set, the run's own earlier step");
+        // A curve the imported set does not hold falls back, as the read does - and a relative of
+        // it in the set (another mnemonic of the same family) is not a stand-in for it.
+        let relative = crate::db::upsert_curve_meta(&conn, &wid, "DELIVERED", "RHOZ", Some("G/C3"), Some("RHOB"), Some("fixture"), None).unwrap();
+        crate::db::insert_curve_samples(&conn, &relative, &delivered, &[9.0; 5]).unwrap();
+        let (_, fallback) = fetch_curve_frame_from_set(&conn, &wid, &["RHOB".to_string()], Some("DELIVERED"), None).unwrap();
+        assert!(!fallback["RHOB"].contains(&9.0), "the reader does not take the relative: {:?}", fallback["RHOB"]);
+        assert_eq!(record("RHOB", Some("DELIVERED"), None).log_set, "RAW");
+        // A computed log set of the same name on this well: the reader takes the computed-set
+        // path and never the imported frame, so the record must not name the imported curve.
+        let custody = crate::workflow::test_run_custody();
+        let spec = complete_curve_run_spec(&conn, &wid, "DELIVERED", "TEST_FIXTURE", &custody, &[], None, serde_json::json!({}), AncestryZoneScope::WholeWell, &["OTHER".to_string()]).unwrap();
+        let (set_id, _) = create_complete_log_set(&conn, &wid, &spec).unwrap();
+        write_computed_curves_with_ancestry(&conn, &wid, &standard, &[("OTHER", &[0.1, 0.2, 0.3])], &set_id).unwrap();
+        let (depth, _) = fetch_curve_frame_from_set(&conn, &wid, &["GR".to_string()], Some("DELIVERED"), None).unwrap();
+        assert_eq!(depth, standard.to_vec(), "the reader is on the well's own frame here");
+        assert_eq!(record("GR", Some("DELIVERED"), None).log_set, "RAW");
+    }
+
+    /// **A computed curve cannot be stored under a standard log's name, by an equation or by any
+    /// other writer.** Such a curve is never read back - the standard column answers first - and
+    /// it makes the well's LAS export refuse. The name is refused where it is typed and again
+    /// where the log set for it would be created, before a version is allocated.
+    ///
+    /// Both sides. The same equation under its own name saves and runs, so a guard that refused
+    /// every equation would fail here. And a re-framed standard log keeps its name, so a guard
+    /// placed in the ancestry record's own validation - which Reframe and every read of stored
+    /// history also pass through - would fail here too.
+    #[test]
+    fn a_computed_curve_cannot_be_stored_under_a_standard_logs_name() {
+        use crate::db;
+        use uuid::Uuid;
+        let conn = Connection::open_in_memory().unwrap();
+        db::create_schema(&conn).unwrap();
+        let wid = Uuid::new_v4();
+        db::insert_well(&conn, wid, "SANDI-EQ-NAME", None, None, Some(0.0)).unwrap();
+        let depths = vec![1000.0f32, 1000.5, 1001.0, 1001.5];
+        let n = depths.len();
+        db::insert_standard_curves_as_opened_project(
+            &conn, wid, depths.clone(),
+            vec![40.0; n], vec![f32::NAN; n], vec![f32::NAN; n],
+            vec![f32::NAN; n], vec![f32::NAN; n], vec![f32::NAN; n],
+        )
+        .unwrap();
+        let w = wid.to_string();
+        let eq = |output: &str| EquationDef {
+            equation_id: Uuid::new_v4().to_string(),
+            name: format!("half as {}", output.trim()),
+            description: None,
+            script: "gr / 2.0".into(),
+            input_curves: vec!["GR".into()],
+            output_curve: output.into(),
+            output_units: None,
+            language: "rhai".into(),
+        };
+        let count = |conn: &Connection, sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+
+        // Where it is typed: any spelling of a standard log's name, and nothing is stored.
+        for name in ["GR", "rhob", " Res_Deep ", "DEPTH"] {
+            let error = save_equation(&conn, &eq(name)).expect_err("a standard log's name must not save");
+            assert!(error.contains("would be shadowed"), "the refusal must say which condition fired: {error}");
+            assert!(error.contains(name.trim()), "and name the output it refused: {error}");
+        }
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM equations"), 0, "a refused equation is not stored");
+        save_equation(&conn, &eq("GR_HALF")).expect("the same equation under its own name saves");
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM equations"), 1);
+
+        // An equation saved before this refusal existed is refused at the run, and the refusal
+        // comes before a log-set version is allocated: a failed run must not version anything.
+        let custody = crate::workflow::test_run_custody();
+        let dbm = Mutex::new(conn);
+        let refused = run_equation(&dbm, &eq("GR"), &[w.clone()], &custody, None, None);
+        let error = refused[0].error.as_ref().expect("an output named GR must not be written");
+        assert!(error.contains("would be shadowed"), "the run refuses in the same words: {error}");
+        {
+            let conn = dbm.lock().unwrap();
+            assert_eq!(count(&conn, "SELECT COUNT(*) FROM log_sets"), 0, "no version for a refused run");
+            assert_eq!(count(&conn, "SELECT COUNT(*) FROM computed_curves"), 0, "and no rows");
+        }
+        let ran = run_equation(&dbm, &eq("GR_HALF"), &[w.clone()], &custody, None, None);
+        assert!(ran[0].error.is_none(), "the same equation under its own name runs: {:?}", ran[0].error);
+        assert_eq!(ran[0].rows_written, n);
+
+        // The other side: a re-framed standard log is still that log, and lives in the archive
+        // on its own frame. Its name is correct there and must stay accepted.
+        let conn = dbm.lock().unwrap();
+        let spec = crate::ancestry::complete_curve_run_spec(
+            &conn, &w, "RESAMPLED", "reframe", &custody,
+            &[(w.clone(), "SOURCE".into(), "GR".into())],
+            None,
+            serde_json::json!({ "operation": "resample" }),
+            AncestryZoneScope::WholeWell,
+            &["GR".to_string()],
+        )
+        .unwrap();
+        // Any other writer: the same record is refused by both functions that create a log set
+        // for the current store, one well at a time or a batch of them.
+        let sets_before = count(&conn, "SELECT COUNT(*) FROM log_sets");
+        let one = crate::ancestry::create_complete_log_set(&conn, &w, &spec).expect_err("one well");
+        let batch_of = [crate::ancestry::CompleteWellLogSet { well_id: w.clone(), spec: spec.clone() }];
+        let many = crate::ancestry::create_complete_log_sets_batch(&conn, &batch_of).err().expect("a batch");
+        assert!(one.contains("would be shadowed") && many.contains("would be shadowed"), "{one} / {many}");
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM log_sets"), sets_before, "neither allocated a version");
+        crate::ancestry::write_complete_own_frame(&conn, &w, &spec, &[1000.0, 1001.0], &[("GR".to_string(), vec![40.0, 40.0])])
+            .expect("a re-framed GR keeps its name");
+        assert_eq!(count(&conn, "SELECT COUNT(*) FROM computed_curves WHERE upper(curve_name) = 'GR'"), 0, "and it is not in the current store");
     }
 
     /// The other half of T-AUX-17, and the half the manual step does not say out loud: the
@@ -3257,7 +3594,7 @@ mod tests {
             output_units: None,
             language: "rhai".into(),
         };
-        let res = run_equation(&dbm, &eq, &[w.clone()], &crate::workflow::test_run_custody(),
+        let res = run_equation(&dbm, &eq, &[w.clone()], &crate::workflow::test_run_custody(), None,
             None);
 
         assert!(res[0].error.is_none(), "the curve WAS written, so this is not a failure: {:?}", res[0].error);
@@ -3289,7 +3626,7 @@ mod tests {
         // is refused. The difference between "reported" and "silent" is only ever coverage.
         let all = EquationDef { script: "throw \"boom\"".into(), ..eq.clone() };
         drop(conn);
-        let res = run_equation(&dbm, &all, &[w], &crate::workflow::test_run_custody(), None);
+        let res = run_equation(&dbm, &all, &[w], &crate::workflow::test_run_custody(), None, None);
         assert!(
             res[0].error.as_ref().is_some_and(|e| e.contains("no finite output")),
             "a script that raises everywhere IS caught: {:?}",
@@ -3341,7 +3678,7 @@ mod tests {
             output_units: None,
             language: "rhai".into(),
         };
-        let res = run_equation(&dbm, &eq, &[w], &crate::workflow::test_run_custody(), None);
+        let res = run_equation(&dbm, &eq, &[w], &crate::workflow::test_run_custody(), None, None);
 
         assert!(res[0].error.is_none(), "{:?}", res[0].error);
         assert_eq!(res[0].rows_written, n);
