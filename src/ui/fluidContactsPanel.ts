@@ -316,7 +316,7 @@ export async function buildFluidContactsContent(): Promise<{ el: HTMLElement }> 
   // ---- QC: does each contact hold together? -------------------------------
   const qcBox = document.createElement("div");
   qcBox.style.borderTop = "1px solid var(--border)";
-  qcBox.style.marginTop = "10px";
+  qcBox.style.marginTop = "12px";
   qcBox.style.paddingTop = "8px";
   wrap.appendChild(qcBox);
 
@@ -426,7 +426,7 @@ export async function buildFluidContactsContent(): Promise<{ el: HTMLElement }> 
   // ---- the two FWLs -------------------------------------------------------
   const fwlBox = document.createElement("div");
   fwlBox.style.borderTop = "1px solid var(--border)";
-  fwlBox.style.marginTop = "10px";
+  fwlBox.style.marginTop = "12px";
   fwlBox.style.paddingTop = "8px";
   wrap.appendChild(fwlBox);
 

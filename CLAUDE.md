@@ -1540,8 +1540,8 @@ What the foundation established, and the rules that keep it coherent:
   by eye and never by a blanket search-and-replace: the ribbon's heights and the dock gap are
   load-bearing, and data UI must not gain air. The count of declarations still off the scale is
   pinned by `a_spacing_value_comes_from_the_one_scale_and_the_count_still_off_it_only_goes_down`
-  (224 on 2026-12-30, after the forms, the ribbon, the panel headers, the log-view toolbar,
-  the module panes and SandiMin); lower it in the change that fixes a surface, never raise it. A 1 px
+  (11 on 2026-12-30, after every surface was moved; the eleven are indents and offsets that are
+  measurements, named below); lower it in the change that fixes a surface, never raise it. A 1 px
   hairline nudge and a negative optical correction are not spacing and are not counted.
 - **The ribbon on the scale (2026-12-30).** A tool is 48 px: a 20 px icon, 4, a stated 14 px
   label line, 4 + 4 and the border; a group caption has a stated 12 px line. Both lines are
@@ -1601,6 +1601,29 @@ What the foundation established, and the rules that keep it coherent:
   padding - at 6 px sideways a value such as 0.247 was cut off) and its run rows are forms
   (26 px). A real pane is measured through the sandbox application's debug port, because a module
   pane does not open in the browser preview.
+- **The other tool panes on the scale (2026-12-30): 33 ribbon tools opened and measured in the
+  running application, before and after.** Four rules it left. **A dense data row takes 2 px
+  above and below and no stated line height**: the Wells tree, the history list and the zone,
+  catalog, version and parameter tables. They were 3 px, which is off the scale; 4 px would add
+  air to data, and a stated 16 px line would make a row taller than it was. A tree row is 18 px
+  (it was 20). **The eleven values still off the scale are measurements, not spacing**: the
+  indent of each level of the Wells tree (22, 34, 46, 58 px), a label column's width repeated as
+  an indent (84, 92 px), room left for a button that sits over a card (30 px), a column gap of
+  the ML pane (34 px) and one half-pixel tick alignment. Do not round them to the scale; do not
+  add a twelfth. **A control written without a class is still a control**: the Workflow Builder
+  and the Monte Carlo panes build buttons, and the Workflow Builder some fields, with no class,
+  and those kept the browser's grey outset buttons and white inset boxes. One rule covers a
+  plain button in `.sm-dialog`, `.mc-dialog` and `.workflow-dialog`; `.workflow-mini` and
+  `.mc-mini` have a face of their own, stated BEFORE `.workflow-mini-active`, which has the same
+  weight and must win. A new pane that builds a control without a class needs its root in that
+  rule or a class on the control. Pinned by
+  `a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed`. **A run button is
+  as wide as its label, in a pane as in a dialog**: Monte Carlo's was `width: 100%`, sized for a
+  520 px dialog, and in a pane it was an orange bar across the window. Known and left: the
+  Zones pane's `h4` headings keep the browser's 15.96 px margin, and the Versions pane sets a
+  9 px gap and a 13.3 px margin in the element's own style and cuts off two long branch
+  buttons - both in the TypeScript, not the stylesheet. The ML pane and the Field Map drew no
+  content in the sweep and were not measured.
 - **Type**: `--font-heading` on exactly four surfaces — brand wordmark, screen/dialog
   titles, KPI numerals, start-screen wordmark — never data cells, axis labels or track
   headers. Figtree is the body/UI face (`--font-body`, and first in `--font-canvas`).
