@@ -1714,6 +1714,20 @@ pub(crate) fn cly_tokenized_condition_ids(module: &str) -> &'static [&'static st
 }
 
 fn limit(v: f64, lo: f64, hi: f64) -> f64 {
+    limit_named(v, lo, hi, None, None)
+}
+
+/// [`limit`], for a limit that is the SAMPLE'S OWN value: a porosity ceiling at that sample's
+/// shale volume, that sample's limited total porosity. Such a limit is given a name, and the
+/// event's text holds the name in place of the number.
+///
+/// Events are grouped by their text. A limit printed at full precision is a different text at
+/// every sample, so every clamped sample became an event of its own and nothing was counted:
+/// 789 events for 806 clamped samples in one density-porosity step of one well. Named, the
+/// samples share one event and its count says how many. The value returned is `limit`'s to the
+/// last bit, and a limit that is one number for the whole zone is still printed - so name a
+/// limit only where it is computed per sample.
+fn limit_named(v: f64, lo: f64, hi: f64, lo_name: Option<&str>, hi_name: Option<&str>) -> f64 {
     // `f64::clamp` panics when `lo > hi` or either bound is NaN, and the bounds here are module
     // PARAMETERS — a zone override or an unbounded Monte Carlo draw can push one past the other
     // (e.g. SWT_IRR entered as 25 meaning percent gives `clamp(25.0, 1.0)`). The real enforcement
@@ -1725,9 +1739,11 @@ fn limit(v: f64, lo: f64, hi: f64) -> f64 {
     } else {
         let limited = v.clamp(lo, hi);
         if limited != v {
+            let lo_text = lo_name.map_or_else(|| lo.to_string(), str::to_string);
+            let hi_text = hi_name.map_or_else(|| hi.to_string(), str::to_string);
             record_degradation(
                 RunDegradationKind::Clamped,
-                format!("calculated value was clamped to the existing range [{lo}, {hi}]"),
+                format!("calculated value was clamped to the existing range [{lo_text}, {hi_text}]"),
             );
         }
         limited
@@ -4684,7 +4700,19 @@ fn limited_phie(ctx: &ModuleContext, i: usize, pe: f64, v: f64, smooth: bool, sh
     // never a MISSING sample from an inverted clamp. Inert in the step modes, whose
     // kill branch fires before their ceiling can reach the floor.
     let floor = ctx.p("PHIE_FLOOR", i);
-    let pe_l = limit(pe, floor, phie_lim.max(floor));
+    // The ceiling is the sample's own in the shale-reduced and smooth modes, so it is named
+    // (see `limit_named`). In the MAXIMUM mode it is one number, and once a ceiling is at or
+    // under the floor the limit that holds IS the floor: both are printed, as before.
+    let pe_l = if (smooth || shale_reduced) && phie_lim > floor {
+        let ceiling = if smooth {
+            "the smooth roll-off ceiling at the sample"
+        } else {
+            "PHIE_MAX x (1 - VSH) at the sample"
+        };
+        limit_named(pe, floor, phie_lim, None, Some(ceiling))
+    } else {
+        limit(pe, floor, phie_lim.max(floor))
+    };
     if pe_l != pe {
         record_bound_limit("PHIE");
     }
@@ -5572,7 +5600,7 @@ fn phi_son(ctx: &ModuleContext) -> Result<ModuleOutputs, String> {
             // the module boundary by the declared `phi_son.endpoint_order` condition, so the
             // shale term is positive and the bare pair is ordered by construction. The ceiling
             // stays as the belt for the clamp edges (a PHIT capped at 1 must still cap PHIE).
-            let pe_l = limit(pe, 0.0, pt_l);
+            let pe_l = limit_named(pe, 0.0, pt_l, None, Some("the sample's limited total porosity"));
             if pe_l != pe {
                 record_bound_limit("PHIE");
             }
@@ -7374,6 +7402,13 @@ fn sw_arch_spec() -> ModuleSpec {
     }
 }
 
+/// The name `sw_arch` gives its effective lower limit in a clamp event (see `limit_named`): the
+/// typed SWT_IRR carried into effective space by the sample's own bound water. Where that comes
+/// out at zero the limit is the plain 0 and keeps its number.
+fn carried_irreducible(swe_irr: f64) -> Option<&'static str> {
+    (swe_irr > 0.0).then_some("SWT_IRR carried to effective saturation at the sample")
+}
+
 fn sw_arch(ctx: &ModuleContext) -> ModuleOutputs {
     let rt = ctx.log("RT");
     let phit = ctx.log("PHIT");
@@ -7446,7 +7481,7 @@ fn sw_arch(ctx: &ModuleContext) -> ModuleOutputs {
             // by the same back-out the total branch uses, so one SWT_IRR means one thing.
             let swe_irr =
                 if swb >= 1.0 { 0.0 } else { ((swt_irr - swb) / (1.0 - swb)).max(0.0) };
-            let swe_l = limit(swe, swe_irr, 1.0);
+            let swe_l = limit_named(swe, swe_irr, 1.0, carried_irreducible(swe_irr), None);
             // SB-SAT-023: the lift is the shipped inverse pair, one implementation everywhere.
             swt_arch[i] = crate::sandimin::swt_from_swe(swe, swb) as f32;
             swt_out[i] = crate::sandimin::swt_from_swe(swe_l, swb) as f32;
@@ -7472,7 +7507,7 @@ fn sw_arch(ctx: &ModuleContext) -> ModuleOutputs {
             swe_arch[i] = crate::sandimin::swe_from_swt_unlimited(swt, swtsh) as f32;
             let swe = crate::sandimin::swe_from_swt(swt, swtsh);
             let swe_irr = if swtsh >= 1.0 { 0.0 } else { ((swt_irr - swtsh) / (1.0 - swtsh)).max(0.0) };
-            let mut swe_l = limit(swe, swe_irr, 1.0);
+            let mut swe_l = limit_named(swe, swe_irr, 1.0, carried_irreducible(swe_irr), None);
             // Low effective porosity clean-up (convention: PHIE < 0.005 → all water).
             if pe < 0.005 {
                 swe_l = 1.0;
@@ -10165,6 +10200,90 @@ mod tests {
             source.matches(&declaration).count(),
             1,
             "a second flag-polarity type would recreate the convention split T38 forbids"
+        );
+    }
+
+    /// A clamp writes its two limits into the event's text, and events are grouped by text. Where
+    /// a limit is the sample's own value - the porosity ceiling at that sample's shale volume,
+    /// that sample's limited total porosity, the irreducible bound carried into effective space -
+    /// every clamped sample had a text of its own: one density-porosity step of one well left 789
+    /// events for 806 clamped samples. Such a limit is now NAMED in the text, so the samples share
+    /// one event and the event counts them.
+    ///
+    /// Pinned from both sides: a limit that is the same at every sample still prints its value,
+    /// in the words it always had, and the values written are what they were.
+    #[test]
+    fn a_clamp_names_a_limit_that_is_the_samples_own_value_and_still_prints_a_constant_one() {
+        let run = |module: &str, ctx: &ModuleContext| {
+            let (out, degradations, _, _, _) =
+                run_module_with_degradations(module, ctx, DefaultUsage::default())
+                    .unwrap_or_else(|e| panic!("{module} failed to run: {e}"));
+            let mut clamped: Vec<(String, usize)> = degradations
+                .iter()
+                .filter(|d| d.kind == RunDegradationKind::Clamped)
+                .map(|d| (d.detail.clone(), d.occurrences))
+                .collect();
+            clamped.sort();
+            (out, clamped)
+        };
+        let event = |range: &str, occurrences: usize| {
+            (format!("calculated value was clamped to the existing range [{range}]"), occurrences)
+        };
+
+        // A - density porosity: a sand far above its ceiling, at three shale volumes.
+        let params = [
+            ("RHO_MA", 2.645), ("RHO_SH", 2.5), ("RHO_FL", 1.0), ("RHO_DSH", 2.65),
+            ("RHO_W", 1.0), ("PHIE_MAX", 0.3), ("VSH_SHALE", 0.95), ("PHIE_FLOOR", 0.001),
+        ];
+        let vsh = [0.1f32, 0.2, 0.4];
+        let logs = [("RHOB", vec![1.9f32; 3]), ("VSH", vsh.to_vec())];
+        let (reduced, events) =
+            run("phi_den", &ctx_with(3, &logs, &params, &[("OPT_PHIEMAX", "SHALE_REDUCED")]));
+        for (i, v) in vsh.iter().enumerate() {
+            let ceiling = 0.3 * (1.0 - *v as f64);
+            assert!((reduced["PHIE"][i] as f64 - ceiling).abs() < 1e-6, "{i}: {}", reduced["PHIE"][i]);
+        }
+        assert_eq!(events, vec![event("0.001, PHIE_MAX x (1 - VSH) at the sample", 3)]);
+
+        // B - the other side: one ceiling for every sample is printed, as it always was.
+        let (flat, events) =
+            run("phi_den", &ctx_with(3, &logs, &params, &[("OPT_PHIEMAX", "MAXIMUM")]));
+        assert!(flat["PHIE"].iter().all(|p| (*p - 0.3).abs() < 1e-6), "{:?}", flat["PHIE"]);
+        assert_eq!(events, vec![event("0.001, 0.3", 3)]);
+
+        // C - sonic: effective porosity below zero, under three total porosities.
+        let logs = [("DT", vec![70.0f32, 72.0, 74.0]), ("VSH", vec![0.5f32; 3])];
+        let params = [
+            ("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", 120.0), ("RHO_MA", 2.65), ("RHO_FL", 1.0),
+        ];
+        let (sonic, events) = run(
+            "phi_son",
+            &ctx_with(3, &logs, &params, &[("OPT_SON", "WYLLIE"), ("OPT_CP", "OFF")]),
+        );
+        assert!(sonic["PHIE"].iter().all(|p| *p == 0.0), "{:?}", sonic["PHIE"]);
+        assert_eq!(events, vec![event("0, the sample's limited total porosity", 3)]);
+
+        // D - Archie on total porosity: the typed bound holds SWT (one value, printed), and the
+        // same bound carried into effective space holds SWE (the sample's own, named).
+        let logs = [
+            ("RT", vec![1000.0f32; 3]),
+            ("PHIT", vec![0.25f32; 3]),
+            ("PHIE", vec![0.24f32, 0.23, 0.22]),
+        ];
+        let params = [("A", 1.0), ("M", 2.0), ("N", 2.0), ("RW", 0.1), ("SWT_IRR", 0.2)];
+        let (archie, events) =
+            run("sw_arch", &ctx_with(3, &logs, &params, &[("OPT_RW", "CONSTANT")]));
+        for (i, phie) in [0.24f64, 0.23, 0.22].iter().enumerate() {
+            let bound = 1.0 - phie / 0.25;
+            let carried = (0.2 - bound) / (1.0 - bound);
+            assert!((archie["SWE"][i] as f64 - carried).abs() < 1e-5, "{i}: {}", archie["SWE"][i]);
+        }
+        assert_eq!(
+            events,
+            vec![
+                event("0.2, 1", 3),
+                event("SWT_IRR carried to effective saturation at the sample, 1", 3),
+            ]
         );
     }
 

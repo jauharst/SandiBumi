@@ -1490,6 +1490,20 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   of it needed more scratch space than the disk had and took the application down. Pinned from
   both sides by
   `a_later_step_of_one_run_replaces_the_curve_an_earlier_step_wrote_and_other_versions_keep_theirs`.
+- **A clamp names a limit that is the sample's own value.** `limit` writes its two limits into
+  the event's text, and a run's events are grouped by text. Where a limit is computed per sample -
+  the porosity ceiling in the shale-reduced and smooth modes, sonic PHIE under that sample's
+  limited PHIT, the Archie irreducible bound carried into effective space - every clamped sample
+  was an event of its own: 789 events for 806 clamped samples in one density-porosity step of one
+  well, and 6,023 events in one workflow version. Those three sites call `limit_named`, which
+  puts a name where the number was, so the samples share one event and its count says how many.
+  **The value returned is `limit`'s to the last bit**, and a limit that is one number for the
+  zone is still printed in the words it always had - so an older record and a new one read the
+  same wherever the limit was constant. **A new clamp whose limit is computed per sample calls
+  `limit_named`; do not print the number.** What the event no longer holds is each sample's own
+  limit, which the run's parameters and curves give back. A version written before this keeps
+  its events as they were written. Pinned from both sides by
+  `a_clamp_names_a_limit_that_is_the_samples_own_value_and_still_prints_a_constant_one`.
 
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 
