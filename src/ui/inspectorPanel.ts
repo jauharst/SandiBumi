@@ -10,6 +10,7 @@ import {
   listEquations,
   runEquation,
   listCurveCatalog,
+  getLogSetAncestry,
   listComputedCatalog,
   listGenericCurveCatalog,
   deleteGenericCurve,
@@ -503,7 +504,7 @@ export class InspectorPanel {
       // promote/pin has no effect on what modules read. Standard-column projections are excluded:
       // their native generic identity is now authoritative and is what ancestry records.
       overriddenBy: "computed" | null;
-      ancestry: CurveAncestry | null;
+      hasAncestry: boolean;
       provenanceClass: "RECORDED" | "LEGACY_UNRECORDED" | null;
       provenanceRowCount: number | null;
     };
@@ -569,7 +570,7 @@ export class InspectorPanel {
           collision,
           winner: collision && winnerId.get(gk) === e.curve_id,
           overriddenBy: overrideFor(mnemUpper),
-          ancestry: null,
+          hasAncestry: false,
           provenanceClass: null,
           provenanceRowCount: null,
         };
@@ -595,7 +596,7 @@ export class InspectorPanel {
         collision: false,
         winner: false,
         overriddenBy: null,
-        ancestry: e.ancestry,
+        hasAncestry: e.has_ancestry,
         provenanceClass: e.provenance_class,
         provenanceRowCount: e.provenance_row_count,
       })),
@@ -652,7 +653,7 @@ export class InspectorPanel {
     const actions = (r: Row) =>
       r.curveId == null
         ? `<button class="catalog-set-btn" data-curve-ancestry="${escapeAttr(r.name)}"${
-            r.ancestry ? "" : ' disabled title="This pre-contract curve has no complete ancestry record"'
+            r.hasAncestry ? "" : ' disabled title="This pre-contract curve has no complete ancestry record"'
           }>Ancestry</button>`
         : `<button class="catalog-set-btn" data-final-curve="${escapeAttr(r.curveId)}" data-final-state="${r.finalFlag ? "0" : "1"}">${r.finalFlag ? "Clear Final" : "Mark Final"}</button>` +
           `<button class="catalog-set-btn" data-promote="${escapeAttr(r.curveId)}"${promoteBlock(r)}>Promote</button>` +
@@ -762,7 +763,13 @@ export class InspectorPanel {
         const entry = this.computedEntries.find(
           (candidate) => candidate.curve_name.toUpperCase() === btn.dataset.curveAncestry!.toUpperCase(),
         );
-        if (entry?.ancestry) showCurveAncestry(entry.curve_name, entry.ancestry);
+        // The list says only that the run holds a record; the record is read here, once.
+        if (!entry?.set_id) return;
+        void getLogSetAncestry(entry.set_id)
+          .then((ancestry) => {
+            if (ancestry) showCurveAncestry(entry.curve_name, ancestry);
+          })
+          .catch((error) => globalStatus(`Ancestry of ${entry.curve_name} could not be read: ${error}`));
       });
     }
     for (const btn of this.catalogTab.querySelectorAll<HTMLButtonElement>("[data-set-ancestry]")) {

@@ -1170,6 +1170,33 @@ every row count and every real-data value unchanged (`docs/PERF-POOL-STAGE2-2026
   effective concurrent readers — the limit is memory bandwidth and DuckDB's own internals, not the
   handle count. The number to beat is 1.39× on the field fixture, PAIRED.
 
+## A list never carries a run record (2026-12-30)
+
+A run writes many curves and holds ONE record (`log_sets.params_json`, up to a megabyte after a
+long workflow). `equations::list_computed_catalog` used to select that record for every curve and
+put it in its `GROUP BY`: for one well of a field study, 12 records became 98 million characters,
+the query took 68 s, the start-up asked for it twice, and every screen waited three minutes behind
+it. Measured on the same query: 0.11 s without the record in the grouping, 69 s with it.
+
+- **A list names the run (`set_id`) and says whether it holds a record (`has_ancestry`).** The
+  record is read once, by its run, when it is asked for (`equations::log_set_ancestry`, the
+  `get_log_set_ancestry` command behind the catalog's Ancestry button). Do not add the record, or
+  any column of that size, back to a per-curve or per-sample query - least of all to a grouping.
+- **Reduce to names before joining.** `list_curve_catalog` joined every computed sample to the
+  unit tables and then took the distinct names: 2.9 s against 0.13 s with the names made distinct
+  first, for the same lines.
+- **Still as it was:** `ancestry::list_log_sets` carries each version's record, raw and parsed
+  (12 million characters and 1.6 s for a well with 205 versions). It has 21 callers, one of them a
+  run that needs the record, so it wants its own change.
+- **How it was found, because the first attempt found nothing:** a command cannot be timed by
+  wrapping `window.__TAURI_INTERNALS__.invoke` (it cannot be replaced). The commands travel as
+  requests to `ipc.localhost`, so the WebView's own network events give each command's send and
+  return times through the debug port. The command that holds the others is NOT the first to come
+  back: the WebView sends six requests at a time, so time each suspect alone afterwards.
+
+Pinned from both sides by
+`the_computed_curve_list_carries_no_run_record_and_the_record_is_read_by_its_run`.
+
 ## The build record — the contracts, and where the reasoning lives
 
 Everything named below shipped and was field-verified. On 2026-08-07 the reasoning moved into

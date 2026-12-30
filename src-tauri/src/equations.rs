@@ -573,9 +573,12 @@ pub fn list_curve_catalog(conn: &Connection) -> duckdb::Result<Vec<CurveCatalogE
     // project-wide while a declaration is per well: where two wells disagree the catalog picks one
     // rather than listing the curve twice, and the per-well truth stays available through
     // `db::curve_unit_for`.
+    // The names are made distinct BEFORE the unit joins. Joined first, every sample of the project
+    // went through both joins to end as a few hundred names: 2.9 s on a 99-million-sample field
+    // study against 0.13 s, for the same lines, and a start-up asks for this list many times.
     let mut stmt = conn.prepare(
         "SELECT DISTINCT cc.curve_name, COALESCE(u.unit, e.output_units)
-         FROM computed_curves cc
+         FROM (SELECT DISTINCT curve_name FROM computed_curves) cc
          LEFT JOIN equations e ON e.output_curve = cc.curve_name
          LEFT JOIN (SELECT upper(curve_name) AS cn, MAX(unit) AS unit FROM curve_unit GROUP BY 1) u
                 ON u.cn = upper(cc.curve_name)
@@ -1661,7 +1664,23 @@ pub struct ComputedCatalogEntry {
     pub min: Option<f64>,
     pub max: Option<f64>,
     pub mean: Option<f64>,
-    pub ancestry: Option<CurveAncestry>,
+    /// The run that wrote the curve's current values; none for a legacy curve.
+    pub set_id: Option<String>,
+    /// Whether that run holds a complete record. The record itself is NOT carried here: one
+    /// run writes many curves, and a list that repeated its record for each of them was 99 MB
+    /// and 68 s for one well of a field study. It is read with `log_set_ancestry`.
+    pub has_ancestry: bool,
+}
+
+/// The complete record of one run, or `None` where the run is pre-contract and holds none.
+pub(crate) fn log_set_ancestry(conn: &Connection, set_id: &str) -> duckdb::Result<Option<CurveAncestry>> {
+    let mut stmt = conn.prepare("SELECT params_json FROM log_sets WHERE CAST(set_id AS VARCHAR) = ?1")?;
+    let mut rows = stmt.query_map(params![set_id], |r| r.get::<_, Option<String>>(0))?;
+    let text = match rows.next() {
+        Some(row) => row?,
+        None => None,
+    };
+    Ok(text.as_deref().and_then(|text| parse_curve_ancestry(text).ok()))
 }
 
 pub(crate) fn list_computed_catalog(conn: &Connection, well_id: &str) -> duckdb::Result<Vec<ComputedCatalogEntry>> {
@@ -1675,12 +1694,12 @@ pub(crate) fn list_computed_catalog(conn: &Connection, well_id: &str) -> duckdb:
                 MIN(cc.value) FILTER (WHERE NOT isnan(cc.value)),
                 MAX(cc.value) FILTER (WHERE NOT isnan(cc.value)),
                 AVG(cc.value) FILTER (WHERE NOT isnan(cc.value)),
-                s.params_json
+                CAST(s.set_id AS VARCHAR)
          FROM computed_curves cc
          LEFT JOIN log_sets s ON s.set_id = cc.set_id
          WHERE cc.well_id = ?1
          GROUP BY cc.curve_name, s.set_id, s.set_name, s.version, s.module,
-                  s.created_at, s.params_json
+                  s.created_at
          ORDER BY cc.curve_name, s.set_id NULLS FIRST",
     )?;
     let rows = stmt.query_map(params![well_id, LEGACY_UNRECORDED], |r| {
@@ -1688,7 +1707,6 @@ pub(crate) fn list_computed_catalog(conn: &Connection, well_id: &str) -> duckdb:
             "RECORDED" => ComputedProvenanceClass::Recorded,
             _ => ComputedProvenanceClass::LegacyUnrecorded,
         };
-        let params_json: Option<String> = r.get(11)?;
         Ok(ComputedCatalogEntry {
             curve_name: r.get(0)?,
             provenance_class,
@@ -1701,18 +1719,26 @@ pub(crate) fn list_computed_catalog(conn: &Connection, well_id: &str) -> duckdb:
             min: r.get(8)?,
             max: r.get(9)?,
             mean: r.get(10)?,
-            ancestry: if provenance_class == ComputedProvenanceClass::Recorded {
-                params_json
-                    .as_deref()
-                    .and_then(|text| parse_curve_ancestry(text).ok())
-            } else {
-                None
-            },
+            set_id: r.get(11)?,
+            has_ancestry: false,
         })
     })?;
     let mut entries = Vec::new();
     for r in rows {
         entries.push(r?);
+    }
+    // One read of a run's record however many curves the run wrote.
+    let mut complete: HashMap<String, bool> = HashMap::new();
+    for entry in &mut entries {
+        let Some(set_id) = entry.set_id.clone() else { continue };
+        entry.has_ancestry = match complete.get(&set_id) {
+            Some(known) => *known,
+            None => {
+                let known = log_set_ancestry(conn, &set_id)?.is_some();
+                complete.insert(set_id, known);
+                known
+            }
+        };
     }
     Ok(entries)
 }
@@ -2485,6 +2511,43 @@ mod tests {
 
     use super::*;
     use duckdb::Connection;
+
+    /// A run writes many curves and holds ONE record. The list of a well's computed curves names
+    /// the run and says whether it holds a record; the record is read by its run when asked for.
+    /// Carried once per curve, the list of one well of a field study was 99 MB and took 68 s.
+    #[test]
+    fn the_computed_curve_list_carries_no_run_record_and_the_record_is_read_by_its_run() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let well = "66666666-6666-6666-6666-666666666666";
+        conn.execute_batch(&format!("INSERT INTO wells (well_id, well_name) VALUES ('{well}', 'SANDI-CAT');")).unwrap();
+        let depths = [1000.0f32, 1000.5, 1001.0];
+        let porosity = [0.21f32, 0.19, 0.23];
+        let saturation = [0.40f32, 0.45, 0.50];
+        write_computed_curves_batch(&conn, well, &depths, &[("PHIE_C", &porosity[..]), ("SWE_C", &saturation[..])]).unwrap();
+        conn.execute("INSERT INTO computed_curves (well_id, depth, curve_name, value, set_id) VALUES (?1, 1000.0, 'OLD_C', 0.1, NULL)", params![well]).unwrap();
+
+        let catalog = list_computed_catalog(&conn, well).unwrap();
+        let line = |name: &str| catalog.iter().find(|entry| entry.curve_name == name).unwrap();
+        // Side one: two curves of one run name the same run, and the list carries no record.
+        assert!(line("PHIE_C").has_ancestry && line("SWE_C").has_ancestry);
+        assert_eq!(line("PHIE_C").set_id, line("SWE_C").set_id);
+        assert_eq!(line("PHIE_C").n_samples, 3);
+        let sent = serde_json::to_string(&catalog).unwrap();
+        assert!(!sent.contains("rust-test-fixture"), "the list must not carry the run record: {sent}");
+        assert!(!line("OLD_C").has_ancestry && line("OLD_C").set_id.is_none());
+
+        // Side two: the record is still there, whole, read by its run.
+        let set_id = line("PHIE_C").set_id.clone().unwrap();
+        let record = log_set_ancestry(&conn, &set_id).unwrap().expect("the run holds a complete record");
+        assert_eq!(record.actor.identity, "rust-test-fixture");
+        assert_eq!(record.outputs.len(), 2);
+
+        // A run whose record cannot be read holds none, in the list and when asked for.
+        conn.execute("UPDATE log_sets SET params_json = 'not a record' WHERE CAST(set_id AS VARCHAR) = ?1", params![set_id]).unwrap();
+        assert!(!list_computed_catalog(&conn, well).unwrap().iter().any(|entry| entry.has_ancestry));
+        assert!(log_set_ancestry(&conn, &set_id).unwrap().is_none());
+    }
 
     /// SB-ENV-005 (DEC-031(b), signed DRAFT_ENV005 under DEC-076): the applied-step
     /// manifest rides the log-set version it describes, in the same transaction.
