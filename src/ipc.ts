@@ -1540,8 +1540,10 @@ export interface LogSetEntry {
   curve_names: string[];
   /** True while any current curve value still comes from this version. */
   is_current: boolean;
-  /** Complete SB-CORE-010 record; null only for a pre-contract legacy project. */
-  ancestry: CurveAncestry | null;
+  /** Whether this version holds a complete SB-CORE-010 record; false only for a pre-contract
+   *  legacy project. The parsed record is not sent with the list: read it with
+   *  `getLogSetAncestry`. */
+  has_ancestry: boolean;
   /** Present only when this run appended a prior immutable version back as a new version. */
   restored_from: LogSetRestoreRecord | null;
   /** Null only for a pre-contract run that cannot honestly be classified after the fact. */

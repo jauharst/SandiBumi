@@ -22769,3 +22769,33 @@ comes as soon as the window is up; a reload settles in about 7 s where it took 1
       that wrote it, lower in the same catalog: it is the same record.
 - [ ] **Open any curve picker (a module pane, a crossplot axis).** The same curves are offered
       as before.
+
+## The Curve Catalog is read when it is shown, so the start no longer waits for it: the freeze at open, second part (2026-12-30)
+
+After the first fix a page reload on the 57-well field study still waited about 5 s before any
+screen answered. Measured in the running application on that project, the slowest command at a
+reload is now back in 1.2 s.
+
+- **The cause.** The Curve Catalog is a tab of the Inspector and is hidden while the Equation
+  Editor is in front. Every start read it anyway, three times: the well's curve lists and its
+  whole version history.
+- **The fix.** The catalog is read when its tab is chosen (and when "Open in Curve Catalog" is
+  used from the Wells pane). On the field study it fills 2.1 s after the click.
+- **The version list is lighter.** It no longer sends each version's record twice: 7.5 million
+  characters for a well with 205 versions where it was 12 million. The Ancestry button of a
+  version reads the record when it is pressed.
+- **Nothing shown has changed.** The same 145 curves and 205 versions, the same tooltips, the
+  same record behind each Ancestry button.
+- **Not done.** The version tooltip still receives each version's whole stored record. Showing a
+  short list of the parameters there instead would make the list small.
+
+- [ ] **Open a large project and wait for the window.** The Wells list and the log view answer
+      at once.
+- [ ] **Open the Inspector and choose Curve Catalog.** It fills within a few seconds, with the
+      curves and the versions as before.
+- [ ] **Select another well with the catalog showing.** The catalog follows the well.
+- [ ] **Go back to Equation Editor, run an equation, then choose Curve Catalog.** The new curve
+      and its version are listed.
+- [ ] **Right-click a curve in the Wells pane, Open in Curve Catalog.** The catalog opens
+      filtered to that curve.
+- [ ] **Press Ancestry on a version.** The record opens.
