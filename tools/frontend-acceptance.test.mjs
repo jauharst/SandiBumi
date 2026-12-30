@@ -3656,7 +3656,7 @@ test("a_flag_is_shaded_where_it_is_not_zero_and_missing_is_never_painted_as_off"
 // On the scale: 2, 4, 6, 8, 12, 16, 20, 24, 32. A 1 px value is a hairline nudge and a negative
 // one is an optical correction; neither is spacing and neither is counted.
 const SPACING_SCALE = new Set([2, 4, 6, 8, 12, 16, 20, 24, 32]);
-const OFF_SCALE_SPACING_LEFT = 284;
+const OFF_SCALE_SPACING_LEFT = 282;
 
 function offScaleSpacing(css) {
   const found = new Map();
@@ -3741,4 +3741,41 @@ test("every_icon_a_button_asks_for_is_one_that_is_drawn", async () => {
   } finally {
     globalThis.document = keep;
   }
+});
+
+// The theme the menu calls Default is the default. Until 2026-12-30 a machine with nothing
+// chosen followed the operating system, so on a Windows set to dark the application opened dark
+// and the theme named Default had to be looked for.
+test("a_machine_that_never_chose_a_theme_opens_in_the_one_called_default_and_a_chosen_theme_is_kept", async () => {
+  const keepStorage = globalThis.localStorage;
+  const keepDocument = globalThis.document;
+  const stored = new Map();
+  const root = { dataset: {} };
+  globalThis.localStorage = { getItem: (k) => (stored.has(k) ? stored.get(k) : null), setItem: (k, v) => stored.set(k, v) };
+  globalThis.document = { documentElement: root };
+  try {
+    const { getTheme, applyStoredTheme, setTheme, DEFAULT_THEME } = await server.ssrLoadModule("/src/theme.ts");
+    assert.equal(DEFAULT_THEME, "light", "the fallback is the theme the menu lists as Default");
+    assert.equal(getTheme(), "light", "nothing stored: Default, not the operating system's preference");
+    applyStoredTheme();
+    assert.equal(root.dataset.theme, "light");
+    stored.set("sandibumi.theme", "no-such-theme");
+    assert.equal(getTheme(), "light", "a stored value this build does not know falls back the same way");
+    // The other side: a choice is a choice. Following the system stays available and stays chosen.
+    setTheme("system");
+    assert.equal(getTheme(), "system");
+    assert.equal("theme" in root.dataset, false, "system leaves the attribute off so the OS preference applies");
+    setTheme("dark");
+    assert.equal(getTheme(), "dark");
+    assert.equal(root.dataset.theme, "dark");
+    stored.set("sandibumi.theme", "pertamina");
+    assert.equal(getTheme(), "color-1", "an older stored name still resolves to its palette");
+  } finally {
+    globalThis.localStorage = keepStorage;
+    globalThis.document = keepDocument;
+  }
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<html lang="en" data-theme="light">/, "the page is already in the default theme before any script runs");
+  const menu = html.slice(html.indexOf('id="theme-select"'));
+  assert.match(menu, /<option value="light">Default<\/option>/, "and that theme is the one the menu calls Default");
 });

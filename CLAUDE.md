@@ -1540,8 +1540,8 @@ What the foundation established, and the rules that keep it coherent:
   by eye and never by a blanket search-and-replace: the ribbon's heights and the dock gap are
   load-bearing, and data UI must not gain air. The count of declarations still off the scale is
   pinned by `a_spacing_value_comes_from_the_one_scale_and_the_count_still_off_it_only_goes_down`
-  (284 on 2026-12-30, after the forms, the ribbon and the panel headers); lower it in the
-  change that fixes a surface, never raise it. A 1 px
+  (282 on 2026-12-30, after the forms, the ribbon, the panel headers and the log-view toolbar);
+  lower it in the change that fixes a surface, never raise it. A 1 px
   hairline nudge and a negative optical correction are not spacing and are not counted.
 - **The ribbon on the scale (2026-12-30).** A tool is 48 px: a 20 px icon, 4, a stated 14 px
   label line, 4 + 4 and the border; a group caption has a stated 12 px line. Both lines are
@@ -1573,6 +1573,13 @@ What the foundation established, and the rules that keep it coherent:
   Those are read as part of a sentence or a cell. Pinned by
   `every_icon_a_button_asks_for_is_one_that_is_drawn`, which also fails on any emoji in
   `src/ui`.
+- **The theme the menu calls Default is the default** (`theme.ts` `DEFAULT_THEME`, 2026-12-30).
+  It was "system" until then, so on a Windows set to dark the application opened dark and the
+  Organic look it was designed in had to be looked for. Following the operating system is still
+  a choice, and a machine where it was chosen keeps it; only a machine with nothing stored
+  changes. `index.html` carries `data-theme="light"` on `<html>`, so the first paint is already
+  this theme. Pinned from both sides by
+  `a_machine_that_never_chose_a_theme_opens_in_the_one_called_default_and_a_chosen_theme_is_kept`.
 - **Type**: `--font-heading` on exactly four surfaces — brand wordmark, screen/dialog
   titles, KPI numerals, start-screen wordmark — never data cells, axis labels or track
   headers. Figtree is the body/UI face (`--font-body`, and first in `--font-canvas`).
