@@ -130,6 +130,14 @@ pub(crate) fn cancel(registry: &ChainRegistry, job_id: Uuid) {
     }
 }
 
+/// A well's name for a message, or its id where it has none on record.
+fn well_label(conn: &Connection, well_id: &str) -> String {
+    conn.query_row("SELECT well_name FROM wells WHERE well_id = ?1", duckdb::params![well_id], |row| row.get::<_, String>(0))
+        .ok()
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or_else(|| well_id.to_string())
+}
+
 fn complete_chain_sets(
     conn: &Connection,
     steps: &[ChainStep],
@@ -147,6 +155,9 @@ fn complete_chain_sets(
     let mut complete = Vec::with_capacity(well_ids.len());
 
     for well_id in well_ids {
+        // Prepared inside a closure so that whatever stops it is reported with the well's name:
+        // a chain over fifty wells that says only what went wrong sends the user looking.
+        let prepared = (|| -> Result<crate::ancestry::CompleteWellLogSet, String> {
         let zone_params =
             crate::db::list_zone_params(conn, well_id).map_err(|error| error.to_string())?;
         let mut produced = std::collections::HashSet::new();
@@ -359,7 +370,11 @@ fn complete_chain_sets(
             for output in
                 workflow::preview_output_names(&step.module, &step.log_inputs, &step.opts)?
             {
-                let curve = output.name.to_uppercase();
+                // The name the run WRITES: the rename and the run's prefix, as every other reader
+                // of a step's outputs takes it. Without the prefix a later step that read this
+                // curve found no producer for it, and the chain's own record named a curve that
+                // was never written.
+                let curve = workflow::prefixed_output(&opts, &output.name).to_uppercase();
                 if let Some(quantity) = step_output_quantities.get(&curve).copied() {
                     if let Some(previous) =
                         produced_shale_clay_quantities.insert(curve.clone(), quantity)
@@ -470,10 +485,13 @@ fn complete_chain_sets(
             serde_json::to_value(steps).map_err(|error| error.to_string())?,
             &inputs_json,
         )?;
-        complete.push(crate::ancestry::CompleteWellLogSet {
+        Ok(crate::ancestry::CompleteWellLogSet {
             well_id: well_id.clone(),
             spec,
-        });
+        })
+        })()
+        .map_err(|error| format!("{}: {error}", well_label(conn, well_id)))?;
+        complete.push(prepared);
     }
     crate::ancestry::create_complete_log_sets_batch(conn, &complete)
 }
@@ -1375,6 +1393,67 @@ mod tests {
             quantity_parameters.get("step[3].INPUT_QUANTITY.VSH"),
             Some(&Some("VSH"))
         );
+    }
+
+    /// Two faults that stopped real chain runs. A step that writes under a prefix could not feed
+    /// the next step, because the chain knew its outputs by their unprefixed names; and one zone
+    /// of no thickness failed the whole chain with a message that named neither the well nor
+    /// the zone.
+    #[test]
+    fn a_prefixed_step_feeds_the_next_step_and_a_zone_of_no_thickness_is_refused_by_name() {
+        let path = std::env::temp_dir().join("sandibumi_chain_prefix_test.duckdb");
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("duckdb.wal"));
+        let conn = db::init_db(path.to_str().unwrap()).unwrap();
+        let well = seed_well(&conn);
+        let db = Mutex::new(conn);
+        let run = |steps: &[ChainStep]| -> ChainStatus {
+            let reg = new_registry();
+            let job = U::new_v4();
+            let cancel = register(&reg, job);
+            run_chain(&db, &crate::reader_pool::ReaderPool::new(), &reg, job, &cancel, steps, &[well.clone()], None, None, &test_custody(), None);
+            status(&reg, job).unwrap()
+        };
+
+        // Step 1 writes L_VSH; step 2 reads it.
+        let mut first = step("vsh_gr");
+        first.opts.insert(workflow::OUT_PREFIX_OPT.to_string(), "l_".to_string());
+        let mut second = step("phi_dn");
+        second.log_inputs.insert("VSH".to_string(), "L_VSH".to_string());
+        match run(&[first, second]) {
+            ChainStatus::Completed { steps_run, errors, .. } => {
+                assert_eq!(steps_run, 2);
+                assert!(errors.is_empty(), "unexpected errors: {errors:?}");
+            }
+            other => panic!("a prefixed step could not feed the next one: {other:?}"),
+        }
+        {
+            let conn = db.lock().unwrap();
+            assert!(finite(&conn, &well, "L_VSH") > 0 && finite(&conn, &well, "PHIE_DN_LIM") > 0);
+            assert_eq!(finite(&conn, &well, "VSH"), 0, "nothing is written under the unprefixed name");
+            // The chain's own record names the curve that was written, with its quantity.
+            let params_json: String = conn
+                .query_row(
+                    "SELECT params_json FROM log_sets WHERE well_id = ?1 AND set_name = 'INTERP' AND module LIKE 'workflow:%' ORDER BY version DESC LIMIT 1",
+                    params![well],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            let ancestry = crate::ancestry::parse_curve_ancestry(&params_json).unwrap();
+            let outputs: Vec<&str> = ancestry.outputs.iter().map(|output| output.curve.as_str()).collect();
+            assert!(outputs.contains(&"L_VSH") && !outputs.contains(&"VSH"), "{outputs:?}");
+            assert!(ancestry.parameters.iter().any(|parameter| parameter.name == "OUTPUT_QUANTITY.L_VSH"), "the prefixed output lost its quantity record");
+
+            // A zone whose base is its own top.
+            db::upsert_md_zone(&conn, &well, "TD", 1050.0, 1050.0).unwrap();
+        }
+        match run(&[step("vsh_gr")]) {
+            ChainStatus::Failed { error } => {
+                assert!(error.contains("CHAIN_TEST"), "the refusal does not name the well: {error}");
+                assert!(error.contains("zone 'TD' has no thickness") && error.contains("in Zones"), "the refusal does not name the zone or the fix: {error}");
+            }
+            other => panic!("a zone of no thickness was recorded: {other:?}"),
+        }
     }
 
     #[test]

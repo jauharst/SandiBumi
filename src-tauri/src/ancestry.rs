@@ -704,14 +704,18 @@ impl CurveAncestry {
                 return Err("defined zone ancestry contains no zone definitions".into());
             }
             for zone in zones {
-                if zone.name.trim().is_empty()
-                    || !zone.top.is_finite()
-                    || !zone.base.is_finite()
-                    || zone.top >= zone.base
-                {
+                if zone.name.trim().is_empty() || !zone.top.is_finite() || !zone.base.is_finite() {
                     return Err(
                         "complete curve ancestry contains an invalid zone definition".into(),
                     );
+                }
+                // Named, because this one is the user's to fix: a run records every zone of the
+                // well, so a single zone that holds no rock stops every run on it.
+                if zone.top >= zone.base {
+                    return Err(format!(
+                        "zone '{}' has no thickness (top {} and base {}) - a run records every zone of the well and cannot record one that holds no rock. Give it a base below its top, or delete it, in Zones",
+                        zone.name, zone.top, zone.base
+                    ));
                 }
                 if zone.source.trim().is_empty() {
                     return Err(format!("zone '{}' has no source string", zone.name));

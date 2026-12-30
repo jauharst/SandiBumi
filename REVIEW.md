@@ -22255,3 +22255,27 @@ share of the solids, the clays' share, and the grain density.
 - [ ] **Run with the box unticked.** The outputs are the ones the model always wrote.
 - [ ] **Run a dual-water model with the box ticked, then the same well with a wet clay/shale.**
       The grain density curve of the first run is empty after the second.
+
+## A workflow chain no longer stops on a zone of no thickness or a prefixed step (2026-12-30)
+
+Two faults found while running a 26-step chain over 49 wells of a field study.
+
+- **Zones from tops**: a marker top at the base of the logs ("Bottom Logs", "TD") used to become
+  a zone whose base was its own top. That one zone was enough to refuse every module run on the
+  well. Zones from tops now gives such a top no zone; it still ends the zone above it. Two tops
+  at one depth: the first gets no zone.
+- **A zone of no thickness made some other way** (typed in Zones) still stops a run, but the
+  message now names the zone, its depths and where to fix it, and a chain names the well.
+- **Output prefix in a chain**: a step that writes under a prefix (Workflow, the step's settings)
+  could not feed a later step. The chain refused with "has no resolvable log-set identity". It
+  now runs, and the chain's record names the curves as they were written.
+- Wells that already hold a zone of no thickness keep it until Zones from tops is run again or
+  the zone is deleted in Zones.
+
+- [ ] **Run Zones from tops on a well whose last top is at the base of the logs.** No zone is
+      made for that top; the zone above it ends there.
+- [ ] **Type a zone whose base equals its top in Zones and run any module.** The refusal names
+      the zone and says to fix it in Zones.
+- [ ] **Run a workflow over several wells where one has such a zone.** The failure names the well.
+- [ ] **Give the first step of a workflow an output prefix and make the second step read the
+      prefixed curve.** The workflow completes.
