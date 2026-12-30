@@ -3967,3 +3967,29 @@ test("the_curve_catalog_is_read_when_it_is_shown_and_not_while_its_tab_is_hidden
   const focus = source.slice(source.indexOf("public focusCatalog("), source.indexOf("public async refreshCatalog()"));
   assert.ok(focus.indexOf("this.catalogTab.hidden = false") > 0 && focus.indexOf("this.catalogTab.hidden = false") < focus.indexOf("this.refreshCatalog()"), "opening the catalog from the Wells pane shows it, then reads it");
 });
+
+// A hatched shading is told from its neighbours by the hatch as much as by the colour, so the
+// track header shows it: the shading's colour under its tile (the print's header does the same,
+// pinned by `a_printed_track_header_shows_the_hatch_of_a_hatched_shading_and_a_plain_one_prints_as_it_did`).
+// Pinned from both sides: a header that hatched every curve would pass a test that only asked
+// for a hatch.
+test("a_track_header_shows_the_hatch_of_a_hatched_shading_and_none_for_a_plain_one", async () => {
+  const { FILL_PATTERNS, headerHatch, patternCssImage } = await load("/src/fillPatterns.ts");
+  const dots = FILL_PATTERNS.find((pattern) => pattern.name === "dots");
+  const layer = headerHatch({ fill: "stack", fill_pattern: "dots", fill_color: "#ffff00", color: "#000000" });
+  assert.deepEqual(layer, { color: "#ffff00", image: patternCssImage(dots) }, "the shading's colour under its own tile");
+  assert.match(layer.image, /^url\("data:image\/svg\+xml,/);
+  assert.equal(headerHatch({ fill: "left", fill_pattern: "bricks", color: "#008000" }).color, "#008000", "a shading with no colour of its own is the curve's");
+  assert.equal(headerHatch({ fill: "stack", fill_color: "#ffff00", color: "#000000" }), null, "no hatch named, none shown");
+  assert.equal(headerHatch({ fill: "right", fill_by: "GR", fill_pattern: "dots", color: "#000000" }), null, "a shading coloured by a curve's value has none");
+  for (const fill of ["blocks", "flag", "none", undefined]) assert.equal(headerHatch({ fill, fill_pattern: "dots", color: "#000000" }), null, `${fill} has none`);
+
+  // The header asks through that one function: a layer's own mark carries the hatch, another
+  // curve gets a box, and both have a size in the stylesheet.
+  const chrome = (await readFile(new URL("../src/ui/viewerChrome.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  assert.ok(chrome.includes("const hatch = headerHatch(curve);"), "the header asks which shading is hatched in one place");
+  assert.ok(chrome.includes('swatch.classList.add("hatched");') && chrome.includes('hatchBox.className = "legend-hatch";'));
+  const css = (await readFile(new URL("../src/styles.css", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const rule = css.slice(css.indexOf(".legend-hatch,\n.legend-dot.blocks.hatched {"));
+  assert.ok(rule.startsWith(".legend-hatch,") && /height:\s*10px/.test(rule.slice(0, rule.indexOf("}"))), "the box is tall enough for a tile of the small patterns");
+});

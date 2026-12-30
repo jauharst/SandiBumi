@@ -3,6 +3,7 @@ import { trackCurveKey } from "../trackCurveRequest";
 import { depthReference, depthReferenceUnit } from "../depthScale";
 import { FACIES_PALETTE, curveIsLog, fillColourBy, lineWidthFactor, paletteHex } from "./plotCanvas";
 import { formatValue } from "./plotCommon";
+import { headerHatch } from "../fillPatterns";
 import { appState } from "../state";
 import { formatDepth, parseTempUnit, unitLabel } from "../units";
 import { shownValue, storedValue } from "../tempUnitPref";
@@ -136,6 +137,21 @@ function buildCurveRow(
     ramp.style.background = `linear-gradient(90deg, ${[0, 5, 10, 16, 21, 26, 31].map((bin) => paletteHex(curve.fill_palette, bin)).join(", ")})`;
     ramp.title = `Shaded by ${colourBy.toUpperCase()}, low to high`;
   }
+  // A hatched shading shows its hatch: two minerals in one colour are told apart by it. A
+  // stack layer's mark IS its shading, so the hatch goes on the mark; any other curve keeps the
+  // mark of its line and shows the shading in a box of its own.
+  const hatch = headerHatch(curve);
+  let hatchBox: HTMLElement | null = null;
+  if (hatch && stackIndex >= 0) {
+    swatch.classList.add("hatched");
+    swatch.style.backgroundImage = hatch.image;
+  } else if (hatch) {
+    hatchBox = document.createElement("span");
+    hatchBox.className = "legend-hatch";
+    hatchBox.style.backgroundColor = hatch.color;
+    hatchBox.style.backgroundImage = hatch.image;
+    hatchBox.title = "The hatch of this curve's shading";
+  }
   swatch.title = "Toggle visibility";
 
   const name = document.createElement("span");
@@ -154,6 +170,7 @@ function buildCurveRow(
   row.appendChild(swatch);
   row.appendChild(name);
   if (ramp) row.appendChild(ramp);
+  if (hatchBox) row.appendChild(hatchBox);
   wrapper.appendChild(row);
 
   const scaleLine = document.createElement("div");

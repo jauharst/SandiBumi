@@ -29,6 +29,8 @@ const HEADER_H_RUN: f64 = 8.0; // running header on later pages
 const TRACK_HEADER_H: f64 = 12.0; // per-page track title + scale strip, for one scale line
 const HEADER_LINE_H: f64 = 3.0; // pitch of the lines a track header lists under its title
 const HEADER_MAX_LINES: usize = 14; // the most lines one header lists; the last then counts the rest
+const EDGE_FILL_OPACITY: f32 = 0.25; // strength of a shading to a track edge when the curve states none
+const CROSSOVER_FILL_OPACITY: f32 = 0.3; // strength of a shading between two curves when the curve states none
 const DEPTH_TRACK_W: f64 = 14.0; // depth-label column width
 
 const PT_PER_MM: f64 = 72.0 / 25.4; // PDF user-space unit is 1 pt = 1/72 in
@@ -1505,7 +1507,7 @@ fn draw_curve(
         Some(side @ ("left" | "right")) => {
             let edge_x = if side == "right" { tx1 } else { tx0 };
             let fill_color = cs.fill_color.clone().unwrap_or_else(|| cs.color.clone());
-            let opacity = cs.fill_opacity.unwrap_or(0.25) as f64;
+            let opacity = cs.fill_opacity.unwrap_or(EDGE_FILL_OPACITY) as f64;
             for run in page_clipped_runs(vals, depth, &x_at, step, page_top, page_bot, y_of) {
                 let mut pts = Vec::with_capacity(run.len() + 2);
                 pts.push((edge_x, run[0].1));
@@ -1554,7 +1556,7 @@ fn draw_crossover(
     let x_b = |v: f32| value_frac(v, rmin, rmax, rscale).map(|f| tx0 + f.clamp(0.0, 1.0) * tw);
     let left = cs.fill_color.clone().unwrap_or_else(|| cs.color.clone());
     let right = cs.fill_color2.clone().unwrap_or_else(|| left.clone());
-    let opacity = cs.fill_opacity.unwrap_or(0.3) as f64;
+    let opacity = cs.fill_opacity.unwrap_or(CROSSOVER_FILL_OPACITY) as f64;
     let step = cs.draw_style.as_deref() == Some("step");
 
     // The hatch is ONE shape for each unbroken stretch of the shading - this curve's side going
@@ -2904,6 +2906,13 @@ struct HeaderRow {
     /// The ramp its shading is coloured with, when the shading is coloured by a curve's value:
     /// the header then shows the ramp where the plain swatch would be.
     ramp: Option<String>,
+    /// The shading it is hatched with - colour, strength and tile - when its shading carries a
+    /// hatch: the header then shows the shading itself, as the track shows it.
+    hatch: Option<(String, f64, &'static crate::layout::FillPattern)>,
+    /// A stack layer is read by its shading alone, so its hatched shading stands where its plain
+    /// swatch would. Any other curve keeps the swatch of its LINE before it: the line's colour
+    /// and the shading's are two statements.
+    layer: bool,
 }
 
 /// The steps of a ramp a header shows, low to high: the same seven the screen's header shows.
@@ -2934,6 +2943,15 @@ fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f3
                 scale: shown(axis).unwrap_or((on.min, on.max)),
                 log: on.scale_in(track.scale_type) == ScaleType::Log,
                 ramp: c.colour_by().map(|_| c.fill_palette.clone().unwrap_or_default()),
+                hatch: c.pattern().map(|pattern| {
+                    let strength = match c.fill.as_deref() {
+                        Some("stack") => STACK_OPACITY,
+                        Some("curve") => CROSSOVER_FILL_OPACITY,
+                        _ => EDGE_FILL_OPACITY,
+                    };
+                    (c.fill_color.clone().unwrap_or_else(|| c.color.clone()), c.fill_opacity.unwrap_or(strength) as f64, pattern)
+                }),
+                layer: stacked,
             });
         }
     }
@@ -2945,6 +2963,8 @@ fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f3
                 scale: (p.min, p.max),
                 log: track.scale_type == ScaleType::Log,
                 ramp: None,
+                hatch: None,
+                layer: false,
             });
         }
     }
@@ -3194,6 +3214,12 @@ fn draw_track_header(
     // a swatch of the colour, never in the colour itself, so a pale curve can still be read. A
     // shading coloured by a curve's value shows its ramp there instead, low to high, where the
     // track has room for it - the key the reader needs to tell a high value from a low one.
+    // A hatched shading shows itself in a box, drawn by the routine that draws the shading: two
+    // minerals in one colour are told apart by the hatch, and a key in colour alone cannot say
+    // which is which. The box is as tall as a line allows - a whole tile of the small patterns,
+    // most of a large one - and a track with no room for it keeps the plain swatch.
+    const HATCH_W: f64 = 4.4;
+    const HATCH_H: f64 = 2.4;
     const SWATCH_W: f64 = 2.0;
     const SWATCH_GAP: f64 = 0.6;
     const RAMP_STEP_W: f64 = 0.9;
@@ -3209,7 +3235,17 @@ fn draw_track_header(
                     continue;
                 }
                 let ramp = row.ramp.as_deref().filter(|_| room >= RAMP_W + SWATCH_GAP + 4.0);
-                let swatch_w = if ramp.is_some() { RAMP_W } else { SWATCH_W };
+                let hatch = row.hatch.as_ref().filter(|_| {
+                    room >= HATCH_W + SWATCH_GAP + 4.0 + if row.layer { 0.0 } else { SWATCH_W + SWATCH_GAP }
+                });
+                let lead_w = if ramp.is_some() {
+                    RAMP_W
+                } else if hatch.is_some() && row.layer {
+                    0.0
+                } else {
+                    SWATCH_W
+                };
+                let swatch_w = lead_w + hatch.map_or(0.0, |_| HATCH_W + if lead_w > 0.0 { SWATCH_GAP } else { 0.0 });
                 let name = fit_text(&row.name, 2.4, room - swatch_w - SWATCH_GAP, 1.7, false);
                 let group = swatch_w + name.as_ref().map_or(0.0, |(text, size)| SWATCH_GAP + text_w(text, *size, false));
                 let x0 = tx0 + 0.8 + (room - group) / 2.0;
@@ -3221,7 +3257,14 @@ fn draw_track_header(
                         }
                         ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: RAMP_W, h: 1.5, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
                     }
-                    None => ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: SWATCH_W, h: 1.5, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 }),
+                    None if lead_w > 0.0 => ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: SWATCH_W, h: 1.5, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 }),
+                    None => {}
+                }
+                if let Some((fill, opacity, pattern)) = hatch {
+                    let (bx, by) = (x0 + swatch_w - HATCH_W, y - 0.1 - HATCH_H);
+                    let pts = vec![(bx, by), (bx + HATCH_W, by), (bx + HATCH_W, by + HATCH_H), (bx, by + HATCH_H)];
+                    push_shading(ops, pts, fill.clone(), *opacity, Some(*pattern));
+                    ops.push(DrawOp::Rect { x: bx, y: by, w: HATCH_W, h: HATCH_H, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
                 }
                 if let Some((text, size)) = name {
                     ops.push(DrawOp::Text { x: x0 + swatch_w + SWATCH_GAP, y, size, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: text });
@@ -5343,6 +5386,99 @@ mod tests {
         // The screen asks which curve colours a shading through its one function too.
         let renderer = include_str!("../../src/LogCanvasRenderer.ts");
         assert!(renderer.contains("const colourBy = fillColourBy(curveStyle);") && renderer.contains(r#"colourBy ? { ...curveStyle, fill: "none" } : curveStyle"#));
+    }
+
+    /// A shading that carries a hatch is told from its neighbours by the hatch as much as by the
+    /// colour: two minerals in one yellow, one dotted and one bricked. The printed header listed
+    /// only the colour, so the column could not be read from its own key. A hatched shading now
+    /// shows itself in the header - its colour at the strength it is printed, the hatch over it,
+    /// drawn by the routine that draws the shading - in a box as tall as a header line allows:
+    /// a whole tile of the small patterns, most of a large one.
+    ///
+    /// Pinned from both sides: a header that hatched everything would pass a test that only
+    /// asked for a hatch, and a shading with none keeps the swatch it always had.
+    #[test]
+    fn a_printed_track_header_shows_the_hatch_of_a_hatched_shading_and_a_plain_one_prints_as_it_did() {
+        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
+        let header = |t: &crate::layout::Track, width: f64| {
+            let layout = crate::layout::Layout { name: "t".into(), tracks: vec![t.clone()] };
+            let band = track_header_h(&layout, &|_, _| None);
+            let mut ops = Vec::new();
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None);
+            (ops, band)
+        };
+        let line_of = |ops: &[DrawOp], name: &str| ops.iter().find_map(|op| match op { DrawOp::Text { s, y, .. } if s == name => Some(*y), _ => None }).unwrap();
+        let name_x = |ops: &[DrawOp], name: &str| ops.iter().find_map(|op| match op { DrawOp::Text { s, x, .. } if s == name => Some(*x), _ => None }).unwrap();
+        let hatches = |ops: &[DrawOp]| -> Vec<(&'static str, Vec<(f64, f64)>)> {
+            ops.iter().filter_map(|op| match op { DrawOp::Hatch { pts, pattern } => Some((*pattern, pts.clone())), _ => None }).collect()
+        };
+        let plain = |ops: &[DrawOp]| -> Vec<String> {
+            ops.iter().skip(1).filter_map(|op| match op { DrawOp::Rect { fill: Some(fill), h, .. } if *h == 1.5 => Some(fill.clone()), _ => None }).collect()
+        };
+        let column = |patterns: [Option<&str>; 2], edge: Option<&str>| {
+            track(serde_json::json!({
+                "title": "Volumes", "width_weight": 1.0, "scale_type": "linear",
+                "curves": [
+                    { "curve_name": "VOL_QUARTZ", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "stack", "fill_color": "#ffff00", "fill_pattern": patterns[0] },
+                    { "curve_name": "VOL_CALCITE", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "stack", "fill_color": "#00ffff", "fill_pattern": patterns[1] },
+                    { "curve_name": "GR", "color": "#008000", "min": 0.0, "max": 150.0, "fill": "left", "fill_color": "#ff0000", "fill_pattern": edge }
+                ]
+            }))
+        };
+
+        // A - a hatched layer shows its shading: the fill at the layer's strength, the hatch over
+        // the same shape, on the line of its own name and inside the header. The layer with no
+        // hatch keeps its plain swatch.
+        let (ops, band) = header(&column([Some("dots"), None], None), 40.0);
+        let found = hatches(&ops);
+        assert_eq!(found.len(), 1, "one hatched layer, one hatch");
+        let (pattern, pts) = &found[0];
+        assert_eq!(*pattern, "dots");
+        let (x0, x1) = (pts.iter().map(|p| p.0).fold(f64::INFINITY, f64::min), pts.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max));
+        let (y0, y1) = (pts.iter().map(|p| p.1).fold(f64::INFINITY, f64::min), pts.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max));
+        let tile = crate::layout::fill_pattern("dots").unwrap();
+        assert!(x1 - x0 >= tile.w * crate::layout::MM_PER_CSS_PX && y1 - y0 >= tile.h * crate::layout::MM_PER_CSS_PX, "the box holds a whole tile: {:.2} x {:.2} mm", x1 - x0, y1 - y0);
+        let line = line_of(&ops, "VOL_QUARTZ");
+        assert!(y1 <= line && y0 > line - HEADER_LINE_H, "the box sits on its own line: {y0:.2}..{y1:.2} against {line:.2}");
+        assert!(x0 >= 0.0 && x1 <= name_x(&ops, "VOL_QUARTZ") && y0 > 4.0 && y1 <= band, "inside the header, left of its name and under the title");
+        let under = ops.iter().position(|op| matches!(op, DrawOp::Hatch { .. })).unwrap();
+        match &ops[under - 1] {
+            DrawOp::Fill { pts: shaded, fill, opacity } => {
+                assert_eq!(shaded, pts, "the hatch lies over its own shading");
+                assert_eq!((fill.as_str(), *opacity), ("#ffff00", STACK_OPACITY as f64), "at the strength the layer is printed");
+            }
+            _ => panic!("a hatch with no shading under it"),
+        }
+        assert_eq!(plain(&ops), vec!["#26ffff", "#008000"], "the layer with no hatch and the curve with none keep the plain swatch");
+
+        // B - the other side: with no hatch anywhere the header holds no hatch and no shading,
+        // only the swatches it always printed.
+        let (ops, _) = header(&column([None, None], None), 40.0);
+        assert!(!ops.iter().any(|op| matches!(op, DrawOp::Hatch { .. } | DrawOp::Fill { .. })));
+        assert_eq!(plain(&ops), vec!["#ffff26", "#26ffff", "#008000"]);
+
+        // C - a curve shaded to the track edge keeps the swatch of its LINE and shows the
+        // shading beside it: the line's colour and the shading's are two statements.
+        let (ops, _) = header(&column([None, None], Some("bricks")), 40.0);
+        assert_eq!(hatches(&ops).iter().map(|(pattern, _)| *pattern).collect::<Vec<_>>(), vec!["bricks"]);
+        assert_eq!(plain(&ops), vec!["#ffff26", "#26ffff", "#008000"], "the line's own swatch stays");
+        let under = ops.iter().position(|op| matches!(op, DrawOp::Hatch { .. })).unwrap();
+        assert!(matches!(&ops[under - 1], DrawOp::Fill { fill, opacity, .. } if fill == "#ff0000" && *opacity == EDGE_FILL_OPACITY as f64), "the edge shading at its own strength");
+
+        // D - a track too narrow for the box and a name keeps the plain swatch and the name.
+        let (ops, _) = header(&column([Some("dots"), Some("bricks")], None), 9.0);
+        assert!(hatches(&ops).is_empty(), "no room, no box");
+        assert_eq!(plain(&ops), vec!["#ffff26", "#26ffff", "#008000"]);
+
+        // E - a shading coloured by a curve's value carries no hatch, so its header shows none.
+        let coloured = track(serde_json::json!({
+            "title": "GR", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [
+                { "curve_name": "GR", "color": "#008000", "min": 0.0, "max": 150.0, "fill": "left", "fill_by": "GR", "fill_pattern": "dots" },
+                { "curve_name": "CALI", "color": "#000000", "min": 6.0, "max": 16.0 }
+            ]
+        }));
+        assert!(hatches(&header(&coloured, 40.0).0).is_empty());
     }
 
     /// The printed track header lists every curve the track draws by value: its name beside a

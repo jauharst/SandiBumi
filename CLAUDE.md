@@ -767,10 +767,27 @@ because both files fill by the rule that counts a crossing either way. A gap end
 (`/SBP_<name> scn`), so `assemble_pdf_with_images` took no new argument and a report gets them
 too; a pattern's matrix places it in the page's own points from the top of the page, because a
 PDF pattern ignores the transform in force where it is used. The ink is one colour for every
-hatch (black at 0.6) and the track header shows no hatch yet: its swatch is 1.5 mm high, less
-than one tile. Pinned from both sides, in both languages, by
+hatch (black at 0.6). Pinned from both sides, in both languages, by
 `a_hatch_is_drawn_over_its_shading_and_a_shading_with_none_prints_as_it_did` and
 `the_screen_and_the_print_draw_the_same_hatch_tiles`.
+
+The track header shows the hatch (2026-12-31) — two minerals in one colour are told apart by the
+hatch, and a key in colour alone cannot say which is which. A hatched shading now shows itself in
+the header, on screen and in print. Four rules. **Which entry gets one is the same question as
+which shading is hatched**, asked through `CurveStyle::pattern` in the print's `header_rows` and
+through `headerHatch` (which calls `fillPattern`) on screen - never by reading `fill_pattern` at
+the header. **A stack layer is read by its shading alone, so its hatched shading stands where its
+plain mark would; any other curve keeps the mark of its LINE and shows the shading in a box
+beside it** - the line's colour and the shading's are two statements. **In print the box is
+drawn by `push_shading`, the routine that draws the shading**, at the shading's own colour and
+strength, so the key cannot drift from the column; the two default strengths have a name each
+(`EDGE_FILL_OPACITY`, `CROSSOVER_FILL_OPACITY`) where they were literals. **The box is 4.4 by
+2.4 mm, as tall as a header line allows** (the line pitch is 3 mm): a whole tile of the small
+patterns and most of a large one. The band's height and the page arithmetic do not change, a
+track with no room for the box and a name keeps the plain swatch, and a header with no hatch
+holds the shapes it always held. On screen the mark is 22 by 10 px. Pinned from both sides by
+`a_printed_track_header_shows_the_hatch_of_a_hatched_shading_and_a_plain_one_prints_as_it_did`
+and `a_track_header_shows_the_hatch_of_a_hatched_shading_and_none_for_a_plain_one`.
 
 **`distribution.rs` + `distribution.ts` are the shared statistics core and must stay in
 agreement** (percentile = R type 7 / NumPy / Excel; Tukey whiskers land on a real sample,

@@ -1640,6 +1640,7 @@ textarea {
 }
 
 .curve-row.hidden .legend-ramp,
+.curve-row.hidden .legend-hatch,
 .curve-row.hidden .legend-dot {
   opacity: 0.3;
 }
@@ -1745,6 +1746,28 @@ textarea {
   border-top: none;
   height: 8px;
   border-radius: var(--r-sm);
+}
+
+/* A hatched shading: its colour under its hatch, in a box that holds a tile of the small
+   patterns. A stack layer's own mark carries the hatch; another curve gets the box. In a tight
+   header the mark gives way before the name does: it shrinks first, a layer's mark back to the
+   width a plain mark has and the box to nothing, so in a narrow track the name keeps the room
+   it had (less the row's 4 px gap beside a box). */
+.legend-hatch,
+.legend-dot.blocks.hatched {
+  flex: 0 100 22px;
+  width: 22px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.legend-dot.blocks.hatched {
+  min-width: 14px;
+}
+
+.legend-hatch {
+  min-width: 0;
+  margin-left: auto;
 }
 
 .legend-name {
