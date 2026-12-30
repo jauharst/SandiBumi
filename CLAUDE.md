@@ -560,6 +560,23 @@ depth of its frame with a missing sample as NULL; a writer that skipped those ro
 holes joined by a line here, so do not add one. Pinned from both sides by
 `a_computed_curve_is_drawn_on_its_own_stored_depths_past_the_standard_frame`.
 
+The composite preview is the drawing only (2026-12-30) — every FILE a composite is written to
+carries the ancestry record of the well's computed curves, and that is unchanged
+(`render_composite`, `render_composite_pdf`). The on-screen preview no longer does:
+`render_composite_preview` returns the same pages as drawings, with no record in any page and an
+empty `ancestry`, and it is what the pane's `render_composite` command calls. A preview never
+leaves the application and nothing on screen reads the record; `report::render_report` had
+already made the same choice. It was not a small saving: the record holds the full run record of
+EVERY computed curve of the well and was repeated in every page, so on a well carrying a 26-step
+workflow one previewed page was 156 million characters against 4.5 million of drawing and took
+16.6 seconds. **Do not point a command that writes a file at the preview** - the file would leave
+the application with no record of where its numbers came from - and do not put the record back in
+the preview to "be safe". What this does NOT cure: the written files are as large as before (one
+page of that well is a 134 MB PDF), because the record repeats each run's parameters for every
+curve of the run. Changing that changes what a deliverable carries and is a decision, not a
+fix. Pinned from both sides by
+`the_composite_preview_is_the_drawing_only_and_a_written_file_still_carries_the_ancestry_record`.
+
 The printed track header lists every curve (2026-12-30) — the print used to state the scale of
 the FIRST curve of a track and nothing about the others, so a neutron-density track could not be
 read on paper and a mineral column had no colour key. `composite.rs draw_track_header` now lists

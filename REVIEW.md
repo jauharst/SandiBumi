@@ -22354,3 +22354,21 @@ Known limits: a page loses some depth to a tall header (a 14-line header is abou
 - [ ] **Print a page that starts exactly at a formation top.** The top's name is under its line.
 - [ ] **Print a report (Plot, Report) and look at the tables.** Right-aligned numbers end at the
       column edge.
+
+## The composite preview no longer carries the curve history in every page (2026-12-30)
+
+Plot ribbon, Composite. Every composite file (SVG, PDF) carries, hidden inside it, the history of
+the well's computed curves, so a delivered file can be traced. The preview on screen carried the
+same record in every page, although nothing on screen uses it. On a well with a long workflow
+that made one previewed page 156 million characters (4.5 million without it) and 16.6 seconds.
+
+- The preview is now the drawing only. It looks the same.
+- A saved SVG or PDF is exactly what it was, record included.
+- Not cured: a saved file of such a well is still very large (one page was a 134 MB PDF). That
+  needs a decision on what the record should hold.
+
+- [ ] **Open Composite on a well with many computed curves and press Render.** The pages appear
+      quickly and look as before.
+- [ ] **Save SVG and save PDF from the same pane.** Both files are written. Open the SVG in a
+      text editor: near the top there is a block named sandibumi-curve-ancestry-v1.
+- [ ] **Render a report (Plot, Report).** It works as before.
