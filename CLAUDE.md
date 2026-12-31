@@ -1157,6 +1157,36 @@ how a 15-minute one-time migration looked like a hang.** DuckDB files never shri
 DELETE (module re-runs bloated BLSO to ~4× its live size), so point users at Compact
 Project when a long-lived project drags.
 
+## One query may take only so much scratch space (2026-12-31)
+
+What a query cannot hold in the memory cap it writes to disk beside the project, and the
+engine's own limit on that is **90 % of the FREE disk**. One grouped query over a whole field
+archive wrote 41.5 GB, filled the drive and took the application down with it. A project
+connection now carries a cap, and a query that needs more is refused while the project stays
+open.
+
+- **The cap is a quarter of the free space on the project's drive, at most 16 GiB**
+  (`db::scratch_cap_bytes`, free space from `GetDiskFreeSpaceExW`). **No floor**: on a nearly
+  full disk a small cap is the point, and a floor above what is free would be no cap. Where the
+  free space cannot be asked, nothing is set and the engine's rule stands. `SANDIBUMI_DB_TEMP`
+  overrides the cap verbatim (for example `32GiB`).
+- **It is set at the END of `project::open_and_migrate`, not with the memory cap at the start.**
+  The one-time upgrades of an older project rewrite whole tables. A project must never fail to
+  open, and fall into the recovery ladder, for want of scratch space it was always allowed
+  before. Do not move `cap_scratch_space` into `tune_connection`.
+- **The refusal is worded once** (`db::scratch_refusal`, applied in `run_readonly_query`): what
+  was refused, why the limit is there, and what to do - ask for less at a time, or raise the
+  limit. The engine's own text names a setting and a PRAGMA the SQL panel cannot run.
+- **After the refusal the connection answers the next query.** That is the half that matters:
+  a cap that left the project unusable would be the crash again with a politer message.
+- **It bounds one query, not the project.** Reading samples of a field study one well at a
+  time is still the rule; the cap is what happens when someone does not.
+
+Pinned from both sides by
+`a_query_that_needs_more_scratch_space_than_its_cap_is_refused_and_the_project_stays_usable`:
+the same query runs once the cap is lifted, the connection answers after the refusal, and a
+project that is still being opened carries no cap.
+
 ## Reads are pooled; the write is not (2026-08-23, #129)
 
 `reader_pool.rs`. The module runner's per-well `rayon` loop reads through `ReaderPool::read`, which

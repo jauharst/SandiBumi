@@ -86,6 +86,74 @@ fn tune_connection(conn: &Connection) {
     }
 }
 
+/// The most scratch space one project connection may take on disk, whatever is free.
+const SCRATCH_CAP_MAX_BYTES: u64 = 16 * (1 << 30);
+
+/// The scratch-space cap for a drive with `free` bytes free: a quarter of it, at most 16 GiB.
+/// No floor - on a nearly full disk a small cap is the point, and a floor above what is free
+/// would be no cap. `None` where the free space cannot be asked; the engine's own rule stands.
+fn scratch_cap_bytes(free: Option<u64>) -> Option<u64> {
+    free.map(|free| (free / 4).min(SCRATCH_CAP_MAX_BYTES))
+}
+
+/// Free bytes on the drive that holds `path`, asked of its nearest folder that exists.
+#[cfg(windows)]
+fn free_disk_bytes(path: &std::path::Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    let absolute = std::path::absolute(path).ok()?;
+    let dir = absolute.ancestors().find(|p| p.is_dir())?;
+    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let mut free = 0u64;
+    unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), None, None) }.ok()?;
+    Some(free)
+}
+
+#[cfg(not(windows))]
+fn free_disk_bytes(_path: &std::path::Path) -> Option<u64> {
+    None
+}
+
+/// Caps the scratch space a query may spill to disk. What does not fit in the memory cap above
+/// is written beside the project, and the engine's own limit on that is 90 % of the FREE disk:
+/// one grouped query over a whole field archive wrote 41.5 GB, filled the drive and took the
+/// application down with it. A quarter of the free space, at most 16 GiB, leaves the project
+/// and the operating system their room; a query that needs more is refused and the project
+/// stays open (`scratch_refusal` words the refusal). `SANDIBUMI_DB_TEMP` overrides the cap
+/// verbatim (for example "32GiB"). Never fatal, for the reason the memory cap is not.
+///
+/// Called at the END of `project::open_and_migrate`, not with the memory cap at the start: the
+/// one-time upgrades of an older project rewrite whole tables, and a project must never fail to
+/// open for want of scratch space it was always allowed before.
+pub(crate) fn cap_scratch_space(conn: &Connection) {
+    let cap = match std::env::var("SANDIBUMI_DB_TEMP") {
+        Ok(v) if !v.trim().is_empty() => Some(v.trim().to_string()),
+        _ => {
+            let temp_dir: Option<String> =
+                conn.query_row("SELECT current_setting('temp_directory')", [], |r| r.get(0)).ok();
+            let free = temp_dir.filter(|dir| !dir.trim().is_empty()).and_then(|dir| free_disk_bytes(std::path::Path::new(&dir)));
+            scratch_cap_bytes(free).map(|bytes| format!("{}MiB", (bytes / (1024 * 1024)).max(1)))
+        }
+    };
+    let Some(cap) = cap else { return };
+    if let Err(e) = conn.execute_batch(&format!("SET max_temp_directory_size='{}'", cap.replace('\'', ""))) {
+        boot_note(format!("scratch-space cap '{cap}' not applied ({e}); running with the engine default"));
+    } else {
+        boot_note(format!("scratch space on disk capped at {cap} for one query"));
+    }
+}
+
+/// An engine error, in the application's words where it is the scratch-space cap that refused
+/// the query. The engine's own text names a setting and a PRAGMA the SQL panel cannot run.
+fn scratch_refusal(engine: String) -> String {
+    if !engine.contains("max_temp_directory_size") {
+        return engine;
+    }
+    let first_line = engine.lines().next().unwrap_or_default();
+    format!("The query was refused: it needs more scratch space on disk than SandiBumi lets one query take. The limit keeps a single query from filling the drive the project is on. Ask for less at a time - one well, fewer curves or a narrower depth range - or raise the limit by setting SANDIBUMI_DB_TEMP (for example 32GiB) before SandiBumi is started. Engine: {first_line}")
+}
+
 /// Parses DuckDB's human-readable memory sizes ("6.4 GiB", "512.0 MiB") into bytes.
 fn parse_mem_bytes(s: &str) -> Option<f64> {
     let mut parts = s.split_whitespace();
@@ -6108,11 +6176,11 @@ pub fn run_readonly_query(conn: &Connection, sql: &str, limit: usize) -> Result<
     // otherwise swallow the closing paren and the LIMIT, and DuckDB would report a syntax
     // error against a query that is valid on its own (finding 23's second half).
     let wrapped = format!("SELECT * FROM ({trimmed}\n) __sandibumi_q LIMIT {}", limit + 1);
-    let mut stmt = conn.prepare(&wrapped).map_err(|e| e.to_string())?;
+    let mut stmt = conn.prepare(&wrapped).map_err(|e| scratch_refusal(e.to_string()))?;
     let mut rows_out: Vec<Vec<Option<String>>> = Vec::new();
     {
-        let mut rows = stmt.query([]).map_err(|e| e.to_string())?;
-        while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+        let mut rows = stmt.query([]).map_err(|e| scratch_refusal(e.to_string()))?;
+        while let Some(row) = rows.next().map_err(|e| scratch_refusal(e.to_string()))? {
             let mut out_row = Vec::new();
             let mut i = 0;
             loop {
@@ -6708,6 +6776,60 @@ mod inspector_tests {
                 .unwrap();
             assert_eq!(n, 0, "{table} must not keep the old name");
         }
+    }
+
+    /// One query over a whole field archive once needed more scratch space than the disk had: it
+    /// wrote 41.5 GB beside the project, filled the drive and took the application down. The
+    /// engine's own limit is 90 % of the FREE disk, which is no limit for an application that
+    /// shares the drive with the project it is writing. A project connection is now given a cap
+    /// - a quarter of the free space, at most 16 GiB - and a query that needs more is refused in
+    /// words that say what to do, while the project stays open.
+    ///
+    /// Pinned from both sides: the same query runs once the cap is lifted, so the refusal is the
+    /// cap's and not a query that could never run; and the connection answers after the refusal.
+    #[test]
+    fn a_query_that_needs_more_scratch_space_than_its_cap_is_refused_and_the_project_stays_usable() {
+        const GIB: u64 = 1 << 30;
+        // The cap: a quarter of what is free, never more than 16 GiB, and none where the free
+        // space cannot be asked - the engine's own rule then stands.
+        assert_eq!(scratch_cap_bytes(Some(400 * GIB)), Some(16 * GIB));
+        assert_eq!(scratch_cap_bytes(Some(20 * GIB)), Some(5 * GIB));
+        assert_eq!(scratch_cap_bytes(Some(2 * GIB)), Some(GIB / 2), "a nearly full disk gets a small cap, never a floor above what is free");
+        assert_eq!(scratch_cap_bytes(None), None);
+
+        // An opened project carries a cap, and it is at most 16 GiB. It is set at the END of
+        // the open: while the one-time upgrades of an older project run, the engine's own rule
+        // still stands, so no upgrade is refused for scratch space.
+        let setting = |conn: &Connection| -> String { conn.query_row("SELECT current_setting('max_temp_directory_size')", [], |r| r.get(0)).unwrap() };
+        let mid_open_path = tmp_db("scratch_mid_open");
+        let mid_open = init_db(&mid_open_path).unwrap();
+        assert!(parse_mem_bytes(&setting(&mid_open)).is_none(), "no cap while a project is still being opened: {}", setting(&mid_open));
+        drop(mid_open);
+        let _ = std::fs::remove_file(&mid_open_path);
+        let path = tmp_db("scratch_cap");
+        let conn = crate::project::open_and_migrate(&path).unwrap();
+        let cap = setting(&conn);
+        let cap_bytes = parse_mem_bytes(&cap).unwrap_or_else(|| panic!("the cap is a size: {cap}"));
+        assert!(cap_bytes > 0.0 && cap_bytes <= (16 * GIB) as f64 * 1.001, "{cap}");
+
+        // A sort far larger than the memory it may use has to spill to disk. Under a 2 MiB cap
+        // it is refused, in the application's words, and the connection then still answers.
+        conn.execute_batch("SET threads = 1; SET memory_limit = '48MiB'; SET max_temp_directory_size = '2MiB';").unwrap();
+        let heavy = "SELECT max(rn) AS n FROM (SELECT row_number() OVER (ORDER BY hash(range)) AS rn FROM range(4000000)) q";
+        let refused = match run_readonly_query(&conn, heavy, 10) {
+            Err(message) => message,
+            Ok(_) => panic!("a sort of four million rows fitted under a 2 MiB scratch cap"),
+        };
+        assert!(refused.contains("scratch space") && refused.contains("SANDIBUMI_DB_TEMP"), "{refused}");
+        let page = run_readonly_query(&conn, "SELECT 42 AS answer", 10).unwrap();
+        assert_eq!(page.rows[0][0].as_deref(), Some("42"), "the project stays usable after the refusal");
+
+        // The other side: the same query, the same memory, a cap it fits under.
+        conn.execute_batch("SET max_temp_directory_size = '2GiB';").unwrap();
+        let page = run_readonly_query(&conn, heavy, 10).unwrap();
+        assert_eq!(page.rows[0][0].as_deref(), Some("4000000"));
+        drop(conn);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

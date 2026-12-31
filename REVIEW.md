@@ -22980,3 +22980,25 @@ The header now shows the hatch too, on screen and on paper.
       mineral names.
 - [ ] **Narrow the column until its header is tight.** The plain colour swatch and the name
       stay; nothing prints over the next track.
+
+## A heavy query is refused instead of filling the disk: project lifecycle and the SQL Query panel (2026-12-31)
+
+A query that needs more memory than SandiBumi allows itself writes the rest to disk beside the
+project. Nothing limited that: the database engine lets one query take 90 % of the free disk.
+One query over the whole archive of a field study wrote 41.5 GB, filled the drive and closed
+the application. One query is now allowed a quarter of the free space on the project's drive,
+at most 16 GB. A query that needs more is refused with a message, and the project stays open.
+
+- **The message says what to do:** ask for less at a time (one well, fewer curves, a narrower
+  depth range), or raise the limit by setting SANDIBUMI_DB_TEMP before SandiBumi is started.
+- **Opening a project is not affected.** The limit is set after the one-time upgrades of an
+  older project have run.
+- **The status line says the limit at each open**, beside the memory limit.
+- **Checked in the running application on a 15 GB field-study project**, started with the limit set to 1 GiB: the same whole-archive query that had closed the application was refused after 2.8 s and 1.00 GiB of scratch space, the next query answered, and the scratch file was gone when the application was closed.
+
+- [ ] **Open a large project and look at the status line or Processing history.** It says
+      "scratch space on disk capped at ... for one query".
+- [ ] **In the SQL Query panel, run a query over one well.** It runs as before.
+- [ ] **Run a query that sorts or groups the whole archive of a large project.** Either it
+      runs, or it is refused with the message above. The application stays open and the next
+      query runs.
