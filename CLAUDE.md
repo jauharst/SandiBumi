@@ -612,6 +612,27 @@ inside the cell beside it. Screen and print are NOT pinned to each other here: t
 header has its own rows and scrolls. Pinned from both sides by
 `a_printed_track_header_lists_every_curve_with_its_own_scale_and_one_curve_prints_as_it_did`.
 
+A track title wraps and curve names start at the left (2026-12-31) — Jauhar, on a printed
+header: *"For log names make default left align, and for column header, automatically wrap
+text"*. It changes two things of the entry above: a title is no longer made smaller and cut
+first, and a name is no longer centred. Four rules. **A printed title wraps onto further lines
+at word spaces** (`title_lines`: at most `TITLE_MAX_LINES` = 3, what is left stays on the last
+line and is cut there), and **a title that fits prints the one line it always did**, same size
+and place. **A word is never broken in print**: one wider than its track is made smaller and
+then cut, as a whole title used to be, because a word broken in the middle reads as two.
+**Every title line past the first is added to the band, and the band is still ONE height for
+the layout**: `track_header_h` takes the width the tracks share and measures each title at the
+width its track will have, and the track edges come from `track_spans`, the one statement the
+page and the band both use. A band measured at another width prints the names over the title.
+**Names start at the left edge, in ONE column after the widest marks of the track** (a hatch
+box is wider than a plain swatch); a name too long for that column starts after its own marks,
+so lining the names up never cuts one that fitted. The scale ends, the count of entries left
+out and the class notes stay where they were. On screen the names were already at the left;
+the title now wraps there too (`.track-header-title`), breaking inside a word only where one
+word is wider than its track, since the screen does not make type smaller. Pinned from both
+sides by
+`a_printed_track_title_wraps_at_word_spaces_and_curve_names_start_in_one_column_at_the_left`.
+
 A chain step reads the step before it below the standard frame (2026-12-30) — a run that names an
 imported log set works on that set's depths, which can reach deeper than the well's standard
 frame, and writes its outputs there. The next step used to get that output back through the

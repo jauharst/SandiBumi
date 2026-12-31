@@ -23098,3 +23098,30 @@ marker, and the line above the map says how many names are hidden.
       another name or over another well's marker.
 - [ ] **Zoom in on the cluster.** The hidden names appear.
 - [ ] **Draw a polygon round some wells.** Those wells keep their names first.
+
+## A track title wraps and curve names start at the left (2026-12-31)
+
+In the printed track header a long title was made smaller and then cut with two dots
+("Density / Neutron /.."), and each curve name was centred in its track. A title now wraps
+onto further lines at word spaces, and the names of a track start at the left, one under the
+other. In the log view on screen the title wraps as well; the names were already at the left.
+
+- **Checked in the running application** on a layout of 18 tracks: "GR / Wet clay / SP",
+  "Density / Neutron / Sonic", "Porosity and fluids", "Grain density", "Core perm / mobility"
+  and "Gas fluid" each print whole, on two or three lines; before, two of them ended in dots.
+- **The header band is still one height for every track**, and a title that needs more lines
+  makes it taller only when its track is also the one that lists the most curves.
+- **A title that fits is printed exactly as before.**
+- **A single word too wide for a narrow track is made smaller**, and cut only when it would
+  be unreadably small. A word is not broken in the middle.
+- **A title of more than three lines is cut on the third.**
+- **Names line up in one column**, after the widest colour mark of the track, so a hatch box
+  and a plain swatch do not push names to different places.
+
+- [ ] **Preview a composite with a long track title in a narrow track.** The whole title is
+      printed, on two or three lines.
+- [ ] **Look at a track with several curves.** The names start at the left, one under the
+      other, each beside its colour mark.
+- [ ] **Look at the log view on screen with the same layout.** Long titles wrap; none ends
+      in three dots.
+- [ ] **Look at a track with one curve and a short title.** It prints as it always did.
