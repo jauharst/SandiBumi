@@ -1662,6 +1662,17 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   limit, which the run's parameters and curves give back. A version written before this keeps
   its events as they were written. Pinned from both sides by
   `a_clamp_names_a_limit_that_is_the_samples_own_value_and_still_prints_a_constant_one`.
+- **The Wyllie compaction correction acts zone by zone (2026-12-31).** With `OPT_CP` on,
+  `phi_son` divides by `Cp = DT_SH/100` only where the shale transit time is above 100 us/ft. At
+  or under 100 the division would raise porosity, so that sample takes no correction: it is
+  computed exactly as with the option off, and the run's record counts it under its own branch
+  name. Until this ruling (DEC-099, superseding DEC-012) one such zone refused the whole well: on
+  one field study 41 of 49 wells had no corrected sonic porosity, each for one compacted zone,
+  while their shallow uncompacted zones are where the correction belongs. It is the rule both
+  cited vendors state. **Do not put the refusal back, and do not apply the division under 100**:
+  the test fails either way. RHG80 and FIELD_OBSERVED never take the correction. Pinned from
+  both sides by
+  `the_wyllie_compaction_correction_acts_only_where_the_shale_is_slower_than_100_and_never_raises_porosity`.
 
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 

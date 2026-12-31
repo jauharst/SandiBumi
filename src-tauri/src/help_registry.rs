@@ -147,7 +147,7 @@ pub fn module_help(module: &str) -> Option<ModuleHelp> {
                       subtractively and optionally compaction-corrected; the other two use \
                       the normalised shale convention.",
             equations: &[
-                "WYLLIE: PHIT = (DT − DT_MA)/(DT_FL − DT_MA)   [÷ Cp, Cp = DT_SH/100, when OPT_CP = ON]",
+                "WYLLIE: PHIT = (DT − DT_MA)/(DT_FL − DT_MA)   [÷ Cp, Cp = DT_SH/100, when OPT_CP = ON and DT_SH > 100 us/ft]",
                 "RHG80: φ < 37%: invert V = (1−φ)²·Vma + φ·Vf;  φ > 47%: fluid-suspension form;  37–47%: Δt-linear interpolation",
                 "FIELD_OBSERVED: PHI = CFO·(DT − DT_MA)/DT",
                 "Non-Wyllie shale convention: dtsr = (DT − VSH·DT_SH)/(1 − VSH), floored at DT_MA; PHIE = transform(dtsr)·(1 − VSH)",

@@ -5169,7 +5169,8 @@ here so nothing looks closed that is not.
 - [ ] **Automated correctness:** the old green pin `phi_son_wyllie_cp_opt_in_only_scales_wyllie`
       asserted the ruled-against inflation and was REWRITTEN onto DT_SH 120 (Cp 1.2, a real
       reduction); the new both-sides pin
-      `a_wyllie_compaction_that_would_inflate_porosity_refuses_the_run` covers the refusal by name,
+      `a_wyllie_compaction_that_would_inflate_porosity_refuses_the_run` (replaced 2026-12-31, see
+      "Sonic porosity: the Wyllie compaction correction acts zone by zone") covers the refusal by name,
       the three legitimate neighbours, and the zone-override bypass. Two mutations red at two
       distinct assertions: refusal deleted → red at the refusal; RHG exemption dropped → red at the
       RHG case. The stale as-built note in `docs/PRD_v2/11_porosity.md` §5.2 carries a dated
@@ -23141,3 +23142,26 @@ other. In the log view on screen the title wraps as well; the names were already
 - [ ] **Print a layout that has a hatched mineral column and core tracks beside it.** The
       colour boxes of the core tracks and of the curve tracks are as large as the mineral
       column's.
+
+## Sonic porosity: the Wyllie compaction correction acts zone by zone (2026-12-31)
+
+Sonic porosity (`phi_son`) with the lack-of-compaction correction on used to refuse the whole
+well when any zone had a shale transit time under 100 us/ft. On a field study that left 41 of 49
+wells with no corrected porosity at all, each because of one compacted zone, while their shallow
+zones are where the correction is needed. Jauhar's ruling: apply it zone by zone.
+
+- **Where DT_SH is above 100 us/ft**, Wyllie porosity is divided by Cp = DT_SH/100, as before.
+- **Where DT_SH is 100 or less**, the zone takes no correction. Its porosity is exactly what the
+  run gives with the option off. The correction can still only lower porosity.
+- **The run's record says how many samples took the correction and how many did not.**
+- **Raymer-Hunt-Gardner and the field-observed transform are untouched**, as before.
+- **Checked on the field study:** the corrected step now runs in every well that has a sonic log.
+
+- [ ] **Run Sonic porosity with Wyllie and the compaction correction on, on a well whose zones
+      have shale transit times on both sides of 100 us/ft.** The run completes. In a zone
+      above 100 the porosity is lower than with the correction off; in a zone at or under 100
+      it is the same.
+- [ ] **Open the version's record for that run.** It counts the samples that took the
+      correction and the samples that did not.
+- [ ] **Open the module's Help.** It says the correction applies only where DT_SH is above
+      100 us/ft.
