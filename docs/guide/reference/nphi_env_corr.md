@@ -4,7 +4,7 @@
 
 Module id `nphi_env_corr` · category **Prep** · [reference index](README.md)
 
-NPHI_EC = NPHI + K_TEMP*(FTEMP - T_REF) + K_SAL*(SALW/100000): linearized formation-temperature and formation-salinity terms. The coefficients ship as DEC-077 practitioner starting values - replace them with values read from the applicable CNL chart for the tool in hand where one is available. Requires FTEMP (run Formation Temperature first) for the temperature term; without it only the salinity term applies. SALW defaults to the chart reference condition itself (fresh, zero), so the salinity term is inert until the study declares its formation salinity.
+NPHI_EC = NPHI + K_TEMP*(FTEMP - T_REF) + K_SAL*(SALW/100000): linearized formation-temperature and formation-salinity terms. The coefficients ship as practitioner starting values - replace them with values read from the applicable CNL chart for the tool in hand where one is available. Requires FTEMP (run Formation Temperature first) for the temperature term; without it only the salinity term applies. SALW defaults to the chart reference condition itself (fresh, zero), so the salinity term is inert until the study declares its formation salinity.
 
 ## Input curves
 

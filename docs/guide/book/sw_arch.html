@@ -626,7 +626,7 @@ together. Restored to the total form, every number returns exactly.</p>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>
-<p>Archie (1942) as two separately named methods (SB-SAT-002). archie_total: SWT = (A*Rw/(PHIT^M*RT))^(1/N) on total porosity, SWE by the back-out max((SWT-Swb)/(1-Swb), 0) with Swb = 1-PHIE/PHIT. archie_effective: SWE = (A*Rw/(PHIE^M*RT))^(1/N) directly on effective porosity, SWT lifted through the inverse SwT = Sw*(1-Swb)+Swb. On the dossier reference case the two differ by 25.0 saturation units - both are Archie, so the identity must be declared, never inferred.</p>
+<p>Archie (1942) as two separately named methods. archie_total: SWT = (A*Rw/(PHIT^M*RT))^(1/N) on total porosity, SWE by the back-out max((SWT-Swb)/(1-Swb), 0) with Swb = 1-PHIE/PHIT. archie_effective: SWE = (A*Rw/(PHIE^M*RT))^(1/N) directly on effective porosity, SWT lifted through the inverse SwT = Sw*(1-Swb)+Swb. On a worked reference case the two differ by 25.0 saturation units - both are Archie, so the identity must be declared, never inferred.</p>
 <h2>Input curves</h2>
 <div class="wrap"><table><tr><th>Role</th><th>Description</th><th>Resolves to</th><th>Required</th><th>Notes</th></tr><tr><td>FTEMP</td><td>Formation temperature (precalc, for MEASURED/SALINITY)</td><td><code>FTEMP</code></td><td>no</td><td>resolved from computed curves only, never the RAW import store</td></tr>
 <tr><td>RT</td><td>True formation resistivity</td><td><code>RES_DEEP</code></td><td>yes</td><td>—</td></tr>

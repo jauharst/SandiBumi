@@ -22926,3 +22926,30 @@ thing. Such a limit is now named in the note, and the note counts the samples.
       and press Ancestry on the new version.** The clamp note names the ceiling and gives a
       count. There is one such note, not one per depth.
 - [ ] **Compare PHIE of the new version with the version before it.** The values are the same.
+
+## The tooltip of a porosity or saturation module carries no internal number: module help texts reworded (2026-12-31)
+
+Hovering a module in a ribbon menu shows its help text. Nine of those texts carried this
+project's own requirement and decision numbers ("SB-POR-014", "DEC-077", "F4"), four ended
+with "See docs/ref_unconventional.md", which a user of the installed application cannot
+open, and one spoke of "the dossier". They are reworded.
+
+- **Thirteen modules:** density-neutron porosity, sonic porosity, formation temperature and
+  pressure, bad hole, the condition flags, neutron matrix conversion, neutron environmental
+  correction, Archie, IMTS, and the four unconventional modules (TOC, kerogen, gas in place,
+  brittleness).
+- **What stays:** the published paper each method comes from, and the other products a
+  default was checked against. Sonic porosity still names Raymer, Hunt & Gardner (1980);
+  TOC still names Passey and others (1990).
+- **No method, default or option changed.** Only the wording of the help text.
+- **Checked by a test that reads every module's help text**: none carries such a number or a
+  repository path, and the named papers are still there.
+- **Not changed:** the text of a refusal when a run cannot start (some still quote a
+  number), and the source notes behind the Sources switch.
+
+- [ ] **Hover Porosity from Sonic in the ribbon's Porosity menu.** The tooltip names the
+      three transforms and the 1980 paper, with no "SB-" or "DEC-" number.
+- [ ] **Hover the Archie entry in the Saturation menu.** No number in brackets after "two
+      separately named methods".
+- [ ] **Hover the Passey TOC entry in the Unconventional menu.** It ends with the papers,
+      not with "See docs/...".

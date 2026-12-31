@@ -335,7 +335,7 @@ pub fn sw_imts_spec() -> ModuleSpec {
               it wrong scales Qv_eff directly and moves Sw with no outward sign. Fit your own \
               with Advance ▸ Calibrate S…, which regresses S from lab CEC measurements against \
               the clay content of the very curves this run will use. S is on the GRAIN-WEIGHT \
-              basis and is NAMED S_FACTOR_GW for that reason (DEC-094): a value fitted under the \
+              basis and is NAMED S_FACTOR_GW for that reason: a value fitted under the \
               older bulk-volume denominator reads roughly a fifth high at ordinary porosity."
             .into(),
         args: vec![

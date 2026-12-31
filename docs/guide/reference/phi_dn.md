@@ -4,7 +4,7 @@
 
 Module id `phi_dn` · category **Porosity** · [reference index](README.md)
 
-Shale-corrects RHOB and NPHI to 'shale reduced' values, then combines density porosity and neutron porosity: AVERAGE = (PHID+PHIN)/2, GAS_RMS = sqrt((PHID²+PHIN²)/2) for gas-bearing zones. QUICK-LOOK COMPARISON ONLY - neither combination is a crossplot porosity method: no vendor ships either as one, and IP says of the field shortcuts that they should not be used for anything other than this. The chart-free analytic neutron-density method is a separate contract (SB-POR-021). PHIE = PHIX*(1-VSH); PHIT = PHIE + VSH*PHIT_SH.
+Shale-corrects RHOB and NPHI to 'shale reduced' values, then combines density porosity and neutron porosity: AVERAGE = (PHID+PHIN)/2, GAS_RMS = sqrt((PHID²+PHIN²)/2) for gas-bearing zones. QUICK-LOOK COMPARISON ONLY - neither combination is a crossplot porosity method: no vendor ships either as one, and IP says of the field shortcuts that they should not be used for anything other than this. The chart-free analytic neutron-density method is a separate method, not this one. PHIE = PHIX*(1-VSH); PHIT = PHIE + VSH*PHIT_SH.
 
 ## Input curves
 
