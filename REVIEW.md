@@ -23120,8 +23120,14 @@ other. In the log view on screen the title wraps as well; the names were already
 - **The colour marks of a mineral column are one size.** Where a track shows a hatch, a layer
   with no hatch (water, oil, gas, coal) gets a plain box as large as the hatched ones; before,
   it had a small square under the large boxes. Measured on the 18-track layout: all 13 marks
-  of Lithology and all 13 of Cuttings are 4.4 by 2.4 mm. A track with no hatch at all keeps
-  its small squares.
+  of Lithology and all 13 of Cuttings are 4.4 by 2.4 mm.
+- **In print the colour marks of the whole layout are one size.** The core tracks beside the
+  mineral column had no hatch and kept small squares under the large boxes. Where any track
+  of a layout shows a hatch, every colour mark of every track is now a box of that size: a
+  curve's line colour, a core point series, a layer. Measured on the 18-track layout: all 44
+  colour marks are 4.4 by 2.4 mm. A track narrower than 11 mm keeps the small marks, and so
+  does a layout with no hatch anywhere. Beside a box a name is printed smaller, down to
+  1.5 mm, before it is cut: on that layout one name of a 14 mm track lost one letter.
 
 - [ ] **Preview a composite with a long track title in a narrow track.** The whole title is
       printed, on two or three lines.
@@ -23132,3 +23138,6 @@ other. In the log view on screen the title wraps as well; the names were already
 - [ ] **Look at a track with one curve and a short title.** It prints as it always did.
 - [ ] **Look at a mineral column where some layers have a hatch and some do not.** Every
       colour box is the same size, in the print and in the log view.
+- [ ] **Print a layout that has a hatched mineral column and core tracks beside it.** The
+      colour boxes of the core tracks and of the curve tracks are as large as the mineral
+      column's.
