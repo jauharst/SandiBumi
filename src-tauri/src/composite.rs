@@ -2943,7 +2943,13 @@ fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f3
                 scale: shown(axis).unwrap_or((on.min, on.max)),
                 log: on.scale_in(track.scale_type) == ScaleType::Log,
                 ramp: c.colour_by().map(|_| c.fill_palette.clone().unwrap_or_default()),
-                hatch: c.pattern().map(|pattern| {
+                // A shading between two curves whose reference is not in the track shades
+                // nothing, so its header has no shading to show (the screen's `headerHatch`
+                // makes the same refusal).
+                hatch: c.pattern().filter(|_| {
+                    c.fill.as_deref() != Some("curve")
+                        || c.fill_to.as_deref().is_some_and(|to| track.curves.iter().any(|other| other.curve_name.trim().eq_ignore_ascii_case(to.trim())))
+                }).map(|pattern| {
                     let strength = match c.fill.as_deref() {
                         Some("stack") => STACK_OPACITY,
                         Some("curve") => CROSSOVER_FILL_OPACITY,
@@ -3217,9 +3223,12 @@ fn draw_track_header(
     // A hatched shading shows itself in a box, drawn by the routine that draws the shading: two
     // minerals in one colour are told apart by the hatch, and a key in colour alone cannot say
     // which is which. The box is as tall as a line allows - a whole tile of the small patterns,
-    // most of a large one - and a track with no room for it keeps the plain swatch.
+    // most of a large one. It is drawn only where the WHOLE name still fits beside it, at the
+    // smallest size a name is printed: a key whose box cut the name to two letters says less
+    // than the plain swatch did, so a tight track keeps the swatch and the name.
     const HATCH_W: f64 = 4.4;
     const HATCH_H: f64 = 2.4;
+    const NAME_FLOOR: f64 = 1.7; // the smallest size a name is printed before it is cut
     const SWATCH_W: f64 = 2.0;
     const SWATCH_GAP: f64 = 0.6;
     const RAMP_STEP_W: f64 = 0.9;
@@ -3236,7 +3245,8 @@ fn draw_track_header(
                 }
                 let ramp = row.ramp.as_deref().filter(|_| room >= RAMP_W + SWATCH_GAP + 4.0);
                 let hatch = row.hatch.as_ref().filter(|_| {
-                    room >= HATCH_W + SWATCH_GAP + 4.0 + if row.layer { 0.0 } else { SWATCH_W + SWATCH_GAP }
+                    let marks = HATCH_W + if row.layer { 0.0 } else { SWATCH_W + SWATCH_GAP };
+                    text_w(&row.name, NAME_FLOOR, false) <= room - marks - SWATCH_GAP
                 });
                 let lead_w = if ramp.is_some() {
                     RAMP_W
@@ -3246,7 +3256,7 @@ fn draw_track_header(
                     SWATCH_W
                 };
                 let swatch_w = lead_w + hatch.map_or(0.0, |_| HATCH_W + if lead_w > 0.0 { SWATCH_GAP } else { 0.0 });
-                let name = fit_text(&row.name, 2.4, room - swatch_w - SWATCH_GAP, 1.7, false);
+                let name = fit_text(&row.name, 2.4, room - swatch_w - SWATCH_GAP, NAME_FLOOR, false);
                 let group = swatch_w + name.as_ref().map_or(0.0, |(text, size)| SWATCH_GAP + text_w(text, *size, false));
                 let x0 = tx0 + 0.8 + (room - group) / 2.0;
                 match ramp {
@@ -5465,10 +5475,39 @@ mod tests {
         let under = ops.iter().position(|op| matches!(op, DrawOp::Hatch { .. })).unwrap();
         assert!(matches!(&ops[under - 1], DrawOp::Fill { fill, opacity, .. } if fill == "#ff0000" && *opacity == EDGE_FILL_OPACITY as f64), "the edge shading at its own strength");
 
-        // D - a track too narrow for the box and a name keeps the plain swatch and the name.
-        let (ops, _) = header(&column([Some("dots"), Some("bricks")], None), 9.0);
-        assert!(hatches(&ops).is_empty(), "no room, no box");
-        assert_eq!(plain(&ops), vec!["#ffff26", "#26ffff", "#008000"]);
+        // D - the box never costs a name its letters. Where the whole name does not fit beside
+        // it, the plain swatch and the name stay: at 14 mm VOL_QUARTZ would be cut beside a box.
+        let name_w = text_w("VOL_CALCITE", 1.7, false);
+        for width in [9.0, 14.0] {
+            assert!(name_w > width - 1.6 - 4.4 - 0.6, "the fixture is a track the name does not fit in beside a box");
+            let (ops, _) = header(&column([Some("dots"), Some("bricks")], None), width);
+            assert!(hatches(&ops).is_empty(), "no room for the whole name at {width} mm, no box");
+            assert_eq!(plain(&ops), vec!["#ffff26", "#26ffff", "#008000"]);
+        }
+        let texts = |ops: &[DrawOp]| -> Vec<String> { ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect() };
+        let (ops, _) = header(&column([Some("dots"), Some("bricks")], None), 40.0);
+        assert!(texts(&ops).iter().any(|s| s == "VOL_QUARTZ") && texts(&ops).iter().any(|s| s == "VOL_CALCITE"), "beside a box a name is whole: {:?}", texts(&ops));
+
+        // F - a shading between two curves is keyed at ITS strength, and only while its
+        // reference is in the track: with the reference gone nothing is shaded.
+        let crossover = |to: &str| {
+            track(serde_json::json!({
+                "title": "Porosity", "width_weight": 1.0, "scale_type": "linear",
+                "curves": [
+                    { "curve_name": "NPHI", "color": "#0000ff", "min": 0.45, "max": -0.15, "fill": "curve", "fill_to": to, "fill_color": "#ffcc00", "fill_pattern": "dots" },
+                    { "curve_name": "RHOB", "color": "#ff0000", "min": 1.95, "max": 2.95 }
+                ]
+            }))
+        };
+        let (ops, _) = header(&crossover("rhob"), 40.0);
+        let under = ops.iter().position(|op| matches!(op, DrawOp::Hatch { .. })).expect("a crossover with its reference in the track shows its hatch");
+        assert!(matches!(&ops[under - 1], DrawOp::Fill { fill, opacity, .. } if fill == "#ffcc00" && *opacity == CROSSOVER_FILL_OPACITY as f64));
+        assert!(hatches(&header(&crossover("DT"), 40.0).0).is_empty(), "no reference, no shading, no hatch in the header");
+
+        // The screen states the same two default strengths, once (`plotCanvas.ts`).
+        let screen = include_str!("../../src/ui/plotCanvas.ts");
+        assert!(screen.contains(&format!("export const EDGE_FILL_OPACITY = {EDGE_FILL_OPACITY};")), "the screen's edge strength is the print's");
+        assert!(screen.contains(&format!("export const CROSSOVER_FILL_OPACITY = {CROSSOVER_FILL_OPACITY};")), "the screen's crossover strength is the print's");
 
         // E - a shading coloured by a curve's value carries no hatch, so its header shows none.
         let coloured = track(serde_json::json!({

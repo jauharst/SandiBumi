@@ -22986,19 +22986,54 @@ The header now shows the hatch too, on screen and on paper.
 A query that needs more memory than SandiBumi allows itself writes the rest to disk beside the
 project. Nothing limited that: the database engine lets one query take 90 % of the free disk.
 One query over the whole archive of a field study wrote 41.5 GB, filled the drive and closed
-the application. One query is now allowed a quarter of the free space on the project's drive,
-at most 16 GB. A query that needs more is refused with a message, and the project stays open.
+the application. An open project is now allowed a quarter of the free space on its drive, at
+most 16 GB, for all its queries together. A query that needs more is refused with a message,
+and the project stays open.
 
 - **The message says what to do:** ask for less at a time (one well, fewer curves, a narrower
   depth range), or raise the limit by setting SANDIBUMI_DB_TEMP before SandiBumi is started.
 - **Opening a project is not affected.** The limit is set after the one-time upgrades of an
   older project have run.
-- **The status line says the limit at each open**, beside the memory limit.
+- **Processing history records the limit at each open**, beside the memory limit. The status
+  line does not show it, so the project's name stays there.
+- **The limit is worked out once, when the project is opened**, from the free space at that
+  moment.
 - **Checked in the running application on a 15 GB field-study project**, started with the limit set to 1 GiB: the same whole-archive query that had closed the application was refused after 2.8 s and 1.00 GiB of scratch space, the next query answered, and the scratch file was gone when the application was closed.
 
-- [ ] **Open a large project and look at the status line or Processing history.** It says
-      "scratch space on disk capped at ... for one query".
+- [ ] **Open a large project and look at Processing history.** It says "DuckDB scratch space
+      on disk capped at ...". The status line shows the project's name.
 - [ ] **In the SQL Query panel, run a query over one well.** It runs as before.
 - [ ] **Run a query that sorts or groups the whole archive of a large project.** Either it
       runs, or it is refused with the message above. The application stays open and the next
       query runs.
+
+## Fixes from an independent review of the last four changes: porosity record, help texts, header hatch, scratch space (2026-12-31)
+
+A second reviewer read the code of the four changes above with instructions to find faults.
+It found no fault that had to stop them, and fifteen points worth acting on. Each was checked
+against the code before anything was changed.
+
+- **A failed Save As no longer ends Save As for the session.** A copy that failed left its
+  target attached, so the next copy on the same project was refused. Compact Project also left
+  its half-written copy behind when the copy failed. Both are fixed.
+- **The scratch-space refusal is shown only when that limit was the cause.** A query with a
+  mistyped column that happened to name the setting was told it needed more scratch space.
+- **The new note at each open no longer takes over the status line.** It is in Processing
+  history; the status line keeps the project's name.
+- **The limit is for the open project, not for one query.** The words in the message and the
+  notes said "one query"; the database engine counts one total.
+- **In the printed track header, the hatch box never cuts a name.** It is drawn only where the
+  whole name still fits beside it. In a tight track the plain swatch and the name stay.
+- **A shading between two curves whose reference curve is not in the track shows no hatch in
+  the header**, because nothing is shaded.
+- **On screen the hatch box of a shaded curve is as pale as its shading**, as in print.
+- **The sonic help no longer says "copy held in the project library".**
+- **The tests now also cover** the smooth porosity ceiling, Archie on effective porosity, a
+  ceiling that has rolled under the floor, and a shading between two curves.
+
+- [ ] **File, Save Project As, to a folder you cannot write to (or a full drive), then Save
+      Project As again to a good place.** The second one runs.
+- [ ] **In the SQL Query panel, run a query with a column name that does not exist.** The
+      message is the database's own, about the column.
+- [ ] **Print a layout whose hatched mineral column is narrow.** Names are whole or the box is
+      absent; no name is cut to two letters beside a box.

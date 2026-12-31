@@ -86,12 +86,13 @@ fn tune_connection(conn: &Connection) {
     }
 }
 
-/// The most scratch space one project connection may take on disk, whatever is free.
+/// The most scratch space an open project may take on disk, whatever is free.
 const SCRATCH_CAP_MAX_BYTES: u64 = 16 * (1 << 30);
 
 /// The scratch-space cap for a drive with `free` bytes free: a quarter of it, at most 16 GiB.
 /// No floor - on a nearly full disk a small cap is the point, and a floor above what is free
-/// would be no cap. `None` where the free space cannot be asked; the engine's own rule stands.
+/// would be no cap. (The setting itself is written in whole MiB, at least 1.) `None` where the
+/// free space cannot be asked; the engine's own rule stands.
 fn scratch_cap_bytes(free: Option<u64>) -> Option<u64> {
     free.map(|free| (free / 4).min(SCRATCH_CAP_MAX_BYTES))
 }
@@ -104,7 +105,13 @@ fn free_disk_bytes(path: &std::path::Path) -> Option<u64> {
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     let absolute = std::path::absolute(path).ok()?;
     let dir = absolute.ancestors().find(|p| p.is_dir())?;
-    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    // With a trailing separator: a share (\\server\share\folder) is refused without one, and a
+    // local folder is answered either way.
+    let mut wide: Vec<u16> = dir.as_os_str().encode_wide().collect();
+    if wide.last() != Some(&(b'\\' as u16)) {
+        wide.push(b'\\' as u16);
+    }
+    wide.push(0);
     let mut free = 0u64;
     unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), None, None) }.ok()?;
     Some(free)
@@ -115,43 +122,55 @@ fn free_disk_bytes(_path: &std::path::Path) -> Option<u64> {
     None
 }
 
-/// Caps the scratch space a query may spill to disk. What does not fit in the memory cap above
-/// is written beside the project, and the engine's own limit on that is 90 % of the FREE disk:
-/// one grouped query over a whole field archive wrote 41.5 GB, filled the drive and took the
-/// application down with it. A quarter of the free space, at most 16 GiB, leaves the project
-/// and the operating system their room; a query that needs more is refused and the project
-/// stays open (`scratch_refusal` words the refusal). `SANDIBUMI_DB_TEMP` overrides the cap
-/// verbatim (for example "32GiB"). Never fatal, for the reason the memory cap is not.
+/// Caps the scratch space the open project's queries may spill to disk. What does not fit in
+/// the memory cap above is written beside the project, and the engine's own limit on that is
+/// 90 % of the FREE disk: one grouped query over a whole field archive wrote 41.5 GB, filled
+/// the drive and took the application down with it. A quarter of the free space, at most
+/// 16 GiB, leaves the project and the operating system their room; a query that needs more is
+/// refused and the project stays open (`scratch_refusal` words the refusal).
+///
+/// The engine counts ONE total for the project, not one per query: a heavy query and a
+/// workflow's reads running at the same moment share it. It is worked out once, from the free
+/// space at the open, and is not followed as the drive fills later. `SANDIBUMI_DB_TEMP`
+/// overrides the cap verbatim (for example "32GiB"); a value the engine does not take as a
+/// size falls back to the computed cap, never to no cap. Never fatal, for the reason the
+/// memory cap is not. Its note begins "DuckDB scratch" so the status line treats it as it
+/// treats the memory note: recorded in the history, not shown over the project's name.
 ///
 /// Called at the END of `project::open_and_migrate`, not with the memory cap at the start: the
 /// one-time upgrades of an older project rewrite whole tables, and a project must never fail to
 /// open for want of scratch space it was always allowed before.
 pub(crate) fn cap_scratch_space(conn: &Connection) {
-    let cap = match std::env::var("SANDIBUMI_DB_TEMP") {
-        Ok(v) if !v.trim().is_empty() => Some(v.trim().to_string()),
-        _ => {
-            let temp_dir: Option<String> =
-                conn.query_row("SELECT current_setting('temp_directory')", [], |r| r.get(0)).ok();
-            let free = temp_dir.filter(|dir| !dir.trim().is_empty()).and_then(|dir| free_disk_bytes(std::path::Path::new(&dir)));
-            scratch_cap_bytes(free).map(|bytes| format!("{}MiB", (bytes / (1024 * 1024)).max(1)))
+    let set = |cap: &str| conn.execute_batch(&format!("SET max_temp_directory_size='{}'", cap.replace('\'', "")));
+    if let Some(wanted) = std::env::var("SANDIBUMI_DB_TEMP").ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+        match set(&wanted) {
+            Ok(()) => {
+                boot_note(format!("DuckDB scratch space on disk capped at {wanted} (SANDIBUMI_DB_TEMP)"));
+                return;
+            }
+            Err(e) => boot_note(format!("SANDIBUMI_DB_TEMP '{wanted}' is not a size the engine takes ({e}); the computed cap is used instead")),
         }
-    };
-    let Some(cap) = cap else { return };
-    if let Err(e) = conn.execute_batch(&format!("SET max_temp_directory_size='{}'", cap.replace('\'', ""))) {
+    }
+    let temp_dir: Option<String> = conn.query_row("SELECT current_setting('temp_directory')", [], |r| r.get(0)).ok();
+    let free = temp_dir.filter(|dir| !dir.trim().is_empty()).and_then(|dir| free_disk_bytes(std::path::Path::new(&dir)));
+    let Some(cap) = scratch_cap_bytes(free).map(|bytes| format!("{}MiB", (bytes / (1024 * 1024)).max(1))) else { return };
+    if let Err(e) = set(&cap) {
         boot_note(format!("scratch-space cap '{cap}' not applied ({e}); running with the engine default"));
     } else {
-        boot_note(format!("scratch space on disk capped at {cap} for one query"));
+        boot_note(format!("DuckDB scratch space on disk capped at {cap}"));
     }
 }
 
 /// An engine error, in the application's words where it is the scratch-space cap that refused
 /// the query. The engine's own text names a setting and a PRAGMA the SQL panel cannot run.
+/// Recognised by the engine's own phrase for that refusal, never by the setting's name alone:
+/// an error for a mistyped column echoes the user's SQL, and a query may well name the setting.
 fn scratch_refusal(engine: String) -> String {
-    if !engine.contains("max_temp_directory_size") {
+    if !engine.contains("failed to offload data block") {
         return engine;
     }
     let first_line = engine.lines().next().unwrap_or_default();
-    format!("The query was refused: it needs more scratch space on disk than SandiBumi lets one query take. The limit keeps a single query from filling the drive the project is on. Ask for less at a time - one well, fewer curves or a narrower depth range - or raise the limit by setting SANDIBUMI_DB_TEMP (for example 32GiB) before SandiBumi is started. Engine: {first_line}")
+    format!("The query was refused: it needs more scratch space on disk than SandiBumi allows an open project. The limit keeps a query from filling the drive the project is on. Ask for less at a time - one well, fewer curves or a narrower depth range - or raise the limit by setting SANDIBUMI_DB_TEMP (for example 32GiB) before SandiBumi is started. Engine: {first_line}")
 }
 
 /// Parses DuckDB's human-readable memory sizes ("6.4 GiB", "512.0 MiB") into bytes.
@@ -1747,13 +1766,14 @@ pub fn migrate_tvdss_positive_down(conn: &Connection, path: Option<&str>) -> DbR
 /// and merge into it instead of producing a clean copy.
 pub fn engine_copy_to(conn: &Connection, dest: &str) -> DbResult<()> {
     let src: String = conn.query_row("SELECT current_database()", [], |r| r.get(0))?;
-    conn.execute_batch(&format!(
-        "ATTACH '{}' AS rb_copy_target;
-         COPY FROM DATABASE \"{}\" TO rb_copy_target;
-         DETACH rb_copy_target;",
-        dest.replace('\'', "''"),
-        src.replace('"', "\"\""),
-    ))?;
+    conn.execute_batch(&format!("ATTACH '{}' AS rb_copy_target;", dest.replace('\'', "''")))?;
+    // Three statements, not one batch: a batch stops at the statement that fails, so a copy
+    // that failed left its target attached, and every later Save As or Compact on the same
+    // connection was refused for a name already in use. The target is detached either way.
+    let copied = conn.execute_batch(&format!("COPY FROM DATABASE \"{}\" TO rb_copy_target;", src.replace('"', "\"\"")));
+    let detached = conn.execute_batch("DETACH rb_copy_target;");
+    copied?;
+    detached?;
     Ok(())
 }
 
@@ -6797,9 +6817,20 @@ mod inspector_tests {
         assert_eq!(scratch_cap_bytes(Some(2 * GIB)), Some(GIB / 2), "a nearly full disk gets a small cap, never a floor above what is free");
         assert_eq!(scratch_cap_bytes(None), None);
 
+        // An error that merely NAMES the setting is not the cap's refusal: a mistyped column
+        // echoes the user's SQL, and it must reach them as the engine wrote it.
+        let binder = "Binder Error: Referenced column \"max_temp_directory_size\" not found in FROM clause!".to_string();
+        assert_eq!(scratch_refusal(binder.clone()), binder);
+
         // An opened project carries a cap, and it is at most 16 GiB. It is set at the END of
         // the open: while the one-time upgrades of an older project run, the engine's own rule
         // still stands, so no upgrade is refused for scratch space.
+        let open_path = include_str!("project.rs");
+        let body = &open_path[open_path.find("pub fn open_and_migrate(").unwrap()..];
+        let body = &body[..body.find("Ok(conn)").unwrap()];
+        let last_upgrade = body.rfind("migrate_").expect("the open path runs its upgrades");
+        let capped_at = body.find("db::cap_scratch_space(&conn);").expect("the open path sets the cap");
+        assert!(capped_at > last_upgrade, "the cap is set after the last one-time upgrade, not among them");
         let setting = |conn: &Connection| -> String { conn.query_row("SELECT current_setting('max_temp_directory_size')", [], |r| r.get(0)).unwrap() };
         let mid_open_path = tmp_db("scratch_mid_open");
         let mid_open = init_db(&mid_open_path).unwrap();
@@ -6809,8 +6840,12 @@ mod inspector_tests {
         let path = tmp_db("scratch_cap");
         let conn = crate::project::open_and_migrate(&path).unwrap();
         let cap = setting(&conn);
-        let cap_bytes = parse_mem_bytes(&cap).unwrap_or_else(|| panic!("the cap is a size: {cap}"));
-        assert!(cap_bytes > 0.0 && cap_bytes <= (16 * GIB) as f64 * 1.001, "{cap}");
+        // Asked only where the free space can be asked and nobody set the override: elsewhere
+        // the engine's own rule stands, or the cap is whatever the machine was told.
+        if cfg!(windows) && std::env::var("SANDIBUMI_DB_TEMP").is_err() {
+            let cap_bytes = parse_mem_bytes(&cap).unwrap_or_else(|| panic!("the cap is a size: {cap}"));
+            assert!(cap_bytes > 0.0 && cap_bytes <= (16 * GIB) as f64 * 1.001, "{cap}");
+        }
 
         // A sort far larger than the memory it may use has to spill to disk. Under a 2 MiB cap
         // it is refused, in the application's words, and the connection then still answers.
@@ -6830,6 +6865,36 @@ mod inspector_tests {
         assert_eq!(page.rows[0][0].as_deref(), Some("4000000"));
         drop(conn);
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// Save As and Compact Project copy the project through one primitive. A copy that failed
+    /// used to leave its target attached under a fixed name, so every later copy on the same
+    /// connection was refused - one failed Save As ended Save As for the session. The target is
+    /// now detached whether the copy succeeded or not.
+    ///
+    /// Pinned from both sides: the failed copy still REPORTS its failure, and the next copy runs.
+    #[test]
+    fn a_copy_that_fails_leaves_the_project_able_to_be_copied_again() {
+        let source = tmp_db("copy_source");
+        let conn = init_db(&source).unwrap();
+        // A target that already holds one of the project's tables: it attaches, and the copy
+        // then fails on the table that is already there.
+        let taken = tmp_db("copy_taken");
+        {
+            let other = Connection::open(&taken).unwrap();
+            other.execute_batch("CREATE TABLE wells (well_id UUID);").unwrap();
+        }
+        assert!(engine_copy_to(&conn, &taken).is_err(), "a copy onto a file that already holds a project table fails");
+        let fresh = tmp_db("copy_fresh");
+        engine_copy_to(&conn, &fresh).expect("the next copy runs: the failed one left nothing attached");
+        let copied = Connection::open(&fresh).unwrap();
+        let tables: i64 = copied.query_row("SELECT count(*) FROM information_schema.tables WHERE table_name = 'wells'", [], |r| r.get(0)).unwrap();
+        assert_eq!(tables, 1);
+        drop(copied);
+        drop(conn);
+        for path in [&source, &taken, &fresh] {
+            let _ = std::fs::remove_file(path);
+        }
     }
 
     #[test]

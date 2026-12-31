@@ -889,6 +889,12 @@ export function paletteHex(name: string | undefined, bin: number): string {
  *  reading, so it is drawn solid enough to be told from its neighbours. */
 export const COLOUR_FILL_OPACITY = 0.85;
 
+/** Opacity of a shading to a track edge, and of one between two curves, when the style names
+ *  none. Stated once on this side; the print states the same two (`EDGE_FILL_OPACITY` and
+ *  `CROSSOVER_FILL_OPACITY` in `composite.rs`), and its header test reads these lines. */
+export const EDGE_FILL_OPACITY = 0.25;
+export const CROSSOVER_FILL_OPACITY = 0.3;
+
 /** The curve that colours a curve's shading, when it has one: `fill_by`, and only on a shading to
  *  a track edge. The ONE place that question is answered on the screen side
  *  (`CurveStyle::colour_by` in `layout.rs` for the print). */

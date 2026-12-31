@@ -140,7 +140,7 @@ function buildCurveRow(
   // A hatched shading shows its hatch: two minerals in one colour are told apart by it. A
   // stack layer's mark IS its shading, so the hatch goes on the mark; any other curve keeps the
   // mark of its line and shows the shading in a box of its own.
-  const hatch = headerHatch(curve);
+  const hatch = headerHatch(curve, track.curves.map((c) => c.curve_name));
   let hatchBox: HTMLElement | null = null;
   if (hatch && stackIndex >= 0) {
     swatch.classList.add("hatched");
@@ -148,7 +148,8 @@ function buildCurveRow(
   } else if (hatch) {
     hatchBox = document.createElement("span");
     hatchBox.className = "legend-hatch";
-    hatchBox.style.backgroundColor = hatch.color;
+    // At the strength the shading is drawn, so a pale shading is keyed pale.
+    hatchBox.style.backgroundColor = `color-mix(in srgb, ${hatch.color} ${Math.round(hatch.opacity * 100)}%, transparent)`;
     hatchBox.style.backgroundImage = hatch.image;
     hatchBox.title = "The hatch of this curve's shading";
   }

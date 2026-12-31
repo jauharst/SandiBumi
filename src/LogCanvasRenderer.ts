@@ -1,6 +1,6 @@
 import type { CurveStyle, Layout, Track, TrackCurveSeries } from "./ipc";
 import {
-  COLOUR_FILL_OPACITY, classRuns, curveIsLog, faciesColor, fillColourBy, flagColor, isClassDisplay, lineDashPx, lineWidthFactor,
+  COLOUR_FILL_OPACITY, CROSSOVER_FILL_OPACITY, EDGE_FILL_OPACITY, classRuns, curveIsLog, faciesColor, fillColourBy, flagColor, isClassDisplay, lineDashPx, lineWidthFactor,
   paletteBin, paletteHex, valueFrac,
 } from "./ui/plotCanvas";
 import { appState } from "./state";
@@ -786,7 +786,7 @@ export class LogCanvasRenderer {
         this.device.queue.writeBuffer(fillVertexBuffer, 0, fillData);
 
         const rgba = hexToRgba(style.fill_color ?? style.color);
-        rgba[3] = Math.max(0, Math.min(1, style.fill_opacity ?? 0.25));
+        rgba[3] = Math.max(0, Math.min(1, style.fill_opacity ?? EDGE_FILL_OPACITY));
         const fillColorBuffer = this.device.createBuffer({
           size: 16,
           usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -1037,7 +1037,7 @@ export class LogCanvasRenderer {
       }
     }
 
-    const alpha = Math.max(0, Math.min(1, style.fill_opacity ?? 0.3));
+    const alpha = Math.max(0, Math.min(1, style.fill_opacity ?? CROSSOVER_FILL_OPACITY));
     const leftColor = style.fill_color ?? style.color;
     const out: CurveGeometry[] = [];
     for (const [tris, hex] of [

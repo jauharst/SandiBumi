@@ -380,7 +380,13 @@ pub fn compact_project(db: &DbState, path: &str) -> Result<CompactReport, String
     // The mutex is held for the whole operation: every IPC command locks it per call, so
     // nothing can observe the placeholder connection mid-swap.
     let mut guard = db.0.lock().unwrap();
-    db::engine_copy_to(&guard, &tmp).map_err(|e| format!("compact copy failed: {e}"))?;
+    if let Err(e) = db::engine_copy_to(&guard, &tmp) {
+        // The half-written copy is ours and is no use to anyone: without this a failed Compact
+        // left a file the size of the project beside it, on the drive that was short of room.
+        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(format!("{tmp}.wal"));
+        return Err(format!("compact copy failed: {e}"));
+    }
     if let Err(e) = verify_copy_counts(&guard, &tmp) {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);

@@ -69,7 +69,7 @@ window.addEventListener("DOMContentLoaded", () => {
           const notes = [...pendingBootNotes, ...late];
           pendingBootNotes = [];
           for (const n of notes) recordProcess("Project", n);
-          const visible = notes.filter((n) => !n.startsWith("DuckDB memory"));
+          const visible = notes.filter((n) => !/^DuckDB (memory|scratch)/.test(n));
           if (visible.length > 0) setStatus(visible[visible.length - 1]);
         })
         .catch(() => {}),
