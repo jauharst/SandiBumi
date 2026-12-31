@@ -1234,6 +1234,12 @@ sources. SandiBumi implements the ratio without the guard (`modules.rs:904`) —
 `OPT_CP=ON` and any effective `DT_SH < 100 µs/ft`, checked per sample so a zone override cannot
 bypass it; `DT_SH = 100` is `Cp = 1` exactly and passes. Pinned by
 `a_wyllie_compaction_that_would_inflate_porosity_refuses_the_run`.)*
+*(Corrected 2026-12-31: DEC-099 supersedes DEC-012. The guard no longer refuses the run - it acts
+per sample, as both vendor sources state it: `Cp = DT_SH/100` where `DT_SH > 100 µs/ft`, no
+correction at or under 100, and the run's record counts the samples of each kind. A well with one
+compacted zone keeps the correction in its undercompacted ones. Pinned by
+`the_wyllie_compaction_correction_acts_only_where_the_shale_is_slower_than_100_and_never_raises_porosity`,
+which replaces the test named above.)*
 
 ### 5.3 Limits, ceilings and branch thresholds
 

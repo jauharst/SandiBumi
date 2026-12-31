@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **191** of 827,
+Review sections counted toward no capability: **191** of 828,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -32,7 +32,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `core-imaging` | Core-photo conditioning and traces | Not exercised | 0 / 72 | — | 9 |
 | `petrography` | Petrography measurement and QC | Not exercised | 0 / 123 | — | 20 |
 | `shale-volume` | Shale-volume interpretation | Not exercised | 0 / 92 | — | 18 |
-| `porosity` | Porosity interpretation | Not exercised | 0 / 143 | — | 35 |
+| `porosity` | Porosity interpretation | Not exercised | 0 / 146 | — | 36 |
 | `saturation` | Water-saturation interpretation | Partially exercised | 3 / 263 | 2026-08-13 | 63 |
 | `permeability` | Permeability interpretation | Not exercised | 0 / 52 | — | 8 |
 | `thin-beds` | Thin-bed and sand-silt-clay interpretation | Not exercised | 0 / 20 | — | 4 |

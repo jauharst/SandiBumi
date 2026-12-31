@@ -5292,10 +5292,11 @@ fn phi_son_spec() -> ModuleSpec {
               methods use the NORMALISED shale convention per Geolog's EXECUTED code: \
               dtsr = (DT - VSH*DT_SH)/(1 - VSH) floored at DT_MA (the \
               Jul-1997 floor), then PHIE = transform(dtsr)*(1 - VSH). OPT_CP=ON applies \
-              the Wyllie lack-of-compaction correction (Cp = DT_SH/100) to WYLLIE only: it \
-              requires DT_SH >= 100 us/ft (Cp >= 1) and the run is refused otherwise \
-              - below 100 the division would inflate porosity, the opposite of its \
-              purpose. RHG80 and FIELD_OBSERVED are self-compacting and never Cp-corrected. \
+              the Wyllie lack-of-compaction correction (Cp = DT_SH/100) to WYLLIE only, \
+              and only where DT_SH is above 100 us/ft (Cp > 1): at or under 100 the \
+              division would inflate porosity, the opposite of its purpose, so that \
+              zone is computed with no correction and the run's record counts it. \
+              RHG80 and FIELD_OBSERVED are self-compacting and never Cp-corrected. \
               DT_MA must be strictly below DT_SH - an inverted pair turns the shale \
               subtraction into an addition and is refused before the run. PHIT_SON/PHIE_SON \
               are the bare unlimited expressions; PHIT/PHIE carry the unit-interval and \
@@ -5477,30 +5478,15 @@ fn phi_son(ctx: &ModuleContext) -> Result<ModuleOutputs, String> {
     // name rather than silently recomputing as either successor.
     let wyllie = !rhg80 && !field_observed;
     let cp_on = ctx.o("OPT_CP") == "ON";
-    // SB-POR-017 (DEC-012, Jauhar 2026-08-11: refuse the run; Help may explain the condition
-    // but cannot substitute for the refusal): the lack-of-compaction divisor exists to REDUCE
-    // porosity in undercompacted section, so Cp = DT_SH/100 must be >= 1 — below 100 us/ft the
-    // division INFLATES it instead (+2.30 p.u. at DT_SH 90, docs/PRD_v2/11_porosity.md:901).
-    // Both cited vendor rules apply the correction only above 100 us/ft (IP
-    // basicloganalysis.htm rule of thumb; Geolog phi_son.lls gates on 328.084 us/m). DT_SH of
-    // exactly 100 is Cp = 1 — no correction — and passes. Checked per sample so a zone
-    // override cannot slip a sub-100 shale time into one zone of an otherwise valid run;
-    // RHG80 and FIELD_OBSERVED are self-compacting and never Cp-corrected, so they are
-    // deliberately not gated.
-    if cp_on && wyllie {
-        for i in 0..ctx.n {
-            let dt_sh = ctx.p("DT_SH", i);
-            if dt_sh.is_finite() && dt_sh < 100.0 {
-                return Err(format!(
-                    "phi_son refused: OPT_CP is ON but DT_SH = {dt_sh} us/ft (sample {i}) gives \
-                     Cp = {:.3} < 1, which would INFLATE the Wyllie porosity instead of reducing \
-                     it. The correction requires DT_SH >= 100 us/ft. Turn OPT_CP OFF, or correct \
-                     the shale transit time (DEC-012; SB-POR-017)",
-                    dt_sh / 100.0
-                ));
-            }
-        }
-    }
+    // SB-POR-017 as ruled by DEC-099 (Jauhar 2026-12-31, superseding DEC-012's refusal of the
+    // whole run): the lack-of-compaction divisor exists to REDUCE porosity in undercompacted
+    // section, so it acts only where Cp = DT_SH/100 is above 1. At or under 100 us/ft the
+    // division would INFLATE porosity (+2.30 p.u. at DT_SH 90, docs/PRD_v2/11_porosity.md
+    // section 3.3), so that sample takes NO correction - it is computed as with the option off
+    // and counted as such in the run's record. That is the rule both cited vendors state (IP
+    // basicloganalysis.htm rule of thumb; Geolog phi_son.lls gates on 328.084 us/m), and it is
+    // decided per sample, so a well with one compacted zone keeps the correction in its
+    // undercompacted ones. RHG80 and FIELD_OBSERVED are self-compacting and never Cp-corrected.
     let mut phit_son = vec![f32::NAN; ctx.n];
     let mut phie_son = vec![f32::NAN; ctx.n];
     let mut phit_lim = vec![f32::NAN; ctx.n];
@@ -5527,12 +5513,20 @@ fn phi_son(ctx: &ModuleContext) -> Result<ModuleOutputs, String> {
 
         let (pt, pe) = if wyllie {
             // Wyllie lack-of-compaction divisor Cp = DT_SH/100 (Hilchie): the whole time-average
-            // porosity is scaled by 1/Cp in undercompacted section. The refusal above guarantees
-            // every finite DT_SH here is >= 100 (Cp >= 1, the correction can only reduce); the
-            // > 0 arm survives only as NaN safety.
-            let cp = if cp_on && dt_sh > 0.0 { dt_sh / 100.0 } else { 1.0 };
+            // porosity is scaled by 1/Cp in undercompacted section, and ONLY there - above
+            // 100 us/ft, where Cp > 1 and the correction can only reduce. A missing DT_SH
+            // compares false and takes no correction.
+            let cp = if cp_on && dt_sh > 100.0 { dt_sh / 100.0 } else { 1.0 };
             // SB-POR-003: which sonic transform answered, per sample, for the custody comment.
-            record_branch(if cp != 1.0 { "wyllie 1/Cp" } else { "wyllie" });
+            // With the option on, a sample the correction left alone says so: the reader asked
+            // for the correction and must be able to see where it did not act.
+            record_branch(if cp != 1.0 {
+                "wyllie 1/Cp"
+            } else if cp_on {
+                "wyllie, no 1/Cp (DT_SH at or under 100)"
+            } else {
+                "wyllie"
+            });
             let pt = two_endpoint_fraction(d, dt_ma, dt_fl) / cp;
             // pt already carries the 1/Cp scaling, so the shale term is divided by Cp too —
             // the effective porosity is [raw - Vsh·shale] / Cp, per the standard shaly-sand
@@ -11589,8 +11583,8 @@ mod tests {
     fn phi_son_wyllie_cp_opt_in_only_scales_wyllie() {
         // DT=75, matrix 55.5, fluid 189, shale 120 → raw Wyllie PHIT = 19.5/133.5 = 0.146067.
         // DT_SH is 120 — a genuinely undercompacted shale — so the correction is the REDUCTION
-        // it exists to be (SB-POR-017); the sub-100 inflating case is pinned as a refusal in
-        // a_wyllie_compaction_that_would_inflate_porosity_refuses_the_run below.
+        // it exists to be (SB-POR-017); a shale at or under 100 takes no correction, pinned in
+        // the_wyllie_compaction_correction_acts_only_where_the_shale_is_slower_than_100_and_never_raises_porosity.
         let logs = [("DT", vec![75.0f32]), ("VSH", vec![0.0f32])];
         let params = [("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", 120.0)];
         let raw = 19.5 / 133.5;
@@ -11617,56 +11611,74 @@ mod tests {
         assert_eq!(rhg_off["PHIT_SON"][0], rhg_on["PHIT_SON"][0], "Cp must not touch RHG80");
     }
 
-    /// SB-POR-017 (DEC-012, Jauhar 2026-08-11): the Wyllie lack-of-compaction correction can
-    /// only REDUCE porosity — Cp = DT_SH/100 < 1 would inflate it (+2.30 p.u. at the old
-    /// shipped DT_SH 90), so the run is REFUSED, not corrected and not silently computed.
-    /// Pinned from both sides: the refusal fires by name, and none of the three legitimate
-    /// neighbours (OPT_CP OFF, RHG, DT_SH exactly 100) is over-refused.
+    /// SB-POR-017 as ruled by DEC-099 (Jauhar 2026-12-31, superseding DEC-012's refusal of the
+    /// whole run): the Wyllie lack-of-compaction correction acts zone by zone. Where the shale
+    /// transit time is above 100 us/ft the porosity is divided by Cp = DT_SH/100; where it is
+    /// 100 or less the sample is computed with no correction, exactly as with the option off.
+    /// So the correction can still only REDUCE porosity, and one compacted zone no longer costs
+    /// the whole well its corrected porosity. It is the rule both cited vendors state (the
+    /// compaction-correction source topic), and the run counts the samples of each kind.
+    /// Pinned from both sides: a correction applied everywhere would raise the 90 us/ft zone,
+    /// and one applied nowhere would leave the 120 us/ft zone as it was.
     #[test]
-    fn a_wyllie_compaction_that_would_inflate_porosity_refuses_the_run() {
-        let logs = [("DT", vec![75.0f32, 75.0]), ("VSH", vec![0.0f32, 0.0])];
-        let params = [("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", 90.0)];
+    fn the_wyllie_compaction_correction_acts_only_where_the_shale_is_slower_than_100_and_never_raises_porosity() {
+        let logs = [("DT", vec![75.0f32, 75.0]), ("VSH", vec![0.2f32, 0.2])];
+        let (on, off) = ([("OPT_SON", "WYLLIE"), ("OPT_CP", "ON")], [("OPT_SON", "WYLLIE"), ("OPT_CP", "OFF")]);
         let raw = 19.5 / 133.5;
+        // One well, two zones: an undercompacted shale (120) over a compacted one (90).
+        let zoned = |opts: &[(&str, &str)]| {
+            let mut ctx = ctx_with(2, &logs, &[("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", 120.0)], opts);
+            ctx.params.get_mut("DT_SH").unwrap()[1] = 90.0;
+            ctx
+        };
+        let guard = DegradationCaptureGuard::start(DefaultUsage::default());
+        let corrected = phi_son(&zoned(&on)).expect("a well with one compacted zone is computed, not refused");
+        let (_, branches) = take_run_custody_counts();
+        drop(guard);
+        let plain = phi_son(&zoned(&off)).expect("the option off computes");
 
-        // The ruled case: Cp = 0.9 would ADD 2.30 p.u. → refuse, naming condition and ruling.
-        let err = phi_son(&ctx_with(2, &logs, &params, &[("OPT_SON", "WYLLIE"), ("OPT_CP", "ON")]))
-            .expect_err("DT_SH below 100 with OPT_CP=ON must refuse the run (DEC-012)");
-        assert!(
-            err.contains("DEC-012") && err.contains("DT_SH") && err.contains(">= 100"),
-            "the refusal must name the condition, the threshold and the ruling: {err}"
-        );
+        // The undercompacted zone: total and effective porosity divided by Cp = 1.2.
+        let phie_raw = raw - 0.2 * (120.0 - 55.5) / 133.5;
+        assert!((corrected["PHIT_SON"][0] as f64 - raw / 1.2).abs() < 1e-6, "PHIT {}", corrected["PHIT_SON"][0]);
+        assert!((corrected["PHIE_SON"][0] as f64 - phie_raw / 1.2).abs() < 1e-6, "PHIE {}", corrected["PHIE_SON"][0]);
+        assert!(corrected["PHIT"][0] < plain["PHIT"][0] && corrected["PHIE"][0] < plain["PHIE"][0], "the correction reduces");
+        // The compacted zone: the option changes nothing, to the last bit, in any of the four outputs.
+        for key in ["PHIT_SON", "PHIE_SON", "PHIT", "PHIE"] {
+            assert_eq!(corrected[key][1].to_bits(), plain[key][1].to_bits(), "{key} of the 90 us/ft zone is not touched");
+        }
+        // The run says how many samples took the correction and how many did not.
+        let count = |name: &str| branches.iter().find(|(branch, _)| branch == name).map(|(_, n)| *n);
+        assert_eq!(count("wyllie 1/Cp"), Some(1), "{branches:?}");
+        assert_eq!(count("wyllie, no 1/Cp (DT_SH at or under 100)"), Some(1), "{branches:?}");
+        assert_eq!(count("wyllie"), None, "with the option on no sample is counted as a plain run: {branches:?}");
 
-        // Not over-refusing (a): OPT_CP OFF computes at the same DT_SH — 90 us/ft is a
-        // legitimate value for the shale TERM; only the Cp DIVISOR is gated.
-        let off = phi_son(&ctx_with(2, &logs, &params, &[("OPT_SON", "WYLLIE"), ("OPT_CP", "OFF")]))
-            .expect("OPT_CP OFF must still compute at DT_SH 90");
-        assert!(off["PHIT_SON"][0].is_finite());
+        // Never raised, at any shale value of the declared range: at or under 100 the result is
+        // the plain one bit for bit, above it the limited porosity is lower.
+        for dt_sh in [60.0, 90.0, 99.9, 100.0, 100.1, 150.0] {
+            let params = [("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", dt_sh)];
+            let with = phi_son(&ctx_with(2, &logs, &params, &on)).expect("computes at every shale value");
+            let without = phi_son(&ctx_with(2, &logs, &params, &off)).expect("computes with the option off");
+            if dt_sh <= 100.0 {
+                assert_eq!(with["PHIT_SON"][0].to_bits(), without["PHIT_SON"][0].to_bits(), "no correction at {dt_sh}");
+                assert_eq!(with["PHIE_SON"][0].to_bits(), without["PHIE_SON"][0].to_bits(), "no correction at {dt_sh}");
+            } else {
+                assert!(with["PHIT"][0] < without["PHIT"][0] && with["PHIE"][0] <= without["PHIE"][0], "reduced at {dt_sh}");
+                assert!((with["PHIT_SON"][0] as f64 - raw * 100.0 / dt_sh).abs() < 1e-6, "Cp = DT_SH/100 at {dt_sh}");
+            }
+        }
 
-        // Not over-refusing (b): RHG80 and FIELD_OBSERVED never apply Cp, so OPT_CP=ON with
-        // the same sub-100 DT_SH still computes on both.
-        let params_rhg = [
-            ("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", 90.0), ("RHO_MA", 2.65), ("RHO_FL", 1.0),
-        ];
-        let rhg = phi_son(&ctx_with(2, &logs, &params_rhg, &[("OPT_SON", "RHG80"), ("OPT_CP", "ON")]))
-            .expect("RHG80 is never Cp-corrected and must not be gated");
-        assert!(rhg["PHIT_SON"][0].is_finite());
-        let params_fo = [("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", 90.0), ("CFO", 0.625)];
-        let fo = phi_son(&ctx_with(2, &logs, &params_fo, &[("OPT_SON", "FIELD_OBSERVED"), ("OPT_CP", "ON")]))
-            .expect("FIELD_OBSERVED is never Cp-corrected and must not be gated");
-        assert!(fo["PHIT_SON"][0].is_finite());
-
-        // Not over-refusing (c): DT_SH exactly 100 is Cp = 1 — no correction — and passes.
-        let params_100 = [("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", 100.0)];
-        let boundary = phi_son(&ctx_with(2, &logs, &params_100, &[("OPT_SON", "WYLLIE"), ("OPT_CP", "ON")]))
-            .expect("DT_SH = 100 is exactly Cp = 1 and must compute");
-        assert!((boundary["PHIT_SON"][0] as f64 - raw).abs() < 1e-5, "Cp=1 must be a no-op");
-
-        // The other side of the same pin: a per-zone override cannot slip a sub-100 shale
-        // time into one zone of an otherwise valid run — the check is per sample.
-        let mut zoned = ctx_with(2, &logs, &params_100, &[("OPT_SON", "WYLLIE"), ("OPT_CP", "ON")]);
-        zoned.params.get_mut("DT_SH").unwrap()[1] = 90.0;
-        phi_son(&zoned)
-            .expect_err("a zone-overridden DT_SH below 100 must refuse the whole run (DEC-012)");
+        // RHG80 and FIELD_OBSERVED never apply Cp: the option leaves both as they are, at a
+        // shale value on either side of 100.
+        for dt_sh in [90.0, 120.0] {
+            let rhg = [("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", dt_sh), ("RHO_MA", 2.65), ("RHO_FL", 1.0)];
+            let fo = [("DT_MA", 55.5), ("DT_FL", 189.0), ("DT_SH", dt_sh), ("CFO", 0.625)];
+            for (method, params) in [("RHG80", &rhg[..]), ("FIELD_OBSERVED", &fo[..])] {
+                let with = phi_son(&ctx_with(2, &logs, params, &[("OPT_SON", method), ("OPT_CP", "ON")])).expect("never Cp-corrected, never gated");
+                let without = phi_son(&ctx_with(2, &logs, params, &[("OPT_SON", method), ("OPT_CP", "OFF")])).expect("computes");
+                assert!(with["PHIT_SON"][0].is_finite());
+                assert_eq!(with["PHIE_SON"][0].to_bits(), without["PHIE_SON"][0].to_bits(), "{method} at {dt_sh}");
+            }
+        }
     }
 
     /// DEC-017 executed: RHG80 is the paper's own three-segment transform. This test implements
