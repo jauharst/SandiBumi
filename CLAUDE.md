@@ -2217,6 +2217,14 @@ corruption this code defends against.
   layout goes through `Workspace.layoutDock`; pinned by
   `the_dock_is_laid_out_in_its_content_box_and_from_one_place`.
 - `initialWidth` on addPanel is unreliable pre-layout; call `panel.api.setSize()` after.
+- **A pane that fits its content to its size fits again when the size changes** (2026-12-31).
+  A pane is first laid out at a size it does not keep. The Field Map fitted its view to the
+  wells ONCE, the first time its canvas had any width, and never again: opened beside other
+  panes, a field's wells sat bunched in a corner until Fit was pressed. It now fits on every
+  resize while the view is still the map's own, and stops as soon as the user pans or zooms
+  (`mapPanel.ts` `mapRefitsOnResize`); Fit hands the view back. A fit that is guarded by
+  "has it been done once" is the fault to look for in any other pane that scales to its size.
+  Pinned from both sides by `the_field_map_fits_its_pane_until_the_user_moves_the_view`.
 - Inactive tabs are DETACHED from the DOM (instances survive; querySelector only sees
   the active tab's content).
 - Any CSS `display` rule overrides the `hidden` attribute — always pair with

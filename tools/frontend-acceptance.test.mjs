@@ -4008,3 +4008,21 @@ test("a_track_header_shows_the_hatch_of_a_hatched_shading_and_none_for_a_plain_o
   const rule = css.slice(css.indexOf(".legend-hatch,\n.legend-dot.blocks.hatched {"));
   assert.ok(rule.startsWith(".legend-hatch,") && /height:\s*10px/.test(rule.slice(0, rule.indexOf("}"))), "the box is tall enough for a tile of the small patterns");
 });
+
+// The Field Map fits its view to the wells whenever its pane changes size, until the user pans
+// or zooms. It used to fit ONCE, at the first size the pane had, which a docked pane does not
+// keep: the wells of a field sat bunched in a corner of the map. Pinned from both sides: a view
+// the user has moved is not taken from them by a resize.
+test("the_field_map_fits_its_pane_until_the_user_moves_the_view", async () => {
+  const { mapRefitsOnResize } = await load("/src/ui/mapPanel.ts");
+  assert.equal(mapRefitsOnResize(false, 47, 428), true, "an untouched view follows the pane");
+  assert.equal(mapRefitsOnResize(true, 47, 428), false, "a view the user moved is theirs");
+  assert.equal(mapRefitsOnResize(false, 0, 428), false, "nothing to fit to");
+  assert.equal(mapRefitsOnResize(false, 47, 0), false, "a pane with no width yet");
+  const source = (await readFile(new URL("../src/ui/mapPanel.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  assert.ok(source.includes("if (mapRefitsOnResize(viewIsUsers, wells.length, W())) {"), "the resize observer asks the rule");
+  const wheel = source.slice(source.indexOf("const onWheel ="), source.indexOf("const onKey ="));
+  const pan = source.slice(source.indexOf("if (panning) {"), source.indexOf("const onUp ="));
+  assert.ok(wheel.includes("viewIsUsers = true;") && pan.includes("viewIsUsers = true;"), "zooming and panning make the view the user's");
+  assert.ok(source.includes('fitBtn.addEventListener("click", () => { viewIsUsers = false; fitView(); redraw(); });'), "Fit gives the view back to the map");
+});
