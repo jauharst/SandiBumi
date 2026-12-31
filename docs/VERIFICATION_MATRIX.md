@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **191** of 823,
+Review sections counted toward no capability: **191** of 824,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -62,7 +62,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `office-deliverables` | Workbook, document and deck deliverables | Not exercised | 0 / 39 | — | 4 |
 | `las-export` | LAS export | Not exercised | 0 / 23 | — | 8 |
 | `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 249 | — | 44 |
-| `project-lifecycle` | Project lifecycle and sessions | Partially exercised | 3 / 38 | 2026-07-19 | 9 |
+| `project-lifecycle` | Project lifecycle and sessions | Partially exercised | 3 / 41 | 2026-07-19 | 10 |
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
 | `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 115 | 2026-07-19 | 25 |

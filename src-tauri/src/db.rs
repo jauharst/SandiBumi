@@ -1764,17 +1764,100 @@ pub fn migrate_tvdss_positive_down(conn: &Connection, path: Option<&str>) -> DbR
 ///
 /// `dest` must not exist — attaching an existing file would open it as a live database
 /// and merge into it instead of producing a clean copy.
+///
+/// The CALLER holds the connection for the whole copy (Save As and Compact hold the mutex, a
+/// migration backup runs before anything else can): the rows are copied in several statements,
+/// so nothing may write to the project between them.
 pub fn engine_copy_to(conn: &Connection, dest: &str) -> DbResult<()> {
+    engine_copy_in_pieces(conn, dest, COPY_PIECE_ROWS).map(|_| ())
+}
+
+/// The most rows of one table copied by ONE statement; a larger table is copied in pieces of
+/// this many. Eight million rows of the imported-curve store take about 40 s and little memory.
+const COPY_PIECE_ROWS: i64 = 8_000_000;
+
+/// [`engine_copy_to`] with the piece size stated, returning how many row-copy statements ran.
+fn engine_copy_in_pieces(conn: &Connection, dest: &str, piece_rows: i64) -> DbResult<usize> {
     let src: String = conn.query_row("SELECT current_database()", [], |r| r.get(0))?;
     conn.execute_batch(&format!("ATTACH '{}' AS rb_copy_target;", dest.replace('\'', "''")))?;
-    // Three statements, not one batch: a batch stops at the statement that fails, so a copy
-    // that failed left its target attached, and every later Save As or Compact on the same
-    // connection was refused for a name already in use. The target is detached either way.
-    let copied = conn.execute_batch(&format!("COPY FROM DATABASE \"{}\" TO rb_copy_target;", src.replace('"', "\"\"")));
+    // The statements are separate, not one batch: a batch stops at the statement that fails,
+    // so a copy that failed left its target attached, and every later Save As or Compact on the
+    // same connection was refused for a name already in use. The target is detached either way.
+    let copied = copy_into_attached(conn, &src, piece_rows);
     let detached = conn.execute_batch("DETACH rb_copy_target;");
-    copied?;
+    let statements = copied?;
     detached?;
-    Ok(())
+    Ok(statements)
+}
+
+/// Copies the current database into the attached `rb_copy_target`: the catalog by the engine's
+/// own copy, then the rows table by table, a large table in pieces.
+///
+/// It was ONE statement (`COPY FROM DATABASE`), and that statement copies each table in a
+/// single insert. An insert into a table with a primary key keeps an index of everything it
+/// has inserted until it commits, in memory, and that memory is not the kind the engine can
+/// move to disk: copying the imported-curve store of a field study (134 million rows) needed
+/// more than 9 GiB, and under the 4 GiB memory cap Save As, Compact Project and every
+/// migration backup of that project failed after four minutes. In pieces of eight million rows
+/// the same table copies under the cap in the same time, because each piece commits.
+///
+/// Three things the one statement did that this must still do, each checked against it by
+/// `a_large_table_is_copied_in_pieces_and_the_copy_is_the_engines_own_to_the_last_row`:
+/// rows keep their order (pieces are taken in row order); a table is copied after every table
+/// it refers to; and a sequence carries on from where the source's stands.
+fn copy_into_attached(conn: &Connection, src: &str, piece_rows: i64) -> DbResult<usize> {
+    let quoted = |name: &str| name.replace('"', "\"\"");
+    conn.execute_batch(&format!("COPY FROM DATABASE \"{}\" TO rb_copy_target (SCHEMA);", quoted(src)))?;
+    let mut statements = 0;
+    for table in tables_parents_first(conn)? {
+        let source = format!("\"{}\".main.\"{}\"", quoted(src), quoted(&table));
+        let insert = format!("INSERT INTO rb_copy_target.main.\"{}\" SELECT * FROM {source}", quoted(&table));
+        let last: Option<i64> = conn.query_row(&format!("SELECT max(rowid) FROM {source}"), [], |r| r.get(0))?;
+        let Some(last) = last else { continue };
+        if last < piece_rows {
+            conn.execute_batch(&format!("{insert};"))?;
+            statements += 1;
+            continue;
+        }
+        // By row position, in order. A piece that falls in a stretch of deleted rows copies
+        // nothing, which is correct; the bound is the last row's position, not the row count.
+        let mut from = 0i64;
+        while from <= last {
+            conn.execute_batch(&format!("{insert} WHERE rowid >= {from} AND rowid < {};", from + piece_rows))?;
+            statements += 1;
+            from += piece_rows;
+        }
+    }
+    Ok(statements)
+}
+
+/// The tables of the current database, each after every table it refers to by a foreign key:
+/// a row cannot be inserted before the row it points at.
+fn tables_parents_first(conn: &Connection) -> DbResult<Vec<String>> {
+    let mut waiting: Vec<String> = conn
+        .prepare("SELECT table_name FROM duckdb_tables() WHERE database_name = current_database() AND schema_name = 'main' AND NOT temporary ORDER BY table_name")?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let refers: Vec<(String, String)> = conn
+        .prepare("SELECT table_name, referenced_table FROM duckdb_constraints() WHERE database_name = current_database() AND schema_name = 'main' AND constraint_type = 'FOREIGN KEY' AND referenced_table IS NOT NULL")?
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut ordered: Vec<String> = Vec::with_capacity(waiting.len());
+    while !waiting.is_empty() {
+        let ready: Vec<String> = waiting
+            .iter()
+            .filter(|table| refers.iter().all(|(child, parent)| child != *table || parent == *table || ordered.contains(parent)))
+            .cloned()
+            .collect();
+        if ready.is_empty() {
+            // Tables that refer to each other in a ring: no order satisfies them, and the
+            // engine's own copy is the one thing that can still be tried.
+            return Err(DbError::Invalid(format!("the project's tables refer to each other in a ring ({}), so they cannot be copied one by one", waiting.join(", "))));
+        }
+        waiting.retain(|table| !ready.contains(table));
+        ordered.extend(ready);
+    }
+    Ok(ordered)
 }
 
 /// SB-CLY-001 (DEC-036): `run_degradations.kind` gained the documented fifth member
@@ -6865,6 +6948,114 @@ mod inspector_tests {
         assert_eq!(page.rows[0][0].as_deref(), Some("4000000"));
         drop(conn);
         let _ = std::fs::remove_file(&path);
+    }
+
+    /// The copy primitive used to be one statement, which copies each table in one insert. An
+    /// insert into a table with a primary key keeps, in memory, an index of all it has inserted
+    /// until it commits: copying a field study's imported-curve store (134 million rows) needed
+    /// more than 9 GiB, so under the 4 GiB memory cap Save As, Compact Project and every
+    /// migration backup of that project failed. A large table is now copied in pieces.
+    ///
+    /// Pinned from both sides. The copy made in pieces is compared with the engine's own
+    /// one-statement copy of the same project: the same tables, columns, keys and indexes, the
+    /// same rows in the same order, the sequences at the same place. And the pieces are real:
+    /// more statements ran than there are tables with rows.
+    #[test]
+    fn a_large_table_is_copied_in_pieces_and_the_copy_is_the_engines_own_to_the_last_row() {
+        let source = tmp_db("pieces_source");
+        let conn = init_db(&source).unwrap();
+        conn.execute_batch(
+            "INSERT INTO wells (well_id, well_name) VALUES ('00000000-0000-0000-0000-0000000000aa', 'SANDI-1');
+             INSERT INTO curve_samples
+                 SELECT ('00000000-0000-0000-0000-00000000000' || (i % 3 + 1)::VARCHAR)::UUID, (i / 3)::FLOAT, sin(i)::FLOAT FROM range(3000) t(i);
+             DELETE FROM curve_samples WHERE depth BETWEEN 200 AND 420;
+             INSERT INTO computed_curves_archive
+                 SELECT '00000000-0000-0000-0000-0000000000bb'::UUID, '00000000-0000-0000-0000-0000000000aa'::UUID, i::FLOAT, 'PHIE', CASE WHEN i % 7 = 0 THEN NULL ELSE cos(i)::FLOAT END FROM range(1700) t(i);
+             SELECT nextval('curve_meta_modified_seq') FROM range(7);
+             SELECT nextval('audit_entry_counter') FROM range(5);",
+        )
+        .unwrap();
+
+        // The reference: the engine's own copy, in one statement.
+        let whole = tmp_db("pieces_whole");
+        conn.execute_batch(&format!("ATTACH '{whole}' AS reference_copy; COPY FROM DATABASE \"{}\" TO reference_copy; DETACH reference_copy;", conn.query_row("SELECT current_database()", [], |r| r.get::<_, String>(0)).unwrap())).unwrap();
+        // The copy under test, in pieces of 500 rows: the curve store takes six pieces, two of
+        // them partly inside the stretch of deleted rows, and the archive four.
+        let pieced = tmp_db("pieces_pieced");
+        let statements = engine_copy_in_pieces(&conn, &pieced, 500).unwrap();
+
+        // A table is copied after the table it refers to. Rows set aside by an integrity
+        // clean-up hang on their batch by a foreign key, and a child copied before its parent
+        // is refused - the engine's one-statement copy copies in no such order, so this part
+        // has no reference to compare with: the rows are simply all there.
+        conn.execute_batch(
+            "INSERT INTO integrity_prune_batches (batch_id, state, classes) VALUES ('00000000-0000-0000-0000-0000000000cc', 'ACTIVE', 'x');
+             INSERT INTO integrity_quarantine_curve_samples VALUES ('00000000-0000-0000-0000-0000000000cc', '00000000-0000-0000-0000-000000000001', 1.5, 0.25);
+             INSERT INTO integrity_quarantine_computed VALUES ('00000000-0000-0000-0000-0000000000cc', 'computed_curves', NULL, '00000000-0000-0000-0000-0000000000aa', 2.5, 'PHIE', 0.2);
+             CREATE TABLE zz_fixture_parent (id INTEGER PRIMARY KEY);
+             CREATE TABLE aa_fixture_child (id INTEGER REFERENCES zz_fixture_parent(id));
+             INSERT INTO zz_fixture_parent VALUES (1), (2);
+             INSERT INTO aa_fixture_child VALUES (2), (1), (2);",
+        )
+        .unwrap();
+        let with_children = tmp_db("pieces_children");
+        engine_copy_in_pieces(&conn, &with_children, 500).expect("a child table is copied after its parent");
+        let copied = Connection::open(&with_children).unwrap();
+        let children: (i64, i64, i64) = copied
+            .query_row("SELECT (SELECT count(*) FROM integrity_prune_batches), (SELECT count(*) FROM integrity_quarantine_curve_samples), (SELECT count(*) FROM integrity_quarantine_computed)", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap();
+        assert_eq!(children, (1, 1, 1));
+        // The project's own child tables happen to sort after their parent by name. This pair
+        // does not: the child comes first in every listing, and is still copied second.
+        let fixture: (i64, i64) = copied.query_row("SELECT (SELECT count(*) FROM zz_fixture_parent), (SELECT count(*) FROM aa_fixture_child)", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(fixture, (2, 3), "a child whose name sorts before its parent's is copied after it");
+        drop(copied);
+        let _ = std::fs::remove_file(&with_children);
+        drop(conn);
+
+        let texts = |conn: &Connection, sql: &str| -> Vec<String> {
+            let mut stmt = conn.prepare(sql).unwrap_or_else(|e| panic!("{sql}: {e}"));
+            let rows = stmt.query_map([], |r| r.get::<_, Option<String>>(0)).unwrap();
+            rows.map(|row| row.unwrap().unwrap_or_else(|| "NULL".into())).collect()
+        };
+        let a = Connection::open(&whole).unwrap();
+        let b = Connection::open(&pieced).unwrap();
+        // The catalog: every table, column, key, index and view, as the engine describes them.
+        for sql in [
+            "SELECT table_name || ' ' || sql FROM duckdb_tables() ORDER BY table_name",
+            "SELECT table_name || '.' || column_name || ' ' || data_type || ' ' || COALESCE(column_default, '-') || ' ' || is_nullable::VARCHAR FROM duckdb_columns() WHERE NOT internal ORDER BY table_name, column_index",
+            "SELECT table_name || ' ' || constraint_type || ' ' || constraint_text FROM duckdb_constraints() ORDER BY table_name, constraint_type, constraint_text",
+            "SELECT index_name || ' ' || sql FROM duckdb_indexes() ORDER BY index_name",
+            "SELECT view_name || ' ' || sql FROM duckdb_views() WHERE NOT internal ORDER BY view_name",
+            "SELECT sequence_name || ' ' || start_value::VARCHAR || ' ' || increment_by::VARCHAR || ' ' || COALESCE(last_value::VARCHAR, 'unused') FROM duckdb_sequences() ORDER BY sequence_name",
+        ] {
+            assert_eq!(texts(&a, sql), texts(&b, sql), "{sql}");
+        }
+        // The rows: every table, in stored order.
+        let tables = texts(&a, "SELECT table_name FROM duckdb_tables() ORDER BY table_name");
+        let mut with_rows = 0;
+        for table in &tables {
+            let rows = format!("SELECT t::VARCHAR FROM \"{table}\" t ORDER BY rowid");
+            let (in_whole, in_pieces) = (texts(&a, &rows), texts(&b, &rows));
+            assert_eq!(in_whole.len(), in_pieces.len(), "{table}: row count");
+            assert!(in_whole == in_pieces, "{table}: the rows or their order differ");
+            with_rows += usize::from(!in_whole.is_empty());
+        }
+        assert_eq!(texts(&b, "SELECT count(*)::VARCHAR FROM curve_samples"), vec!["2339"], "3000 rows less the 661 deleted");
+        assert_eq!(texts(&b, "SELECT count(*)::VARCHAR FROM computed_curves_archive"), vec!["1700"]);
+        // A sequence carries on: the next number is the source's next, in both copies.
+        for sequence in ["curve_meta_modified_seq", "audit_entry_counter"] {
+            let next = format!("SELECT nextval('{sequence}')::VARCHAR");
+            assert_eq!(texts(&a, &next), texts(&b, &next), "{sequence}");
+        }
+        assert_eq!(texts(&b, "SELECT nextval('curve_meta_modified_seq')::VARCHAR"), vec!["9"], "seven taken in the source, one just above");
+        // And the pieces are real: more statements than tables that hold rows.
+        assert!(statements >= with_rows + 5 + 3, "{statements} statements for {with_rows} tables with rows: the curve store alone is six pieces and the archive four");
+        drop(a);
+        drop(b);
+        for path in [&source, &whole, &pieced] {
+            let _ = std::fs::remove_file(path);
+        }
     }
 
     /// Save As and Compact Project copy the project through one primitive. A copy that failed

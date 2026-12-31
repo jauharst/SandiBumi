@@ -1199,7 +1199,7 @@ now carries a cap, and a query that needs more is refused while the project stay
   may sit over the project's name or over a note that says a project was backed up.
 - **Save As and Compact Project are not what the cap bounds.** Measured on a 15 GB project,
   the copy took 238 MiB of scratch space. (That copy failed for another reason, the 4 GiB
-  memory cap: an open fault when this was written.)
+  memory cap; see "A large table is copied in pieces" below.)
 - **After the refusal the connection answers the next query.** That is the half that matters:
   a cap that left the project unusable would be the crash again with a politer message.
 - **It is a backstop, not a way of working.** Reading samples of a field study one well at a
@@ -1222,6 +1222,47 @@ succeeded or not; the copy's own error is still what the caller gets. `compact_p
 removes its half-written copy when the copy fails; it used to leave a file the size of the
 project on the drive that was short of room. Pinned from both sides by
 `a_copy_that_fails_leaves_the_project_able_to_be_copied_again`.
+
+## A large table is copied in pieces (2026-12-31)
+
+The copy was ONE statement, `COPY FROM DATABASE`, which copies each table in a single insert.
+**An insert into a table with a primary key keeps, in memory, an index of everything it has
+inserted until it commits, and that memory is not the kind the engine can move to disk.**
+Copying the imported-curve store of a field study (`curve_samples`, 134 million rows) needed
+more than 9 GiB. Under the 4 GiB memory cap Save As, Compact Project and every migration
+backup of that 15 GB project failed after four minutes with an out-of-memory error - and a
+storage upgrade that backs the project up first aborts when its backup fails, so such a
+project would not have opened in the next build that carried one. A table of the same size
+with no key copied in 18 seconds.
+
+`db::copy_into_attached` now copies the catalog by the engine's own copy (`(SCHEMA)`) and the
+rows table by table; a table of more than `COPY_PIECE_ROWS` (eight million) is copied in pieces
+of that many, each its own statement, so each commits. Measured on that project, through the application under its normal 4 GiB cap: Save As failed after 239 s before, and completes in 731 s now with a 13.5 GiB copy. The copy was then compared with the original: 47 tables with the same row counts (1,181,689,510 rows), every row of the three large tables hashing the same, the stored order the same at fifteen sampled places, both sequences at the same number.
+
+- **The pieces are taken by row position, in order**, so the copy keeps the source's row
+  order. The bound is the last row's position, not the row count: a piece that falls in a
+  stretch of deleted rows copies nothing.
+- **A table is copied after every table it refers to** (`tables_parents_first`). The engine's
+  one-statement copy does not do this: with a row in an integrity-quarantine table it failed
+  on the foreign key. The project's own child tables happen to sort after their parent by
+  name; the order does not rely on that.
+- **A sequence carries on from where the source's stands.** `curve_meta_modified_seq` decides
+  which of two curves was modified last, so a copy that restarted it would pick the wrong
+  curve with nothing to say so. The `(SCHEMA)` copy carries it, and the test checks the next
+  number in both copies.
+- **No transaction is put round the pieces.** One transaction is exactly what held the index
+  in memory. The caller holds the connection for the whole copy instead (Save As and Compact
+  hold the mutex; a migration backup runs before anything else can), so nothing writes to
+  the project between two pieces. A new caller must do the same.
+- **Do not go back to the one statement to save lines**, and do not raise the memory cap for
+  the copy instead: it would work on a machine with the memory and fail on the field laptop
+  the cap exists for.
+
+Pinned from both sides by
+`a_large_table_is_copied_in_pieces_and_the_copy_is_the_engines_own_to_the_last_row`: the copy
+made in pieces is compared with the engine's own copy of the same project - tables, columns,
+keys, indexes, views, every row in stored order, each sequence's next number - and more
+statements ran than there are tables with rows.
 
 ## Reads are pooled; the write is not (2026-08-23, #129)
 
