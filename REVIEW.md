@@ -23117,6 +23117,11 @@ other. In the log view on screen the title wraps as well; the names were already
 - **A title of more than three lines is cut on the third.**
 - **Names line up in one column**, after the widest colour mark of the track, so a hatch box
   and a plain swatch do not push names to different places.
+- **The colour marks of a mineral column are one size.** Where a track shows a hatch, a layer
+  with no hatch (water, oil, gas, coal) gets a plain box as large as the hatched ones; before,
+  it had a small square under the large boxes. Measured on the 18-track layout: all 13 marks
+  of Lithology and all 13 of Cuttings are 4.4 by 2.4 mm. A track with no hatch at all keeps
+  its small squares.
 
 - [ ] **Preview a composite with a long track title in a narrow track.** The whole title is
       printed, on two or three lines.
@@ -23125,3 +23130,5 @@ other. In the log view on screen the title wraps as well; the names were already
 - [ ] **Look at the log view on screen with the same layout.** Long titles wrap; none ends
       in three dots.
 - [ ] **Look at a track with one curve and a short title.** It prints as it always did.
+- [ ] **Look at a mineral column where some layers have a hatch and some do not.** Every
+      colour box is the same size, in the print and in the log view.

@@ -145,6 +145,10 @@ function buildCurveRow(
   if (hatch && stackIndex >= 0) {
     swatch.classList.add("hatched");
     swatch.style.backgroundImage = hatch.image;
+  } else if (stackIndex >= 0 && track.curves.some((c) => headerHatch(c, track.curves.map((o) => o.curve_name)))) {
+    // Beside a hatched shading, a layer with no hatch takes a mark of the same size: the marks
+    // of one column are one size.
+    swatch.classList.add("boxed");
   } else if (hatch) {
     hatchBox = document.createElement("span");
     hatchBox.className = "legend-hatch";

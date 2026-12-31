@@ -3271,17 +3271,19 @@ fn draw_track_header(
     let count = lines.len();
     let room = (tx1 - tx0) - 1.6;
     // The marks of a name: its ramp, its hatch, the width of the mark before the hatch and of
-    // all its marks together.
-    fn marks(row: &HeaderRow, room: f64) -> (Option<&str>, Option<&(String, f64, &'static crate::layout::FillPattern)>, f64, f64) {
+    // all its marks together. `boxed` says the track shows a hatched shading somewhere: a stack
+    // layer with no hatch then takes a plain mark the size of the hatch box, so the marks of
+    // one column are one size. It gives way to the small swatch on the same terms the box does.
+    fn marks(row: &HeaderRow, room: f64, boxed: bool) -> (Option<&str>, Option<&(String, f64, &'static crate::layout::FillPattern)>, f64, f64) {
         let ramp = row.ramp.as_deref().filter(|_| room >= RAMP_W + SWATCH_GAP + 4.0);
-        let hatch = row.hatch.as_ref().filter(|_| {
-            let marks = HATCH_W + if row.layer { 0.0 } else { SWATCH_W + SWATCH_GAP };
-            text_w(&row.name, NAME_FLOOR, false) <= room - marks - SWATCH_GAP
-        });
+        let box_fits = |before: f64| text_w(&row.name, NAME_FLOOR, false) <= room - before - HATCH_W - SWATCH_GAP;
+        let hatch = row.hatch.as_ref().filter(|_| box_fits(if row.layer { 0.0 } else { SWATCH_W + SWATCH_GAP }));
         let lead_w = if ramp.is_some() {
             RAMP_W
         } else if hatch.is_some() && row.layer {
             0.0
+        } else if boxed && row.layer && box_fits(0.0) {
+            HATCH_W
         } else {
             SWATCH_W
         };
@@ -3291,7 +3293,8 @@ fn draw_track_header(
     // after the widest marks of the track: a list read down its left edge, as a legend is. A
     // name too long for that column starts after its own marks instead, so lining the names up
     // never cuts one that fitted.
-    let column = lines.iter().filter_map(|line| if let HeaderLine::Name(row) = line { Some(marks(row, room).3) } else { None }).fold(0.0, f64::max);
+    let boxed = lines.iter().any(|line| matches!(line, HeaderLine::Name(row) if marks(row, room, false).1.is_some()));
+    let column = lines.iter().filter_map(|line| if let HeaderLine::Name(row) = line { Some(marks(row, room, boxed).3) } else { None }).fold(0.0, f64::max);
     for (index, line) in lines.into_iter().enumerate() {
         let y = bot - 1.2 - HEADER_LINE_H * (count - 1 - index) as f64;
         match line {
@@ -3299,7 +3302,7 @@ fn draw_track_header(
                 if room < SWATCH_W {
                     continue;
                 }
-                let (ramp, hatch, lead_w, swatch_w) = marks(row, room);
+                let (ramp, hatch, lead_w, swatch_w) = marks(row, room, boxed);
                 let lead = if text_w(&row.name, NAME_FLOOR, false) <= room - column - SWATCH_GAP { column } else { swatch_w };
                 let name = fit_text(&row.name, 2.4, room - lead - SWATCH_GAP, NAME_FLOOR, false);
                 let x0 = tx0 + 0.8;
@@ -3311,7 +3314,10 @@ fn draw_track_header(
                         }
                         ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: RAMP_W, h: 1.5, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
                     }
-                    None if lead_w > 0.0 => ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: SWATCH_W, h: 1.5, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 }),
+                    None if lead_w > 0.0 => {
+                        let (w, h, top) = if lead_w > SWATCH_W { (HATCH_W, HATCH_H, y - 0.1 - HATCH_H) } else { (SWATCH_W, 1.5, y - 1.6) };
+                        ops.push(DrawOp::Rect { x: x0, y: top, w, h, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 });
+                    }
                     None => {}
                 }
                 if let Some((fill, opacity, pattern)) = hatch {
@@ -5503,7 +5509,15 @@ mod tests {
             }
             _ => panic!("a hatch with no shading under it"),
         }
-        assert_eq!(plain(&ops), vec!["#26ffff", "#008000"], "the layer with no hatch and the curve with none keep the plain swatch");
+        // Beside a hatched layer, the layer with no hatch takes a plain mark of the box's size:
+        // the marks of one column are one size. A curve read by its line keeps the line's swatch.
+        assert_eq!(plain(&ops), vec!["#008000"], "the curve read by its line keeps the small swatch");
+        let boxes: Vec<(f64, f64, f64, f64)> = ops.iter().filter_map(|op| match op { DrawOp::Rect { x, y, w, h, fill: Some(fill), .. } if fill == "#26ffff" => Some((*x, *y, *w, *h)), _ => None }).collect();
+        let pitch = line_of(&ops, "VOL_CALCITE") - line;
+        assert_eq!(boxes.len(), 1, "one mark for the plain layer");
+        let (bx, by, bw, bh) = boxes[0];
+        assert!((bx - x0).abs() < 1e-9 && (by - (y0 + pitch)).abs() < 1e-9 && (bw - (x1 - x0)).abs() < 1e-9 && (bh - (y1 - y0)).abs() < 1e-9, "the plain layer's mark is the hatch box's size and place, one line down: {boxes:?}");
+        assert!((name_x(&ops, "VOL_CALCITE") - name_x(&ops, "VOL_QUARTZ")).abs() < 1e-9);
 
         // B - the other side: with no hatch anywhere the header holds no hatch and no shading,
         // only the swatches it always printed.
@@ -5515,7 +5529,7 @@ mod tests {
         // shading beside it: the line's colour and the shading's are two statements.
         let (ops, _) = header(&column([None, None], Some("bricks")), 40.0);
         assert_eq!(hatches(&ops).iter().map(|(pattern, _)| *pattern).collect::<Vec<_>>(), vec!["bricks"]);
-        assert_eq!(plain(&ops), vec!["#ffff26", "#26ffff", "#008000"], "the line's own swatch stays");
+        assert_eq!(plain(&ops), vec!["#008000"], "the line's own swatch stays, and the layers beside a hatch box take its size");
         let under = ops.iter().position(|op| matches!(op, DrawOp::Hatch { .. })).unwrap();
         assert!(matches!(&ops[under - 1], DrawOp::Fill { fill, opacity, .. } if fill == "#ff0000" && *opacity == EDGE_FILL_OPACITY as f64), "the edge shading at its own strength");
 

@@ -1754,16 +1754,19 @@ textarea {
    width a plain mark has and the box to nothing, so in a narrow track the name keeps the room
    it had (less the row's 4 px gap beside a box). A shrink factor is a share, not an order: at
    100 the name still gave up a fifth of a pixel and showed an ellipsis; at this size its share
-   is under the browser's smallest unit. */
+   is under the browser's smallest unit. In a track that shows a hatch, a layer with none
+   (`boxed`) takes the same size, so the marks of one column are one size. */
 .legend-hatch,
-.legend-dot.blocks.hatched {
+.legend-dot.blocks.hatched,
+.legend-dot.blocks.boxed {
   flex: 0 100000 22px;
   width: 22px;
   height: 10px;
   border-radius: 2px;
 }
 
-.legend-dot.blocks.hatched {
+.legend-dot.blocks.hatched,
+.legend-dot.blocks.boxed {
   min-width: 14px;
 }
 

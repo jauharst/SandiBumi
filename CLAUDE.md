@@ -794,7 +794,7 @@ hatch (black at 0.6). Pinned from both sides, in both languages, by
 
 The track header shows the hatch (2026-12-31) — two minerals in one colour are told apart by the
 hatch, and a key in colour alone cannot say which is which. A hatched shading now shows itself in
-the header, on screen and in print. Four rules. **Which entry gets one is the same question as
+the header, on screen and in print. The rules. **Which entry gets one is the same question as
 which shading is hatched**, asked through `CurveStyle::pattern` in the print's `header_rows` and
 through `headerHatch` (which calls `fillPattern`) on screen - never by reading `fill_pattern` at
 the header. **A stack layer is read by its shading alone, so its hatched shading stands where its
@@ -812,7 +812,12 @@ printed, and otherwise the plain swatch and the name stay; on screen the mark is
 and shrinks before the name does (a shrink factor is a share, not an order, so it is 100000 -
 at 100 the name still lost a fifth of a pixel and showed an ellipsis). **A shading that is not
 drawn is not keyed**: a shading between two curves whose reference is not in the track shades
-nothing and shows no box, on both sides. Three things the key does NOT do: a track with ONE
+nothing and shows no box, on both sides. **The marks of one column are one size** (Jauhar,
+2026-12-31, on a mineral column whose hatched boxes sat above small plain swatches: "not
+proportional"): in a track that shows a hatch, a stack layer with NO hatch takes a plain mark of
+the box's size, in print and on screen (`boxed`). It gives way to the small swatch on the terms
+the box does, a curve read by its line keeps the line's swatch, and a track with no hatch
+anywhere keeps the small swatches it always had. Three things the key does NOT do: a track with ONE
 curve prints the header it always did, hatch or not; a crossover with two colours is keyed in
 its first; and a tile is laid from the page's origin, so a box shows the part of it that falls
 there. On screen the box is drawn at the shading's strength, as in print. Pinned from both sides by
