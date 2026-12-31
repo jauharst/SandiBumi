@@ -806,18 +806,24 @@ strength, so the key cannot drift from the column; the two default strengths hav
 states the same two in `plotCanvas.ts`, read by the print's test. **The box is 4.4 by 2.4 mm,
 as tall as a header line allows** (the line pitch is 3 mm): a whole tile of the small patterns
 and most of a large one. The band's height and the page arithmetic do not change, and a header
-with no hatch holds the shapes it always held. **The box never costs a name its letters**: in
-print it is drawn only where the WHOLE name still fits beside it at the smallest size a name is
-printed, and otherwise the plain swatch and the name stay; on screen the mark is 22 by 10 px
-and shrinks before the name does (a shrink factor is a share, not an order, so it is 100000 -
+with no hatch holds the shapes it always held. **A narrow track keeps its names**: in a printed
+track under 11 mm a hatch box is drawn only where the WHOLE name still fits beside it at the
+smallest size a name is printed (1.5 mm), and otherwise the plain swatch and the name stay; on
+screen the mark is 22 by 10 px and shrinks before the name does (a shrink factor is a share, not an order, so it is 100000 -
 at 100 the name still lost a fifth of a pixel and showed an ellipsis). **A shading that is not
 drawn is not keyed**: a shading between two curves whose reference is not in the track shades
-nothing and shows no box, on both sides. **The marks of one column are one size** (Jauhar,
-2026-12-31, on a mineral column whose hatched boxes sat above small plain swatches: "not
-proportional"): in a track that shows a hatch, a stack layer with NO hatch takes a plain mark of
-the box's size, in print and on screen (`boxed`). It gives way to the small swatch on the terms
-the box does, a curve read by its line keeps the line's swatch, and a track with no hatch
-anywhere keeps the small swatches it always had. Three things the key does NOT do: a track with ONE
+nothing and shows no box, on both sides. **The colour marks of a printed layout are one size**
+(Jauhar, 2026-12-31, twice: first on a mineral column whose hatched boxes sat above small plain
+swatches, "not proportional", then on the core tracks beside it, which had no hatch and kept the
+small squares). Where any header of the layout keys a hatch (`layout_keys_a_hatch`), EVERY colour
+mark of every header is a box of the hatch box's size: a layer with or without a hatch, a curve
+read by its line, a point series. A track takes the boxes whole or not at all - from 11 mm wide,
+where a box leaves a name at least the box's own width - and a name beside a box is made smaller
+(down to 1.5 mm; the floor was 1.7 until a 14 mm track needed 1.6 for a name of eight letters)
+before it is cut. A curve read by its line shows its hatch in a second box where the whole name
+still fits; where two boxes are too many the line's mark gives way first. A layout with no hatch
+anywhere keeps the small swatches it always had. On screen the rule is still per track: a stack
+layer with no hatch takes the box in a track that shows one (`boxed`). Three things the key does NOT do: a track with ONE
 curve prints the header it always did, hatch or not; a crossover with two colours is keyed in
 its first; and a tile is laid from the page's origin, so a box shows the part of it that falls
 there. On screen the box is drawn at the shading's strength, as in print. Pinned from both sides by
