@@ -4005,7 +4005,9 @@ test("a_track_header_shows_the_hatch_of_a_hatched_shading_and_none_for_a_plain_o
   assert.ok(renderer.includes("style.fill_opacity ?? EDGE_FILL_OPACITY") && renderer.includes("style.fill_opacity ?? CROSSOVER_FILL_OPACITY"));
   assert.ok((await read("../src/ui/layoutPropsDialog.ts")).includes("isCrossover ? CROSSOVER_FILL_OPACITY : solid || colourBy ? COLOUR_FILL_OPACITY : EDGE_FILL_OPACITY"), "Layout properties shows the strength each display really uses");
   const css = await read("../src/styles.css");
-  const rule = css.slice(css.indexOf(".legend-hatch,\n.legend-dot.blocks.hatched {"));
+  // Beside a hatched shading a layer with none takes a mark of the same size.
+  assert.ok(chrome.includes('swatch.classList.add("boxed");'), "a plain layer beside a hatched one is marked for the box size");
+  const rule = css.slice(css.indexOf(".legend-hatch,\n.legend-dot.blocks.hatched,\n.legend-dot.blocks.boxed {"));
   assert.ok(rule.startsWith(".legend-hatch,") && /height:\s*10px/.test(rule.slice(0, rule.indexOf("}"))), "the box is tall enough for a tile of the small patterns");
 });
 
