@@ -2451,6 +2451,13 @@ export async function buildMlContent(
       output_step:
         task.supervised && resMode === "step" && Number(resStep.value) > 0 ? Number(resStep.value) : null,
       interval: fitInterval.getWindow(),
+      // The two log sets the Input section names. Data QC, Compare algorithms, Apply and Distribute
+      // each sent them; Run Model did not. So a fit read the current values whatever the picker
+      // showed - a survey-derived TVDSS where the delivered one was chosen, on the well's own
+      // depths where the delivery's were meant - and the checks on the Data QC tab described data
+      // the model was not fitted on. Nothing on screen said so; only the run's record did.
+      input_set: setPicker.inputSet(),
+      output_set: setPicker.outputSet(),
       // SB-MLA-033. Only sent when the user actually chose fixed limits, so an omitted field keeps
       // meaning "the data-derived basis" for every payload written before this existed. A blank box
       // travels as NaN and the backend refuses by name rather than treating it as zero.

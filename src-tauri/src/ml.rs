@@ -2247,10 +2247,38 @@ pub struct MlApplyRequest {
     pub mask_curve: Option<String>,
 }
 
+/// The wells whose rows the model was FITTED on: those selected for training, less the ones that
+/// gave no usable row and less the ones a whole-well blind split held back.
+///
+/// This is the one list every record of "who trained this model" reads - the role stamped on each
+/// curve, the count beside it, the wells a saved model names, and the training inputs a curve's
+/// ancestry cites. They used to read the SELECTION instead, so a well held blind was recorded as
+/// training rock on its own curve and in every report that printed the curve's provenance, and a
+/// selected well that carried none of the curves was cited as an input - which refused the write
+/// of every well, after the fit, under a message that named a curve and no well.
+fn fitted_wells(train: &[String], empty: &[String], blind: &[String]) -> Vec<String> {
+    train.iter().filter(|id| !empty.contains(id) && !blind.contains(id)).cloned().collect()
+}
+
+/// What one well was to the model that wrote its curve. Four cases, and the third is the one a
+/// reader most needs kept apart: a blind well's curve is a test of the model, not a product of it.
+fn ml_well_role(well: &str, train: &[String], empty: &[String], blind: &[String]) -> &'static str {
+    if !train.iter().any(|id| id == well) {
+        "applied only - this well did not train the model, so its curve is an extrapolation from other wells"
+    } else if empty.iter().any(|id| id == well) {
+        "selected for training but contributed no usable rows - it did NOT train the model, so its curve is an extrapolation"
+    } else if blind.iter().any(|id| id == well) {
+        "held blind - this well was kept out of the fit to test the model, so its curve is an extrapolation from other wells and the blind score was measured on it"
+    } else {
+        "trained and applied - this well's own rock is part of what the model learned from"
+    }
+}
+
 fn ml_fit_ancestry_inputs(
     req: &MlRequest,
     output_well: &str,
     features: &[String],
+    fitted: &[String],
 ) -> Vec<(String, String, String)> {
     let mut inputs = Vec::new();
     let mut push = |well_id: &str, argument: String, curve: &str| {
@@ -2270,7 +2298,7 @@ fn ml_fit_ancestry_inputs(
     {
         push(output_well, "apply mask".into(), mask);
     }
-    for well_id in &req.train_well_ids {
+    for well_id in fitted {
         for feature in features {
             push(well_id, format!("training feature {feature}"), feature);
         }
@@ -3265,6 +3293,7 @@ fn run_ml_coverage(
         catalog_unit(&conn, &target)
     };
 
+    let mut fitted_any: Vec<String> = Vec::new();
     for (ci, &cand) in candidates.iter().enumerate() {
         let sub: Vec<String> =
             features.iter().enumerate().filter(|(k, _)| cand & (1 << k) != 0).map(|(_, f)| f.clone()).collect();
@@ -3281,7 +3310,7 @@ fn run_ml_coverage(
         }
 
         // Trains on every row carrying this subset, whatever else those rows carry.
-        let (mut x_train, mut y_train, mut groups, _empty, roster) = {
+        let (mut x_train, mut y_train, mut groups, seg_empty, roster) = {
             let conn = db.lock().unwrap();
             assemble_training(&conn, &req.train_well_ids, &sub, &target, mask_curve.as_ref(), req.input_set.as_deref(), req.interval)
         };
@@ -3324,6 +3353,7 @@ fn run_ml_coverage(
         let by_sample =
             req.split_mode.as_deref().map(str::trim).unwrap_or("well").eq_ignore_ascii_case("sample");
         let mut blind_mask: Vec<f32> = Vec::new();
+        let mut seg_blind: Vec<String> = Vec::new();
         if let Some(f) = req.blind_fraction.filter(|f| *f > 0.0) {
             if by_sample {
                 let strata = strata_for(&y_train, req.task == "classification");
@@ -3333,6 +3363,15 @@ fn run_ml_coverage(
                 let bg: Vec<usize> = pos.iter().map(|&i| contributing[i]).collect();
                 blind_mask =
                     groups.iter().map(|g| if bg.contains(&(*g as usize)) { 1.0 } else { 0.0 }).collect();
+                seg_blind = bg.iter().filter_map(|&g| req.train_well_ids.get(g).cloned()).collect();
+            }
+        }
+        // The wells THIS segment's model was fitted on. A well trains the run if it trained any
+        // segment, so the union is what a curve's ancestry cites.
+        let seg_fitted = fitted_wells(&req.train_well_ids, &seg_empty, &seg_blind);
+        for id in &seg_fitted {
+            if !fitted_any.contains(id) {
+                fitted_any.push(id.clone());
             }
         }
 
@@ -3439,10 +3478,10 @@ fn run_ml_coverage(
         let mut model_name = None;
         if let Some(name) = &save_name {
             let conn = db.lock().unwrap();
-            let trained_on: Vec<String> = roster.iter().filter(|r| r.rows > 0).map(|r| r.well.clone()).collect();
+            let trained_on: Vec<String> = roster.iter().filter(|r| r.rows > 0 && seg_fitted.contains(&r.well_id)).map(|r| r.well.clone()).collect();
             let training_json = serde_json::to_string(&TrainingRecord {
                 mask_curve: mask_curve.clone(),
-                wells: roster.iter().filter(|r| r.rows > 0).cloned().collect(),
+                wells: roster.iter().filter(|r| r.rows > 0 && seg_fitted.contains(&r.well_id)).cloned().collect(),
             })
             .ok();
             let runtime_json = (!run.runtime.is_null()).then(|| run.runtime.to_string());
@@ -3461,7 +3500,8 @@ fn run_ml_coverage(
                     params_json: &serde_json::to_string(&req.params).unwrap_or_default(),
                     metrics_json: &serde_json::to_string(&m).unwrap_or_default(),
                     trained_on: &trained_on,
-                    n_train,
+                    // The rows the model was fitted on: with whole wells held blind, theirs are not.
+                    n_train: if seg_blind.is_empty() { n_train } else { n_train - blind_rows },
                     standardize: req.params.get("standardize").and_then(|v| v.as_bool()).unwrap_or(true),
                     note: req.model_note.as_deref(),
                     data: &run.model_blob,
@@ -3614,8 +3654,7 @@ fn run_ml_coverage(
                             format!("cannot record ML coverage segments: {error}")
                         })?,
                     );
-                let inputs = ml_fit_ancestry_inputs(req, &w.well_id,
-                &features);
+                let inputs = ml_fit_ancestry_inputs(req, &w.well_id, &features, &fitted_any);
                 let outputs = curves
                     .iter()
             .map(|(name, _)| (*name).to_string())
@@ -4197,6 +4236,7 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
     let mut groups: Vec<f32> = Vec::new();
     let mut empty_train: Vec<String> = Vec::new();
     let mut roster: Vec<TrainWellRecord> = Vec::new();
+    let mut import_set_wells: Vec<String> = Vec::new();
     let mut apply: Vec<ApplyWell> = Vec::new();
     let mut x_apply: Vec<f32> = Vec::new();
     let frame_report: Vec<String>;
@@ -4211,6 +4251,22 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
             groups = gt;
             empty_train = empty;
             roster = rec;
+            // Which of the wells with no LOG set of the asked name hold an IMPORTED set of it.
+            // Those were read from the delivery, on its own depths - not from the current store.
+            if let Some(set) = req.input_set.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                for r in roster.iter().filter(|r| r.set_id.is_none()) {
+                    let held = conn
+                        .query_row(
+                            "SELECT 1 FROM curve_meta WHERE well_id = ?1 AND upper(set_name) = upper(?2) LIMIT 1",
+                            duckdb::params![r.well_id, set],
+                            |_| Ok(()),
+                        )
+                        .is_ok();
+                    if held {
+                        import_set_wells.push(r.well_id.clone());
+                    }
+                }
+            }
         }
         // SB-MLA-054. Asked on the wells the model LEARNS from, and on the target as well as the
         // features — a target on a different grid empties the fit just as thoroughly as an input
@@ -4371,10 +4427,13 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
     // from live values is exactly the confusion the requirement exists to prevent.
     if supervised {
         if let Some(set) = req.input_set.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let missing: Vec<&str> =
-                roster.iter().filter(|r| r.set_id.is_none()).map(|r| r.well.as_str()).collect();
-            if !missing.is_empty() {
-                notes.push(ml_set_note(set, &missing, roster.len()));
+            let missing: Vec<&str> = roster
+                .iter()
+                .filter(|r| r.set_id.is_none() && !import_set_wells.contains(&r.well_id))
+                .map(|r| r.well.as_str())
+                .collect();
+            if let Some(note) = ml_set_note(set, &missing, roster.len(), import_set_wells.len()) {
+                notes.push(note);
             }
         }
     }
@@ -4474,6 +4533,12 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
             wells_pooled: contributing.len(),
         }
     });
+
+    // Who trained the model, stated once for every record below. In sample mode no well is held
+    // back whole, so `blind_wells` is empty and every contributing well is a fitted one.
+    let blind_wells: Vec<String> =
+        blind_groups.iter().filter_map(|&g| req.train_well_ids.get(g).cloned()).collect();
+    let fitted = fitted_wells(&req.train_well_ids, &empty_train, &blind_wells);
 
     // SB-MLA-033. Resolved AFTER the features are resolved and before anything is fitted, so a
     // basis that does not cover the inputs costs the user a message rather than a run.
@@ -4683,10 +4748,8 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                         .unwrap_or("the Python side returned no model (is joblib installed?)");
                     notes.push(format!("the model was NOT saved: {why}"));
                 } else {
-                    let trained_on: Vec<String> = req
-                        .train_well_ids
+                    let trained_on: Vec<String> = fitted
                         .iter()
-                        .filter(|id| !empty_train.contains(id))
                         .map(|id| {
                             conn.query_row(
                                 "SELECT well_name FROM wells WHERE well_id = ?1",
@@ -4704,7 +4767,7 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                         // SB-MLA-004. The mask BY NAME, or an explicit `None` — the two are
                         // different facts about the run, not a value and its absence.
                         mask_curve: mask_curve.clone(),
-                        wells: roster.iter().filter(|r| r.rows > 0).cloned().collect(),
+                        wells: roster.iter().filter(|r| r.rows > 0 && fitted.contains(&r.well_id)).cloned().collect(),
                     })
                     .ok();
                     let runtime_json = (!runtime.is_null()).then(|| runtime.to_string());
@@ -4727,7 +4790,9 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                             params_json: &params_json,
                             metrics_json: &serde_json::to_string(&metrics).unwrap_or_default(),
                             trained_on: &trained_on,
-                            n_train,
+                            // The rows the model was fitted on: with whole wells held blind,
+                            // theirs are not, and the roster above no longer lists those wells.
+                            n_train: if blind_wells.is_empty() { n_train } else { n_train - split.as_ref().map_or(0, |s| s.blind_rows) },
                             standardize: req
                                 .params
                                 .get("standardize")
@@ -4855,16 +4920,17 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                         // training that contributed nothing is recorded as its own case rather than
                         // folded into "applied only" — the user believed it was training rock, and
                         // the record should say the fit disagreed.
-                        rec["well_role"] = serde_json::json!(if !req.train_well_ids.contains(&aw.well_id) {
-                            "applied only - this well did not train the model, so its curve is an extrapolation from other wells"
-                        } else if empty_train.contains(&aw.well_id) {
-                            "selected for training but contributed no usable rows - it did NOT train the model, so its curve is an extrapolation"
-                        } else {
-                            "trained and applied - this well's own rock is part of what the model learned from"
-                        });
-                        rec["n_trained_wells"] = serde_json::json!(
-                            req.train_well_ids.iter().filter(|id| !empty_train.contains(*id)).count()
-                        );
+                        rec["well_role"] = serde_json::json!(ml_well_role(&aw.well_id, &req.train_well_ids, &empty_train, &blind_wells));
+                        rec["n_trained_wells"] = serde_json::json!(fitted.len());
+                        // Which wells were held blind, by name: the count is in the blind record,
+                        // and a reader of one curve cannot otherwise tell which wells it means.
+                        if !blind_wells.is_empty() {
+                            rec["blind_wells"] = serde_json::json!(roster
+                                .iter()
+                                .filter(|r| blind_wells.contains(&r.well_id))
+                                .map(|r| r.well.clone())
+                                .collect::<Vec<_>>());
+                        }
                         rec["n_applied_wells"] = serde_json::json!(apply.len());
                         if let (Some(id), Some(nm)) = (&model_id, &model_name) {
                             rec["model_id"] = serde_json::json!(id);
@@ -4888,7 +4954,7 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                     {
                     target.extend(extra.clone());
                     }
-                    let inputs = ml_fit_ancestry_inputs(req, &aw.well_id, &features);
+                    let inputs = ml_fit_ancestry_inputs(req, &aw.well_id, &features, &fitted);
                     let outputs = refs.iter().map(|(name, _)| (*name).to_string())
                         .collect::<Vec<_>>();
                     let complete = crate::ancestry::complete_curve_run_spec(
@@ -5502,34 +5568,37 @@ pub(crate) struct MlRun {
     pub runtime: serde_json::Value,
 }
 
-/// The note for training wells that do not carry the requested input set.
+/// What a named input set turned out to be, for the wells the model learned from.
 ///
-/// "Set" names two different stores in this product, and choosing the wrong one is SILENT: import
-/// sets resolve by mnemonic, so the run reads exactly the rows the user wanted and then reports a
-/// note they have no reason to connect to the box they filled in. A **log set** is a version of an
-/// interpretation (RAW / EDIT / FINAL, written by a module run); an **import set** is a delivery of
-/// measured curves, named in the LAS wizard (FPROOH, WIRE).
+/// "Set" names two stores, and the run treats them differently. A **log set** is a version of an
+/// interpretation (RAW / EDIT / FINAL, written by a module run): a curve it wrote is read from
+/// that version. An **imported set** is a delivery of measured curves, named in the LAS wizard:
+/// the run then works on the delivery's OWN depths and takes every curve the delivery holds from
+/// it. A well with neither falls back to the current values, which is a silent change of
+/// provenance for that well and is named.
 ///
-/// The explanation is added only when NO well matched, because that is the shape a wrong-store
-/// guess makes. A genuinely missing interpretation version is patchy across a field — some wells
-/// were re-run and some were not — and telling that user they picked the wrong KIND of set would be
-/// a confident wrong answer.
-fn ml_set_note(set: &str, missing: &[&str], total: usize) -> String {
-    let mut s = format!(
-        "{} of {total} training well(s) have no LOG set named '{set}', so their rows were read from \
-         the CURRENT store instead: {}.",
-        missing.len(),
-        missing.join(", "),
-    );
-    if missing.len() == total {
-        s.push_str(&format!(
-            " No well has it, which usually means '{set}' is an IMPORT set (a delivery named in the \
-             LAS wizard) rather than a LOG set (a version of an interpretation - RAW, EDIT, FINAL - \
-             written by a module run). Import sets are resolved automatically by mnemonic and do not \
-             need choosing here, so the rows above are the ones you wanted either way."
+/// This note used to say an imported set "does not need choosing here" and that the rows were
+/// "the ones you wanted either way". That stopped being true when a run on an imported set began
+/// reading that set's own depths and its own copy of a curve: on a field run the choice decided
+/// whether TVDSS came from the delivery or from the survey, and whether 278 or 259 thousand rows
+/// were fitted. So an imported set is now SAID to have been read as one.
+///
+/// Nothing to say, and `None`, when every well carries a log set of the name.
+fn ml_set_note(set: &str, missing: &[&str], total: usize, imported: usize) -> Option<String> {
+    let mut parts: Vec<String> = Vec::new();
+    if imported > 0 {
+        parts.push(format!(
+            "'{set}' is an IMPORTED set (a delivery) in {imported} of {total} training well(s): there the run worked on that set's own depths and read every curve the set holds from it, and any other curve from the current values."
         ));
     }
-    s
+    if !missing.is_empty() {
+        parts.push(format!(
+            "{} of {total} training well(s) have no log set and no imported set named '{set}', so their rows were read from the CURRENT store instead: {}.",
+            missing.len(),
+            missing.join(", "),
+        ));
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
 }
 
 /// How many bins the mode is read off.
@@ -7019,6 +7088,49 @@ mod tests {
         assert_eq!(eff["seed"]["value"], serde_json::json!(42));
         assert!(eff["seed"]["source"].is_string(), "a defaulted value names where the default came from");
         assert_eq!(eff["degree"]["defaulted"], serde_json::json!(true), "the algorithm's own default counts too");
+    }
+
+    /// Who trained a model is one list, and three things are not on it: a well that was not
+    /// selected, a selected well that gave no usable row, and a well a whole-well blind split
+    /// held back. Each curve's role, and the training inputs its ancestry cites, read that list.
+    ///
+    /// Found on a field run: thirteen wells held blind were each recorded as "trained and
+    /// applied - this well's own rock is part of what the model learned from", which is the
+    /// sentence a report prints beside the curve; and nine selected wells that carried none of
+    /// the curves were cited as training inputs, which refused the write of all the others.
+    /// Pinned from both sides: with nothing held back and nothing empty, every selected well is
+    /// cited as before.
+    #[test]
+    fn a_well_held_blind_is_recorded_as_held_blind_and_only_fitted_wells_are_cited_as_training() {
+        let ids = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<String>>();
+        let train = ids(&["A", "B", "C", "D"]);
+        let (empty, blind) = (ids(&["D"]), ids(&["C"]));
+        let fitted = fitted_wells(&train, &empty, &blind);
+        assert_eq!(fitted, ids(&["A", "B"]));
+
+        let role = |well: &str| ml_well_role(well, &train, &empty, &blind);
+        assert!(role("A").starts_with("trained and applied"), "{}", role("A"));
+        assert!(role("C").starts_with("held blind"), "a blind well is not training rock: {}", role("C"));
+        assert!(role("D").starts_with("selected for training but contributed no usable rows"), "{}", role("D"));
+        assert!(role("E").starts_with("applied only"), "{}", role("E"));
+
+        let req = mk_req("regression", &["GR", "DT"], Some("RHOB"), &train, &train);
+        let features = ids(&["GR", "DT"]);
+        let cited = ml_fit_ancestry_inputs(&req, "C", &features, &fitted);
+        let trained: Vec<&str> = cited.iter().filter(|(_, argument, _)| argument.starts_with("training")).map(|(well, _, _)| well.as_str()).collect();
+        assert!(trained.iter().all(|well| *well == "A" || *well == "B"), "only fitted wells are training inputs: {cited:?}");
+        assert!(trained.contains(&"A") && trained.contains(&"B"));
+        assert!(cited.iter().any(|(well, argument, curve)| well == "C" && argument == "apply feature GR" && curve == "GR"), "the blind well still cites its own inputs: {cited:?}");
+        assert!(cited.iter().any(|(well, argument, curve)| well == "A" && argument == "training target" && curve == "RHOB"));
+
+        // The other side: nothing held back, nothing empty - every selected well trained.
+        let all = fitted_wells(&train, &[], &[]);
+        assert_eq!(all, train);
+        let cited = ml_fit_ancestry_inputs(&req, "A", &features, &all);
+        for well in ["A", "B", "C", "D"] {
+            assert!(cited.iter().any(|(id, argument, _)| id == well && argument.starts_with("training feature")), "{well} is cited: {cited:?}");
+        }
+        assert!(ml_well_role("C", &train, &[], &[]).starts_with("trained and applied"));
     }
 
     fn mk_req(task: &str, features: &[&str], target: Option<&str>, train: &[String], apply: &[String]) -> MlRequest {
@@ -10275,30 +10387,28 @@ mod tests {
         );
     }
 
-    /// "Set" names two different stores, and choosing the wrong one is silent: the run reads the
-    /// right rows anyway (import sets resolve by mnemonic) and reports a note the user has no reason
-    /// to connect to the box they filled in. Seen on real data — every well reported as lacking a
-    /// log set that was in fact the name of the LAS delivery.
+    /// A named input set is one of two stores, and the note says which it was. A delivery (an
+    /// imported set) is SAID to have been read as one - on its own depths, its own curves - and is
+    /// never reported as "read from the current store", which is what the note used to say of
+    /// every well while the run in fact read the delivery. A well with neither kind of set is
+    /// named, because its rows did come from the current values.
     ///
-    /// Pinned from both sides: unanimous absence earns the explanation, and a PATCHY one must not,
-    /// because a genuinely missing interpretation version is patchy across a field and telling that
-    /// user they picked the wrong kind of set would be wrong.
+    /// Pinned from both sides: all wells on the delivery, one well with nothing, and no note at
+    /// all when every well carries the log set.
     #[test]
-    fn a_log_set_no_well_has_is_explained_as_the_other_kind_of_set_and_a_patchy_one_is_not() {
-        let all_missing = ml_set_note("FPROOH", &["W1", "W2", "W3"], 3);
-        assert!(
-            all_missing.contains("IMPORT set") && all_missing.contains("LAS wizard"),
-            "a set no well has should name the other store: {all_missing}",
-        );
-        let patchy = ml_set_note("FINAL", &["W2"], 3);
-        assert!(
-            !patchy.contains("IMPORT set"),
-            "a version genuinely missing from ONE well of three is not a wrong-store guess: {patchy}",
-        );
-        assert!(
-            patchy.contains("FINAL") && patchy.contains("W2"),
-            "it still has to say which set and which well: {patchy}",
-        );
+    fn an_input_set_that_is_a_delivery_is_said_to_be_read_as_one_and_a_well_with_neither_is_named() {
+        let delivery = ml_set_note("FPROOH", &[], 3, 3).expect("a delivery is worth saying");
+        assert!(delivery.contains("IMPORTED set") && delivery.contains("own depths"), "{delivery}");
+        assert!(!delivery.contains("CURRENT store"), "a delivery was not read from the current store: {delivery}");
+        assert!(!delivery.contains("do not need choosing"), "the choice changes what is read: {delivery}");
+
+        let patchy = ml_set_note("FINAL", &["W2"], 3, 0).expect("a well with neither is named");
+        assert!(patchy.contains("FINAL") && patchy.contains("W2") && patchy.contains("CURRENT store"), "{patchy}");
+        assert!(!patchy.contains("IMPORTED set"), "no well read a delivery here: {patchy}");
+
+        let mixed = ml_set_note("FPROOH", &["W3"], 3, 2).unwrap();
+        assert!(mixed.contains("2 of 3") && mixed.contains("W3"), "{mixed}");
+        assert_eq!(ml_set_note("FINAL", &[], 3, 0), None, "every well has the log set: nothing to say");
     }
 
     /// A support-vector fit is the one phase of a portfolio run that can sit for an hour with no
