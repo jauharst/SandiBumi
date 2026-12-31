@@ -28,6 +28,8 @@ const HEADER_H_FIRST: f64 = 32.0; // full metadata block on page 1
 const HEADER_H_RUN: f64 = 8.0; // running header on later pages
 const TRACK_HEADER_H: f64 = 12.0; // per-page track title + scale strip, for one scale line
 const HEADER_LINE_H: f64 = 3.0; // pitch of the lines a track header lists under its title
+const TITLE_LINE_H: f64 = 3.2; // pitch of the lines of a track title that wraps
+const TITLE_MAX_LINES: usize = 3; // the most lines a title wraps onto; what is left is then cut
 const HEADER_MAX_LINES: usize = 14; // the most lines one header lists; the last then counts the rest
 const EDGE_FILL_OPACITY: f32 = 0.25; // strength of a shading to a track edge when the curve states none
 const CROSSOVER_FILL_OPACITY: f32 = 0.3; // strength of a shading between two curves when the curve states none
@@ -424,7 +426,7 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
     }
     // After the converted scales, because the header band is measured with them: two curves on
     // one stored scale share a scale line until one of them is shown in another unit.
-    let track_header_h = track_header_h(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied());
+    let track_header_h = track_header_h(&spec.layout, pw - MARGIN_L - MARGIN_R - DEPTH_TRACK_W, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied());
     let track_h_first = ph - MARGIN_T - MARGIN_B - HEADER_H_FIRST - track_header_h;
     let track_h_run = ph - MARGIN_T - MARGIN_B - HEADER_H_RUN - track_header_h;
     let units_per_page_first = track_h_first / mm_per_unit;
@@ -835,21 +837,13 @@ fn build_page(
     let area_x1 = pw - MARGIN_R;
     let tracks_x0 = area_x0 + DEPTH_TRACK_W;
     let track_top = header_bottom;
-    let grid_top = track_top + track_header_h(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied());
+    let grid_top = track_top + track_header_h(&spec.layout, area_x1 - tracks_x0, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied());
     let grid_bot = ph - MARGIN_B;
 
     let y_of = |d: f32| grid_top + (d - page_top) as f64 * mm_per_unit;
 
     // Track x spans from width weights.
-    let total_w: f32 = spec.layout.tracks.iter().map(|t| t.width_weight.max(0.05)).sum();
-    let avail = area_x1 - tracks_x0;
-    let mut xs: Vec<(f64, f64)> = Vec::new();
-    let mut cx = tracks_x0;
-    for t in &spec.layout.tracks {
-        let w = avail * (t.width_weight.max(0.05) / total_w) as f64;
-        xs.push((cx, cx + w));
-        cx += w;
-    }
+    let xs = track_spans(&spec.layout, tracks_x0, area_x1 - tracks_x0);
 
     // Zone bands (behind everything).
     for (zi, z) in zones.iter().enumerate() {
@@ -3032,20 +3026,59 @@ fn header_lines(rows: &[HeaderRow]) -> Vec<HeaderLine<'_>> {
 /// One height for the whole layout, so every track's grid starts at the same place. `shown` is
 /// the converted scale of a curve by the position of its track and its own - the SAME scales
 /// the headers are then drawn with, because which names share a scale line depends on them.
-fn track_header_h(layout: &crate::layout::Layout, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>) -> f64 {
+/// `avail` is the width all the tracks share: a title wraps by its track's width, and every
+/// line it takes past the first is added to what that track needs.
+fn track_header_h(layout: &crate::layout::Layout, avail: f64, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>) -> f64 {
+    let spans = track_spans(layout, 0.0, avail);
     layout
         .tracks
         .iter()
         .enumerate()
         .map(|(track_index, track)| {
             let rows = header_rows(track, &|curve_index| shown(track_index, curve_index));
-            if rows.len() < 2 {
-                TRACK_HEADER_H
-            } else {
-                (5.4 + HEADER_LINE_H * header_lines(&rows).len() as f64).max(TRACK_HEADER_H)
-            }
+            let listed = if rows.len() < 2 { TRACK_HEADER_H } else { (5.4 + HEADER_LINE_H * header_lines(&rows).len() as f64).max(TRACK_HEADER_H) };
+            let (x0, x1) = spans[track_index];
+            listed + TITLE_LINE_H * title_lines(&track.title, (x1 - x0) - 0.6).len().saturating_sub(1) as f64
         })
         .fold(TRACK_HEADER_H, f64::max)
+}
+
+/// The left and right edge of every track, from the width weights: the tracks share `avail`
+/// from `x0` on. ONE statement of it, for the page that draws the tracks and for the header
+/// band that is measured before any is drawn - a title wraps by the width its track will have.
+fn track_spans(layout: &crate::layout::Layout, x0: f64, avail: f64) -> Vec<(f64, f64)> {
+    let total_w: f32 = layout.tracks.iter().map(|t| t.width_weight.max(0.05)).sum();
+    let mut cx = x0;
+    layout
+        .tracks
+        .iter()
+        .map(|t| {
+            let w = avail * (t.width_weight.max(0.05) / total_w) as f64;
+            cx += w;
+            (cx - w, cx)
+        })
+        .collect()
+}
+
+/// A track title on the lines it needs, each with its type size: broken at word spaces only,
+/// a line begun where the next word would run past the track. A title that fits is one line at
+/// the standard size, as it always printed. A single word wider than the track is made smaller
+/// and then cut, as a whole title used to be - a word broken in the middle reads as two. Past
+/// the limit of lines the rest stays on the last one, which is then fitted the same way.
+fn title_lines(title: &str, width: f64) -> Vec<(String, f64)> {
+    const SIZE: f64 = 2.9;
+    let mut lines: Vec<String> = Vec::new();
+    for word in title.split_whitespace() {
+        let at_limit = lines.len() == TITLE_MAX_LINES;
+        match lines.last_mut() {
+            Some(last) if at_limit || text_w(&format!("{last} {word}"), SIZE, true) <= width => {
+                last.push(' ');
+                last.push_str(word);
+            }
+            _ => lines.push(word.to_string()),
+        }
+    }
+    lines.iter().filter_map(|line| fit_text(line, SIZE, width, 2.0, true)).collect()
 }
 
 /// Advance widths of Helvetica and of Helvetica-Bold for the printable ASCII characters (space
@@ -3164,12 +3197,13 @@ fn draw_track_header(
         stroke: Some("#333333".into()),
         sw: 0.2,
     });
-    // Every text of a header is fitted to its track: smaller first, then cut. Run past the
-    // edge it prints over the next track's and neither can be read.
-    if let Some((title, size)) = fit_text(&track.title, 2.9, (tx1 - tx0) - 0.6, 2.0, true) {
+    // Every text of a header is fitted to its track. Run past the edge it prints over the next
+    // track's and neither can be read. The title wraps onto further lines first; any other
+    // text is made smaller and then cut.
+    for (index, (title, size)) in title_lines(&track.title, (tx1 - tx0) - 0.6).into_iter().enumerate() {
         ops.push(DrawOp::Text {
             x: (tx0 + tx1) / 2.0,
-            y: top + 4.0,
+            y: top + 4.0 + TITLE_LINE_H * index as f64,
             size,
             anchor: Anchor::Middle,
             color: "#111111".into(),
@@ -3235,30 +3269,40 @@ fn draw_track_header(
     const RAMP_W: f64 = RAMP_STEP_W * HEADER_RAMP_BINS.len() as f64;
     let lines = header_lines(&rows);
     let count = lines.len();
+    let room = (tx1 - tx0) - 1.6;
+    // The marks of a name: its ramp, its hatch, the width of the mark before the hatch and of
+    // all its marks together.
+    fn marks(row: &HeaderRow, room: f64) -> (Option<&str>, Option<&(String, f64, &'static crate::layout::FillPattern)>, f64, f64) {
+        let ramp = row.ramp.as_deref().filter(|_| room >= RAMP_W + SWATCH_GAP + 4.0);
+        let hatch = row.hatch.as_ref().filter(|_| {
+            let marks = HATCH_W + if row.layer { 0.0 } else { SWATCH_W + SWATCH_GAP };
+            text_w(&row.name, NAME_FLOOR, false) <= room - marks - SWATCH_GAP
+        });
+        let lead_w = if ramp.is_some() {
+            RAMP_W
+        } else if hatch.is_some() && row.layer {
+            0.0
+        } else {
+            SWATCH_W
+        };
+        (ramp, hatch, lead_w, lead_w + hatch.map_or(0.0, |_| HATCH_W + if lead_w > 0.0 { SWATCH_GAP } else { 0.0 }))
+    }
+    // Marks and names start at the left edge, and the names of a track start in ONE column,
+    // after the widest marks of the track: a list read down its left edge, as a legend is. A
+    // name too long for that column starts after its own marks instead, so lining the names up
+    // never cuts one that fitted.
+    let column = lines.iter().filter_map(|line| if let HeaderLine::Name(row) = line { Some(marks(row, room).3) } else { None }).fold(0.0, f64::max);
     for (index, line) in lines.into_iter().enumerate() {
         let y = bot - 1.2 - HEADER_LINE_H * (count - 1 - index) as f64;
         match line {
             HeaderLine::Name(row) => {
-                let room = (tx1 - tx0) - 1.6;
                 if room < SWATCH_W {
                     continue;
                 }
-                let ramp = row.ramp.as_deref().filter(|_| room >= RAMP_W + SWATCH_GAP + 4.0);
-                let hatch = row.hatch.as_ref().filter(|_| {
-                    let marks = HATCH_W + if row.layer { 0.0 } else { SWATCH_W + SWATCH_GAP };
-                    text_w(&row.name, NAME_FLOOR, false) <= room - marks - SWATCH_GAP
-                });
-                let lead_w = if ramp.is_some() {
-                    RAMP_W
-                } else if hatch.is_some() && row.layer {
-                    0.0
-                } else {
-                    SWATCH_W
-                };
-                let swatch_w = lead_w + hatch.map_or(0.0, |_| HATCH_W + if lead_w > 0.0 { SWATCH_GAP } else { 0.0 });
-                let name = fit_text(&row.name, 2.4, room - swatch_w - SWATCH_GAP, NAME_FLOOR, false);
-                let group = swatch_w + name.as_ref().map_or(0.0, |(text, size)| SWATCH_GAP + text_w(text, *size, false));
-                let x0 = tx0 + 0.8 + (room - group) / 2.0;
+                let (ramp, hatch, lead_w, swatch_w) = marks(row, room);
+                let lead = if text_w(&row.name, NAME_FLOOR, false) <= room - column - SWATCH_GAP { column } else { swatch_w };
+                let name = fit_text(&row.name, 2.4, room - lead - SWATCH_GAP, NAME_FLOOR, false);
+                let x0 = tx0 + 0.8;
                 match ramp {
                     Some(palette) => {
                         for (step, bin) in HEADER_RAMP_BINS.iter().enumerate() {
@@ -3277,7 +3321,7 @@ fn draw_track_header(
                     ops.push(DrawOp::Rect { x: bx, y: by, w: HATCH_W, h: HATCH_H, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
                 }
                 if let Some((text, size)) = name {
-                    ops.push(DrawOp::Text { x: x0 + swatch_w + SWATCH_GAP, y, size, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: text });
+                    ops.push(DrawOp::Text { x: x0 + lead + SWATCH_GAP, y, size, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: text });
                 }
             }
             HeaderLine::Scale(row) => ends(ops, row, y),
@@ -5412,7 +5456,7 @@ mod tests {
         let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
         let header = |t: &crate::layout::Track, width: f64| {
             let layout = crate::layout::Layout { name: "t".into(), tracks: vec![t.clone()] };
-            let band = track_header_h(&layout, &|_, _| None);
+            let band = track_header_h(&layout, width, &|_, _| None);
             let mut ops = Vec::new();
             draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None);
             (ops, band)
@@ -5520,6 +5564,108 @@ mod tests {
         assert!(hatches(&header(&coloured, 40.0).0).is_empty());
     }
 
+    /// A printed track title wraps onto further lines at word spaces, and the header band grows
+    /// by those lines for the whole layout; the curve names of a track start at the left, in one
+    /// column after the widest marks. Pinned from both sides: a title that fits still prints as
+    /// the one line it always was and adds nothing to the band, a single word too wide for its
+    /// track is made smaller and never broken, a title past the limit of lines is cut on the
+    /// last one, and a name too long for the shared column starts after its own marks instead
+    /// of being cut to line up.
+    #[test]
+    fn a_printed_track_title_wraps_at_word_spaces_and_curve_names_start_in_one_column_at_the_left() {
+        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
+        let layout = |tracks: Vec<crate::layout::Track>| crate::layout::Layout { name: "t".into(), tracks };
+        let header = |t: &crate::layout::Track, width: f64| {
+            let band = track_header_h(&layout(vec![t.clone()]), width, &|_, _| None);
+            let mut ops = Vec::new();
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None);
+            (ops, band)
+        };
+        let bold = |ops: &[DrawOp]| -> Vec<(String, f64, f64)> {
+            ops.iter().filter_map(|op| match op { DrawOp::Text { s, size, y, bold: true, .. } => Some((s.clone(), *size, *y)), _ => None }).collect()
+        };
+        let name_x = |ops: &[DrawOp], name: &str| ops.iter().find_map(|op| match op { DrawOp::Text { s, x, anchor: Anchor::Start, bold: false, .. } if s == name => Some(*x), _ => None }).unwrap();
+        let titled = |title: &str| {
+            track(serde_json::json!({
+                "title": title, "width_weight": 1.0, "scale_type": "linear",
+                "curves": [
+                    { "curve_name": "NPHI", "color": "#0000ff", "min": 0.45, "max": -0.15 },
+                    { "curve_name": "RHOB", "color": "#ff0000", "min": 1.95, "max": 2.95 }
+                ]
+            }))
+        };
+        let two_lines = 5.4 + HEADER_LINE_H * 4.0;
+
+        // A title that fits: the one line it always was, and nothing added to the band.
+        let (ops, band) = header(&titled("Porosity"), 30.0);
+        assert_eq!(bold(&ops), vec![("Porosity".to_string(), 2.9, 4.0)]);
+        assert_eq!(band, two_lines);
+
+        // A title too long for its track: whole words on further lines at the standard size,
+        // none cut, and the band taller by each line past the first. The names stay under it.
+        let (ops, band) = header(&titled("Density / Neutron / Sonic"), 20.0);
+        let lines = bold(&ops);
+        assert_eq!(lines.iter().map(|(s, _, _)| s.as_str()).collect::<Vec<_>>(), vec!["Density /", "Neutron /", "Sonic"]);
+        assert!(lines.iter().all(|(_, size, _)| *size == 2.9));
+        assert_eq!(lines.iter().map(|(_, _, y)| *y).collect::<Vec<_>>(), vec![4.0, 4.0 + TITLE_LINE_H, 4.0 + 2.0 * TITLE_LINE_H]);
+        assert_eq!(band, two_lines + 2.0 * TITLE_LINE_H);
+        let last_title = 4.0 + 2.0 * TITLE_LINE_H;
+        assert!(ops.iter().all(|op| !matches!(op, DrawOp::Text { bold: false, size, y, .. } if *y - *size < last_title)), "every line under the title is clear of its last line");
+        for (s, size, _) in &lines {
+            assert!(text_w(s, *size, true) <= 20.0 - 0.6 + 1e-9, "'{s}' stays inside its track");
+        }
+
+        // The band is one height for the whole layout: a title that wraps in one track makes
+        // the band taller for the track beside it too.
+        let both = layout(vec![titled("Density / Neutron / Sonic"), titled("Porosity")]);
+        assert_eq!(track_header_h(&both, 40.0, &|_, _| None), two_lines + 2.0 * TITLE_LINE_H);
+        assert_eq!(track_header_h(&both, 200.0, &|_, _| None), two_lines, "and in tracks wide enough it does not wrap");
+
+        // One word wider than the track is made smaller, as a whole title used to be, and is
+        // not broken in the middle.
+        let (ops, band) = header(&titled("Resistivity"), 12.0);
+        let lines = bold(&ops);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].0 == "Resistivity" && lines[0].1 < 2.9 && lines[0].1 >= 2.0, "{:?}", lines[0]);
+        assert_eq!(band, two_lines);
+
+        // Past the limit of lines the rest stays on the last line and is cut there.
+        let (ops, band) = header(&titled("Deep and shallow and micro resistivity logs"), 14.0);
+        let lines = bold(&ops);
+        assert_eq!(lines.len(), TITLE_MAX_LINES);
+        assert!(lines[TITLE_MAX_LINES - 1].0.ends_with(".."), "{:?}", lines);
+        assert!(lines[..TITLE_MAX_LINES - 1].iter().all(|(s, _, _)| !s.ends_with("..")));
+        assert_eq!(band, two_lines + TITLE_LINE_H * (TITLE_MAX_LINES - 1) as f64);
+
+        // Names: the marks start at the left edge and the names in one column after the widest
+        // marks of the track - a hatched shading's swatch and box here, a plain swatch below.
+        let mixed = |plain_name: &str| {
+            track(serde_json::json!({
+                "title": "T", "width_weight": 1.0, "scale_type": "linear",
+                "curves": [
+                    { "curve_name": "GR", "color": "#008000", "min": 0.0, "max": 150.0, "fill": "left", "fill_color": "#ff0000", "fill_pattern": "dots" },
+                    { "curve_name": plain_name, "color": "#000000", "min": 6.0, "max": 16.0 }
+                ]
+            }))
+        };
+        let (ops, _) = header(&mixed("CALI"), 40.0);
+        let column = 0.8 + 2.0 + 0.6 + 4.4 + 0.6;
+        assert!((name_x(&ops, "GR") - column).abs() < 1e-9 && (name_x(&ops, "CALI") - column).abs() < 1e-9, "GR at {}, CALI at {}", name_x(&ops, "GR"), name_x(&ops, "CALI"));
+        let swatch_x: Vec<f64> = ops.iter().skip(1).filter_map(|op| match op { DrawOp::Rect { fill: Some(_), x, h, .. } if *h == 1.5 => Some(*x), _ => None }).collect();
+        assert_eq!(swatch_x, vec![0.8, 0.8], "both swatches start at the left edge");
+        // Two plain curves: the column is one swatch wide.
+        let (ops, _) = header(&titled("Porosity"), 30.0);
+        assert!((name_x(&ops, "NPHI") - 3.4).abs() < 1e-9 && (name_x(&ops, "RHOB") - 3.4).abs() < 1e-9);
+
+        // A name that fits after its own swatch but not after the shared column starts after
+        // its own swatch, whole: lining the names up never cuts one that fitted.
+        let long_name = "RESISTIVITY_DEEP_EDITED";
+        let width = 1.6 + 7.0 + 0.6 + text_w(long_name, 1.7, false) - 1.0;
+        let (ops, _) = header(&mixed(long_name), width);
+        assert!((name_x(&ops, long_name) - 3.4).abs() < 1e-9, "the long name starts at {}", name_x(&ops, long_name));
+        assert!((name_x(&ops, "GR") - column).abs() < 1e-9);
+    }
+
     /// The printed track header lists every curve the track draws by value: its name beside a
     /// swatch of its colour, then its scale - once for neighbours drawn on the same scale - and
     /// a track with one such curve prints the header it always did. Pinned from both sides: a
@@ -5543,7 +5689,8 @@ mod tests {
         };
         let header = |t: &crate::layout::Track, width: f64, height: f64| header_with(t, width, height, &|_| None);
         let layout = |tracks: Vec<crate::layout::Track>| crate::layout::Layout { name: "t".into(), tracks };
-        let band_of = |t: &crate::layout::Track| track_header_h(&layout(vec![t.clone()]), &|_, _| None);
+        let band_of = |t: &crate::layout::Track| track_header_h(&layout(vec![t.clone()]), 200.0, &|_, _| None);
+        let band_at = |t: &crate::layout::Track, width: f64| track_header_h(&layout(vec![t.clone()]), width, &|_, _| None);
         // Every text stays inside its track and no two on one line run into each other.
         let assert_fits = |ops: &[DrawOp], width: f64| {
             let mut spans: Vec<(f64, f64, f64, String)> = Vec::new();
@@ -5583,7 +5730,7 @@ mod tests {
                 { "curve_name": "RT", "color": "#ff0000", "min": 0.2, "max": 2000.0, "scale": "log" }
             ]
         }));
-        let band = track_header_h(&layout(vec![single.clone(), pair.clone()]), &|_, _| None);
+        let band = track_header_h(&layout(vec![single.clone(), pair.clone()]), 200.0, &|_, _| None);
         assert_eq!(band, 5.4 + HEADER_LINE_H * 4.0, "room for the title and four lines, for the whole layout");
         let ops = header(&pair, 24.0, band);
         assert_eq!(texts(&ops), vec!["Porosity", "NPHI", "0.45", "-0.15", "RT", "0.20", "2000 (log)"]);
@@ -5635,7 +5782,7 @@ mod tests {
         }));
         let in_fahrenheit = |track_index: usize, curve_index: usize| (track_index == 0 && curve_index == 0).then_some((32.0f32, 302.0f32));
         assert_eq!(band_of(&warm), 5.4 + HEADER_LINE_H * 3.0);
-        let band = track_header_h(&layout(vec![warm.clone()]), &in_fahrenheit);
+        let band = track_header_h(&layout(vec![warm.clone()]), 200.0, &in_fahrenheit);
         assert_eq!(band, 5.4 + HEADER_LINE_H * 4.0);
         let ops = header_with(&warm, 40.0, band, &|curve_index| in_fahrenheit(0, curve_index));
         assert_eq!(texts(&ops), vec!["T", "TEMP", "32", "302", "GR", "0", "150"]);
@@ -5718,7 +5865,7 @@ mod tests {
             ]
         }));
         for width in [11.0, 14.0, 21.75, 43.5] {
-            let ops = header(&long, width, band_of(&long));
+            let ops = header(&long, width, band_at(&long, width));
             assert_fits(&ops, width);
             assert_eq!(swatches(&ops).len(), 2, "both curves keep their swatch at {width} mm");
             let shown = texts(&ops);
@@ -5729,13 +5876,13 @@ mod tests {
         }
         // In a track with no room for two readable numbers the scale ends are left out, not
         // printed over each other or too small to read; the swatches still tell the curves apart.
-        let sliver = header(&long, 6.0, band_of(&long));
+        let sliver = header(&long, 6.0, band_at(&long, 6.0));
         assert_fits(&sliver, 6.0);
         assert!(!texts(&sliver).iter().any(|s| s == "0.20" || s.starts_with("20000")) && swatches(&sliver).len() == 2, "{:?}", texts(&sliver));
         assert!(sliver.iter().all(|op| !matches!(op, DrawOp::Text { size, .. } if *size < 1.2)));
-        let narrow = texts(&header(&long, 14.0, band_of(&long)));
-        assert!(narrow[0].starts_with("Deep") && narrow[0].ends_with(".."), "a title that cannot be made small enough is cut: {:?}", narrow[0]);
-        assert!(narrow[1].starts_with("RESIS") && narrow[1].ends_with(".."), "and so is a name: {:?}", narrow[1]);
+        let narrow = texts(&header(&long, 14.0, band_at(&long, 14.0)));
+        assert_eq!(narrow[..3], ["Deep and".to_string(), "shallow".to_string(), "resistivity".to_string()], "a title wraps onto lines of whole words");
+        assert!(narrow[3].starts_with("RESIS") && narrow[3].ends_with(".."), "a name that cannot be made small enough is cut: {:?}", narrow[3]);
         let flags = track(serde_json::json!({
             "title": "F", "width_weight": 1.0, "scale_type": "linear",
             "curves": [{ "curve_name": "FACIES", "color": "#000000", "min": 0.0, "max": 1.0, "fill": "blocks" }]

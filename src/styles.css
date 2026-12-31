@@ -1613,9 +1613,9 @@ textarea {
   color: var(--text);
   text-align: center;
   cursor: grab;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* A title wraps onto further lines, as it does in print; it is not cut. A single word wider
+     than its track breaks where it must, because a title that ends in dots names nothing. */
+  overflow-wrap: anywhere;
 }
 
 .track-header.drag-over {
