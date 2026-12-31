@@ -54,6 +54,14 @@ export function fillPattern(style: Pick<CurveStyle, "fill" | "fill_by" | "fill_p
   return (name && FILL_PATTERNS.find((pattern) => pattern.name === name)) || null;
 }
 
+/** What a track header shows for a hatched shading: the shading's colour under its tile. null
+ *  for a shading with no hatch, whose header is then what it always was. The print's header
+ *  asks the same question through `CurveStyle::pattern` (`composite.rs` `header_rows`). */
+export function headerHatch(style: Pick<CurveStyle, "fill" | "fill_by" | "fill_pattern" | "fill_color" | "color">): { color: string; image: string } | null {
+  const pattern = fillPattern(style);
+  return pattern ? { color: style.fill_color ?? style.color, image: patternCssImage(pattern) } : null;
+}
+
 /** A tile as the shader reads it: ink (4), tile width, height, half stroke and one spare (4),
  *  the number of strokes and dots (4), then the strokes and the dots, four numbers each. */
 export function patternUniform(pattern: FillPattern, ink: [number, number, number, number]): Float32Array {

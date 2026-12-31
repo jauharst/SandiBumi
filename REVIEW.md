@@ -22953,3 +22953,30 @@ open, and one spoke of "the dossier". They are reworded.
       separately named methods".
 - [ ] **Hover the Passey TOC entry in the Unconventional menu.** It ends with the papers,
       not with "See docs/...".
+
+## The log view and the composite print show a hatch in the track header (2026-12-31)
+
+A mineral column tells two minerals of one colour apart by their hatch. The track header
+listed each mineral with its colour only, so the column could not be read from its own key.
+The header now shows the hatch too, on screen and on paper.
+
+- **A stacked layer with a hatch** shows a small box of its colour with the hatch over it, in
+  place of the plain colour mark.
+- **A curve shaded to a track edge or to another curve, with a hatch**, keeps the mark of its
+  line and shows the shading in a box beside it.
+- **A shading with no hatch shows what it always did.** So does a shading coloured by a
+  curve's value, which carries no hatch.
+- **On paper the box is 4.4 by 2.4 mm.** The header band is the same height as before, so the
+  print scale and the page breaks do not move. A track too narrow for the box and the name
+  keeps the plain swatch.
+- **Checked** in the running application on a layout with a hatched mineral column, on screen
+  and in the print preview.
+
+- [ ] **Open a log view with a layout whose mineral column has hatches** (Layout properties,
+      Hatch, on a stacked curve). Each hatched mineral shows its hatch in the track header.
+- [ ] **Give a shaded gamma ray a hatch.** The header keeps the green line mark and shows the
+      hatched shading in a box at the right.
+- [ ] **Plot, Composite, Render.** The printed header shows the same hatches beside the
+      mineral names.
+- [ ] **Narrow the column until its header is tight.** The plain colour swatch and the name
+      stay; nothing prints over the next track.
