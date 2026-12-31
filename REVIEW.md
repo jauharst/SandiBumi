@@ -23078,3 +23078,23 @@ yourself. After that the view is yours and a resize leaves it alone. Fit hands i
 - [ ] **Drag the pane wider or dock it somewhere else.** The map fits again.
 - [ ] **Zoom with the wheel, then resize the pane.** Your zoom is kept.
 - [ ] **Press Fit.** The wells fill the pane again.
+
+## Well names on the Field Map pane do not overlap (2026-12-31)
+
+Where wells are close together their names were drawn on top of each other. A name is now
+left out where it would cover another name or another well's marker. Every well keeps its
+marker, and the line above the map says how many names are hidden.
+
+- **Checked in the running application** on a project with 47 located wells in a pane 428 px
+  wide: 18 names are drawn, each readable, and the line reads "47 located - UTM 48S - 29
+  names hidden, zoom in".
+- **Zooming in brings the names back**, because the wells move apart.
+- **Wells inside a drawn polygon and wells of the active group are named first.**
+- **A name near the right edge is drawn to the left of its marker**, so it is not cut off.
+- **Also in this change:** one tooltip in the ML Models pane no longer ends with an internal
+  code in brackets.
+
+- [ ] **Open the Field Map on a field with wells that share a pad.** No name lies over
+      another name or over another well's marker.
+- [ ] **Zoom in on the cluster.** The hidden names appear.
+- [ ] **Draw a polygon round some wells.** Those wells keep their names first.

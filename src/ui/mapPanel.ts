@@ -63,6 +63,25 @@ export function mapRefitsOnResize(viewIsUsers: boolean, wellCount: number, width
   return !viewIsUsers && wellCount > 0 && width > 0;
 }
 
+/** Which names the map draws, given each name's box in drawing order: a name is left out where
+ *  it would be drawn over one already placed, or over anything in `taken` (the well markers).
+ *  Forty-seven wells of one field were drawn with their names on top of each other wherever two
+ *  wells shared a pad, and a pile of names says less than one name; a name lying across another
+ *  well's marker reads as that well's. Every well keeps its marker; zooming in parts the wells
+ *  and brings the names back. The first of two wins, so the caller lists first the wells that
+ *  matter most. */
+export function namesThatFit(
+  boxes: { x: number; y: number; w: number; h: number }[],
+  taken: { x: number; y: number; w: number; h: number }[] = [],
+): boolean[] {
+  const placed = [...taken];
+  return boxes.map((box) => {
+    const clear = placed.every((other) => box.x >= other.x + other.w || other.x >= box.x + box.w || box.y >= other.y + other.h || other.y >= box.y + box.h);
+    if (clear) placed.push(box);
+    return clear;
+  });
+}
+
 export async function buildMapContent(
   setStatus: (t: string) => void,
 ): Promise<{ el: HTMLElement; dispose?: () => void }> {
@@ -104,6 +123,9 @@ export async function buildMapContent(
   let dragVertex: number | null = null;
   let panning: { x: number; y: number } | null = null;
   let enclosed = new Set<string>();
+  // How many names the last drawing left out for want of room, and the number the info line shows.
+  let namesHidden = 0;
+  let namesHiddenShown = 0;
   let activeIds = new Set<string>();
 
   const ctx = () => canvas.getContext("2d")!;
@@ -146,7 +168,9 @@ export async function buildMapContent(
     const zs = zones();
     const zoneLbl = zs.length === 0 ? "no zone set" : zs.length === 1 ? `UTM ${zs[0]}` : `mixed zones (${zs.join(", ")})`;
     const encl = poly.length >= 3 ? ` — polygon encloses ${enclosed.size}` : "";
-    info.textContent = `${wells.length} located · ${zoneLbl}${encl}`;
+    const hidden = namesHidden > 0 ? ` · ${namesHidden} name${namesHidden === 1 ? "" : "s"} hidden, zoom in` : "";
+    namesHiddenShown = namesHidden;
+    info.textContent = `${wells.length} located · ${zoneLbl}${encl}${hidden}`;
     info.classList.toggle("map-warn", zs.length > 1);
     assignBtn.disabled = !(poly.length >= 3 && enclosed.size > 0);
     clearBtn.disabled = poly.length === 0 && !drawing;
@@ -217,12 +241,28 @@ export async function buildMapContent(
       }
     }
 
-    // Wells.
+    // Wells. Names first: which of them have room (`namesThatFit`), the wells inside the
+    // polygon and of the active group before the rest, so a selection is the last to lose its
+    // names.
     const showLabels = wells.length <= 80 || view.scale > 0.02;
     c.font = canvasFont(theme, 11, 400);
-    for (const wl of wells) {
-      const [sx, sy] = toScreen(wl.x, wl.y);
-      if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
+    const onScreen = wells
+      .map((wl) => ({ wl, at: toScreen(wl.x, wl.y) }))
+      .filter(({ at: [sx, sy] }) => !(sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20));
+    const rank = (wl: MapWell) => (enclosed.has(wl.id) ? 0 : activeIds.has(wl.id) ? 1 : 2);
+    const byRank = [...onScreen].sort((a, b) => rank(a.wl) - rank(b.wl));
+    // A name goes to the right of its marker, or to the left where the right would run off
+    // the pane and the left would not.
+    const nameBoxes = byRank.map(({ wl, at: [sx, sy] }) => {
+      const tw = c.measureText(wl.name).width;
+      const x = sx + 7 + tw > w - 2 && sx - 7 - tw >= 2 ? sx - 7 - tw : sx + 7;
+      return { x, y: sy - 7, w: tw, h: 13 };
+    });
+    const fits = namesThatFit(nameBoxes, onScreen.map(({ at: [sx, sy] }) => ({ x: sx - 5, y: sy - 5, w: 10, h: 10 })));
+    const nameX = new Map(byRank.map(({ wl }, i) => [wl.id, nameBoxes[i].x] as const).filter((_, i) => fits[i]));
+    const named = new Set(nameX.keys());
+    namesHidden = showLabels ? onScreen.length - named.size : 0;
+    for (const { wl, at: [sx, sy] } of onScreen) {
       const inEncl = enclosed.has(wl.id);
       const inActive = activeIds.has(wl.id);
       c.beginPath();
@@ -236,11 +276,12 @@ export async function buildMapContent(
         c.arc(sx, sy, 7.5, 0, Math.PI * 2);
         c.stroke();
       }
-      if (showLabels) {
+      if (showLabels && named.has(wl.id)) {
         c.fillStyle = theme.text;
-        c.fillText(wl.name, sx + 7, sy + 3.5);
+        c.fillText(wl.name, nameX.get(wl.id) ?? sx + 7, sy + 3.5);
       }
     }
+    if (namesHidden !== namesHiddenShown) updateInfo();
 
     // Scale bar (bottom-left).
     const barM = niceStep(140 / view.scale);

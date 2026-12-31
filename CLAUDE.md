@@ -2225,6 +2225,14 @@ corruption this code defends against.
   (`mapPanel.ts` `mapRefitsOnResize`); Fit hands the view back. A fit that is guarded by
   "has it been done once" is the fault to look for in any other pane that scales to its size.
   Pinned from both sides by `the_field_map_fits_its_pane_until_the_user_moves_the_view`.
+- **A name on the Field Map is left out where it would cover another name or another well's
+  marker** (2026-12-31, `mapPanel.ts` `namesThatFit`). The wells of one pad carried a pile of
+  names nobody could read, and a name lying across another well's marker reads as that well's.
+  Every well keeps its marker; the pane's info line says how many names are hidden and to zoom
+  in, which parts the wells and brings the names back. Wells inside the polygon and of the
+  active group are placed first, so a selection is the last to lose its names. A name goes to
+  the left of its marker where the right would run off the pane. Pinned from both sides by
+  `a_field_map_name_is_left_out_where_it_would_cover_another_and_the_rest_are_drawn`.
 - Inactive tabs are DETACHED from the DOM (instances survive; querySelector only sees
   the active tab's content).
 - Any CSS `display` rule overrides the `hidden` attribute — always pair with
