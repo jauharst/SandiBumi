@@ -4047,3 +4047,20 @@ test("a_field_map_name_is_left_out_where_it_would_cover_another_and_the_rest_are
   assert.ok(source.includes("const rank = (wl: MapWell) => (enclosed.has(wl.id) ? 0 : activeIds.has(wl.id) ? 1 : 2);"), "a selection is the last to lose its names");
   assert.ok(source.includes("hidden, zoom in"), "the pane says how many names are hidden and what to do");
 });
+
+// The ML pane names an input log set and an output log set in its Input section. Data QC, Compare
+// algorithms, Apply and Distribute each sent them; Run Model did not, so a fit read the current
+// values whatever the picker showed - on a field run a survey-derived TVDSS where the delivered
+// one was chosen - and wrote to the default set whatever was typed. Nothing on screen said so.
+// Pinned from both sides: the run request carries both, and the other four requests still do.
+test("run_model_sends_the_input_and_output_log_set_the_pane_shows", async () => {
+  const source = (await readFile(new URL("../src/ui/mlDialog.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const start = source.indexOf("const req: MlRequest = {");
+  assert.ok(start > 0, "the Run Model request is built in one literal");
+  const request = source.slice(start, source.indexOf("\n    };", start));
+  assert.ok(request.includes("input_set: setPicker.inputSet(),"), "Run Model reads the set the pane names");
+  assert.ok(request.includes("output_set: setPicker.outputSet(),"), "Run Model writes to the set the pane names");
+  const sends = (text) => source.split(text).length - 1;
+  assert.equal(sends("input_set: setPicker.inputSet(),"), 4, "Data QC, Compare, Apply and Run Model");
+  assert.equal(sends("input_set: distSetPicker.inputSet(),"), 1, "Distribute has its own picker");
+});

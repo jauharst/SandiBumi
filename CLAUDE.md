@@ -1673,6 +1673,34 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   the test fails either way. RHG80 and FIELD_OBSERVED never take the correction. Pinned from
   both sides by
   `the_wyllie_compaction_correction_acts_only_where_the_shale_is_slower_than_100_and_never_raises_porosity`.
+- **An ML run reads and writes the log sets the pane names (2026-12-31).** The ML pane's
+  Input section names an input log set and an output log set. Data QC, Compare algorithms,
+  Apply and Distribute each sent them; **Run Model did not**, so a fit read the current values
+  whatever the picker showed and wrote to the default set. On a field run that meant a
+  survey-derived TVDSS where the delivered one was chosen, the well's own depths where the
+  delivery's were meant (259 against 278 thousand rows), and checks on the Data QC tab that
+  described data the model was not fitted on. Nothing on screen said so. Pinned from both sides
+  by `run_model_sends_the_input_and_output_log_set_the_pane_shows`.
+- **Who trained a model is ONE list, `ml::fitted_wells` (2026-12-31).** The wells selected for
+  training, less those that gave no usable row, less those a whole-well blind split held back.
+  The role stamped on each curve (`ml_well_role`), the count beside it, the wells and the row
+  count a saved model names, and the training inputs a curve's ancestry cites all read it. They
+  used to read the SELECTION: thirteen blind wells were each recorded as "trained and applied -
+  this well's own rock is part of what the model learned from", the sentence a report prints
+  beside the curve; and a selected well that carried none of the curves was cited as a training
+  input, which refused the write of EVERY well, after the fit, under a message naming a curve
+  and no well. The runner itself was always right - it never refits on the blind wells - so the
+  scores did not move; the record did. A blind well's role now begins "held blind", and the
+  curve's record names the blind wells. **A new record of who trained a model reads this list,
+  never `train_well_ids`.** Pinned from both sides by
+  `a_well_held_blind_is_recorded_as_held_blind_and_only_fitted_wells_are_cited_as_training`.
+- **A named input set is said to be what it was (2026-12-31).** `ml_set_note` used to tell every
+  user of an imported set that it "does not need choosing here" and that the rows were "the ones
+  you wanted either way". That stopped being true when a run on an imported set began reading
+  the set's own depths and its own copy of a curve. An imported set is now said to have been
+  read as one, and only a well with neither a log set nor an imported set of the name is
+  reported as read from the current store. Pinned by
+  `an_input_set_that_is_a_delivery_is_said_to_be_read_as_one_and_a_well_with_neither_is_named`.
 
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 

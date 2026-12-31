@@ -23165,3 +23165,31 @@ zones are where the correction is needed. Jauhar's ruling: apply it zone by zone
       correction and the samples that did not.
 - [ ] **Open the module's Help.** It says the correction applies only where DT_SH is above
       100 us/ft.
+
+## ML models: a run reads the input set you chose, and a blind well is recorded as blind (2026-12-31)
+
+Found while testing the ML pane on a field study: density predicted from gamma ray, TVDSS and
+sonic, six algorithms, 30 % of the data held back as whole wells. The scores the pane reports
+were right - an independent scoring of the blind wells matched all six to four decimals. Three
+things around them were not.
+
+- **Run Model now reads the Input log set and writes to the Output log set the pane names.**
+  Before, only Data QC, Compare, Apply and Distribute did; Run Model read the current values.
+- **A well held blind is recorded as held blind.** Before, every blind well's curve was stamped
+  "trained and applied - this well's own rock is part of what the model learned from". The
+  record now also names the blind wells, and a saved model lists only the wells it was fitted on.
+- **A selected well that carries none of the curves no longer fails every other well.** Before,
+  the whole run was refused after training, with a message that named a curve and no well.
+- **The note about the input set says what the set was.** An imported set is said to have been
+  read as one, on its own depths; the old note said the choice made no difference.
+
+- [ ] **In ML Models, choose an imported set as the Input log set, pick curves the set holds,
+      and Run Model.** The run's notes say the set was read as an imported set, and the row
+      count matches Data QC's for the same selection.
+- [ ] **Type another name in Output log set and Run Model.** The curve is versioned into that
+      set, not into ML.
+- [ ] **Run with "Hold wells back as a blind test" on, whole wells. Open the Curve Catalog,
+      Ancestry of the predicted curve in a blind well.** Its role begins "held blind", and the
+      record names the blind wells.
+- [ ] **Run with All wells in scope, where some wells lack an input curve.** The wells that
+      have the curves get their prediction; each well that lacks them says so for itself.
