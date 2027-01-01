@@ -2320,7 +2320,16 @@ What the foundation established, and the rules that keep it coherent:
   `.mc-mini` have a face of their own, stated BEFORE `.workflow-mini-active`, which has the same
   weight and must win. A new pane that builds a control without a class needs its root in that
   rule or a class on the control. Pinned by
-  `a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed`. **A run button is
+  `a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed`. **A plain FIELD in
+  a `.mc-dialog` pane is themed by a rule written inside `:where()`** (2027-01-02): the flow-unit
+  pane had two white browser boxes, Lorenz two and the saturation-height fit three, measured
+  in the running application. `:where()` gives the rule no weight, so SandiMin's dense matrix
+  fields (its root is `.mc-dialog` too), the ML pane and Monte Carlo's rows keep their own
+  look; a rule of ordinary weight there would restyle all three. **A pane's tabs share one
+  content box and an inactive tab is not in the page**: measure a pane with its own tab in
+  front, or the numbers are another pane's. **A result note is in the warning colour only
+  where the run fell short of what was asked**; the flow-unit note that names which criterion
+  ran is drawn dim. **A run button is
   as wide as its label, in a pane as in a dialog**: Monte Carlo's was `width: 100%`, sized for a
   520 px dialog, and in a pane it was an orange bar across the window. The rule is stated once,
   on `.form-run-btn` itself, as `width: fit-content` - and NOT as `align-self`, which would
