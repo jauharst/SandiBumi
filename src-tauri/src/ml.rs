@@ -1177,8 +1177,43 @@ def blind_score(model, kind):
             ss_res = float(np.sum((yb - pb) ** 2)); ss_tot = max(float(np.sum((yb - np.mean(yb)) ** 2)), 1e-12)
             metrics["r2_blind"] = 1.0 - ss_res / ss_tot
             metrics["rmse_blind"] = float(np.sqrt(np.mean((yb - pb) ** 2)))
-            for kk in ("r2_blind", "rmse_blind"):
+            # Mean of predicted minus measured: the part of the error a constant shift would remove.
+            # RMSE cannot show it - a model that reads 0.05 high everywhere and one that scatters
+            # 0.05 either way have the same RMSE and need opposite fixes.
+            err = pb - yb
+            metrics["bias_blind"] = float(np.mean(err))
+            for kk in ("r2_blind", "rmse_blind", "bias_blind"):
                 name_protocol(kk, blind_protocol)
+            # The picture of that score - see `BlindPlot` in ml.rs, which takes this key OUT of the
+            # metrics before anything is stored. The crossplot rows are a SAMPLE, spread evenly over
+            # the blind rows (they are ordered well by well, so the first N would be one well); the
+            # histogram and the per-well scores are over EVERY blind row, so they agree with the
+            # scores above by construction.
+            nb = int(len(yb))
+            ix = np.arange(0, nb, max(1, int(np.ceil(nb / 2000.0))))[:2000]
+            gb = groups[blind].astype(int) if groups is not None else np.zeros(nb, dtype=int)
+            fin = lambda a: [None if not np.isfinite(v) else round(float(v), 6) for v in a]
+            # Axis at the 99.5th percentile of the absolute error, so a handful of wild rows cannot
+            # flatten the histogram; what falls outside is COUNTED, never drawn into the end bins.
+            lim = float(np.percentile(np.abs(err), 99.5))
+            if not lim > 0:
+                lim = 1e-9
+            counts, _ = np.histogram(err, bins=41, range=(-lim, lim))
+            per = []
+            for g in np.unique(gb):
+                k = gb == g
+                st = float(np.sum((yb[k] - np.mean(yb[k])) ** 2))
+                # A well whose measured values do not vary has no R2: there is no variance to explain.
+                per.append({"group": int(g), "n": int(np.sum(k)),
+                            "r2": (1.0 - float(np.sum(err[k] ** 2)) / st) if st > 0 else None,
+                            "rmse": float(np.sqrt(np.mean(err[k] ** 2))), "bias": float(np.mean(err[k]))})
+            metrics["blind_plot"] = {
+                "actual": fin(yb[ix]), "pred": fin(pb[ix]), "group": [int(v) for v in gb[ix]],
+                "sampled": int(len(ix)), "total": nb,
+                "hist": {"lo": -lim, "hi": lim, "counts": [int(c) for c in counts],
+                         "outside": int(np.sum(np.abs(err) > lim))},
+                "wells": per,
+            }
         else:
             metrics["accuracy_blind"] = float(np.mean(model.predict(Xb) == yb.astype(int)))
             name_protocol("accuracy_blind", blind_protocol)
@@ -2377,7 +2412,72 @@ pub struct MlResult {
     pub model_name: Option<String>,
     /// Which wells were fitted on and which were held blind. `None` when no split was asked for.
     pub split: Option<SplitReport>,
+    /// The picture of the blind score of a regression. `None` when nothing was held blind, for a
+    /// classifier (whose picture is the confusion matrix), and for a run fitted in segments.
+    pub blind_plot: Option<BlindPlot>,
     pub error: Option<String>,
+}
+
+/// What the pane draws of a blind score: predicted against measured, the error histogram and the
+/// score of each well.
+///
+/// **It is sent to the screen and stored nowhere.** `MlRun` takes it out of the runner's metrics
+/// where they are parsed, because the metrics go into the model record and into the record of every
+/// curve the run writes, and two thousand points repeated in each is the run-record growth this
+/// project has already paid for once.
+///
+/// The crossplot rows are a SAMPLE (`sampled` of `total`); the histogram and the per-well scores
+/// are over every blind row, so they agree with `r2_blind` and `rmse_blind`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BlindPlot {
+    pub actual: Vec<Option<f64>>,
+    pub pred: Vec<Option<f64>>,
+    /// The runner's well index per sampled row. Replaced by `well` before it is sent.
+    #[serde(default, skip_serializing)]
+    group: Vec<usize>,
+    /// The well id of each sampled row, aligned with `actual` and `pred`.
+    #[serde(default)]
+    pub well: Vec<String>,
+    pub sampled: usize,
+    pub total: usize,
+    pub hist: BlindHist,
+    pub wells: Vec<BlindWellScore>,
+}
+
+/// Predicted minus measured, in equal bins from `lo` to `hi`. A row beyond the axis is counted in
+/// `outside` and is in no bin.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BlindHist {
+    pub lo: f64,
+    pub hi: f64,
+    pub counts: Vec<u64>,
+    pub outside: u64,
+}
+
+/// One well's share of the blind score. `r2` is `None` where the well's measured values do not
+/// vary. `bias` is the mean of predicted minus measured.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BlindWellScore {
+    #[serde(default, skip_serializing)]
+    group: usize,
+    #[serde(default)]
+    pub well: String,
+    pub n: usize,
+    pub r2: Option<f64>,
+    pub rmse: f64,
+    pub bias: f64,
+}
+
+/// Names each row and each well of the runner's picture by well id. An index the caller's list
+/// does not cover is a bug and not a well, so it is shown as unknown and never indexed silently.
+fn blind_plot_for(raw: Option<serde_json::Value>, train_well_ids: &[String]) -> Option<BlindPlot> {
+    let mut p: BlindPlot = serde_json::from_value(raw?).ok()?;
+    let id = |g: usize| train_well_ids.get(g).cloned().unwrap_or_else(|| "?".to_string());
+    p.well = p.group.iter().map(|&g| id(g)).collect();
+    for w in &mut p.wells {
+        w.well = id(w.group);
+    }
+    Some(p)
 }
 
 /// The split as it was actually performed, not as it was requested.
@@ -2467,6 +2567,7 @@ fn fail(msg: &str) -> MlResult {
         wells: vec![],
         notes: vec![],
         split: None,
+        blind_plot: None,
         model_id: None,
         model_name: None,
         error: Some(msg.to_string()),
@@ -3720,6 +3821,7 @@ fn run_ml_coverage(
         model_id: None,
         model_name: None,
         split: None,
+        blind_plot: None,
         error: None,
     }
 }
@@ -4570,7 +4672,8 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
         &norm,
     ) {
         Err(e) => fail(&e),
-        Ok(MlRun { mut metrics, outs, model_blob, sklearn, runtime }) => {
+        Ok(MlRun { mut metrics, blind_plot, outs, model_blob, sklearn, runtime }) => {
+            let blind_plot = blind_plot_for(blind_plot, &req.train_well_ids);
             // SB-MLA-001. The runner reports what IT defaulted; the choices Rust made are Rust's
             // to record, and the blind-split seed is one of them — defaulted here, and the single
             // parameter that decides which wells the reported blind score is a score of.
@@ -5084,7 +5187,7 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                 metrics["output_step"] = serde_json::json!(step);
             }
 
-            MlResult { outputs: out_names, metrics, wells, notes, model_id, model_name, split, error: None }
+            MlResult { outputs: out_names, metrics, wells, notes, model_id, model_name, split, blind_plot, error: None }
         }
     }
 }
@@ -5531,6 +5634,7 @@ pub fn apply_ml_model(
         // Applying a saved model fits nothing, so there is no split to report. The split that
         // produced the model is part of the MODEL's record, not of this run.
         split: None,
+        blind_plot: None,
         error: None,
     }
 }
@@ -5560,6 +5664,9 @@ pub(crate) fn exec_ml(
 /// transposition waiting to happen at the one call site that has to get provenance right.
 pub(crate) struct MlRun {
     pub metrics: serde_json::Value,
+    /// The runner's picture of the blind score, as it sent it. Never part of `metrics`: the metrics
+    /// are stored with the model and with every curve, and this is a diagnostic for the screen.
+    pub blind_plot: Option<serde_json::Value>,
     pub outs: Vec<(String, Vec<f32>)>,
     pub model_blob: Vec<u8>,
     /// Kept separate from `runtime` because it is stored in its own column and was there first.
@@ -5923,6 +6030,8 @@ pub(crate) fn exec_ml_full(
     // function — the ordinary path and the per-segment coverage path — from one place, and so it
     // can name the curves the runner is not told about unless a model is being saved.
     let mut metrics = hdr.metrics;
+    // Taken out HERE, the one place every caller's metrics come from, so no caller can store it.
+    let blind_plot = metrics.as_object_mut().and_then(|m| m.remove("blind_plot"));
     let balance = balance_table(feature_names, d, x_train, y_train, blind_mask);
     if !balance.is_empty() {
         if let Some(obj) = metrics.as_object_mut() {
@@ -5945,6 +6054,7 @@ pub(crate) fn exec_ml_full(
     }
     Ok(MlRun {
         metrics,
+        blind_plot,
         outs,
         model_blob: body[expect..].to_vec(),
         sklearn: hdr.sklearn,
@@ -8420,6 +8530,113 @@ mod tests {
         // stops the test passing on a run that held out the wells and then quietly fitted on them.
         let r2b = m["r2_blind"].as_f64().unwrap();
         assert!(r2b > 0.99, "the underlying relation is linear, so the blind r2 should be high: {r2b}");
+    }
+
+    /// The picture of a blind score names every sampled row and every well by well id, never by
+    /// the runner's own index, and an index the run does not know is shown as unknown.
+    #[test]
+    fn the_blind_picture_names_its_rows_by_well_and_sends_no_runner_index() {
+        let ids = vec!["well-a".to_string(), "well-b".to_string()];
+        let raw = serde_json::json!({
+            "actual": [2.1, 2.2, null], "pred": [2.0, 2.3, 2.4], "group": [1, 0, 7],
+            "sampled": 3, "total": 9,
+            "hist": { "lo": -0.2, "hi": 0.2, "counts": [1, 5, 2], "outside": 1 },
+            "wells": [
+                { "group": 1, "n": 6, "r2": 0.9, "rmse": 0.05, "bias": 0.01 },
+                { "group": 0, "n": 3, "r2": null, "rmse": 0.07, "bias": -0.02 },
+            ],
+        });
+        let p = blind_plot_for(Some(raw), &ids).expect("a picture the runner sent is kept");
+        assert_eq!(p.well, vec!["well-b", "well-a", "?"], "each row by its well, an unknown index as unknown");
+        assert_eq!(p.wells[0].well, "well-b");
+        assert_eq!(p.wells[1].well, "well-a");
+        assert_eq!(p.wells[1].r2, None, "a well with no R2 stays without one, it is not zero");
+        assert_eq!(p.actual[2], None, "a missing value stays missing");
+        let sent = serde_json::to_value(&p).unwrap();
+        assert!(sent.get("group").is_none(), "the runner's index is not sent: {sent}");
+        assert!(sent["wells"][0].get("group").is_none(), "nor per well: {sent}");
+        assert_eq!(sent["well"][0], "well-b");
+        assert!(blind_plot_for(None, &ids).is_none(), "no picture where the runner sent none");
+    }
+
+    /// The picture is what the blind score is a score OF, so the two must agree: every blind row
+    /// is in the histogram or counted outside it, the wells' row counts add up to the blind rows,
+    /// and the wells' errors pooled give back the run's own RMSE and bias. And it is stored
+    /// nowhere - not in the run's metrics, not with the saved model, not in a curve's record.
+    /// Needs sklearn.
+    #[test]
+    #[ignore]
+    fn the_blind_picture_agrees_with_the_blind_score_and_is_stored_nowhere() {
+        use crate::db;
+        use duckdb::Connection;
+        use std::sync::Mutex;
+        use uuid::Uuid;
+
+        let conn = Connection::open_in_memory().unwrap();
+        db::create_schema(&conn).unwrap();
+        let n = 60usize;
+        let mut ids = Vec::new();
+        for w in 0..4 {
+            let id = Uuid::new_v4();
+            db::insert_well(&conn, id, &format!("SANDI-{w}"), None, None, Some(0.0)).unwrap();
+            let depths: Vec<f32> = (0..n).map(|i| 1000.0 + i as f32).collect();
+            let gr: Vec<f32> = (0..n).map(|i| 20.0 + (w * 60) as f32 + i as f32).collect();
+            let rhob: Vec<f32> = (0..n).map(|i| 2.0 + (i % 7) as f32 * 0.05).collect();
+            db::insert_standard_curves_as_opened_project(
+                &conn, id, depths.clone(), gr.clone(), vec![f32::NAN; n], vec![f32::NAN; n],
+                rhob.clone(), vec![f32::NAN; n], vec![f32::NAN; n],
+            )
+            .unwrap();
+            // Curved in GR, so a model fitted on two wells misses in the other two and the
+            // picture has real errors to agree about.
+            let t: Vec<f32> = (0..n).map(|i| 0.4 - 0.002 * gr[i] + 0.05 * rhob[i] + 0.00001 * (gr[i] - 100.0).powi(2)).collect();
+            crate::equations::write_computed_curve(&conn, &id.to_string(), &depths, "PHIT_CORE", &t).unwrap();
+            ids.push(id.to_string());
+        }
+        let dbm = Mutex::new(conn);
+        if !ml_can_run() {
+            eprintln!("skipping: no Python with the ML packages");
+            return;
+        }
+
+        let mut req = mk_req("regression", &["GR", "RHOB"], Some("PHIT_CORE"), &ids, &ids);
+        req.blind_fraction = Some(0.5);
+        req.split_seed = Some(11);
+        req.save_model_as = Some("PICTURE".into());
+        let r = run_ml(&dbm, &req, None);
+        assert!(r.error.is_none(), "run failed: {:?}", r.error);
+        let sp = r.split.clone().expect("the split is reported");
+        let m = &r.metrics;
+        let n_blind = m["n_blind"].as_u64().unwrap() as usize;
+        let p = r.blind_plot.as_ref().expect("a regression with a blind split sends its picture");
+
+        assert_eq!(p.total, n_blind, "the picture is of the blind rows");
+        assert!(p.sampled > 0 && p.sampled <= p.total);
+        assert!(p.actual.len() == p.sampled && p.pred.len() == p.sampled && p.well.len() == p.sampled, "one row, one prediction, one well");
+        assert!(p.well.iter().all(|w| sp.blind_wells.contains(w)), "every row drawn is from a blind well: {:?}", p.well);
+        let in_bins: u64 = p.hist.counts.iter().sum();
+        assert_eq!(in_bins + p.hist.outside, n_blind as u64, "every blind row is in a bin or counted outside");
+        assert_eq!(p.wells.len(), 2);
+        assert_eq!(p.wells.iter().map(|w| w.n).sum::<usize>(), n_blind, "the wells add up to the blind rows");
+        let pooled_mse: f64 = p.wells.iter().map(|w| w.n as f64 * w.rmse * w.rmse).sum::<f64>() / n_blind as f64;
+        let pooled_bias: f64 = p.wells.iter().map(|w| w.n as f64 * w.bias).sum::<f64>() / n_blind as f64;
+        let rmse = m["rmse_blind"].as_f64().unwrap();
+        let bias = m["bias_blind"].as_f64().unwrap();
+        assert!(rmse > 1e-4, "the fixture leaves a real error to agree about: {rmse}");
+        assert!((pooled_mse.sqrt() - rmse).abs() < 1e-9 * rmse.max(1.0), "the wells pooled give the run's RMSE: {} vs {rmse}", pooled_mse.sqrt());
+        assert!((pooled_bias - bias).abs() < 1e-9, "and its bias: {pooled_bias} vs {bias}");
+
+        // Stored nowhere.
+        assert!(m.get("blind_plot").is_none(), "not in the metrics the pane and the record read: {m}");
+        let conn = dbm.lock().unwrap();
+        let models = db::list_ml_models(&conn).unwrap();
+        assert_eq!(models.len(), 1, "the model was saved");
+        assert!(!models[0].metrics_json.contains("blind_plot"), "not with the saved model");
+        assert!(models[0].metrics_json.contains("bias_blind"), "the bias is a score and is kept");
+        let in_records: i64 = conn
+            .query_row("SELECT count(*) FROM log_sets WHERE params_json LIKE '%blind_plot%'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(in_records, 0, "not in the record of any curve the run wrote");
     }
 
     /// The sample-mode twin of the test above, on the same four wells, and the contrast between

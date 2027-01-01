@@ -13,6 +13,7 @@ import {
   runMlEval,
   statsCurveSummary,
   curveSampling,
+  type BlindPlot,
   type CoverageSegment,
   type CurveSampling,
   type CurveStatsRow,
@@ -761,7 +762,7 @@ export async function buildMlContent(
         ? `One model, writing one curve. Tick others to fit them on the same rows, with the same split and the same seed, and compare the curves you would actually deliver.${cannot}`
         : `${picked.length} models on the same rows, the same split and the same seed — so the scores are comparable. Each writes its own curve suffixed with its name (${picked
             .map((a) => `${outInput.value || "PRED"}_${a.id.toUpperCase()}`)
-            .join(", ")}) and saves its own model, because ${picked.length} models cannot share one curve name. Use the gear button to tune any of them; ${
+            .join(", ")}), because ${picked.length} models cannot share one curve name; with a name under Save model as, each is saved under that name and the same suffix. Use the gear button to tune any of them; ${
             tuned.length ? `${tuned.join(", ")} ${tuned.length === 1 ? "carries" : "carry"} your own settings, and the rest run` : "untouched ones run"
           } at their defaults, which the run records as defaults.${cannot}`;
   }
@@ -2941,7 +2942,13 @@ export function renderSplit(host: HTMLElement, res: MlResult, nameOf?: (id: stri
  * Exported for the same reason as `renderLeaderboard` below — driving it with synthetic wells over
  * the vite dev server is this repo's only way to see that a refused well actually reads as refused.
  */
-export function renderResults(host: HTMLElement, res: MlResult, nameOf?: (id: string) => string): void {
+export function renderResults(
+  host: HTMLElement,
+  res: MlResult,
+  nameOf?: (id: string) => string,
+  // Off where several runs share one picture above their own results.
+  picture = true,
+): void {
   host.innerHTML = "";
   if (res.error) return;
 
@@ -2955,8 +2962,9 @@ export function renderResults(host: HTMLElement, res: MlResult, nameOf?: (id: st
   }
 
   if (res.split) renderSplit(host, res, nameOf);
+  if (picture) renderBlindPicture(host, [{ label: "", res }], nameOf);
 
-  const segs = (res.metrics as Record<string, unknown> | null)?.["coverage_segments"];
+  const segs =(res.metrics as Record<string, unknown> | null)?.["coverage_segments"];
   if (Array.isArray(segs)) renderCoverageSegments(host, segs as CoverageSegment[]);
 
   const cstats = (res.metrics as Record<string, unknown> | null)?.["cluster_stats"];
@@ -3039,7 +3047,7 @@ export function renderResults(host: HTMLElement, res: MlResult, nameOf?: (id: st
  * A failed run keeps its row. Dropping it would leave a comparison that looks complete and quietly
  * excludes the model that could not fit — usually the most interesting fact on the screen.
  */
-function renderMultiResults(
+export function renderMultiResults(
   host: HTMLElement,
   runs: { algo: AlgoSpec; res: MlResult }[],
   nameOf?: (id: string) => string,
@@ -3049,19 +3057,14 @@ function renderMultiResults(
   cap.className = "ml-seg-cap";
   cap.textContent =
     `${runs.length} models on the same wells, the same curves, the same split and the same seed — only the ` +
-    "estimator differs, which is what makes these scores comparable. Each wrote its own curve and saved its " +
-    "own model, so this compares what you would deliver rather than a cross-validation number.";
+    "estimator differs, which is what makes these scores comparable. Each wrote its own curve, so this " +
+    "compares what you would deliver rather than a cross-validation number. Best blind score first.";
   host.appendChild(cap);
 
-  const table = document.createElement("table");
-  table.className = "mc-table ml-multi-table";
-  const head = document.createElement("tr");
-  for (const h of ["Model", "Curve", "Wells", "Blind", "Saved as"]) {
-    const th = document.createElement("th");
-    th.textContent = h;
-    head.appendChild(th);
-  }
-  table.appendChild(head);
+  const metric = (r: MlResult, k: string): number | null => {
+    const v = (r.metrics as Record<string, unknown> | null)?.[k];
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  };
   // Best blind score marked, and ONLY when more than one run produced one — a "best" badge on a
   // field of one is a ranking of nothing.
   const scoreOf = (r: MlResult): number | null => {
@@ -3070,25 +3073,60 @@ function renderMultiResults(
   };
   const scored = runs.map((r) => scoreOf(r.res)).filter((v): v is number => v != null);
   const best = scored.length > 1 ? Math.max(...scored) : null;
+  // Best blind score first, so the table, the bars and the picker below read in one order. A run
+  // with no blind score keeps its place after those that have one; a failed run is last.
+  const rank = (r: MlResult): number => (r.error ? -Infinity : (scoreOf(r) ?? -1e300));
+  const ordered = [...runs].sort((a, b) => rank(b.res) - rank(a.res));
 
-  for (const { algo, res } of runs) {
+  // The three scores side by side, because the reading is the GAP between them: a model at 0.99 on
+  // the rows it was fitted on and 0.88 blind has memorised its wells, and either number alone hides
+  // that. RMSE and the mean error only exist for a regression.
+  const isClf = ordered.some((r) => metric(r.res, "accuracy_train") != null);
+  const unit = isClf ? "accuracy" : "R²";
+  const k = isClf ? "accuracy" : "r2";
+  const heads = ["Model", "Curve", "Wells", `Fitted ${unit}`, `CV ${unit}`, `Blind ${unit}`];
+  if (!isClf) heads.push("Blind RMSE", "Mean error");
+  heads.push("Saved as");
+  const blindCol = 5;
+  const table = document.createElement("table");
+  table.className = "mc-table ml-multi-table";
+  const head = document.createElement("tr");
+  for (const h of heads) {
+    const th = document.createElement("th");
+    th.textContent = h;
+    head.appendChild(th);
+  }
+  table.appendChild(head);
+
+  const f = (v: number | null, fmt: (x: number) => string): string => (v == null ? "—" : fmt(v));
+  for (const { algo, res } of ordered) {
     const tr = document.createElement("tr");
     if (res.error) tr.classList.add("ml-well-refused");
     const s = scoreOf(res);
     const ok = res.wells.filter((w) => !w.error).length;
+    const stopped = (res.metrics as Record<string, unknown> | null)?.["not_converged"];
     const cells = res.error
-      ? [algo.label, "—", "—", "—", "—"]
+      ? [algo.label, ...heads.slice(1).map(() => "—")]
       : [
-          algo.label,
+          // A fit that ran out of iterations still returns numbers that plot. Said in the row, so
+          // its scores are never read as a finished model's.
+          stopped ? `${algo.label} — not converged` : algo.label,
           res.outputs.join(", ") || "—",
           `${ok}/${res.wells.length}`,
+          f(metric(res, `${k}_train`), (x) => x.toFixed(4)),
+          f(metric(res, `${k}_cv`), (x) => x.toFixed(4)),
           s == null ? "not requested" : s.toFixed(4),
+          ...(isClf ? [] : [f(metric(res, "rmse_blind"), fmtScore), f(metric(res, "bias_blind"), fmtSigned)]),
           res.model_name ?? "not saved",
         ];
     for (const [i, c] of cells.entries()) {
       const td = document.createElement("td");
       td.textContent = c;
-      if (i === 3 && s != null && best != null && s === best) {
+      if (i === 0 && stopped && !res.error) {
+        td.classList.add("ml-not-converged");
+        td.title = typeof stopped === "string" ? stopped : "The optimiser stopped at its iteration limit";
+      }
+      if (i === blindCol && s != null && best != null && s === best) {
         td.classList.add("ml-diag");
         td.title = "Highest blind score of these runs — read it beside the crossplot before trusting it";
       }
@@ -3098,7 +3136,7 @@ function renderMultiResults(
     if (res.error) {
       const why = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 5;
+      td.colSpan = heads.length;
       td.className = "ml-seg-why";
       td.textContent = res.error;
       why.appendChild(td);
@@ -3107,9 +3145,31 @@ function renderMultiResults(
   }
   host.appendChild(table);
 
+  // The same two scores as bars, then the picture of whichever model is picked. Regression only:
+  // a classifier's picture is its confusion matrix, in its own result below.
+  if (!isClf) {
+    renderMetricBars(
+      host,
+      {
+        rows: ordered
+          .filter((r) => !r.res.error && scoreOf(r.res) != null)
+          .map((r) => ({
+            algorithm: r.algo.label,
+            features: [],
+            score: scoreOf(r.res),
+            metrics: { rmse: metric(r.res, "rmse_blind") },
+            error: null,
+          })),
+      },
+      false,
+      "Blind R² and blind RMSE across models — both in the order of the table above",
+    );
+    renderBlindPicture(host, ordered.map((r) => ({ label: r.algo.label, res: r.res })), nameOf);
+  }
+
   // The full per-run result, collapsed. Everything the single-model view shows is still reachable —
   // notes, split report, per-well outcomes — without burying the comparison under five copies of it.
-  for (const { algo, res } of runs) {
+  for (const { algo, res } of ordered) {
     const box = document.createElement("details");
     box.className = "ml-eff";
     const sum = document.createElement("summary");
@@ -3120,7 +3180,8 @@ function renderMultiResults(
       inner.className = "mc-note mc-note-err";
       inner.textContent = res.error;
     } else {
-      renderResults(inner, res, nameOf);
+      // No picture here: the one above already draws this model when it is picked.
+      renderResults(inner, res, nameOf, false);
     }
     box.appendChild(inner);
     host.appendChild(box);
@@ -3606,7 +3667,14 @@ export function renderLeaderboard(host: HTMLElement, res: MlEvalResult, isClf: b
  *
  * Exported for the vite dev server.
  */
-export function renderMetricBars(host: HTMLElement, res: MlEvalResult, isClf: boolean): void {
+export function renderMetricBars(
+  host: HTMLElement,
+  // Only what the bars read, so a set of finished runs can be drawn by the same code as a
+  // cross-validation leaderboard. Rows are expected best score first.
+  res: { rows: (Pick<MlEvalRow, "algorithm" | "features" | "score"> & { metrics?: Record<string, unknown>; error?: string | null })[] },
+  isClf: boolean,
+  caption?: string,
+): void {
   const ok = res.rows.filter((r) => !r.error && r.score != null);
   if (ok.length < 2) return;
   const secKey = isClf ? "macro_f1" : "rmse";
@@ -3624,7 +3692,7 @@ export function renderMetricBars(host: HTMLElement, res: MlEvalResult, isClf: bo
   wrap.className = "ml-chart ml-metric-bars";
   const cap = document.createElement("div");
   cap.className = "mc-chain-note";
-  cap.textContent = `${isClf ? "Accuracy" : "R²"} and ${secLabel} across models — both in the score order above`;
+  cap.textContent = caption ?? `${isClf ? "Accuracy" : "R²"} and ${secLabel} across models — both in the score order above`;
   wrap.appendChild(cap);
 
   const grid = document.createElement("div");
@@ -3648,7 +3716,10 @@ export function renderMetricBars(host: HTMLElement, res: MlEvalResult, isClf: bo
     // Bars from a common zero, so length is proportional to the value rather than to its distance
     // from an arbitrary floor. A truncated axis is how two near-identical models come to look like a
     // landslide, which is the exact misreading `tiedAtTheTop` exists to prevent.
-    const span = Math.max(Math.abs(max), Math.abs(min), 1e-9);
+    // A negative value adds at most 1 to the span. R² has no floor, and one model at -5 would
+    // otherwise shrink every good model's bar to a sliver; its bar is drawn full and hatched, and
+    // the number beside it says how far below zero it is.
+    const span = Math.max(Math.abs(max), Math.min(Math.abs(min), 1), 1e-9);
     // The best value on THIS metric, which need not be the top row.
     const best = finite.length ? (betterHigh ? Math.max(...finite) : Math.min(...finite)) : null;
     ok.forEach((r, i) => {
@@ -3666,7 +3737,7 @@ export function renderMetricBars(host: HTMLElement, res: MlEvalResult, isClf: bo
       // A negative R² is a real and important reading — the model is worse than predicting the
       // mean — so it is drawn, on its own side of zero, rather than clamped to nothing.
       if (v != null && v < 0) bar.classList.add("ml-bar-neg");
-      bar.style.width = v == null ? "0%" : `${(Math.abs(v) / span) * 100}%`;
+      bar.style.width = v == null ? "0%" : `${Math.min(1, Math.abs(v) / span) * 100}%`;
       if (v != null && best != null && v === best) bar.classList.add("ml-bar-best");
       track.appendChild(bar);
       const val = document.createElement("span");
@@ -3795,12 +3866,24 @@ function wellColor(i: number): string {
 }
 
 function blindScatterSvg(res: MlEvalResult, row: MlEvalRow, wells: string[]): SVGSVGElement {
+  return scatterSvg(res.blind_actual, row.blind_pred, res.blind_well, wells, "predicted (out of fold)");
+}
+
+/** Predicted against measured on ONE scale, coloured by well. Shared by the cross-validation
+ *  crossplot and the blind-rows one, so the two cannot come to be read differently. */
+function scatterSvg(
+  actual: (number | null)[],
+  pred: (number | null)[],
+  wellOf: string[],
+  wells: string[],
+  yTitle: string,
+): SVGSVGElement {
   const pts: { x: number; y: number; w: number }[] = [];
-  for (let i = 0; i < res.blind_actual.length; i++) {
-    const x = res.blind_actual[i];
-    const y = row.blind_pred[i];
+  for (let i = 0; i < actual.length; i++) {
+    const x = actual[i];
+    const y = pred[i];
     if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) continue;
-    pts.push({ x, y, w: Math.max(0, wells.indexOf(res.blind_well[i] ?? "")) });
+    pts.push({ x, y, w: Math.max(0, wells.indexOf(wellOf[i] ?? "")) });
   }
   const size = 360;
   const pad = 42;
@@ -3835,7 +3918,7 @@ function blindScatterSvg(res: MlEvalResult, row: MlEvalRow, wells: string[]): SV
   lab(X(b), size - pad + 14, f(b), "ml-xp-axis", "end");
   lab(size / 2, size - 6, "measured", "ml-xp-axis");
   const yl = svgEl("text", { x: 12, y: size / 2, class: "ml-xp-axis", "text-anchor": "middle", transform: `rotate(-90 12 ${size / 2})` });
-  yl.textContent = "predicted (out of fold)";
+  yl.textContent = yTitle;
   svg.appendChild(yl);
   // Only the y MAX is labelled. Both axes deliberately share one range — that is what makes the
   // dashed line 1:1 — so the y minimum is the same number as the x minimum, printed a few pixels
@@ -3843,6 +3926,207 @@ function blindScatterSvg(res: MlEvalResult, row: MlEvalRow, wells: string[]): SV
   // rendering fault, and the second one carries nothing the first did not.
   lab(pad - 5, Y(b) + 4, f(b), "ml-xp-axis", "end");
   return svg;
+}
+
+/** A score the way the pane prints one: four decimals, or an exponent where that would be zeros. */
+const fmtScore = (v: number): string => (Math.abs(v) >= 0.01 || v === 0 ? v.toFixed(4) : v.toExponential(2));
+/** The same with its sign always shown, for a bias: which way a model misses is the reading. */
+const fmtSigned = (v: number): string =>
+  (v > 0 ? "+" : "") + (Math.abs(v) >= 5e-5 || v === 0 ? v.toFixed(4) : v.toExponential(1));
+
+/**
+ * The blind wells' own scores, worst first.
+ *
+ * One blind score over twelve wells hides the well it fails in, and that well is the one that says
+ * whether the curve travels. Ordered by RMSE so it leads; a well whose measured values do not vary
+ * has NO R², and that is shown as a dash, never as zero.
+ *
+ * Exported for the acceptance test.
+ */
+export function blindWellRows(
+  plot: BlindPlot,
+  nameOf?: (id: string) => string,
+): { well: string; name: string; n: string; r2: string; rmse: string; bias: string }[] {
+  return [...plot.wells]
+    .sort((a, b) => b.rmse - a.rmse)
+    .map((w) => ({
+      well: w.well,
+      name: nameOf?.(w.well) ?? w.well,
+      n: w.n.toLocaleString(),
+      r2: w.r2 == null ? "—" : w.r2.toFixed(4),
+      rmse: fmtScore(w.rmse),
+      bias: fmtSigned(w.bias),
+    }));
+}
+
+/** Predicted minus measured over EVERY blind row. The dashed line is zero; the solid one is the
+ *  mean error, so a model that reads high or low everywhere shows as the two lines apart. */
+function blindHistSvg(plot: BlindPlot, bias: number | null): SVGSVGElement {
+  const { lo, hi, counts } = plot.hist;
+  const size = 360;
+  const pad = 42;
+  const svg = svgEl("svg", { viewBox: `0 0 ${size} ${size}`, class: "ml-xplot-svg", width: "100%" });
+  const top = Math.max(...counts, 1);
+  const w = (size - pad - 10) / counts.length;
+  const X = (v: number) => pad + ((v - lo) / (hi - lo)) * (size - pad - 10);
+  const H = (c: number) => (c / top) * (size - pad - 20);
+  svg.appendChild(svgEl("rect", { x: pad, y: 10, width: size - pad - 10, height: size - pad - 10, class: "ml-xp-frame" }));
+  counts.forEach((c, i) => {
+    if (!c) return;
+    const bar = svgEl("rect", { x: pad + i * w + 0.5, y: size - pad - H(c), width: Math.max(w - 1, 1), height: H(c), class: "ml-xh-bar" });
+    const t = document.createElementNS(SVG_NS, "title");
+    const a = lo + ((hi - lo) * i) / counts.length;
+    t.textContent = `${fmtSigned(a)} to ${fmtSigned(a + (hi - lo) / counts.length)}: ${c.toLocaleString()} samples`;
+    bar.appendChild(t);
+    svg.appendChild(bar);
+  });
+  svg.appendChild(svgEl("line", { x1: X(0), y1: 10, x2: X(0), y2: size - pad, class: "ml-xp-unity" }));
+  if (bias != null && bias > lo && bias < hi) {
+    svg.appendChild(svgEl("line", { x1: X(bias), y1: 10, x2: X(bias), y2: size - pad, class: "ml-xh-bias" }));
+  }
+  const lab = (x: number, y: number, s: string, anchor = "middle") => {
+    const t = svgEl("text", { x, y, class: "ml-xp-axis", "text-anchor": anchor });
+    t.textContent = s;
+    svg.appendChild(t);
+  };
+  lab(X(lo), size - pad + 14, fmtSigned(lo), "start");
+  lab(X(0), size - pad + 14, "0");
+  lab(X(hi), size - pad + 14, fmtSigned(hi), "end");
+  lab(size / 2, size - 6, "predicted − measured");
+  lab(pad - 5, 20, top.toLocaleString(), "end");
+  const yl = svgEl("text", { x: 12, y: size / 2, class: "ml-xp-axis", "text-anchor": "middle", transform: `rotate(-90 12 ${size / 2})` });
+  yl.textContent = "samples";
+  svg.appendChild(yl);
+  return svg;
+}
+
+/**
+ * The picture of a blind score: predicted against measured, the error histogram, each well's score.
+ *
+ * Jauhar, 2027-01-01, after a six-model run whose result was tables only: *"where visualization of
+ * comparison, r2, rmse in sandibumi such histogram xplot etc inside ML module?"*. The crossplot
+ * existed, but only under Compare algorithms, where its points are cross-validation predictions. A
+ * RUN with a blind share had a score and no picture of it.
+ *
+ * Three readings, and each answers what the others cannot. The crossplot shows HOW the model
+ * misses (rotated, flat, saturating). The histogram shows whether it misses one way: the dashed
+ * line is zero and the solid one the mean error. The table shows WHERE: a blind score over many
+ * wells can be good in all but one, and that one is the answer to "will it work in the next well".
+ *
+ * **The crossplot is a sample; the histogram and the table are every blind row.** The caption says
+ * how many are drawn, and a row beyond the histogram's axis is counted there, never drawn into its
+ * last bar.
+ *
+ * With several runs a picker chooses the model. They share the split and the seed, so the same
+ * rows are drawn for each and only the predictions change.
+ *
+ * Exported for the vite dev server.
+ */
+export function renderBlindPicture(
+  host: HTMLElement,
+  runs: { label: string; res: MlResult }[],
+  nameOf?: (id: string) => string,
+): void {
+  const ok = runs.filter((r) => !r.res.error && r.res.blind_plot);
+  if (ok.length === 0) return;
+  const num = (res: MlResult, k: string): number | null => {
+    const v = (res.metrics as Record<string, unknown> | null)?.[k];
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  };
+
+  const wrap = document.createElement("div");
+  wrap.className = "ml-chart ml-xplot";
+  const bar = document.createElement("div");
+  bar.className = "ml-xplot-bar";
+  const cap = document.createElement("div");
+  cap.className = "mc-chain-note";
+  bar.appendChild(cap);
+  const pick = document.createElement("select");
+  pick.className = "form-control ml-xplot-pick";
+  pick.setAttribute("aria-label", "Model shown");
+  ok.forEach((r, i) => {
+    const o = document.createElement("option");
+    o.value = String(i);
+    const r2 = num(r.res, "r2_blind");
+    o.textContent = `${r.label} · blind R² ${r2 == null ? "—" : r2.toFixed(3)}`;
+    pick.appendChild(o);
+  });
+  if (ok.length > 1) bar.appendChild(pick);
+  wrap.appendChild(bar);
+  const body = document.createElement("div");
+  wrap.appendChild(body);
+
+  const draw = (i: number): void => {
+    const { label, res } = ok[i];
+    const plot = res.blind_plot as BlindPlot;
+    body.innerHTML = "";
+    const r2 = num(res, "r2_blind");
+    const rmse = num(res, "rmse_blind");
+    const bias = num(res, "bias_blind");
+    const space = (res.metrics as Record<string, unknown> | null)?.["metric_space"];
+    cap.textContent =
+      `Blind rows${label ? ` · ${label}` : ""} · R² ${r2 == null ? "—" : r2.toFixed(4)} · RMSE ${rmse == null ? "—" : fmtScore(rmse)}` +
+      ` · mean error ${bias == null ? "—" : fmtSigned(bias)}` +
+      (typeof space === "string" ? ` · in ${space}` : "");
+
+    const wells = [...new Set(plot.well)];
+    const grid = document.createElement("div");
+    grid.className = "ml-blind-grid";
+    const cell = (svg: SVGSVGElement, note: string, name: string): void => {
+      const c = document.createElement("div");
+      c.className = "ml-blind-cell";
+      c.appendChild(svg);
+      const n = document.createElement("div");
+      n.className = "ml-blind-note";
+      n.textContent = note;
+      c.appendChild(n);
+      // Attached per redraw, so the export copies the model on screen and not the first one drawn.
+      attachChartExport(c, svg, name);
+      grid.appendChild(c);
+    };
+    cell(
+      scatterSvg(plot.actual, plot.pred, plot.well, wells, "predicted"),
+      `${plot.sampled.toLocaleString()} of ${plot.total.toLocaleString()} blind samples drawn · one scale on both axes, so the dashed line is 1:1`,
+      `ML predicted vs measured, blind - ${label || res.outputs[0] || "model"}`,
+    );
+    cell(
+      blindHistSvg(plot, bias),
+      `all ${plot.total.toLocaleString()} blind samples · dashed line zero, solid line the mean error` +
+        (plot.hist.outside ? ` · ${plot.hist.outside.toLocaleString()} beyond the axis, not drawn` : ""),
+      `ML blind error histogram - ${label || res.outputs[0] || "model"}`,
+    );
+    body.appendChild(grid);
+
+    const table = document.createElement("table");
+    table.className = "mc-table ml-blind-wells";
+    const head = document.createElement("tr");
+    for (const h of ["Blind well", "Samples", "R²", "RMSE", "Mean error"]) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      head.appendChild(th);
+    }
+    table.appendChild(head);
+    for (const row of blindWellRows(plot, nameOf)) {
+      const tr = document.createElement("tr");
+      const first = document.createElement("td");
+      // The table is the crossplot's legend: the dot beside a name is that well's colour there.
+      const dot = document.createElement("span");
+      dot.className = "ml-xplot-dot";
+      dot.style.background = wellColor(Math.max(0, wells.indexOf(row.well)));
+      first.append(dot, document.createTextNode(` ${row.name}`));
+      tr.appendChild(first);
+      for (const c of [row.n, row.r2, row.rmse, row.bias]) {
+        const td = document.createElement("td");
+        td.textContent = c;
+        tr.appendChild(td);
+      }
+      table.appendChild(tr);
+    }
+    body.appendChild(table);
+  };
+  pick.addEventListener("change", () => draw(Number(pick.value)));
+  draw(0);
+  host.appendChild(wrap);
 }
 
 /** What the Data QC section was asked about. Passed as one object because every check needs several

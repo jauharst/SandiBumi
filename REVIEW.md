@@ -23193,3 +23193,30 @@ things around them were not.
       record names the blind wells.
 - [ ] **Run with All wells in scope, where some wells lack an input curve.** The wells that
       have the curves get their prediction; each well that lacks them says so for itself.
+
+## ML models: a run with a blind share shows its picture (2027-01-01)
+
+A Run Model result used to be tables only. The predicted-against-measured crossplot existed, but
+only under Compare algorithms, where its points come from cross-validation. A run that holds
+wells back now draws the picture of its own blind score.
+
+- **One run:** under the blind-test box, a crossplot of predicted against measured on the blind
+  rows (coloured by well, dashed 1:1 line) beside a histogram of predicted minus measured (dashed
+  line zero, solid line the mean error), then a table of each blind well's samples, R2, RMSE and
+  mean error, worst well first.
+- **Several runs ("Also run"):** the comparison table now holds fitted, cross-validation and
+  blind R2 side by side with blind RMSE and mean error, best blind score first; bars of blind R2
+  and RMSE; and one picture with a picker for the model. A fit that did not converge says so in
+  its row.
+- The crossplot draws a sample of the blind rows and says how many; the histogram and the
+  per-well table use every blind row.
+
+- [ ] **In ML Models, run a regression with "Hold wells back as a blind test" on.** Under the
+      blind-test box there is a crossplot and an error histogram, and a table with one line per
+      blind well. The R2 and RMSE in the caption are the ones in the score table above.
+- [ ] **Tick two or more algorithms under "Also run" and Run Model.** The comparison table shows
+      Fitted, CV and Blind R2, Blind RMSE and Mean error per model; the picker above the
+      crossplot changes which model is drawn.
+- [ ] **Use Copy or Image under either plot.** The picture that is copied is the model shown.
+- [ ] **Open the Curve Catalog, Ancestry of a predicted curve.** The record holds the scores and
+      no list of plotted points.

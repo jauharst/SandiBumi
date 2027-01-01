@@ -1701,6 +1701,24 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   read as one, and only a well with neither a log set nor an imported set of the name is
   reported as read from the current store. Pinned by
   `an_input_set_that_is_a_delivery_is_said_to_be_read_as_one_and_a_well_with_neither_is_named`.
+- **The picture of a blind score is sent to the screen and stored nowhere (2027-01-01).** A
+  regression run with a blind share returns `MlResult.blind_plot`: predicted against measured for
+  a sample of the blind rows, the error histogram, and each blind well's own R2, RMSE and mean
+  error. Until then a run had a blind score and no picture of it; the crossplot existed only
+  under Compare algorithms, where its points are cross-validation predictions. Four rules.
+  **It is taken out of the runner's metrics where they are parsed** (`MlRun.blind_plot`, in the
+  one function every fit goes through), because the metrics are stored with the saved model and
+  in the record of every curve the run writes, and two thousand points in each is the run-record
+  growth this project has paid for before. Do not read it back into the metrics. **The crossplot
+  is a sample and says so; the histogram and the per-well scores are every blind row**, so they
+  agree with the run's own RMSE and mean error. **A row beyond the histogram's axis (the 99.5th
+  percentile of the absolute error) is counted and stated, never drawn into the last bar.** **A
+  well whose measured values do not vary has no R2: a dash, never zero.** The mean error
+  (`bias_blind`, predicted minus measured) is a score and IS kept. A run fitted in coverage
+  segments sends no picture. Pinned from both sides by
+  `the_blind_picture_agrees_with_the_blind_score_and_is_stored_nowhere` (needs scikit-learn),
+  `the_blind_picture_names_its_rows_by_well_and_sends_no_runner_index` and
+  `a_run_with_a_blind_share_draws_its_picture_once_and_lists_the_blind_wells_worst_first`.
 
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 
