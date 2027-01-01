@@ -1966,11 +1966,35 @@ the module manifests and were never stale.
   Four chapters quote a refusal the pane now words differently because it stops a blank
   required field first (`perm_coates`, `perm_transform`, `perm_wyllie_rose`, `thin_bed_ts`),
   and `tool_pickett` quotes counts its picture does not show. They are known and open.
-- **The 173 pictures (`docs/guide/img/`) still show the August interface**: source notes and
-  explanatory paragraphs on the panes, record lines under the plots, no sample box, no tick
-  numbers on the tool panes' plots. A chapter's text is right and its picture is old until
-  the pictures are taken again; that needs the example project driven pane by pane and is the
-  next piece of this work (the tutorial-video prompt asks for the same captures).
+- **78 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 95
+  still show August's.** Retaken: the pane and result pictures of 39 module chapters (Prep,
+  Condition, VSH, porosity, permeability, rock typing, facies, TOC and kerogen). Not yet: the
+  saturation chapters, the refused-run and crossplot pictures, and every tool and first-hour
+  picture. An old picture shows source notes and paragraphs on the panes, record lines under
+  the plots and no sample box; its chapter's text is right.
+- **A picture is retaken through the pane, by `tools/guide-capture`, and is kept only where the
+  run gives its chapter's own outcome line and quoted numbers.** The README there holds the
+  recipes and the rules. A picture drawn from a run that disagrees with its chapter is not an
+  update, it is a second statement.
+- **The chapters were not measured on one project state, and a chapter's numbers come back
+  exactly only on its own.** Three were found so far, each by setting it up and getting the
+  chapter's figures to the last digit: the gamma-ray VSH reads the hole-corrected gamma ray;
+  the four porosity chapters quote a run with no exclusion flags (1185 samples, three wells
+  degraded), while Fill Gaps quotes porosity with them (573); permeability, rock typing and
+  facies were measured with the density-neutron VSH standing. So a retake sets each state up
+  in order, and a number that does not come back is a state not yet found, before it is a
+  number to change. The state of the three saturation chapters, Thin Beds and gas-in-place is
+  still not found, and they are not retaken.
+- **Where a chapter's text and its old picture disagreed, the text is what the reader is told
+  to do and the new picture follows it** (Pre-Calculation in degC, the synthetic log with its
+  mask, the splice onto the hole-corrected curve, Fill Gaps on PHIE, SSPW on the converted
+  neutron). One is not settled that way: the MID plot chapter says dolomite 2.85 and its
+  picture 2.87, which is a parameter, so that chapter keeps its old pictures until it is
+  decided.
+- **The example project's tops are MENTARI, LESTARI and PURNAMA**, at the depths the tops
+  chapter quotes, and no file in the repository holds them (`tops_multiwell.csv` carries other
+  names). `tools/guide-capture/project.mjs` sets them, with the core deliveries and the neutron
+  log's declared matrix basis.
 - **A guide picture must not show a path of the machine it was taken on.** Two pictures
   (`guide-equation.png`, `guide-workspace.png`) showed the Windows account name inside the
   Python interpreter's path, in a note the Equation Editor no longer has. The line is painted

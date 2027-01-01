@@ -1,0 +1,91 @@
+# Guide picture capture
+
+Retakes the guidebook's pictures (`docs/guide/img/`) from the running application, so a picture
+shows today's interface and agrees with the text of its chapter. It drives a **sandboxed**
+SandiBumi through its WebView debug port: a module pane is opened from the ribbon, the chapter's
+values are typed into its fields, Run is pressed, and the window is captured at 2880 x 1800
+(a 1440 x 900 window at twice the pixel density, the size every guide picture has).
+
+Nothing here is part of the application or of the green gate.
+
+## What is in this folder
+
+| File | What it does |
+|---|---|
+| `cdp.mjs` | Talks to the application over the debug port: Tauri commands, read-only SQL, page script. Also the sandbox guard: every script stops unless the open project lies inside `GUIDE_SANDBOX`. |
+| `project.mjs` | Builds the example project: the three SANDI wells, the tops the chapters quote, core, and the neutron log's declared matrix basis. |
+| `recipes/A.json` to `E.json` | One recipe per module chapter: pane title, the values typed into its fields, the log layout beside it, its pictures, and the outcome line the chapter expects. Transcribed from the chapter text and the August pictures. |
+| `build.mjs` | Turns recipes into a run list, in the order given, with the corrections recorded in it (where a chapter's text and its old picture disagreed, the text wins). |
+| `capture.mjs` | Runs a run list and writes the pictures to `<sandbox>/shots`. Prints MATCH or DIFF for each run's outcome line against the chapter's. |
+
+A name given to `build.mjs` may carry a mark: `name~` runs the chapter and takes no picture (used
+to set a state up), `name!` takes the chapter's refused-run picture.
+
+## How to run it
+
+1. Start a sandboxed debug build with its own project folder and a WebView debug port, and the
+   vite server of the tree whose interface is to be pictured. Never point this at a real project.
+2. `GUIDE_SANDBOX=<folder> SB_CDP_PORT=<port> node project.mjs`
+3. `node build.mjs run.json <chapter> [<chapter> ...]`
+4. `node capture.mjs run.json --layouts` once (saves the log layouts and reloads the window),
+   then `node capture.mjs run.json`.
+5. Check every DIFF, check the numbers the chapter quotes (`expect.quoted` in its recipe) with
+   the SQL the chapter itself gives, look at the pictures, and only then copy them into
+   `docs/guide/img/`.
+
+## The chapters were not measured on one project state
+
+This is the part that cost the most to find, and the reason the order of a run list matters.
+A chapter's numbers reproduce exactly, but only on the state that chapter was measured on.
+Three states cover the 39 chapters retaken so far; each was identified by setting it up and
+getting the chapter's own figures back to the last digit.
+
+**State 1: book order through porosity.** Prep, Condition, then VSH and porosity.
+
+- `gr_hole_corr` before `vsh_gr`: the gamma-ray VSH reads the hole-corrected curve once it
+  exists (median 0.5415; 0.535 on the raw curve).
+- `vsh_dn` before `vsh_gr`, so the gamma-ray VSH is the one standing for what follows.
+- The four porosity chapters (`phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`) quote a run with **no
+  exclusion flags**: density porosity on all 1185 samples, median PHIE 0.0848, three wells
+  degraded by the shale ceiling. Their flag fields are set to `(none)`. With the flags set the
+  same run gives 573 samples and three clean wells.
+- `phi_den` last of the four, so `phimax` caps the density porosity (12 of 1185 samples).
+- `fill_gaps` quotes PHIE **with** the exclusion (573 finite samples, 594 after filling), so
+  density porosity is run once more with its flags (`phi_den_flags`, no picture) before it.
+
+Run list: `ftemp_grad precalc badhole condflag nphimat gascorr gr_hole_corr nphi_env_corr
+rhob_hole_corr log_predict depth_shift splice despike smooth clip flip bed_detect vsh_dn vsh_gr
+phi_dn phi_dnbk phi_son phi_den phimax ssc sspw phi_den_flags fill_gaps`
+
+**State 2: permeability, rock typing, facies, unconventional.** The density-neutron VSH is the
+one standing, and density porosity carries its exclusion flags (PHIE_DEN median 0.1627 on 573
+samples).
+
+Run list: `vsh_dn~ phi_den_flags perm_wyllie_rose perm_coates perm_transform rocktyping
+lucia_rfn pittman_rx rt_cutoff electrofacies gmm_facies block toc_passey kerogen`
+
+**State 3: not yet identified.** `sw_arch`, `sw_indo`, `sw_sim`, `thin_bed_ts` and `gip` match
+their outcome lines in several states but their quoted medians in none tried so far (gamma-ray
+VSH with density porosity flagged or unflagged, and with sonic porosity standing). They are not
+retaken until their state is found the same way.
+
+## Rules the driver keeps
+
+- **A dropdown takes the option named exactly, before one that merely starts with the text.**
+  Asked for `GR`, a first-match rule took a leftover curve whose name begins with GR; the run
+  was refused only because that curve happened to be empty.
+- **One module pane is open at a time**, the left column is set to its width, and Wells and
+  Processing are the tabs in front.
+- **A picture at a larger scale than 1:500 starts at the reservoir**, as the guide's do.
+- **Sources is off**, and the page text is searched for a drive path before a result picture is
+  taken: a guide picture must not show a path of the machine it was taken on.
+- **A value is typed only where the chapter's text or its old picture shows it.** Three fields
+  have no default and are read off the old picture; every other typed value is the module's
+  default or is stated in the chapter.
+
+## Still to do
+
+The refused-run pictures (six are prepared: `normalize! phimax! rt_cutoff! toc_passey! gip!
+perm_coates!`), the crossplot pictures, `normalize`, `midplot` (its text says dolomite 2.85 and
+its old picture 2.87; not retaken until that is settled), the calibration chapters (`sw_rtc`,
+`sw_imts`, `sw_height`), `brittleness`, State 3, and every tool chapter.

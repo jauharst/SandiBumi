@@ -1,0 +1,1003 @@
+[
+ {
+  "chapter": "sw_arch",
+  "title": "SW — Archie",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide SwArch",
+   "tracks": [
+    {
+     "title": "RES_DEEP (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "RES_DEEP",
+       "color": "#a8432f",
+       "min": 0.2,
+       "max": 2000
+      }
+     ]
+    },
+    {
+     "title": "PHIE",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE",
+       "color": "#4d9df0",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#dde7f3"
+      }
+     ]
+    },
+    {
+     "title": "SWE_ARCH",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "SWE_ARCH",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "right",
+       "fill_color": "#d6e6fa"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_EQN": "archie_total",
+   "A": "1",
+   "M": "2",
+   "N": "2",
+   "SWT_IRR": "0.16",
+   "OPT_RW": "CONSTANT",
+   "RW": "0.058",
+   "FTEMP": "FTEMP",
+   "RT": "RES_DEEP",
+   "PHIT": "PHIT",
+   "PHIE": "PHIE",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-swarch-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-swarch-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "183 samples on the reported well\ncomputed below the 0.16 irreducible floor and were limited",
+    "SWT\n<b>0.3811</b>, with the backed-out SWE at\n<b>0.0626</b>",
+    "In the wet sand this run reads <b>0.4549</b>"
+   ]
+  },
+  "needs": [
+   "PHIT",
+   "PHIE",
+   "FTEMP",
+   "SWE_ARCH is written by this run",
+   "Tops on the well: MENTARI 1512.0, LESTARI 1528.0, PURNAMA 1544.0 MD"
+  ],
+  "notes": "RWS, RWT, SALW are empty (\"no bound\") and left out of fields. The pane picture SWE_ARCH curve differs from the result picture (pre-run state shows an older SWE_ARCH). Diamond point overlays (core-plug style) are drawn in some tracks; the recipe layout does not carry point series."
+ },
+ {
+  "chapter": "sw_indo",
+  "title": "SW — Indonesia (Poupon-Leveaux)",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide SwIndo",
+   "tracks": [
+    {
+     "title": "RES_DEEP (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "RES_DEEP",
+       "color": "#a8432f",
+       "min": 0.2,
+       "max": 2000
+      }
+     ]
+    },
+    {
+     "title": "VSH",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSH",
+       "color": "#8a6a60",
+       "min": 0,
+       "max": 1
+      }
+     ]
+    },
+    {
+     "title": "SWE_INDO",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "SWE_INDO",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "right",
+       "fill_color": "#d6e6fa"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_INDO": "FULL",
+   "A": "1",
+   "M": "2",
+   "N": "2",
+   "RT_SH": "2.5",
+   "SWE_IRR": "0.16",
+   "OPT_RW": "CONSTANT",
+   "RW": "0.058",
+   "FTEMP": "FTEMP",
+   "RT": "RES_DEEP",
+   "PHIE": "PHIE",
+   "VSH": "VSH",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-swindo-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-swindo-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "92 or 93 samples per well computed below\nthe 0.16 floor and were clamped-and-counted",
+    "Median SWE_INDO\n<b>0.6615</b>",
+    "gas sand <b>0.0898</b>,\nwet sand <b>0.7635</b>"
+   ]
+  },
+  "needs": [
+   "VSH from Gamma Ray (not the density-neutron VSH)",
+   "PHIE",
+   "FTEMP",
+   "Tops on the well: MENTARI 1512.0, LESTARI 1528.0, PURNAMA 1544.0 MD"
+  ],
+  "notes": "RWS, RWT, SALW are empty and left out. Diamond point overlays (core-plug style) are drawn in some tracks; the recipe layout does not carry point series."
+ },
+ {
+  "chapter": "sw_sim",
+  "title": "SW — typed Simandoux equations",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide SwSim",
+   "tracks": [
+    {
+     "title": "RES_DEEP (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "RES_DEEP",
+       "color": "#a8432f",
+       "min": 0.2,
+       "max": 2000
+      }
+     ]
+    },
+    {
+     "title": "VSH",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSH",
+       "color": "#8a6a60",
+       "min": 0,
+       "max": 1
+      }
+     ]
+    },
+    {
+     "title": "SWE_SIM",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "SWE_SIM",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "right",
+       "fill_color": "#d6e6fa"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_SIM": "simandoux_bardon_pied",
+   "A": "1",
+   "M": "2",
+   "N": "2",
+   "C": "1",
+   "RT_SH": "2.5",
+   "SWE_IRR": "0.16",
+   "OPT_RW": "CONSTANT",
+   "RW": "0.058",
+   "FTEMP": "FTEMP",
+   "RT": "RES_DEEP",
+   "PHIE": "PHIE",
+   "VSH": "VSH",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-swsim-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-swsim-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "94 to 97 samples per well clamped at the\n0.16 floor",
+    "Median SWE_SIM\n<b>0.7008</b>; gas sand <b>0.0881</b>, wet sand <b>0.8078</b>",
+    "<b>+0.0228</b> (median, sample-paired)"
+   ]
+  },
+  "needs": [
+   "VSH from Gamma Ray",
+   "PHIE",
+   "FTEMP",
+   "SWE_INDO (for the paired-difference quote)",
+   "Tops on the well: MENTARI 1512.0, LESTARI 1528.0, PURNAMA 1544.0 MD"
+  ],
+  "notes": "RWS, RWT, SALW are empty and left out. Diamond point overlays (core-plug style) are drawn in some tracks; the recipe layout does not carry point series."
+ },
+ {
+  "chapter": "sw_rtc",
+  "title": "SW — RtC (Clay + Capillary Correction)",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide SwRtc",
+   "tracks": [
+    {
+     "title": "RES_DEEP (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "RES_DEEP",
+       "color": "#a8432f",
+       "min": 0.2,
+       "max": 2000
+      }
+     ]
+    },
+    {
+     "title": "SWE_RTC / SWT_RTC",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "SWE_RTC",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1
+      },
+      {
+       "curve_name": "SWT_RTC",
+       "color": "#7562a0",
+       "min": 0,
+       "max": 1,
+       "fill": "right",
+       "fill_color": "#d6e6fa"
+      }
+     ]
+    },
+    {
+     "title": "CEX_RTC",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "CEX_RTC",
+       "color": "#7d8f5e",
+       "min": 0,
+       "max": 0.5
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "RW": "0.127",
+   "M": "2",
+   "N": "2",
+   "A_CAP": "3.5152326",
+   "B_QV": "0",
+   "C0": "-0.2780134",
+   "RSF": "2.25",
+   "CEC": "0",
+   "RHOG": "2.65",
+   "RT": "RES_DEEP",
+   "PHIT (ONE OF PHIT / PHIT_SSPW)": "PHIT_SSC",
+   "CAPBW": "CWSH",
+   "QV": "QV",
+   "CBW": "CBW",
+   "PHIT_SSPW": "PHIT_SSPW",
+   "CAPBW_SSPW": "CAPBW_SSPW",
+   "CBW_SSPW": "CBW_SSPW",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-swrtc-calibrate.png",
+    "role": "other",
+    "shows": "Advance tab; log view \"SANDI-01 — Standard Layout\" at 1:2000 (GR, RES_DEEP log, NPHI/RHOB), no tops; Calibrate RtC pane, RUN ON Pinned (1 well, SANDI-01). Water zone 1535.7 / 1549.7, RT RES_DEEP, PHIT PHIT_SSC, CAPBW CWSH, QV QV, Rw 0.127, M 2, RSF 2.25, CEC 0, grain density 2.65. Result table: A_CAP 3.5152, B_QV 0.000000, C0 -0.278013, RSF 2.25, R2 0.525, RMS 0.01865, 52 / 1."
+   },
+   {
+    "file": "guide-swrtc-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-swrtc-refused.png",
+    "role": "other",
+    "shows": "SW — RtC pane scrolled to the bottom beside log view \"SANDI-01 — Standard Layout\" at 1:2000 (GR, RES_DEEP log, NPHI/RHOB), no tops. Run SW pressed with coefficients absent; line reads \"A_CAP must be set — Capillary water coefficient\". RUN SOURCE begins \"Refusal capture: RW/m/n entered, calibration coefficients left absent - the module must\" (rest cut off)."
+   },
+   {
+    "file": "guide-swrtc-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "wet-sand median SWT_RTC\n<b>0.9916</b>",
+    "<b>262 of 1185 samples</b> carry a positive\nexcess (85, 91 and 86 per well), median 0.0088 mho/m",
+    "the gas sand reads\n<b>0.1564</b>"
+   ]
+  },
+  "needs": [
+   "PHIT_SSC, CWSH, CBW from SSC",
+   "Accepted RtC calibration stored as zone-scoped overrides on SANDI-01 (chapter text: A_CAP 3.5152, B_QV 0, C0 -0.2780, RSF 2.25, applied from Calibrate RtC over 1535.7-1549.7 m)",
+   "Tops on the well: MENTARI 1512.0, LESTARI 1528.0, PURNAMA 1544.0 MD (result and pane pictures; calibrate and refused pictures show no tops)"
+  ],
+  "notes": "Calibrate and refused pictures use Standard Layout; recipe layout is from the result picture. Fill on the saturation track could belong to SWE_RTC or SWT_RTC (the two nearly coincide). Diamond point overlays (core-plug style) are drawn in some tracks; the recipe layout does not carry point series."
+ },
+ {
+  "chapter": "sw_imts",
+  "title": "SW — IMTS (Mineral-Textural Scaling)",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide SwImts",
+   "tracks": [
+    {
+     "title": "RES_DEEP (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "RES_DEEP",
+       "color": "#a8432f",
+       "min": 0.2,
+       "max": 2000
+      }
+     ]
+    },
+    {
+     "title": "SWE_IMTS / SWT_IMTS",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "SWE_IMTS",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1
+      },
+      {
+       "curve_name": "SWT_IMTS",
+       "color": "#7562a0",
+       "min": 0,
+       "max": 1,
+       "fill": "right",
+       "fill_color": "#d6e6fa"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "RW": "0.127",
+   "TEMP_C": "99.3",
+   "A": "1",
+   "MSTAR": "2",
+   "NSTAR": "2",
+   "S_FACTOR_GW": "1",
+   "RHO_KAOL": "2.62",
+   "RHO_ILL": "2.78",
+   "CEC_KAOL": "8",
+   "CEC_ILL": "25",
+   "RHOG": "2.65",
+   "SWIRR_DEF": "0",
+   "RT": "RES_DEEP",
+   "PHIT": "PHIT_SSC",
+   "VKAOL": "VDCL",
+   "VILL": "VILL",
+   "SWIRR": "SWIRR_T",
+   "CBW": "CBW",
+   "PHIT_SSPW": "PHIT_SSPW",
+   "CBW_SSPW": "CBW_SSPW",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-swimts-calibrate.png",
+    "role": "other",
+    "shows": "Advance tab; log view \"SANDI-01 — Standard Layout\" at 1:2000 (GR, RES_DEEP log, NPHI/RHOB), no tops; Calibrate S Factor pane, RUN ON All (3 wells), message \"No point data found in this project\". CEC point dataset CEC, item CEC, VKAOL VDCL, VILL VILL, CEC 8 / 25, PHIT PHIT_SSC, grain densities 2.65 / 2.62 / 2.78, depth tolerance 0.15, button \"Fit from 3 well(s)\" not pressed."
+   },
+   {
+    "file": "guide-swimts-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-swimts-refused.png",
+    "role": "other",
+    "shows": "SW — IMTS pane scrolled to the bottom beside log view \"SANDI-01 — Standard Layout\" at 1:2000 (GR, RES_DEEP log, NPHI/RHOB), no tops. Run SW pressed without S; line reads \"S_FACTOR_GW must be set — CEC scaling factor S (lab/XRD), grain-weight basis\". RUN SOURCE begins \"Refusal capture: everything entered except the CEC scaling factor S - a property of the rock\" (rest cut off)."
+   },
+   {
+    "file": "guide-swimts-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "<b>3 clean</b>, 1164 samples answered, none withheld",
+    "in the wet sand the model reads <b>0.9035</b>",
+    "in the gas sand it reads\n<b>0.1385</b>",
+    "the whole-section median of <b>0.1397</b>",
+    "Its shale median here is\n<b>12.40 meq/cm3</b>",
+    "saturates at exactly 1 on 591 of 1164 samples"
+   ]
+  },
+  "needs": [
+   "PHIT_SSC, VDCL, SWIRR_T, CBW from SSC",
+   "No lab CEC point data in the project (for the calibrate picture)",
+   "Tops on the well: MENTARI 1512.0, LESTARI 1528.0, PURNAMA 1544.0 MD (result and pane pictures only)"
+  ],
+  "notes": "Calibrate and refused pictures use Standard Layout; recipe layout is from the result picture. Diamond point overlays (core-plug style) are drawn in some tracks; the recipe layout does not carry point series."
+ },
+ {
+  "chapter": "sw_height",
+  "title": "SW — Saturation-Height",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide SwHeight",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#d5ddd1"
+      }
+     ]
+    },
+    {
+     "title": "HAFWL",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "HAFWL",
+       "color": "#2f7fb5",
+       "min": 0,
+       "max": 60
+      }
+     ]
+    },
+    {
+     "title": "SWT_HGT",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "SWT_HGT",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "right",
+       "fill_color": "#d6e6fa"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_SWH": "LEVERETT",
+   "FWL": "1535",
+   "RHO_W": "1",
+   "RHO_HC": "0.7",
+   "IFT_RES": "26",
+   "SWH_A": "0.511",
+   "SWH_B": "-0.210",
+   "SWT_IRR": "0.16",
+   "PHIE": "PHIE",
+   "PERM": "PERM",
+   "TVD": "TVD",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-swheight-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-swheight-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "The HAFWL output spans <b>−25.1 to +19.9 m</b>",
+    "the whole-section median is exactly\n<b>1</b>",
+    "Above the contact the median is\n<b>0.4703</b> over 248 samples"
+   ]
+  },
+  "needs": [
+   "PHIE and PERM curves",
+   "TVD curve if present",
+   "SCAL J-fit (SWH_A, SWH_B) from core capillary-pressure import",
+   "Tops on the well: MENTARI 1512.0, LESTARI 1528.0, PURNAMA 1544.0 MD"
+  ],
+  "notes": "DISAGREEMENT: chapter text says \"PERM on PERM_WR, PHIE on PHIE_DEN\" but both pictures show PHIE = PHIE and PERM = PERM; picture values used. SH_A to SH_D are empty and left out. The pane picture shows an older HAFWL/SWT_HGT extent than the result. Diamond point overlays (core-plug style) are drawn in some tracks; the recipe layout does not carry point series."
+ },
+ {
+  "chapter": "perm_wyllie_rose",
+  "title": "Permeability — Wyllie-Rose",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide Perm WR",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#d5ddd1"
+      }
+     ]
+    },
+    {
+     "title": "PHIE",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE",
+       "color": "#1f5cb8",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#d3dff0"
+      }
+     ]
+    },
+    {
+     "title": "PERM_WR (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_WR",
+       "color": "#b56a28",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_WR": "TIMUR",
+   "SWE_IRR": "0.16",
+   "PHIE": "PHIE_DEN",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "TIMUR constants (shipped, cited); SWE_IRR 0.16 = median SWIRR_T (SSC) over the gas sand"
+  },
+  "pictures": [
+   {
+    "file": "guide-permwr-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-permwr-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "median PERM_WR <b>910.68 mD</b> in the gas sand\nand <b>79.83 mD</b> in the wet sand, 110.47 over the whole section",
+    "Against the 35 core plugs within 8 cm of a sample, the\nTIMUR run reads a geometric factor of <b>3.99 high</b> (spread 1.69)"
+   ]
+  },
+  "needs": [
+   "PHIE_DEN",
+   "core plugs on SANDI-01 (diamonds in PHIE and permeability tracks)"
+  ],
+  "notes": "View at 1:200 starts at depth 1513. The pane picture still shows the refusal line \"SWE_IRR must be set\" beside Run although the value is filled in."
+ },
+ {
+  "chapter": "perm_coates",
+  "title": "Permeability — Coates",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide Perm Coates",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#d5ddd1"
+      }
+     ]
+    },
+    {
+     "title": "PHIE",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE",
+       "color": "#1f5cb8",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#d3dff0"
+      }
+     ]
+    },
+    {
+     "title": "PERM_COATES (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_COATES",
+       "color": "#b56a28",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "CONST_COATES": "70",
+   "SWE_IRR": "0.16",
+   "PHIE": "PHIE_DEN",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "C 70 = the Schlumberger K-4 chart value as the module doc records it (fractional form); SWE_IRR"
+  },
+  "pictures": [
+   {
+    "file": "guide-permcoates-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-permcoates-refused.png",
+    "role": "other",
+    "shows": "Only the Wells pane (SANDI-01) and a wide Permeability — Coates pane, no log view. CONST_COATES empty, SWE_IRR 0.16, PHIE PHIE_DEN, RUN SOURCE empty; line reads \"CONST_COATES must be set — Coates constant\"."
+   },
+   {
+    "file": "guide-permcoates-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "median PERM_COATES <b>617.46 mD</b> in the gas\nsand, <b>70.94 mD</b> in the wet sand, 94.68 over the section",
+    "a\ngeometric factor of <b>3.06 high</b> against the 35 depth-matched core\nplugs"
+   ]
+  },
+  "needs": [
+   "PHIE_DEN",
+   "core plugs on SANDI-01 (diamonds in PHIE and permeability tracks)"
+  ],
+  "notes": "RUN SOURCE / REFERENCE is cut off in the picture after \"SWE_IRR\"; only the legible part is given. View at 1:200 starts at depth 1513. The pane picture still shows the refusal line \"CONST_COATES must be set\" beside Run although the value is filled in."
+ },
+ {
+  "chapter": "perm_transform",
+  "title": "Permeability — Por-Perm Transform",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide Perm Fit",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#d5ddd1"
+      }
+     ]
+    },
+    {
+     "title": "PHIE",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE",
+       "color": "#1f5cb8",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#d3dff0"
+      }
+     ]
+    },
+    {
+     "title": "PERM_XFM (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_XFM",
+       "color": "#b56a28",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "PT_A": "17.92",
+   "PT_B": "-2.203",
+   "PHIE": "PHIE_DEN",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "PT_A 17.92 / PT_B -2.203 = OLS of log10(CPERM) on CPOR (fraction) from the SANDI-01 RCAL"
+  },
+  "pictures": [
+   {
+    "file": "guide-permfit-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-permfit-result.png",
+    "role": "result"
+   },
+   {
+    "file": "guide-permfit-xplot.png",
+    "role": "other",
+    "shows": "Crossplot — SANDI-01 tab active (Standard Layout tab behind it), X PHIE_DEN, Y PERM_XFM, Color GR, Zone All depth. X axis 0.5 to 0 (reversed), Y log 0.01 to 2000, exponential regression \"PERM_XFM = 10^(-2.203 + 17.92·PHIE_DEN) (R² = 1.000, n = 191)\", core plugs as diamonds, Net cutoff off, a pick handle near (0.335, 2.4)."
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "median PERM_XFM <b>286.25 mD</b> in the gas\nsand, <b>3.24 mD</b> in the wet sand, 5.16 over the section",
+    "a geometric factor of\n<b>0.484</b>",
+    "CPOR − PHIE_DEN is <b>+0.0144</b>",
+    "R² = 1.000"
+   ]
+  },
+  "needs": [
+   "PHIE_DEN",
+   "core plugs on SANDI-01 (diamonds in PHIE and permeability tracks)",
+   "Crossplot properties: log Y axis and exponential regression for the xplot picture"
+  ],
+  "notes": "RUN SOURCE / REFERENCE is cut off in the picture after \"RCAL\"; only the legible part is given. View at 1:200 starts at depth 1513."
+ },
+ {
+  "chapter": "thin_bed_ts",
+  "title": "Thin Beds — Thomas-Stieber",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide Thin Beds",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#d5ddd1"
+      }
+     ]
+    },
+    {
+     "title": "VSH / VLAM",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSH",
+       "color": "#8a6a60",
+       "min": 0,
+       "max": 1
+      },
+      {
+       "curve_name": "VLAM",
+       "color": "#5c3a34",
+       "min": 0,
+       "max": 1,
+       "fill": "left",
+       "fill_color": "#d0c4c2"
+      }
+     ]
+    },
+    {
+     "title": "PHIT / PHIE_LAM",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT",
+       "color": "#4d9df0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_LAM",
+       "color": "#1f5cb8",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#dde7f3"
+      }
+     ]
+    },
+    {
+     "title": "VSAND",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSAND",
+       "color": "#c4ac84",
+       "min": 0,
+       "max": 1,
+       "fill": "left",
+       "fill_color": "#e8dfd0"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "PHI_SD_MAX": "0.27",
+   "PHI_SH": "0.147",
+   "PHIT": "PHIT_DEN",
+   "VSH": "VSH",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "PHI_SD_MAX 0.27 = P99 PHIE of this dataset (the phimax pick); PHI_SH 0.147 = median"
+  },
+  "pictures": [
+   {
+    "file": "guide-thinbed-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-thinbed-triangle.png",
+    "role": "other",
+    "shows": "Crossplot — SANDI-01 tab active (Standard Layout tab behind it), X VSH, Y PHIT_DEN, Color GR, Zone All depth. Petrophysics tab; X 0 to 1, Y 0.5 to 0, Thomas-Stieber triangle overlay on, handles PHI_SD_MAX 0.300 and PHI_SH 0.150, Net cutoff off."
+   },
+   {
+    "file": "guide-thinbed-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "6, 8 and 2 samples clamped into [0, 0.27]",
+    "31, 45 and 30 into [0, 1]",
+    "median VLAM <b>0.0238</b>, VDISP <b>0.0636</b>, VSAND\n<b>0.9762</b>",
+    "in the sand population the median VLAM is\n0.0214, while the 16 mid-range samples (between the sand and shale GR\ngates) read 0.365",
+    "PHIE_LAM's sand median of <b>0.2082</b> sits above\nthe bulk PHIT's 0.2039"
+   ]
+  },
+  "needs": [
+   "PHIT_DEN",
+   "VSH",
+   "core plugs (diamonds in the porosity track)",
+   "Thomas-Stieber overlay enabled on the crossplot for the triangle picture"
+  ],
+  "notes": "RUN SOURCE / REFERENCE is cut off in the picture after \"median\"; only the legible part is given. Layout curve \"PHIT\" is the curve name as written in the log view, while the PHIT field reads PHIT_DEN. View at 1:200 starts at depth 1513. The pane picture still shows the refusal line \"PHI_SD_MAX must be set\" beside Run although the value is filled in."
+ }
+]

@@ -1,0 +1,1140 @@
+[
+ {
+  "chapter": "rocktyping",
+  "title": "Rock Typing (FZI / R35 / PGS)",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide Rock Types",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PHIE",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE",
+       "color": "#1f5fbf",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#1f5fbf"
+      }
+     ]
+    },
+    {
+     "title": "PERM_XFM (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_XFM",
+       "color": "#b0661f",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    },
+    {
+     "title": "FZI (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "FZI",
+       "color": "#7a5ea8",
+       "min": 0.1,
+       "max": 10
+      }
+     ]
+    },
+    {
+     "title": "RT",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RT",
+       "color": "#4a8cdb",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "METHOD": "ghe",
+   "PS_EXP": "3",
+   "PHI": "PHIE_DEN",
+   "PERM": "PERM_XFM",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "GHE method (Corbett-Potter bins, shipped); PERM_XFM selected by name - the core-"
+  },
+  "pictures": [
+   {
+    "file": "guide-rocktyping-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-rocktyping-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "GHE 4 (31 samples), GHE 5 (269), GHE 6 (153), GHE 7 (120)",
+    "FZI running 0.77 / 0.91 / 3.10 at P10/P50/P90",
+    "reads a geometric ratio of 1.00 with a spread of 1.2",
+    "redistributes the section into port classes 2 through 5 (9 / 289 / 247 / 28)"
+   ]
+  },
+  "needs": [
+   "PERM_XFM",
+   "PHIE_DEN",
+   "PHIE",
+   "core porosity and permeability plugs (diamonds on the PHIE and PERM_XFM tracks)"
+  ],
+  "notes": "Core point series are drawn as diamonds over PHIE and PERM_XFM; not encoded in the tracks. RUN SOURCE text is truncated in the picture. Log track titles show '(log) (log)'; the trailing one is taken as added by the app. RT min/max are placeholders (class blocks show no scale). The picture's rock-type output curve is RT; the chapter text calls it RT_CLASS. RT track is clipped at the log view's right edge."
+ },
+ {
+  "chapter": "lucia_rfn",
+  "title": "Lucia Rock-Fabric Number (carbonate)",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide Lucia",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PHIE",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE",
+       "color": "#1f5fbf",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#1f5fbf"
+      }
+     ]
+    },
+    {
+     "title": "PERM_XFM (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_XFM",
+       "color": "#b0661f",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    },
+    {
+     "title": "RFN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RFN",
+       "color": "#7d8a5e",
+       "min": 0.5,
+       "max": 4
+      }
+     ]
+    },
+    {
+     "title": "RT_LUCIA",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RT_LUCIA",
+       "color": "#e86666",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "PHI": "PHIE_DEN",
+   "PERM": "PERM_XFM",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Global transform constants as shipped (Jennings-Lucia 2003); PERM_XFM by name; run"
+  },
+  "pictures": [
+   {
+    "file": "guide-lucia-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-lucia-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "On 573 samples of sandstone the transform computes everywhere",
+    "RFN runs 2.04 / 2.43 / 2.60 at P10/P50/P90",
+    "Class 1: 2 samples, Class 2: 287, Class 3: 284"
+   ]
+  },
+  "needs": [
+   "PERM_XFM",
+   "PHIE_DEN",
+   "PHIE",
+   "core porosity and permeability plugs"
+  ],
+  "notes": "Core diamonds on PHIE and PERM_XFM not encoded. RUN SOURCE truncated in the picture. RT_LUCIA min/max are placeholders (class blocks)."
+ },
+ {
+  "chapter": "pittman_rx",
+  "title": "Pittman Pore-Throat Radii (r10–r75)",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide Pittman",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PERM_XFM (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_XFM",
+       "color": "#b0661f",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    },
+    {
+     "title": "Pore throat um (log)",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PR10",
+       "color": "#b5aea6",
+       "min": 0.01,
+       "max": 100
+      },
+      {
+       "curve_name": "PR75",
+       "color": "#8a93a8",
+       "min": 0.01,
+       "max": 100
+      },
+      {
+       "curve_name": "RAPEX",
+       "color": "#a83a2c",
+       "min": 0.01,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "title": "RT_PITT",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RT_PITT",
+       "color": "#bc8fae",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "APEX": "r35",
+   "PHI": "PHIE_DEN",
+   "PERM": "PERM_XFM",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "APEX r35 (the shipped default, the Winland-matching choice); coefficients Pittman 1992"
+  },
+  "pictures": [
+   {
+    "file": "guide-pittman-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-pittman-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "RAPEX runs 0.76 / 1.06 / 8.58 µm at P10/P50/P90",
+    "micro 11, meso 289, macro 272, mega 1",
+    "switching to r50 on the same inputs moves the census to micro 210, meso 99, macro 264",
+    "only 9 samples sit below 11 percent porosity"
+   ]
+  },
+  "needs": [
+   "PERM_XFM",
+   "PHIE_DEN",
+   "core permeability plugs"
+  ],
+  "notes": "Core diamonds on PERM_XFM not encoded. RUN SOURCE truncated in the picture. RT_PITT min/max are placeholders (class blocks)."
+ },
+ {
+  "chapter": "rt_cutoff",
+  "title": "Rock Type from Cutoffs (electrofacies)",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide RT Cutoff",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "VSH",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSH",
+       "color": "#8a6a63",
+       "min": 0,
+       "max": 1,
+       "fill": "left",
+       "fill_color": "#8a6a63"
+      }
+     ]
+    },
+    {
+     "title": "PHIE",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE",
+       "color": "#1f5fbf",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#1f5fbf"
+      }
+     ]
+    },
+    {
+     "title": "RT_LOG",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RT_LOG",
+       "color": "#4a8cdb",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "VSH1": "0.458",
+   "PHI1": "0.148",
+   "VSH2": "0.467",
+   "PHI2": "0.134",
+   "VSH": "VSH",
+   "PHIE": "PHIE_DEN",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Starting ladder from this dataset: VSH1/VSH2 = P90/P95 of sand VSH (GR<60), PHI1/PHI2 ="
+  },
+  "pictures": [
+   {
+    "file": "guide-rtcutoff-refused.png",
+    "role": "other",
+    "shows": "Wells pane and the cutoff pane only (no log view), SANDI-01 selected. Inverted ladder VSH1 0.467, VSH2 0.458, PHI1 0.148, PHI2 0.134, VSH = VSH, PHIE = PHIE, RUN SOURCE 'Deliberately inverted ladder to demonstrate the validity refusal'; after Run: 0 clean · 0 degraded · 3 failed. Picture is 2240x2234, not the usual 2880x1800."
+   },
+   {
+    "file": "guide-rtcutoff-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-rtcutoff-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "RT_LOG census 1: 489 samples, 2: 70, 3: 14",
+    "VSH1 0.458, VSH2 0.467: the P90 and P95 of the sand population's VSH (GR < 60)",
+    "PHI1 0.148, PHI2 0.134: the P50 and P25 of the sand population's PHIE_DEN",
+    "RT_LOG 1 samples have a median GHE of 6, RT_LOG 2 a median of 5, RT_LOG 3 a median of 4"
+   ]
+  },
+  "needs": [
+   "VSH",
+   "PHIE_DEN",
+   "PHIE",
+   "RT_CLASS from rocktyping (only for the chapter's cross-check query)",
+   "core porosity plugs"
+  ],
+  "notes": "Refused picture disagrees with the others: VSH1/VSH2 swapped and PHIE = PHIE instead of PHIE_DEN; fields give the result picture. RUN SOURCE truncated. Core diamonds on PHIE not encoded. RT_LOG min/max are placeholders. The pane picture's Processing pane shows the earlier refused run."
+ },
+ {
+  "chapter": "electrofacies",
+  "title": "Electrofacies (K-means)",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Facies",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "RHOB / NPHI",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOB",
+       "color": "#c0392b",
+       "min": 1.95,
+       "max": 2.95
+      },
+      {
+       "curve_name": "NPHI",
+       "color": "#1f5fbf",
+       "min": 0.45,
+       "max": -0.15
+      }
+     ]
+    },
+    {
+     "title": "DT / SP",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DT",
+       "color": "#7d3c98",
+       "min": 140,
+       "max": 40
+      },
+      {
+       "curve_name": "SP",
+       "color": "#808b8d",
+       "min": -100,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "title": "FACIES",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FACIES",
+       "color": "#bc8fae",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "K": "5",
+   "SEED": "42",
+   "OPT_STANDARDIZE": "ZSCORE",
+   "CURVE1": "GR",
+   "CURVE2": "RHOB",
+   "CURVE3": "NPHI",
+   "CURVE4": "DT",
+   "CURVE5": "SP",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Shipped defaults: K 5, seed 42, z-scored GR/RHOB/NPHI/DT/SP - K is the interpretation"
+  },
+  "pictures": [
+   {
+    "file": "guide-electrofacies-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-electrofacies-xplot.png",
+    "role": "other",
+    "shows": "Wells, Tops and Processing panes, SANDI-01 selected; a Crossplot tab (beside a 'SANDI-01 — Standard Layout' log tab) with X NPHI, Y RHOB, Color FACIES, Zone All depth, Wells: Active; legend F0 to F4, x axis 0 to about 0.45, y 1.95 to 2.95, n=388. No module pane."
+   },
+   {
+    "file": "guide-electrofacies-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "The pooled census over 1164 classified samples: 267 / 297 / 15 / 198 / 387 across facies 0 through 4",
+    "class GR medians run 45.0 / 52.4 / 80.4 / 104.8 / 109.9 gAPI",
+    "89 / 99 / 5 / 66 / 129 in each well",
+    "silhouette runs 0.09 / 0.75 / 0.93 at min / median / max",
+    "the randomness index medians 36.9",
+    "K 4 on identical curves and seed yields 267 / 304 / 206 / 387"
+   ]
+  },
+  "needs": [
+   "tops MENTARI 1512.0, LESTARI 1528.0, PURNAMA 1544.0 (drawn on the log)",
+   "core plugs (red diamonds on RHOB / NPHI)"
+  ],
+  "notes": "Red core-point diamonds on the RHOB / NPHI track not encoded; their property is not named. RUN SOURCE truncated. FACIES min/max are placeholders. Crossplot picture needs FACIES from this run."
+ },
+ {
+  "chapter": "gmm_facies",
+  "title": "Electrofacies (GMM, soft)",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide GMM",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "FACIES",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FACIES",
+       "color": "#bc8fae",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    },
+    {
+     "title": "FACIES_GMM",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FACIES_GMM",
+       "color": "#bc8fae",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    },
+    {
+     "title": "FPROB",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FPROB",
+       "color": "#b0661f",
+       "min": 0,
+       "max": 1
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "K": "5",
+   "SEED": "42",
+   "OPT_STANDARDIZE": "ZSCORE",
+   "CURVE1": "GR",
+   "CURVE2": "RHOB",
+   "CURVE3": "NPHI",
+   "CURVE4": "DT",
+   "CURVE5": "SP",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Same curves and seed as the k-means run so the two classifications are directly comparable"
+  },
+  "pictures": [
+   {
+    "file": "guide-gmmfacies-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-gmmfacies-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "The census over 1164 samples: 258 / 276 / 55 / 191 / 384",
+    "(44.9 / 52.3 / 67.9 / 105.0 / 109.9 gAPI)",
+    "1122 of 1164",
+    "minimum 0.974 across every classified sample, median 1.0",
+    "51 samples carry a negative silhouette (minimum −0.86)"
+   ]
+  },
+  "needs": [
+   "FACIES from electrofacies",
+   "tops MENTARI 1512.0, LESTARI 1528.0, PURNAMA 1544.0"
+  ],
+  "notes": "The chapter suggests FPROB filled toward 1.0, but the picture shows no visible shading (FPROB sits at the right edge, clipped by the view), so no fill is set. Class block min/max are placeholders."
+ },
+ {
+  "chapter": "toc_passey",
+  "title": "TOC — Passey ΔlogR + Schmoker",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide TOC",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "RT (log) / DT",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "RES_DEEP",
+       "color": "#1a1a1a",
+       "min": 0.2,
+       "max": 2000
+      },
+      {
+       "curve_name": "DT",
+       "color": "#1f5fbf",
+       "min": 140,
+       "max": 40
+      }
+     ]
+    },
+    {
+     "title": "DLOGR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DLOGR",
+       "color": "#b0661f",
+       "min": -1,
+       "max": 1,
+       "fill": "right",
+       "fill_color": "#b0661f"
+      }
+     ]
+    },
+    {
+     "title": "TOC",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "TOC",
+       "color": "#2e6b3f",
+       "min": 0,
+       "max": 5
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OVERLAY": "sonic",
+   "R_BASE": "2.5",
+   "DT_BASE": "117.9",
+   "RHOB_BASE": "",
+   "LOM": "10.6",
+   "TOC_BG": "0",
+   "RES": "RES_DEEP",
+   "DT": "DT",
+   "RHOB": "RHOB",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "R_BASE 2.5 / DT_BASE 117.9 = medians of RES_DEEP and DT over the shale (GR>=112), the"
+  },
+  "pictures": [
+   {
+    "file": "guide-toc-refused.png",
+    "role": "other",
+    "shows": "Wells pane, Guide TOC log view and the TOC pane scrolled down; R_BASE empty ('set a value'), other values as the result run, RUN SOURCE 'Refusal demonstration: the baseline resistivity is deliberately left empty'; beside Run TOC: 'R_BASE must be set — Baseline resistivity (non-source interval)'."
+   },
+   {
+    "file": "guide-toc-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-toc-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "over the shale, DLOGR medians 0.002 with nine-tenths of samples inside ±0.024",
+    "Across all 1185 samples DLOGR spans −0.39 to +1.14 with 321 samples above 0.1",
+    "TOC reads a median of 3.47 wt%, maximum 3.66",
+    "295 of those 312 hot-zone samples are this section's gas sand",
+    "It reads 4.6 to 12.9 wt% across the entire section",
+    "LOM 8 on identical baselines lifts the hot-zone median from 3.47 to 9.55 wt%"
+   ]
+  },
+  "needs": [
+   "tops LESTARI 1528.0, PURNAMA 1544.0"
+  ],
+  "notes": "RHOB_BASE is empty in the picture (placeholder 'no bound'). RUN SOURCE truncated. Refused picture differs (R_BASE empty, refusal source note). Track title shows 'RT (log) / DT (log)'; the trailing (log) is taken as added by the app. Refusal run must happen with R_BASE empty."
+ },
+ {
+  "chapter": "kerogen",
+  "title": "Kerogen volume + OM-corrected porosity",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide Kerogen",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "TOC",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "TOC",
+       "color": "#2e6b3f",
+       "min": 0,
+       "max": 5
+      }
+     ]
+    },
+    {
+     "title": "VKER",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VKER",
+       "color": "#8a6d1f",
+       "min": 0,
+       "max": 0.1,
+       "fill": "left",
+       "fill_color": "#8a6d1f"
+      }
+     ]
+    },
+    {
+     "title": "PHIT / PHIT_OMC",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_DEN",
+       "color": "#1f5fbf",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIT_OMC",
+       "color": "#c0392b",
+       "min": 0.5,
+       "max": 0
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "RHO_KERO": "1.1",
+   "K_TOC2OM": "1.2",
+   "TOC": "TOC",
+   "RHOB": "RHOB",
+   "PHIT": "PHIT_DEN",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "RHO_KERO 1.10 matches the SandiMin Kerogen component so VKER is comparable with a"
+  },
+  "pictures": [
+   {
+    "file": "guide-kerogen-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-kerogen-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "TOC 3.66 wt% gives TOM = 1.2 · 0.0366 = 0.044 weight fraction",
+    "VKER = 0.044 · 2.3 / 1.10 = 0.092 of bulk volume",
+    "scales VKER's maximum from 0.0921 to 0.0810, a ratio of 0.879"
+   ]
+  },
+  "needs": [
+   "TOC from toc_passey",
+   "PHIT_DEN",
+   "core porosity plugs",
+   "tops LESTARI 1528.0, PURNAMA 1544.0"
+  ],
+  "notes": "Core diamonds on the porosity track not encoded. RUN SOURCE truncated."
+ },
+ {
+  "chapter": "gip",
+  "title": "Gas-in-place (free + Langmuir adsorbed)",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide GIP",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PHIE / SWE",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE_DEN",
+       "color": "#1f5fbf",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "SWE",
+       "color": "#16a085",
+       "min": 0,
+       "max": 1
+      }
+     ]
+    },
+    {
+     "title": "GAS free / ads",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GIP_FREE",
+       "color": "#c0392b",
+       "min": 0,
+       "max": 500,
+       "fill": "left",
+       "fill_color": "#c0392b"
+      },
+      {
+       "curve_name": "GIP_ADS",
+       "color": "#7d3c98",
+       "min": 0,
+       "max": 500
+      }
+     ]
+    },
+    {
+     "title": "GIP_TOTAL",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GIP_TOTAL",
+       "color": "#b0661f",
+       "min": 0,
+       "max": 500,
+       "fill": "left",
+       "fill_color": "#b0661f"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MODE": "shale",
+   "RES_P": "2187",
+   "TEMP_F": "210",
+   "Z_FAC": "0.9",
+   "VL": "100",
+   "PL": "1000",
+   "F_ASH": "",
+   "F_MOIST": "",
+   "GC": "",
+   "PHI": "PHIE_DEN",
+   "SW": "SWE",
+   "RHOB": "RHOB",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "VL 100 / PL 1000 recorded project seeds standing in for a measured isotherm; RES_P"
+  },
+  "pictures": [
+   {
+    "file": "guide-gip-refused.png",
+    "role": "other",
+    "shows": "Wells pane, Guide GIP log view and the gas-in-place pane scrolled down; RUN SOURCE 'Refusal demonstration: the Langmuir volume is deliberately left empty'; beside Run: 'VL must be set — Langmuir volume (max sorption)'. The VL field itself is scrolled out of view."
+   },
+   {
+    "file": "guide-gip-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-gip-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "Bg stores 0.007791 rcf/scf",
+    "GIP_ADS stores 68.62 scf/ton at every sample",
+    "median 121, maximum 454 scf/ton across the 573 samples",
+    "GIP_TOTAL tops out at 523 scf/ton",
+    "VL 200 doubles GIP_ADS to 137.25 scf/ton"
+   ]
+  },
+  "needs": [
+   "PHIE_DEN",
+   "SWE",
+   "core porosity plugs",
+   "tops LESTARI 1528.0, PURNAMA 1544.0"
+  ],
+  "notes": "F_ASH, F_MOIST, GC are empty (placeholder 'no bound'; cbm only). The pane picture is the top of the form; the result picture is scrolled, so its upper fields come from the pane picture. RUN SOURCE truncated. Core diamonds on PHIE / SWE not encoded. The refused and pane pictures show GIP curves from an earlier run."
+ },
+ {
+  "chapter": "brittleness",
+  "title": "Brittleness index (elastic / mineralogical)",
+  "well": "SANDI-01",
+  "scale": 200,
+  "layout": {
+   "name": "Guide Brittleness",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "DT",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DT",
+       "color": "#7d3c98",
+       "min": 140,
+       "max": 40
+      }
+     ]
+    },
+    {
+     "title": "RHOB",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOB",
+       "color": "#c0392b",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "METHOD": "elastic",
+   "E_LO": "1",
+   "E_HI": "8",
+   "NU_LO": "0.4",
+   "NU_HI": "0.15",
+   "DT": "DT",
+   "DTS": "DTS",
+   "RHOB": "RHOB",
+   "VQTZ": "VOL_QUARTZ",
+   "VCARB": "VOL_CALCITE",
+   "VDOL": "VOL_DOLOMITE",
+   "VCLAY": "VCL",
+   "VORG": "VKER",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Demonstration: this delivery carries no shear sonic and no mineral-solver volumes - both"
+  },
+  "pictures": [
+   {
+    "file": "guide-brittleness-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-brittleness-failed.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 0 degraded · 3 failed",
+   "quoted": [
+    "The run reports 0 clean · 0 degraded · 3 failed",
+    "after both failed runs, the project holds zero BI, YME, or PR samples"
+   ]
+  },
+  "needs": [
+   "no DTS and no SandiMin VOL_* curves (the run must fail)",
+   "tops LESTARI 1528.0, PURNAMA 1544.0",
+   "core plugs (red diamonds on RHOB)"
+  ],
+  "notes": "Red core-point diamonds on RHOB not encoded; property not named. RUN SOURCE truncated."
+ }
+]
