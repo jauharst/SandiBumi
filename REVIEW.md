@@ -23421,3 +23421,13 @@ quoted numbers.
 - [ ] No retaken picture shows a folder of the machine it was taken on.
 - [ ] Thin Beds, gas-in-place, the MID plot chapter, and every tool chapter still show the
   August pictures. That is known, and listed in `tools/guide-capture/README.md`.
+
+## Field Map: the zone is named once (2027-01-02)
+
+Found while retaking the guide's Field Map picture: with the shipped `well_locations.csv`, the
+pane's info line read "3 located · UTM UTM 50S". The file writes the zone as "UTM 50S" and the
+pane put "UTM" in front of whatever was stored.
+
+- [ ] Import `well_locations.csv` from the example folder (Data, Import Data, Import Well
+  Locations) and open Petrophysics, Field Map. The info line reads "3 located · UTM 50S".
+- [ ] A locations file whose zone column holds only "50S" still reads "UTM 50S".

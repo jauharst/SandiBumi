@@ -2631,6 +2631,12 @@ corruption this code defends against.
   active group are placed first, so a selection is the last to lose its names. A name goes to
   the left of its marker where the right would run off the pane. Pinned from both sides by
   `a_field_map_name_is_left_out_where_it_would_cover_another_and_the_rest_are_drawn`.
+- **The Field Map names a zone once** (2027-01-02, `mapPanel.ts` `zoneLabel`). The project
+  stores a well's UTM zone as the file wrote it, and the shipped example file writes
+  "UTM 50S", so an info line that always put "UTM" in front read "UTM UTM 50S". "UTM" is
+  added only where the zone does not already say it. The stored text is not touched: a
+  label is not a reason to rewrite what a file delivered. Pinned from both sides by
+  `the_field_map_names_a_zone_once_whether_or_not_the_file_wrote_utm`.
 - Inactive tabs are DETACHED from the DOM (instances survive; querySelector only sees
   the active tab's content).
 - Any CSS `display` rule overrides the `hidden` attribute — always pair with
