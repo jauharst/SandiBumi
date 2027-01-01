@@ -557,10 +557,10 @@ saturation, different saturation means different fluid density.</p>
 <ol>
   <li>Run Pre-Calculation and Data Conditioning Flags first if you have not:
     this pane resolves FTEMP, FPRESS and XOVER_FLAG from computed curves.</li>
-  <li>Open <b>Petrophysics ▸ Data Prep ▸ Gas Correction</b>.</li>
+  <li>Open <b>Petrophysics ▸ Data Prep ▸ Gas Correction (density, iterated)</b>.</li>
   <li>Set the gas gravity and the Archie constants; leave the gate on
     FLAGGED.</li>
-  <li>Fill the custody line and press <b>Run Gas Correction</b>.</li>
+  <li>Fill the custody line and press <b>Run Gas Correction (density, iterated)</b>.</li>
 </ol>
 
 <figure>
@@ -575,7 +575,7 @@ saturation, different saturation means different fluid density.</p>
 <p><b>3 clean</b>. Exactly <b>265 samples</b> were corrected, the same 265 the
 crossover flag marks, which is the gate doing its job. The largest correction
 adds <b>+0.139&nbsp;g/cc</b> to the measured density. Verify the gate
-correspondence in the Database Inspector:</p>
+correspondence in the SQL Query pane:</p>
 
 <pre class="equations">SELECT COUNT(*) FROM computed_curves g
 JOIN standard_curves s ON g.well_id = s.well_id AND g.depth = s.depth

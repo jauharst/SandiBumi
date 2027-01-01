@@ -68,7 +68,7 @@ honest answer is often none, which is what the 1&nbsp;m run said.</p>
 <h2>Reading the result</h2>
 
 <p><b>3 clean</b>, <b>21 filled</b>, every one flagged. Verify both counts in
-the Database Inspector:</p>
+the SQL Query pane:</p>
 
 <pre class="equations">SELECT COUNT(*) FILTER (WHERE value = 1) AS filled
 FROM computed_curves WHERE curve_name = 'PHIE_C_FILL'</pre>

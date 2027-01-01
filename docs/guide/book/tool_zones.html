@@ -511,8 +511,7 @@
 parameter lives at. The Zones pane (<b>Petrophysics &#9656;
 Zones&hellip;</b>) manages both halves: the zone table itself, and the
 per-zone parameter overrides that let one well carry a different
-cementation exponent above and below a boundary without touching any
-module dialog. Reach for it right after tops land, and again whenever a
+cementation exponent above and below a boundary without touching any module pane. Reach for it right after tops land, and again whenever a
 parameter should stop being one number for the whole well.</p>
 
 <h2>The pane</h2>
@@ -533,8 +532,7 @@ parameter should stop being one number for the whole well.</p>
     PURNAMA 1544.0&ndash;1560.0, and the same click on the other two wells
     built their zones on their own autocorrelated tops, with the same
     names on each well's own depths.</li>
-  <li><b>The override table is the precedence rule made visible.</b> The
-    pane states it in one sentence:</li>
+  <li><b>The override table is the precedence rule made visible.</b> The pane's Help states it in one sentence:</li>
 </ul>
 
 <pre class="equations">Any module parameter (GR_MA, GR_SH, RW, M, N, RT_SH, …) can vary per zone. Zone '*'
@@ -556,24 +554,21 @@ applies well-wide. Overrides beat the value typed in a module dialog.</pre>
     the Add / Update Zone row for an interval no top defines).</li>
   <li>To scope a parameter, fill the bottom row with a zone name (or
     <code>*</code> for well-wide), a parameter name and a value, then
-    press <b>Set</b>. The write goes through the run-custody prompt like any
-    other change that reaches a deliverable: who set it, and on what
-    source.</li>
-  <li>Repeat per well, or manage many wells' values at once in the
-    per-well parameter grid (Petrophysics &#9656; Batch).</li>
+    press <b>Set</b>. The write is recorded under the session operator; the run-custody prompt appears if none has
+    been entered yet.</li>
+  <li>Repeat per well, or manage many wells' values at once in the per-well parameter grid (the <b>Per-well parameters&hellip;</b> button in
+    Petrophysics &#9656; Batch &#9656; Workflow&hellip;).</li>
 </ol>
 
 <h2>Reading the result</h2>
 
 <p>The demonstration row sets M&nbsp;=&nbsp;2 on the middle zone,
-deliberately the same value the Archie dialog already defaults to, so the
+deliberately the same value the Archie pane already defaults to, so the
 mechanism is visible without smuggling in a physics claim. What matters is
 the plumbing it proves: on the next saturation run, samples inside
-LESTARI read their M from this table, samples outside it read the module
-dialog, and the Processing History records the change as its own entry
-("Set M = 2 on zone LESTARI") with the custody it was made under. A real
-study puts a fitted or referenced value here, and cites it in the custody
-prompt's source field.</p>
+LESTARI read their M from this table, samples outside it read the module pane, and the Processing History records the change as its own entry
+("Set M = 2 on zone LESTARI"). A real
+study puts a fitted or referenced value here, and cites it.</p>
 
 <h2>QC and pitfalls</h2>
 
@@ -589,9 +584,8 @@ prompt's source field.</p>
     zones from autocorrelated tops keeps the names aligned by
     construction.</li>
   <li><b>The override wins silently, so audit the table before quoting a
-    run.</b> A forgotten test row beats the carefully chosen value in the
-    module dialog, and this pane is where to look when a zone's answer
-    refuses to change with the dialog.</li>
+    run.</b> A forgotten test row beats the carefully chosen value in the module pane, and this pane is where to look when a zone's answer
+    refuses to change with the pane.</li>
 </ul></div>
 </div>
 </main>

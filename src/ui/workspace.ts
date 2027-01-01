@@ -18,6 +18,8 @@ import {
   type ModuleSpec,
   type PersistedPlotState,
   type WellSummary,
+  moduleGuideStatus,
+  openModuleGuide,
 } from "../ipc";
 import { buildModuleHelpCard } from "./helpCard";
 import { recordProcess } from "../processLog";
@@ -1594,15 +1596,61 @@ export class Workspace {
     ml: "Machine Learning — supervised prediction (regression/classification) and unsupervised clustering/reduction via scikit-learn.",
     montecarlo: "Monte Carlo — propagate input uncertainty through the interpretation to P10/P50/P90 volumes.",
     multimin:
-      "SandiMin — the simultaneous probabilistic multi-mineral solver: pick components from the library, edit endpoints, zone the fluids, and solve. The solver specs live in the project's docs; the retired fixed-component Multimin's guidebook page explains the succession.",
+      "SandiMin — the multi-mineral solver: pick components from the library, edit their endpoints, choose the input logs and the saturation equation, and solve a well or one zone at a time.",
     zones: "Zones — define depth zones and per-zone parameters that override the whole-well defaults used by modules.",
     autocorr: "Autocorrelate Tops — propagate a top from one well to others by matching a log's shape.",
     composite: "Composite Log — lay out a print-scale (1:200/500/1000) log plot and export it to SVG or PDF.",
     report: "Report — build a full PDF (cover, methodology, zone parameters, pay summary, composite pages); batch per well.",
     histogram: "Histogram — distribution and percentiles for any curve; pick matrix/shale parameters straight off it.",
     crossplot: "Crossplot — any curve pair, Z-coloured, with matrix/shale points you can drag to write zone parameters live.",
-    pickett: "Pickett — log-log RT vs PHIE; drag the Sw=1 water line to read Rw and the cementation exponent m.",
+    pickett: "Pickett — resistivity against porosity on two decade axes; pick two points on the water trend to fit m and the product a·Rw.",
     correlation: "Correlation — side-by-side well strips with tops connected; flatten on a datum top.",
+  };
+
+  /** The guidebook chapter of each pane kind, where one is written. The Help dialog links to
+   *  it; a kind that is not here, or whose chapter is not in the book, shows no link. */
+  private static readonly PANEL_GUIDE: Record<string, string> = {
+    logview: "tool_log_view",
+    inspector: "tool_inspector",
+    dbInspector: "tool_db_inspector",
+    sqlQuery: "tool_sql_query",
+    history: "tool_processing_history",
+    dashboard: "tool_field_dashboard",
+    map: "tool_field_map",
+    workflow: "tool_workflow_builder",
+    diagnostics: "tool_diagnostics",
+    paysummary: "tool_pay_summary",
+    cutoff: "tool_cutoff_sensitivity",
+    ml: "tool_ml",
+    montecarlo: "tool_monte_carlo",
+    multimin: "tool_sandimin",
+    zones: "tool_zones",
+    composite: "tool_composite",
+    report: "tool_report",
+    histogram: "tool_histogram",
+    crossplot: "tool_crossplot",
+    pickett: "tool_pickett",
+    correlation: "tool_correlation",
+    coreCondition: "tool_condition_plates",
+    coreTrace: "tool_photo_log",
+    depthReg: "tool_depth_reg",
+    faciesTie: "tool_facies_tie",
+    fluidContacts: "tool_fluid_contacts",
+    hfu: "tool_hfu",
+    intake: "tool_intake",
+    lorenz: "tool_lorenz",
+    mineralClass: "tool_mineral_classifier",
+    plateDetails: "tool_plate_details",
+    plugQc: "tool_plug_qc",
+    poreArea: "tool_pore_area",
+    reframe: "tool_reframe",
+    resultsQc: "tool_results_qc",
+    shf: "tool_shf_fit",
+    statistics: "tool_statistics",
+    thomeer: "tool_thomeer_fit",
+    tops: "tool_tops_editor",
+    vega: "tool_vega",
+    versions: "tool_versions",
   };
 
   /** Open contextual help for whichever panel is active — the quick-access ? button. */
@@ -1629,6 +1677,8 @@ export class Workspace {
       p.textContent = text;
       content.appendChild(p);
     };
+    // Set for a pane that is not a module: a module's card carries its own link.
+    let guide: string | null = null;
     if (panel.id.startsWith("module:")) {
       // The module Help card (docs/guidebook_prompt.md) — built by the ONE shared
       // builder the pane's own "? Help" button also uses (helpCard.ts), so the two
@@ -1641,7 +1691,9 @@ export class Workspace {
       content.appendChild(await buildModuleHelpCard(name, fallbackDoc));
     } else {
       const kind = panel.id.split("-")[0];
-      para("help-body", Workspace.PANEL_HELP[kind] ?? "Documentation for this panel is coming soon.");
+      const blurb = Workspace.PANEL_HELP[kind];
+      if (blurb) para("help-body", blurb);
+      guide = Workspace.PANEL_GUIDE[kind] ?? null;
     }
     // The pane's own explanations. They are built by the pane and kept off its face
     // (`.pane-note`); this is where they are read. Each is listed once, in the pane's order.
@@ -1650,6 +1702,19 @@ export class Workspace {
       if (told.has(note)) continue;
       told.add(note);
       para("help-body", note);
+    }
+    // The pane's chapter of the guidebook, where the book holds one.
+    if (guide && (await moduleGuideStatus(guide).catch(() => false))) {
+      const chapter = guide;
+      const link = document.createElement("button");
+      link.className = "btn help-guide-link";
+      link.textContent = "See complete guidebook";
+      link.addEventListener("click", () => {
+        openModuleGuide(chapter).catch((e) => setStatus(String(e)));
+      });
+      content.appendChild(link);
+    } else if (content.childElementCount === 0) {
+      para("help-body", "Documentation for this panel is coming soon.");
     }
     openModal(`Help — ${title}`, content, 480);
   }

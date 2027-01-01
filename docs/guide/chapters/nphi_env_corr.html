@@ -64,7 +64,7 @@ chart, which is where you read them for the tool in hand.</p>
 
 <p><b>3 clean</b>, with a median shift of <b>+0.0078&nbsp;v/v</b>, entirely
 from the temperature term. Small, and correctly so at these conditions. Check
-the shift distribution in the Database Inspector:</p>
+the shift distribution in the SQL Query pane:</p>
 
 <pre class="equations">SELECT median(g.value - s.nphi)
 FROM computed_curves g
@@ -83,7 +83,7 @@ WHERE g.curve_name = 'NPHI_EC'</pre>
 <ul>
   <li>These are starting coefficients, not the chart. Where the vendor chart
     for the actual tool is available, read the slopes from it; the pane's
-    source notes say the same.</li>
+    source notes (shown with Sources on) say the same.</li>
   <li>Do not stack this with a chart-based crossplot correction of the same
     effects: the correction would be applied twice.</li>
   <li>The whole correction here is under 0.01&nbsp;v/v. If the neutron looks

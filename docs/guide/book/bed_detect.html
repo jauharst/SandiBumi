@@ -561,7 +561,7 @@ SENS about contrast (how big a step in the curve counts as a boundary).</p>
 <h2>Reading the result</h2>
 
 <p><b>3 clean</b>, about 19 beds per well. Count them per well in the
-Database Inspector:</p>
+SQL Query pane:</p>
 
 <pre class="equations">SELECT w.well_name, MAX(c.value) + 1 AS beds
 FROM computed_curves c JOIN wells w ON w.well_id = c.well_id

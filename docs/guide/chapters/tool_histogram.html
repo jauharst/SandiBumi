@@ -14,7 +14,7 @@ mode with almost nothing between.</p>
 
 <p>The toolbar picks the curve, the zone (a top selected in the Tops pane
 auto-inserts an <i>@top</i> interval), and the well scope: the
-<b>Wells:</b> pill cycles Active / Pinned / Selection / All / Custom, so the
+<b>Wells:</b> button opens the choices Active / Pinned / Selection / All / Custom, so the
 same panel reads one well or the whole field. Under it sit the statistic
 chips; press one and it stays lit with its value in the chip, so the numbers
 you are working from are always on screen.</p>
@@ -30,14 +30,13 @@ you are working from are always on screen.</p>
 <h2>Step by step</h2>
 
 <ol>
-  <li>Open <b>Plot ▸ New Histogram</b> (or the workspace ＋ menu), pick the
+  <li>Open <b>Plot ▸ Histogram</b> (or the workspace ＋ menu), pick the
     curve, zone and well scope.</li>
   <li>Toggle the statistic chips you need; open <b>⚙ Properties</b> for the
     display furniture: bins, normalise to %, <b>Cumulative % overlay</b>,
     <b>Box plot (P5–P25–P50–P75–P95)</b>, percentile markers, and a validity
     range that restricts n and the statistics, not just the picture.</li>
-  <li>For parameter work, enable the <b>Pick A/B</b> pickers: drag a pick line
-    onto the mode you are calling clean or shale and write it to a zone
+  <li>For parameter work, enable the <b>Pick A/B</b> pickers: click the mode you are calling clean or shale to place the active pick and write it to a zone
     parameter from the pane, the same mechanism the crossplot uses.</li>
   <li><b>★ Save template</b> stores the display setup by name; templates
     recall per plot kind, separate from named log-view layouts.</li>
@@ -45,8 +44,7 @@ you are working from are always on screen.</p>
 
 <h2>Reading the result</h2>
 
-<p>Every count on the panel is accounted for. The audit line under the plot
-reconciles the input population to the displayed one, and the statistics
+<p>Every count on the panel is accounted for. The sample box above the plot's top right corner shows samples shown over samples in all, with those past each axis limit written on their side. With the <b>Sources</b> switch on (a button in every module pane's header), the audit line under the plot reconciles the input population to the displayed one, and the statistics
 custody block states exactly what the numbers were computed from, in the
 panel's own words:</p>
 
@@ -66,7 +64,7 @@ data, not an artefact.</p>
 <ul>
   <li><b>Read the exclusions, not just n.</b> A curve that looks well-behaved
     at n=395 with zero exclusions is a different statement from one where half
-    the input fell to non-finite; the custody line separates the two where a
+    the input fell to non-finite; the custody line (shown with Sources on) separates the two where a
     bare mean would not.</li>
   <li><b>Bimodal means two populations, not one mean.</b> The GR above has a
     mean near 80 that describes almost no actual sample; pick endpoints on

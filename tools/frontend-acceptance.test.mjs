@@ -4258,4 +4258,18 @@ test("a_pane_keeps_its_notes_and_record_lines_off_its_face_and_its_help_lists_th
   assert.match(canvas, /addEventListener\("sandibumi:sources-shown", redraw\)/, "and a plot is drawn again when it is flipped");
   // The sample box is not a record line: it is drawn whatever the switch says.
   assert.ok(!/recordsShown\(\)\)[^\n]*drawSampleBox/.test(await read("ui/crossplotPanel.ts")), "the sample box is always drawn");
+
+  // The Help of a pane links to the pane's chapter of the guidebook. A link to a chapter that
+  // was never written would open nothing, so every chapter a pane names has to be in the book's
+  // sources; and the plot panes, whose notes moved to Help, each name one.
+  const guide = workspace.slice(workspace.indexOf("PANEL_GUIDE: Record<string, string> = {"));
+  const linked = [...guide.slice(0, guide.indexOf("};")).matchAll(/(\w+): "(tool_[a-z_]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.ok(linked.length >= 40, `the panes name their chapters: ${linked.length}`);
+  for (const [kind, chapter] of linked) {
+    await assert.doesNotReject(readFile(new URL(`../docs/guide/chapters/${chapter}.html`, import.meta.url), "utf8"), `${kind} links to ${chapter}, which is not written`);
+  }
+  for (const kind of ["crossplot", "histogram", "pickett", "hfu", "shf", "thomeer", "multimin", "ml"]) {
+    assert.ok(linked.some(([k]) => k === kind), `${kind} has a chapter to link to`);
+  }
+  assert.match(workspace, /openModuleGuide\(chapter\)/, "the link opens that chapter");
 });

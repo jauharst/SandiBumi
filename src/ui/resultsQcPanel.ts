@@ -280,7 +280,7 @@ async function computeRecon(
     status, detail, tooltip, curve: reconCurve, mean: NaN, max: NaN, fracGt2: NaN, n: 0,
   });
   if (!reconCurve) {
-    return empty("na", "run SandiMin recon QC first", "No *_RECON curve on this well. Run SandiMin with Reconstruction QC on, then Recompute.");
+    return empty("na", "run SandiMin first", "No *_RECON curve on this well. Run SandiMin, then Recompute.");
   }
   let series;
   try {

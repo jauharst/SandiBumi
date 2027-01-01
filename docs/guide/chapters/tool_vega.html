@@ -23,8 +23,7 @@ reviewer asked for.</p>
 
 <ul>
   <li><b>Type</b>: Scatter, Line, Histogram, Density, Raincloud. The toolbar
-    dims what does not apply, a histogram has no Y, only a scatter takes
-    Colour and Trend, only a raincloud takes Group.</li>
+    dims what does not apply, a histogram has no Y, only a scatter takes Color and Trend, only a raincloud takes Group.</li>
   <li><b>Trend</b> (scatter only) fits one of five models: linear, log, exp,
     pow, quad.</li>
   <li><b>Validity</b> bounds per axis restrict the population and the
@@ -36,10 +35,10 @@ reviewer asked for.</p>
 <h2>Step by step</h2>
 
 <ol>
-  <li>Open <b>Plot ▸ New Vega Chart</b>, pick the type and curves; the chart
-    draws with the governed axis ranges and the audit line under the
-    toolbar.</li>
-  <li>For a scatter, add Colour and tick Trend with a model when a fitted
+  <li>Open <b>Plot ▸ Vega Chart</b>, pick the type and curves; the chart
+    draws with the governed axis ranges. The audit line under the toolbar shows when Sources is on
+    (the <b>Sources</b> button in any module pane's header).</li>
+  <li>For a scatter, add Color and tick Trend with a model when a fitted
     line is wanted; the fit population is stated, never implied.</li>
   <li>For distribution questions, switch the type: Density overlays smoothed
     distributions, Raincloud groups a curve by zone or by a class curve.</li>
@@ -53,8 +52,7 @@ reviewer asked for.</p>
 (here: n=388 with non-finite excluded=7 out of 395 input samples), and the
 statistics custody block records the basis per axis with the same percentile
 and standard-deviation conventions. The one deliberate exception: with a
-hand-edited spec active, the panel states that governed display clipping is
-unavailable and <i>refuses persistence and export</i>, because a chart whose
+hand-edited spec active, governed display clipping is unavailable and the panel <i>refuses persistence and export</i>, because a chart whose
 axes the grammar controls can no longer carry the audited-range guarantee the
 exports promise.</p>
 

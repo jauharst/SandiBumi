@@ -576,7 +576,7 @@ dialog is not photographed in this guide.)</i></p>
 <h2>2. First launch and your project</h2>
 
 <p>There is no setup wizard. SandiBumi opens straight into a workspace: ribbon on top,
-Wells and Tops panes on the left, a log view and Inspector in the middle, status bar at
+Wells and Tops panes on the left, a log view in the middle with the Inspector to its right, status bar at
 the bottom. On the very first launch it opens (creating if necessary) a default
 <code>project.duckdb</code>; from then on it reopens whatever project you used last.
 Your window arrangement comes back too, so closing the app and reopening it lands you
@@ -673,8 +673,7 @@ README's table walks the full order when you want the complete little project.</
 <h2>4. The Wells &amp; Tops pane runs the workspace</h2>
 
 <p>The Wells pane is not a list. It is the steering wheel. <b>Clicking a well loads
-it everywhere at once</b>: the log view retitles to it, plots rebuild on it, and every
-module pane's <i>Selection</i> scope means it. Click <b>SANDI-01</b> and the status bar
+it everywhere at once</b>: the log view retitles to it, and plots rebuild on it. Click <b>SANDI-01</b> and the status bar
 confirms <i>"Loaded well SANDI-01"</i>.</p>
 
 <figure>
@@ -700,8 +699,8 @@ instead of the whole well: select the top, and the plots follow.</p>
     Catalog (chapter 7).</li>
   <li>The <b>☆ star</b> pins wells into your working set, so module panes can run on
     exactly the starred wells (the <i>Pinned</i> scope you will see in chapter 6).</li>
-  <li>The <b>📌 button</b> on the group bar locks the active well, so a stray click in
-    the tree cannot switch every panel while you are mid-interpretation.</li>
+  <li>The <b>pin button</b> on the group bar decides what a click in the tree drives: on (the default), every panel
+follows the selected well; off, only the active panel follows and the others keep their wells.</li>
   <li>The <b>well-group select</b> ("All wells") filters the whole application to a
     named group of wells once you have one, which is useful from the tens of wells
     upward and ignorable today.</li>
@@ -718,7 +717,7 @@ instead of the whole well: select the top, and the plots follow.</p>
 
 <p>The log view's header states what you are looking at (well, field, depth coverage),
 and its toolbar owns the vertical presentation: the <b>depth scale</b>
-select (1:2000 down to 1:200; the status bar confirms each change), depth-unit display,
+select (1:20 to 1:5000; the status bar confirms each change), depth-unit display,
 and track-width controls. <b>Ctrl + scroll wheel zooms at the cursor; plain scroll
 pans.</b> The view follows the selected well and the selected top, as chapter 4
 showed.</p>
@@ -769,30 +768,29 @@ read all of them.</p>
 
 <ul>
   <li><b>RUN ON</b>: who gets computed. It opens on <b>All</b> ("Running on every
-    well in the project", here 3 wells). <b>Selection</b> is the well you clicked in
-    the Wells pane; <b>Pinned</b> is the wells you starred; <b>Custom…</b> is an
+    well in the project", here 3 wells). <b>Selection</b> is the wells you picked with Ctrl-
+or Shift-click in the Wells pane; <b>Pinned</b> is the wells you starred; <b>Custom…</b> is an
     explicit list. One run, many wells is the normal way to work here, not a batch
     afterthought.</li>
   <li><b>OPT_GR</b>: the GR-index transform (LINEAR here; the dropdown holds the
-    nonlinear forms). Notice the text under it: every choice and every range check in
-    this pane cites where it came from, whether a spec section, a reference
+    nonlinear forms). Press <b>Sources</b> in the pane header and the text beside the
+fields says where each choice and range check came from, whether a spec section, a reference
     implementation or line numbers. That is not decoration; it is the app telling you its defaults are
     sourced, not invented.</li>
   <li><b>GR_MA and GR_SH have no default.</b> The clean-sand and shale gamma-ray
     endpoints are a property of <i>your</i> basin, and a number that ships pre-filled
-    would be somebody else's calibration silently applied to your field. The link under
-    each field, <i>"Shipped values elsewhere (3) — this number is not settled"</i>,
+    would be somebody else's calibration silently applied to your field. With Sources on, the line under each field, <i>"Shipped values elsewhere (3) — this number is not settled"</i>,
     shows where other installed tools carry values, precisely so you can see they
     disagree. You will supply these two numbers yourself, next.</li>
   <li><b>GR input.</b> "Auto — GR_COR → GR_EC → GR" is the preference order: if a
     corrected gamma ray exists on the well it is used, otherwise the raw curve. You can
     pin a specific mnemonic instead.</li>
-  <li><b>MASK</b>: optionally name a flag curve (for example a bad-hole flag) and
+  <li><b>Mask</b>: optionally name a flag curve (for example a bad-hole flag) and
     every flagged sample becomes missing in the output.</li>
   <li><b>INPUT / OUTPUT LOG SET</b>: the run reads "(current values)" and writes into
     a named output set, <b>INTERP</b> by default. Chapter 7 shows what that buys
     you.</li>
-  <li>The green callout is worth memorising: <i>"Values here are the whole-well
+  <li>One rule is worth memorising, listed under <b>Project ▸ Help</b> with the pane active: <i>"Values here are the whole-well
     defaults — per-zone parameters from the Zones pane take precedence inside their
     zones."</i> When you later give SAND-A its own endpoints, this pane's numbers keep
     governing everywhere else.</li>
@@ -896,8 +894,8 @@ this guide.)</i></p>
 <h3>Put VSH on the log</h3>
 
 <p>Seeing the number beside the rock is the point. With the log view active, open
-<b>Plot → Properties…</b>, press <b>＋</b> to add a track, name it VSH, set its single
-curve's mnemonic to <code>VSH</code> with a 0–1 scale, and OK.</p>
+<b>Plot → Properties…</b>, press <b>＋</b> to add a track, name it VSH, press <b>Add
+curve</b>, set the curve's mnemonic to <code>VSH</code> with a 0–1 scale, and OK.</p>
 
 <figure>
   <img src="../img/guide-vsh-logview.png"
@@ -1011,15 +1009,15 @@ descriptions, defaults, sources and pre-run checks are exactly what the running
 application enforces. The example dataset also carries core, SCAL, deviation and the
 rest; with those imported, the saturation-height tools and the QC crossplots have real
 input. Zones (Petrophysics → Zones…) is where per-interval
-parameters live, the green callout from chapter 6 made concrete.</p>
+parameters live, the rule from chapter 6 made concrete.</p>
 
 <p><b>The Advance tab</b> holds the flagship in-house methods, promoted out of the
 generic dropdowns: the <b>SSC / SSPW</b> sand-silt-clay methods, <b>RtC</b> and
 <b>IMTS</b> low-resistivity saturation with their <b>Calibrate…</b> tools,
 <b>Thin Beds</b>, the <b>SandiMin</b> multi-mineral solver, the <b>ML Models</b>
 suite, and the core-imaging and petrography workbenches (core photos and photo logs,
-plate conditioning, pore-area measurement, the mineral classifier, plug QC). Each is
-documented by its own pane's <b>? Help</b>, which states the method it implements and
+plate conditioning, pore-area measurement, the mineral classifier, plug QC). Each is documented by its Help (<b>Project ▸ Help</b>
+with the pane active), which states the method it implements and
 the parameters it takes.</p>
 
 <p><b>Many wells at once.</b> Everything you did on three wells was already
@@ -1030,7 +1028,7 @@ chain, and the Field Dashboard that rolls the pay summary up per zone across eve
 well. Those have their own chapters in the tool books; the mechanics will already feel
 familiar.</p>
 
-<p>Wherever you are in the application: click the pane, press <b>? Help</b>. Between
+<p>Wherever you are in the application: click the pane, press <b>Project ▸ Help</b>. Between
 that and the chapters here, most questions answer themselves. This guide is the front
 door, not the whole house.</p></div>
 </div>

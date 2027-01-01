@@ -25,8 +25,8 @@ a report figure, a wall print, a file for the client.</p>
 
 <ul>
   <li><b>Layout picks what is drawn</b>: the same named layouts the
-    log views use (Standard, Interpretation, Facies, Core, or any you
-    saved), so the print is the screen's arrangement, not a separate
+    log views use (Standard, Interpretation, Facies, Core, plus the
+    active layout when it is one you saved), so the print is the screen's arrangement, not a separate
     definition that can drift.</li>
   <li><b>Scale and page size pick the pagination.</b> The pane does the
     arithmetic and says so: the example well's 60&nbsp;m spans one A4
@@ -45,7 +45,7 @@ a report figure, a wall print, a file for the client.</p>
     pick layout, print scale and page size.</li>
   <li><b>Render.</b> The pane reports the page count and shows each page;
     &#9664; and &#9654; walk a multi-page result.</li>
-  <li><b>Save SVG&hellip;</b> for a single vector page, or <b>Save
+  <li><b>Save SVG&hellip;</b> for vector files, one per page, or <b>Save
     PDF&hellip;</b> for the whole document in one file.</li>
 </ol>
 
@@ -73,7 +73,7 @@ defect, not a setting.</p>
     fits the example well on one page but compresses thin beds; 1:200
     doubles the paper and shows them. The pagination line makes the cost
     visible before anything is saved.</li>
-  <li><b>SVG saves one page.</b> A multi-page result wants the PDF; saving
-    SVG on page 1 of 2 delivers exactly what the preview shows, which is
-    half the well.</li>
+  <li><b>SVG saves one file per page.</b> A multi-page result wants the
+    PDF; saving SVG writes numbered files, and every one of them has to
+    travel or part of the well is missing.</li>
 </ul>
