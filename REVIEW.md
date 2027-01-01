@@ -23342,3 +23342,31 @@ Sources is on.
       it works now: on, every panel follows the selected well; off, only the active panel.
 - [ ] **Look at the Equation Editor chapter's first picture.** The note's last line is blank
       where the interpreter path was.
+
+## Three more unit spellings are recognised: OHMM, OHM-M and US/F (2027-01-01)
+
+- **What changed.** The unit list now reads `OHMM` and `OHM-M` as ohm.m and `US/F` as us/ft
+  (DEC-100). A computed curve that carries one of them is typed and can be plotted. That is
+  what a SandiMin rebuilt resistivity or sonic log carries when the log it rebuilds says so.
+- **What did not change.** No stored sample and no module result. The unit text stored with a
+  curve is still what the file wrote. Every reader of the unit list was checked before the
+  three were added.
+- **The import report is shorter.** A resistivity in OHMM and a sonic in US/F are no longer
+  listed as "left in declared unit (unconverted)". They were already in the right unit.
+- **Not added: `API`.** It is the unit of gamma-ray tools and of old neutron tools, and the
+  unit list gives one meaning per spelling. A rebuilt gamma ray whose log says API is still
+  refused by Crossplot and Histogram. This needs a ruling.
+- **Not added: `B/C3`.** The volumetric photoelectric factor has no quantity in the unit list
+  yet. A rebuilt U log is still refused.
+- An existing project needs no re-run: the curves already carry the unit text.
+
+- [ ] **Open a well that has a SandiMin result and a resistivity log in OHMM. Open a Crossplot
+      of `SM_CT_REC` against `RES_DEEP`.** It draws, with a sample box. Before, it was refused
+      with "has no typed quantity for unit OHMM".
+- [ ] **Histogram `SM_DT_REC` on a well whose sonic is in US/F.** It draws.
+- [ ] **Import the example LAS that has `ILD .OHMM` and `DT .US/F`.** The import note does not
+      list ILD or DT as unconverted. In the Curve Catalog their values are the file's values
+      and their units still read OHMM and US/F.
+- [ ] **Crossplot `SM_GR_REC` on a well whose gamma ray is in API.** Still refused, by name.
+      That is expected until API is ruled on.
+- [ ] **Crossplot `SM_U_REC`.** Still refused, by name. Expected.

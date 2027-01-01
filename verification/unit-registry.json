@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "registry_version": "curve-units-v2",
-  "source_sha256": "0bcae80bd050a94922c929be08fbddf396007fa51efb31550c7a83f08b376563",
+  "source_sha256": "88db8059325833e982b901733d476c26fab7a9b3fa8448750628e2ccb1ba6f75",
   "populations": {
     "families": 20,
     "aliases": 153,
     "alias_patterns": 3,
     "alias_exclusions": 4,
-    "units": 46,
+    "units": 49,
     "rules": 10
   },
   "families": [
@@ -497,6 +497,11 @@
       "canonical_unit": "us/ft"
     },
     {
+      "token": "US/F",
+      "quantity_kind": "slowness",
+      "canonical_unit": "us/ft"
+    },
+    {
       "token": "degF",
       "quantity_kind": "temperature",
       "canonical_unit": "degF"
@@ -523,6 +528,16 @@
     },
     {
       "token": "OHM.M",
+      "quantity_kind": "resistivity",
+      "canonical_unit": "ohm.m"
+    },
+    {
+      "token": "OHMM",
+      "quantity_kind": "resistivity",
+      "canonical_unit": "ohm.m"
+    },
+    {
+      "token": "OHM-M",
       "quantity_kind": "resistivity",
       "canonical_unit": "ohm.m"
     },

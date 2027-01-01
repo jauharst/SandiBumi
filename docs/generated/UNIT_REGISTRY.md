@@ -2,8 +2,8 @@
 # Canonical curve and unit registry
 
 - Registry version: `curve-units-v2`
-- Source SHA-256: `0bcae80bd050a94922c929be08fbddf396007fa51efb31550c7a83f08b376563`
-- Population: 20 families, 153 exact aliases, 3 vendor alias patterns, 4 pattern exclusions, 46 unit tokens, 10 conversion rules
+- Source SHA-256: `88db8059325833e982b901733d476c26fab7a9b3fa8448750628e2ccb1ba6f75`
+- Population: 20 families, 153 exact aliases, 3 vendor alias patterns, 4 pattern exclusions, 49 unit tokens, 10 conversion rules
 
 ## Families
 
@@ -68,12 +68,15 @@
 | `USEC/M` | `slowness` | `us/m` |
 | `us/ft` | `slowness` | `us/ft` |
 | `US/FT` | `slowness` | `us/ft` |
+| `US/F` | `slowness` | `us/ft` |
 | `degF` | `temperature` | `degF` |
 | `DEGF` | `temperature` | `degF` |
 | `degC` | `temperature` | `degC` |
 | `DEGC` | `temperature` | `degC` |
 | `ohm.m` | `resistivity` | `ohm.m` |
 | `OHM.M` | `resistivity` | `ohm.m` |
+| `OHMM` | `resistivity` | `ohm.m` |
+| `OHM-M` | `resistivity` | `ohm.m` |
 | `meq/L` | `charge_per_volume` | `meq/L` |
 | `MEQ/L` | `charge_per_volume` | `meq/L` |
 | `meq/mL` | `charge_per_volume` | `meq/mL` |

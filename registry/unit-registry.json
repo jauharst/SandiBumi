@@ -7,7 +7,8 @@
     "SB-INS-016 and SB-INS-017 accepted the typed unit spellings and exact conversion derivations retained here",
     "SB-ENV-026 records Geolog G/C3 and k/m3 density spellings and the 1000:1 bridge trap",
     "SB-CLY-046 records four distinct shale/clay families from Geolog V14 vsh_*.info outputs, IP 2018 clayvolume.htm, and Techlog 2018 A_family_assignment.json",
-    "SB-POR-004 and 11_porosity.md F16 require one POR quantity family while preserving method and volume convention separately in provenance"
+    "SB-POR-004 and 11_porosity.md F16 require one POR quantity family while preserving method and volume convention separately in provenance",
+    "DEC-100 admits OHMM and OHM-M as spellings of ohm.m and US/F as a spelling of us/ft: each names one quantity, and no conversion rule starts from ohm.m or us/ft, so no sample is scaled. API is not admitted: it labels gamma-ray tools and old neutron tools alike (SB-DIO-027)"
   ],
   "quantity_kinds": [
     { "id": "gamma_ray", "rust_variant": "GammaRay" },
@@ -81,12 +82,15 @@
     { "token": "USEC/M", "quantity_kind": "slowness", "canonical_unit": "us/m" },
     { "token": "us/ft", "quantity_kind": "slowness", "canonical_unit": "us/ft" },
     { "token": "US/FT", "quantity_kind": "slowness", "canonical_unit": "us/ft" },
+    { "token": "US/F", "quantity_kind": "slowness", "canonical_unit": "us/ft" },
     { "token": "degF", "quantity_kind": "temperature", "canonical_unit": "degF" },
     { "token": "DEGF", "quantity_kind": "temperature", "canonical_unit": "degF" },
     { "token": "degC", "quantity_kind": "temperature", "canonical_unit": "degC" },
     { "token": "DEGC", "quantity_kind": "temperature", "canonical_unit": "degC" },
     { "token": "ohm.m", "quantity_kind": "resistivity", "canonical_unit": "ohm.m" },
     { "token": "OHM.M", "quantity_kind": "resistivity", "canonical_unit": "ohm.m" },
+    { "token": "OHMM", "quantity_kind": "resistivity", "canonical_unit": "ohm.m" },
+    { "token": "OHM-M", "quantity_kind": "resistivity", "canonical_unit": "ohm.m" },
     { "token": "meq/L", "quantity_kind": "charge_per_volume", "canonical_unit": "meq/L" },
     { "token": "MEQ/L", "quantity_kind": "charge_per_volume", "canonical_unit": "meq/L" },
     { "token": "meq/mL", "quantity_kind": "charge_per_volume", "canonical_unit": "meq/mL" },

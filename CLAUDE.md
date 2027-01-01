@@ -1874,12 +1874,13 @@ every tool without a word.
   with a commit for each row and a lookup for each tool of each run, 17 s after, in a debug
   build, once. What is left is the one read of the current store, which has no index.
 - **What it does not cure: a rebuilt log whose input's unit token the unit registry does not
-  know.** The token is copied as the log states it (`OHMM`, `US/F`, `B/C3`), and the plot's read
-  types a computed curve by its unit alone, where it types the imported log by its family. So a
-  rebuilt resistivity or U log is still refused by the general plots, by name. Adding those
-  tokens to the registry changes how every import and every module reads a unit: a decision,
-  not part of this. Do not record a family's unit in place of the token to get round it - the
-  import does not convert a token it does not know, so that would state a unit nobody checked.
+  know.** The token is copied as the log states it, and the plot's read types a computed curve
+  by its unit alone, where it types the imported log by its family. `OHMM`, `OHM-M` and `US/F`
+  have been registry spellings since DEC-100 (the next section), so a rebuilt resistivity or
+  sonic log is plotted. A rebuilt U log (`B/C3`) and a rebuilt gamma ray whose log says `API`
+  are still refused by the general plots, by name. Do not record a family's unit in place of
+  the token to get round it - the import does not convert a token it does not know, so that
+  would state a unit nobody checked.
 - **The pane's reconstruction scatter does not go through the plot's typed read.** Its axes are
   each tool's own range and carry no unit. It reads the rebuilt log and the log the run read
   (from the run's input set where that is a delivered set) whole, on their own depths, and
@@ -1889,6 +1890,43 @@ every tool without a word.
 Pinned from both sides by
 `a_sandimin_run_records_the_unit_of_each_curve_it_writes_and_a_rebuilt_log_takes_the_unit_of_the_log_it_read`
 (a constant unit fails it on the kg/m3 well; no declaration fails it on the first curve).
+
+## A unit spelling joins the registry only where it names one quantity (2027-01-01)
+
+`registry/unit-registry.json` reads `OHMM` and `OHM-M` as ohm.m and `US/F` as us/ft (DEC-100).
+Every reader of the registry was mapped before the three were added; these are the rules the
+map left.
+
+- **The token table gives one quantity per spelling, whatever curve carries it.** So a spelling
+  is admitted only where it can mean one thing. **`API` is not a spelling of gAPI**: it labels
+  gamma-ray tools and old neutron tools alike, `NEUT` and `SNP` are in the neutron family, and
+  SB-DIO-027 rejects an alias that maps two quantities to one symbol. It waits for a ruling.
+  Matching is exact, as it is for `mv`: `ohmm` in lower case is still unknown.
+- **A new spelling of a canonical unit scales nothing only while no conversion rule STARTS
+  from that unit.** None starts from gAPI, ohm.m or us/ft. A rule added later that starts from
+  one of them would convert every spelling of it at import: check the spellings in the change
+  that adds the rule.
+- **What a recognised spelling changes.** The plot read asks the unit before the family, so a
+  computed curve in that unit is typed and drawn. The import stops reporting the unit as
+  unconverted where it is the family's own (RT in OHMM, DT in US/F) and still reports it on a
+  family of another quantity. A curve of a family with an audited default axis takes it.
+- **What it does not change.** No stored sample, and not the stored unit text, which stays as
+  the file wrote it. No module result: `workflow::resolved_module_input_unit` returns the stored
+  text and never asks the registry, and the one module that reads an input's unit is `badhole`,
+  for DRHO.
+- **`B/C3` needs a quantity kind, and that is a change of its own.** A kind adds a variant to
+  the generated enum: `plotting.rs` `quantity_name` will not compile without an arm for it, and
+  the union in `src/ipc.ts` will say nothing. `lithology.rs` declares U and UMAA in `b/cm3`,
+  and the chart overlay types UMAA by a quantity of its own; decide the three together.
+- **The chart overlays do not read the registry.** `crossplotPanel.ts` `overlayUnitTransform`
+  compares unit text by its own rule, so a sonic overlay on a DT in US/F is still not drawn.
+- **The version string stays `curve-units-v2`.** The tool requires no bump and the three edits
+  before this one made none; the source SHA-256 is what moves. The string is part of the
+  conversion names a parameter's record carries.
+
+Pinned from both sides by
+`ohmm_ohm_m_and_us_f_are_typed_as_the_unit_they_spell_and_no_sample_is_scaled`: with a spelling
+left out the curve stays refused, and mapped to any other unit a sample would be scaled.
 
 ## A pane keeps its notes off its face; its Help lists them (2027-01-01)
 
