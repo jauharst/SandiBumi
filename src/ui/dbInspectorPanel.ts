@@ -109,14 +109,14 @@ export class DbInspectorPanel {
         <div class="dbi-integrity-head">
           <div>
             <strong>Project integrity</strong>
-            <span class="dbi-integrity-note">Read-only check first; repair uses recoverable quarantine.</span>
+            <span class="dbi-integrity-note pane-note">Read-only check first; repair uses recoverable quarantine.</span>
           </div>
           <button class="lp-btn dbi-check-integrity">Check all classes</button>
         </div>
         <div class="dbi-integrity-results placeholder-note">Not checked yet — no clean claim has been made.</div>
       </section>
       <div class="dbi-grid"></div>
-      <p class="modal-hint">Double-click a cell to edit; Enter commits, Esc cancels. Edits are undoable (Ctrl+Z).</p>`;
+      <p class="modal-hint pane-note">Double-click a cell to edit; Enter commits, Esc cancels. Edits are undoable (Ctrl+Z).</p>`;
     host.appendChild(this.root);
 
     this.tableSel = this.root.querySelector<HTMLSelectElement>(".dbi-table")!;

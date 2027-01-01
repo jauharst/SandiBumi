@@ -8109,6 +8109,12 @@ input[type="number"].num-editing:focus {
   font-size: var(--fs-xs);
   color: var(--text-dim);
 }
+/* The precondition flag's row is shown only where a run writes that flag. A display rule
+   overrides the hidden attribute, so the attribute is given its meaning back here: without
+   this every module pane showed an empty, read-only field under its outputs. */
+.module-output-label[hidden] {
+  display: none;
+}
 .module-output-name {
   width: 100%;
   min-width: 0;

@@ -1921,6 +1921,18 @@ stylesheet rule keeps it off the face.
   state it is in, an empty-state line, and ONE short plain line where a field is required or a
   value would otherwise be misread. A plot's caption is a title of a few words: what is
   plotted against what. How to use the plot (drag, click, wheel) is a note.
+- **A module pane's face, measured, not read from the code** (2027-01-01, all 52 panes opened
+  one by one in the running application with Sources off, every visible text listed): no
+  source note and no condition card on any pane. What was still wordy was shortened. **An
+  output's label in the Output curves box is a few words** (`shortOutputLabel`): 129 labels ran
+  to a sentence and some ended in a role tag ("POR unlimited effective"); the description, the
+  unit, the kind of flag and the role are the label's tooltip. **The sentence under RUN ON is
+  shown only where no well is in scope**, where it says what to do; otherwise it is the
+  tooltip of the scope button. **The precondition flag's row is shown only where a run writes
+  that flag**: a `display` rule had overridden its `hidden` attribute, so every pane showed an
+  empty read-only field. The sweep is `g2_sweep` / `g4_tools` in spirit: build each pane, walk
+  its visible text nodes, list what is not a label, a value or a button. A keyword search
+  finds the notes one already knows about; listing everything visible finds the rest.
 - **A dialog has no Help of its own, so its description is one plain line**: what pressing OK
   does, or the one thing that prevents a mistake (a name is suffixed and nothing overwritten;
   a blank cell is not a zero; one import is one lab fluid system). A value stays where it is

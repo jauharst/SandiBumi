@@ -86,7 +86,7 @@ export async function buildCoreConditionContent(
   }
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent = plate
     ? "Straighten, crop and colour-correct a thin section — the same tools the core photographs " +
       "use, because the job is the same one. Nothing is destroyed: the picture as imported is kept, " +

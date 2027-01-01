@@ -4272,4 +4272,20 @@ test("a_pane_keeps_its_notes_and_record_lines_off_its_face_and_its_help_lists_th
     assert.ok(linked.some(([k]) => k === kind), `${kind} has a chapter to link to`);
   }
   assert.match(workspace, /openModuleGuide\(chapter\)/, "the link opens that chapter");
+
+  // A module pane, measured on the running application on 2027-01-01 (all 52 panes opened one by
+  // one): 129 output labels ran to a sentence, some ending in an internal role tag, a sentence
+  // sat under RUN ON in every pane, and an empty read-only "precondition flag" field was shown
+  // where no run writes that flag. An output's label is a few words; the rest is its tooltip.
+  const { shortOutputLabel } = await load("/src/ui/moduleDialog.ts");
+  assert.equal(shortOutputLabel("PHIE from density (unlimited)"), "PHIE from density (unlimited)", "a short description is the label as it is");
+  assert.equal(shortOutputLabel("Why each sample has a value or has none: 0 COMPUTED, 1 MISSING_INPUT, 2 MASKED_INPUT"), "Why each sample has a value or has none", "a list of codes is the tooltip's");
+  assert.equal(shortOutputLabel("1 where N-D VSH is unreliable (off-model, or diverges from GR VSH)"), "1 where N-D VSH is unreliable", "a long description stops at its first bracket");
+  const pane = await read("ui/moduleDialog.ts");
+  assert.match(pane, /label\.textContent = shortOutputLabel\(arg\.desc \|\| arg\.name\);/, "the pane labels an output by its short name");
+  assert.match(pane, /label\.title = `\$\{full\.join\(" — "\)\}\. Declared as \$\{arg\.name\}\.`;/, "and keeps the whole description, unit and role in the tooltip");
+  assert.ok(!/label\.textContent \+= ` — POR/.test(pane), "no role tag is written on the face");
+  assert.match(rule(".module-output-label[hidden]"), /display:\s*none/, "a hidden output row is not shown");
+  const scope = await read("ui/wellScope.ts");
+  assert.match(scope, /if \(resolveIds\(\)\.length === 0\) \{\s*const hint = document\.createElement\("div"\);/, "the RUN ON sentence is shown only where no well is in scope");
 });

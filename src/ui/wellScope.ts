@@ -131,6 +131,7 @@ export async function buildWellScope(opts: WellScopeOptions = {}): Promise<WellS
     b.textContent = m.label;
     b.addEventListener("click", () => setMode(m.key));
     modesBox.appendChild(b);
+    if (!b.title) b.title = hintFor(m.key, 1);
     modeBtns.set(m.key, b);
   }
 
@@ -246,10 +247,14 @@ export async function buildWellScope(opts: WellScopeOptions = {}): Promise<WellS
       detail.appendChild(customWrap);
       renderCustomList();
     } else {
-      const hint = document.createElement("div");
-      hint.className = "well-scope-hint";
-      hint.textContent = hintFor(mode, resolveIds().length);
-      detail.appendChild(hint);
+      // The pill and the count already say which wells a run takes. A sentence is shown only
+      // where that is none, because then it says what to do about it.
+      if (resolveIds().length === 0) {
+        const hint = document.createElement("div");
+        hint.className = "well-scope-hint";
+        hint.textContent = hintFor(mode, 0);
+        detail.appendChild(hint);
+      }
     }
   }
 
