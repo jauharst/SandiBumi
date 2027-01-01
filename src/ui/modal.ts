@@ -152,6 +152,16 @@ function labelableIn(el: HTMLElement): HTMLElement | null {
   return el.matches(LABELABLE) ? el : el.querySelector<HTMLElement>(LABELABLE);
 }
 
+/** A note of a pane: what explains a control or a plot. It is not shown on the pane's face
+ *  (the stylesheet keeps every `.pane-note` off it); the pane's Help lists the notes the pane
+ *  holds. Append it where the thing it explains is built, so the two stay together. */
+export function paneNote(text: string): HTMLElement {
+  const note = document.createElement("p");
+  note.className = "pane-note";
+  note.textContent = text;
+  return note;
+}
+
 /** A labeled form row: label text on the left, the control on the right.
  *
  *  The row is a two-column grid, so the label is a SIBLING of its control rather than

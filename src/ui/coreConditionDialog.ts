@@ -599,7 +599,7 @@ export async function buildCoreConditionContent(
     "Lifts real edges — bedding, grain boundaries, fractures. Applied after the denoise, or it would sharpen the speckle.");
 
   const detailNote = document.createElement("div");
-  detailNote.className = "eq-note";
+  detailNote.className = "eq-note pane-note";
   detailNote.style.margin = "2px 0 0";
   detailNote.textContent =
     "These three move a pixel's NEIGHBOURS rather than its colour, which is what makes a " +

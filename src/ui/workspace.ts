@@ -97,6 +97,16 @@ class DomPanel implements IContentRenderer {
   }
 }
 
+/** The text of every note a pane holds but does not show: its `.pane-note` elements and the
+ *  ML pane's "why" lines. Empty ones are left out. */
+export function paneNotes(panel: { view?: { content?: { element?: HTMLElement } } }): string[] {
+  const root = panel.view?.content?.element;
+  if (!root) return [];
+  return [...root.querySelectorAll<HTMLElement>(".pane-note, .ml-norm-why")]
+    .map((note) => (note.textContent ?? "").replace(/\s+/g, " ").trim())
+    .filter((text) => text.length > 0);
+}
+
 /** The MDI docking workspace: hosts log views, plots, Wells & Tops, and the Inspector as
  *  dockable/floatable/tabbed panels (dockview-core). Singleton panels (wellsTops,
  *  inspector) are focused if already open; log views and plots always open fresh. */
@@ -1632,7 +1642,14 @@ export class Workspace {
     } else {
       const kind = panel.id.split("-")[0];
       para("help-body", Workspace.PANEL_HELP[kind] ?? "Documentation for this panel is coming soon.");
-      para("help-note", "Illustrated help for each panel will open here in a later release.");
+    }
+    // The pane's own explanations. They are built by the pane and kept off its face
+    // (`.pane-note`); this is where they are read. Each is listed once, in the pane's order.
+    const told = new Set<string>();
+    for (const note of paneNotes(panel)) {
+      if (told.has(note)) continue;
+      told.add(note);
+      para("help-body", note);
     }
     openModal(`Help — ${title}`, content, 480);
   }

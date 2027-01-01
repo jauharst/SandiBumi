@@ -156,7 +156,7 @@ export async function buildZonesContent(
   paramsTitle.textContent = "Per-zone parameter overrides";
   content.appendChild(paramsTitle);
   const paramsHint = document.createElement("p");
-  paramsHint.className = "modal-hint";
+  paramsHint.className = "modal-hint pane-note";
   paramsHint.textContent =
     "Any module parameter (GR_MA, GR_SH, RW, M, N, RT_SH, …) can vary per zone. Zone '*' applies well-wide. Overrides beat the value typed in a module dialog.";
   content.appendChild(paramsHint);

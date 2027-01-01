@@ -98,8 +98,7 @@ export function requestRunCustody(action: string): Promise<RunCustody | null> {
     const content = document.createElement("div");
     const intro = document.createElement("p");
     intro.className = "modal-hint";
-    intro.textContent =
-      "These details travel with every output curve and into its deliverables. Report authorship and the Windows account are not used as substitutes.";
+    intro.textContent = "Recorded with every output curve and its deliverables.";
     content.appendChild(intro);
     const controls = buildRunCustodyControls();
     content.append(...controls.rows);

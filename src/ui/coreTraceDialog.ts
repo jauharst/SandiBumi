@@ -72,7 +72,7 @@ export async function buildCoreTraceContent(): Promise<{ el: HTMLElement; dispos
   }
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Reads darkness, redness and texture down the core. They are IMAGE measures, not petrophysical " +
     "properties: darkness follows shale in most clastic sections without being a shale volume, " +
@@ -224,7 +224,7 @@ export async function buildCoreTraceContent(): Promise<{ el: HTMLElement; dispos
     fluorBox.innerHTML = "";
     bands = [];
     const note = document.createElement("div");
-    note.className = "eq-note";
+    note.className = "eq-note pane-note";
     note.textContent =
       "Tune this against the preview on ONE photograph, and judge it by whether it agrees with " +
       "your own show descriptions — never by whether the average looks about right. Show " +
@@ -373,7 +373,7 @@ export async function buildCoreTraceContent(): Promise<{ el: HTMLElement; dispos
   colBox.appendChild(colHead);
 
   const colNote = document.createElement("div");
-  colNote.className = "eq-note";
+  colNote.className = "eq-note pane-note";
   colNote.textContent =
     "A core-display plate carries several barrels side by side, each with its own depths. Detect " +
     "them, then type the depths its caption states — nothing in the picture says what depth a " +

@@ -1097,9 +1097,7 @@ export class Ribbon {
     const content = document.createElement("div");
     const doc = document.createElement("p");
     doc.className = "modal-doc";
-    doc.textContent =
-      "Saves the current workspace — which panes, plots and log views are open, their " +
-      "arrangement, and the active well — under a name. Reopen it any time from Open Session.";
+    doc.textContent = "Saves the open panes, their arrangement and the active well under a name.";
     content.appendChild(doc);
     const nameInput = document.createElement("input");
     nameInput.className = "form-control";
@@ -1170,9 +1168,7 @@ export class Ribbon {
     const content = document.createElement("div");
     const doc = document.createElement("p");
     doc.className = "modal-doc";
-    doc.textContent =
-      "Reopen a saved workspace. This replaces the current panes and visualizations with " +
-      "the session's arrangement and switches to its well.";
+    doc.textContent = "Replaces the open panes with the saved arrangement and switches to its well.";
     content.appendChild(doc);
 
     const list = document.createElement("div");
@@ -1529,9 +1525,7 @@ export class Ribbon {
     const content = document.createElement("div");
     const doc = document.createElement("p");
     doc.className = "modal-doc";
-    doc.textContent =
-      "Moves every core plug of the selected well by a constant depth (+ = deeper). " +
-      "Use it to align core porosity/permeability points with the log response, then Ctrl+Z to revert if needed.";
+    doc.textContent = "Moves every core plug of the selected well by a constant depth (+ = deeper). Ctrl+Z reverts it.";
     content.appendChild(doc);
     const input = document.createElement("input");
     input.type = "number";
@@ -1841,10 +1835,7 @@ export class Ribbon {
       );
       const hint = document.createElement("p");
       hint.className = "form-hint";
-      hint.textContent =
-        "A name already used on this well is auto-suffixed (WIRE → WIRE_1), so a second tape " +
-        "never overwrites the first — import it, then compare. RAW duplicates also stop for a " +
-        "per-curve keep-separate or skip decision; merge-into-existing is never the default.";
+      hint.textContent = "A name already used on this well is suffixed (WIRE_1); nothing is overwritten.";
       wrap.appendChild(hint);
 
       const undeclaredUnit = document.createElement("select");
@@ -1980,13 +1971,7 @@ export class Ribbon {
     const doc = document.createElement("p");
     doc.className = "modal-doc";
     doc.textContent =
-      `Imports capillary-pressure points from ${paths.length} file(s) — flat Pc/Sw tables, ` +
-      "porous-plate wide tables (pressure columns × plug rows, cells = Sw %PV), or per-plug " +
-      "centrifuge blocks (multi-select one file per plug) — then fits the Leverett J-function " +
-      "Sw = A·J^B. The lab sigma·cosθ converts Pc to J: 72 air-brine, 367 air-mercury, " +
-      "26 oil-brine. Carry the fitted A/B into SW — Saturation-Height (SWH_A/SWH_B). " +
-      "One import = ONE lab fluid system: don't mix air-brine and mercury deliveries in a " +
-      "single multi-select — their Pc scales differ and the pooled J-fit would be biased.";
+      `Imports Pc points from ${paths.length} file(s) and fits Sw = A·J^B. Lab sigma·cosθ: 72 air-brine, 367 air-mercury, 26 oil-brine. One import is one lab fluid system: do not mix air-brine and mercury files.`;
     content.appendChild(doc);
     const fmtSel = document.createElement("select");
     fmtSel.className = "form-control";
@@ -2189,9 +2174,7 @@ export class Ribbon {
     const content = document.createElement("div");
     const doc = document.createElement("p");
     doc.className = "modal-doc";
-    doc.textContent =
-      "Computes TVD/TVDSS by the minimum-curvature method from the MD/INC/AZI survey. " +
-      "Datum elevation (positive up above mean sea level) sets positive-down TVDSS = TVD − elevation; leave blank to use the well's KB.";
+    doc.textContent = "TVD and TVDSS by minimum curvature. Datum elevation is positive up; blank uses the well's KB.";
     content.appendChild(doc);
     // T-IMP-12: the survey is VERSIONED. A definitive survey imported over a preliminary
     // one lands beside it and takes over TVD/TVDSS; the old one stays switchable.
@@ -2311,10 +2294,7 @@ export class Ribbon {
     const content = document.createElement("div");
     const doc = document.createElement("p");
     doc.className = "modal-doc";
-    doc.textContent =
-      "CSV/TXT with EASTING/NORTHING (aliases X/Y, UTM_X/UTM_Y) columns; a WELL column locates " +
-      "every matching well, otherwise the file locates the selected well. A per-row ZONE column " +
-      "overrides the default zone below.";
+    doc.textContent = "Needs EASTING and NORTHING columns (or X/Y, UTM_X/UTM_Y). A WELL column places every matching well; without one the file places the selected well. A ZONE column overrides the zone below.";
     content.appendChild(doc);
 
     const zoneSel = document.createElement("select");

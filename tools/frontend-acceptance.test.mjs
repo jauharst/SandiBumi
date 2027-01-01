@@ -4210,3 +4210,52 @@ test("a_plots_sample_box_counts_each_row_once_inside_the_limits_or_past_the_side
   assert.match(recon, /pairByDepth\(measC\.depth, measC\.value, recC\.depth, recC\.value\)/, "the reconstruction scatter pairs by depth");
   assert.ok(!/getCurveData/.test(recon), "and reads its two curves whole, not through a read that refuses a unit it cannot type");
 });
+
+test("a_pane_keeps_its_notes_and_record_lines_off_its_face_and_its_help_lists_the_notes", async () => {
+  // Jauhar, 2027-01-01, with three screenshots: a crossplot carrying a range line, a paragraph of
+  // instructions and two statistics records; a Pickett pane the same; a paragraph under Flow
+  // Units. "lot of narration we dont need in the main ui, delete em or if that very2 important
+  // keep straight forward or move it to help guide".
+  const read = async (p) => (await readFile(new URL(`../src/${p}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const css = await read("styles.css");
+  const rule = (selector) => {
+    const at = css.indexOf(selector);
+    assert.ok(at >= 0, `the stylesheet states ${selector}`);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  // One rule keeps every note off a pane, and one keeps a plot's record lines behind Sources.
+  assert.match(rule(".pane-note,"), /display:\s*none/, "a note is not shown on a pane");
+  assert.match(rule(":root:not([data-show-sources]) .plot-record"), /display:\s*none/, "a plot's record lines follow the Sources switch");
+
+  // The notes are still built - that is what the pane's Help reads - and are listed there.
+  const workspace = await read("ui/workspace.ts");
+  assert.match(workspace, /querySelectorAll<HTMLElement>\("\.pane-note, \.ml-norm-why"\)/, "the Help reads the notes the pane holds");
+  assert.match(workspace, /for \(const note of paneNotes\(panel\)\)/, "and lists each of them");
+
+  // The three texts of the screenshots are notes now, not lines of the pane.
+  const noteWith = (source, words) => {
+    const at = source.indexOf(words);
+    assert.ok(at >= 0, `the text is still built: ${words}`);
+    const before = source.slice(Math.max(0, at - 700), at);
+    return /className = "[^"]*\bpane-note\b[^"]*";[^;]*(?:;[^;]*){0,6}$/.test(before) || /paneNote\($/.test(before.trimEnd());
+  };
+  assert.ok(noteWith(await read("ui/crossplotPanel.ts"), "Drag the ringed handle to set the X/Y parameters"), "the crossplot's instructions are a note");
+  assert.ok(noteWith(await read("ui/pickettPanel.ts"), "Click TWO points along the water-bearing"), "the Pickett instructions are a note");
+  assert.ok(noteWith(await read("ui/hfuDialog.ts"), "Clusters the core"), "the flow-unit explanation is a note");
+
+  // The other side: the record is still made, and is on the plot when Sources is on. Each main
+  // plot draws its range note and its count line only where the switch says so, and its
+  // statistics record carries the class the stylesheet rule reads.
+  for (const panel of ["crossplotPanel.ts", "histogramPanel.ts", "pickettPanel.ts"]) {
+    const source = await read(`ui/${panel}`);
+    assert.match(source, /if \(recordsShown\(\)\) plot\.drawTopNote\(formatAxisRangeSummary\(/, `${panel}: the range note follows the switch`);
+    assert.match(source, /if \(recordsShown\(\)\) plot\.ctx\.fillText\(\s*`?\$?\{?formatPlotRangePolicySummary|if \(recordsShown\(\)\) plot\.ctx\.fillText\(\s*formatPlotRangePolicySummary/, `${panel}: the count line follows the switch`);
+    assert.match(source, /statisticsInfo\.className = "modal-hint plot-record"/, `${panel}: the statistics record follows the switch`);
+    assert.match(source, /formatPlotStatisticsRecord\(/, `${panel}: and the record is still built`);
+  }
+  const canvas = await read("ui/plotCanvas.ts");
+  assert.match(canvas, /hasAttribute\("data-show-sources"\)/, "the switch is the application's one Sources switch");
+  assert.match(canvas, /addEventListener\("sandibumi:sources-shown", redraw\)/, "and a plot is drawn again when it is flipped");
+  // The sample box is not a record line: it is drawn whatever the switch says.
+  assert.ok(!/recordsShown\(\)\)[^\n]*drawSampleBox/.test(await read("ui/crossplotPanel.ts")), "the sample box is always drawn");
+});

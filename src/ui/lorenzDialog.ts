@@ -1,6 +1,6 @@
 import { listCurveCatalog, listWells, resolveWellScope, runLorenz, type LorenzResult } from "../ipc";
 import { appState } from "../state";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 import { shownDepthLabel, toShownDepth } from "../depthUnitPref";
 import { attachResizeRedraw, canvasFont, faciesColor, readTheme } from "./plotCanvas";
 import { preferredCurveSelect } from "./plotCommon";
@@ -92,7 +92,7 @@ export async function buildLorenzContent(
   content.appendChild(results);
 
   const hint = document.createElement("div");
-  hint.className = "mc-chain-note";
+  hint.className = "mc-chain-note pane-note";
   hint.textContent =
     "Walks the column top-down accumulating flow capacity Σ(k·h) against storage capacity Σ(φ·h) " +
     "(Gunter 1997 SMLP). Steep segments (slope > 1) are speed zones — they deliver more flow than " +
@@ -269,9 +269,8 @@ function renderLorenz(host: HTMLElement, res: LorenzResult): () => void {
 
   const cap = document.createElement("div");
   cap.className = "mc-hist-caption";
-  cap.textContent =
-    "SMLP — cumulative flow capacity vs storage capacity in depth order, coloured by flow unit; " +
-    "dashed diagonal = homogeneous. Click a table row to highlight one unit.";
+  cap.textContent = "Flow capacity against storage capacity, by flow unit";
+  queueMicrotask(() => cap.after(paneNote("Cumulative flow capacity against cumulative storage capacity, in depth order. The dashed diagonal is a homogeneous column. Click a row of the table to keep one unit bright.")));
   host.appendChild(cap);
   host.appendChild(canvas);
 

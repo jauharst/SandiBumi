@@ -1,7 +1,7 @@
 import { runRtcFit, type RtcFitRequest, type RtcFitResult } from "../ipc";
 import { appState, setStatus } from "../state";
 import { recordProcess } from "../processLog";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 import { buildWellScope } from "./wellScope";
 import { buildFitScatter, type FitScatter } from "./fitScatter";
 import { buildCalibrationApply } from "./calibrationApply";
@@ -28,7 +28,7 @@ export async function buildRtcFitContent(): Promise<{ el: HTMLElement; dispose: 
   wrap.className = "module-pane";
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Fits the excess-conductivity coefficients to rock you know is water-bearing, where Sw = 1. " +
     "The result replaces the shipped defaults, which came from one study in one field and are " +
@@ -59,11 +59,8 @@ export async function buildRtcFitContent(): Promise<{ el: HTMLElement; dispose: 
   // ---- the water zone -----------------------------------------------------
   const zoneNote = document.createElement("div");
   zoneNote.className = "eq-note";
-  zoneNote.innerHTML =
-    "<b>Which interval is wet?</b> Required. Over hydrocarbon-bearing rock the missing " +
-    "conductivity is the hydrocarbon, and fitting it hands that to the clay and capillary " +
-    "terms — the calibration then under-corrects Rt and reads Sw too high, erasing pay in " +
-    "exactly the intervals this method exists to find.";
+  zoneNote.textContent = "Required: the interval must be rock you know is water-bearing.";
+  queueMicrotask(() => zoneNote.after(paneNote("Why the interval must be wet: over hydrocarbon-bearing rock the missing conductivity is the hydrocarbon, and a fit there hands it to the clay and capillary terms. The calibration then under-corrects Rt and reads Sw too high in the very intervals this method is for.")));
   wrap.appendChild(zoneNote);
 
   const topIn = document.createElement("input");

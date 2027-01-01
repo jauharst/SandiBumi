@@ -1,3 +1,4 @@
+import { paneNote } from "./modal";
 import { runThomeerFit, type ThomeerResult, type ThomeerSampleFit } from "../ipc";
 import { attachPlot, limitCounts, openingLimits, plotAxis, PlotCanvas, SAMPLE_BOX_TOP, type Viewport } from "./plotCanvas";
 import { recordProcess } from "../processLog";
@@ -32,7 +33,7 @@ export async function buildThomeerContent(
   content.appendChild(results);
 
   const hint = document.createElement("div");
-  hint.className = "mc-chain-note";
+  hint.className = "mc-chain-note pane-note";
   hint.textContent =
     "One pore system per plug (multi-modal stacking is a later increment). Needs imported SCAL Pc " +
     "points with plug porosity — Bv = φ·(1−Sw). Pc is standardized to Hg-air equivalent (×367/σcosθ " +
@@ -152,13 +153,14 @@ function renderThomeer(host: HTMLElement, res: ThomeerResult): () => void {
 
   const cap1 = document.createElement("div");
   cap1.className = "mc-hist-caption";
-  cap1.textContent = "Selected plug: Bv vs Pc (log) with the fitted Thomeer hyperbola";
+  cap1.textContent = "Selected plug: Bv against Pc";
   host.appendChild(cap1);
   host.appendChild(pcCanvas);
 
   const cap2 = document.createElement("div");
   cap2.className = "mc-hist-caption";
-  cap2.textContent = "Pd–G plane (all plugs; selected highlighted) — the Thomeer rock-typing crossplot";
+  cap2.textContent = "Pd-G plane, all plugs";
+  queueMicrotask(() => cap2.after(paneNote("The upper plot is the chosen plug with its fitted curve and its entry pressure; the lower one is every plug by entry pressure and pore geometrical factor, the chosen one ringed. Click a row of the table to choose a plug.")));
   host.appendChild(cap2);
   host.appendChild(pdgCanvas);
 

@@ -7958,6 +7958,19 @@ input[type="number"].num-editing:focus {
 /* Off the pane's face unless Sources is on (`paramSources.ts`): what other products ship, where
    a default comes from, and a declared condition that needs nothing from the user. A condition
    the selected wells cannot meet stays, as a plain warning without its id and source. */
+/* A pane shows its controls and its results. What explains them is in the pane's Help, which
+   lists every note the pane holds: a note is built as before and kept off the pane's face.
+   The ML pane's "why" lines are notes by their class. */
+.pane-note,
+.ml-norm-why {
+  display: none !important;
+}
+/* The record of what a plot shows (the statistics record, the range and count lines) follows
+   the Sources switch, like a parameter's source notes. */
+:root:not([data-show-sources]) .plot-record {
+  display: none !important;
+}
+
 :root:not([data-show-sources]) .param-sources,
 :root:not([data-show-sources]) .module-custody-note,
 :root:not([data-show-sources]) .module-validity-evaluable,

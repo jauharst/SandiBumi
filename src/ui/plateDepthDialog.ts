@@ -52,7 +52,7 @@ export async function buildPlateDetailsContent(): Promise<{ el: HTMLElement }> {
   }
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Re-registers pictures already in the project: thin sections, core photographs, SEM plates. " +
     "Shows the live delivery of each dataset — switch deliveries in Data Sets…";

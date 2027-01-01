@@ -573,7 +573,7 @@ export async function buildModuleContent(
   // --- Zone-override callout (design 1d): the precedence rule, stated where
   // the whole-well defaults are being typed rather than in a help page.
   const callout = document.createElement("div");
-  callout.className = "module-callout";
+  callout.className = "module-callout pane-note";
   callout.textContent =
     "Values here are the whole-well defaults — per-zone parameters from the Zones pane take precedence inside their zones.";
   content.appendChild(callout);

@@ -56,7 +56,7 @@ export async function buildDepthRegContent(): Promise<{ el: HTMLElement }> {
   }
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Finds the constant shift that puts this well's core back on the log's depth scale. " +
     "Nothing is written until you accept it.";
@@ -186,7 +186,7 @@ export async function buildDepthRegContent(): Promise<{ el: HTMLElement }> {
     .then((cands) => {
       if (!cands.length) return;
       const lead = document.createElement("div");
-      lead.className = "eq-note";
+      lead.className = "eq-note pane-note";
       lead.textContent =
         "These deliveries can move with the core. A measurement made on a plug must move with " +
         "that plug, or it ends up registered against rock it was never taken from — and anything " +
@@ -606,7 +606,7 @@ export async function buildDepthRegContent(): Promise<{ el: HTMLElement }> {
   async function buildBarrels(): Promise<void> {
     barrels.innerHTML = "";
     const head = document.createElement("div");
-    head.className = "eq-note";
+    head.className = "eq-note pane-note";
     head.innerHTML =
       "<b>One shift per barrel</b> — core comes up a barrel at a time and each one is out by its " +
       "own amount, so a single number for the whole well is right in the middle and wrong at both " +

@@ -59,7 +59,7 @@ export async function buildPoreAreaContent(): Promise<{ el: HTMLElement; dispose
   }
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Measures the blue-epoxy area on each thin section, which estimates pore volume by the Delesse " +
     "relation. Only plates you have declared as impregnated are measured — set that in Plate Details…";
@@ -728,7 +728,7 @@ export async function buildPoreAreaContent(): Promise<{ el: HTMLElement; dispose
       }
       out.appendChild(t);
       const hint = document.createElement("div");
-      hint.className = "eq-note";
+      hint.className = "eq-note pane-note";
       hint.textContent =
         "Settings tried this session, best in bold. If changing the reference plate moves this " +
         "column a long way, the delivery was not photographed under one light and wants measuring " +

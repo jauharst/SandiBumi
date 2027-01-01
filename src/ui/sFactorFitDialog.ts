@@ -8,7 +8,7 @@ import {
 import { setStatus } from "../state";
 import { sameDepthTolerance, storedDepthLabel } from "../depthUnitPref";
 import { recordProcess } from "../processLog";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 import { buildWellScope } from "./wellScope";
 import { buildFitScatter, type FitScatter } from "./fitScatter";
 import { buildCalibrationApply } from "./calibrationApply";
@@ -33,7 +33,7 @@ export async function buildSFactorFitContent(): Promise<{ el: HTMLElement; dispo
   wrap.className = "module-pane";
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Fits S = measured CEC / theoretical CEC against your own core measurements. The shipped " +
     "0.5 is a placeholder standing in for the method's observation that lab CEC runs below the " +
@@ -159,10 +159,8 @@ export async function buildSFactorFitContent(): Promise<{ el: HTMLElement; dispo
   // ---- the pairing --------------------------------------------------------
   const pairNote = document.createElement("div");
   pairNote.className = "eq-note";
-  pairNote.innerHTML =
-    "<b>Name the curves the run will use.</b> S is a ratio against whatever the clay curves " +
-    "say, so calibrating it against one estimate of clay and running it against another makes " +
-    "S wrong by the difference between them — invisibly, because both are clay volumes.";
+  pairNote.textContent = "Name the clay curves the run will use: S is calibrated against them.";
+  queueMicrotask(() => pairNote.after(paneNote("S is a ratio against whatever the clay curves say. Calibrated against one estimate of clay and run against another, S is wrong by the difference between them, and nothing shows it, because both are clay volumes.")));
   wrap.appendChild(pairNote);
 
   const vkIn = mkText("VKAOL curve", "VDCL", "Kaolinite volume — sw_imts's own default input");

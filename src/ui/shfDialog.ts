@@ -7,7 +7,7 @@ import {
   type ShfGroupFit,
 } from "../ipc";
 import { buildLogSetPicker } from "./logSetPicker";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 import { attachPlot, limitCounts, openingLimits, plotAxis, PlotCanvas, SAMPLE_BOX_TOP, type Viewport } from "./plotCanvas";
 import { preferredCurveSelect } from "./plotCommon";
 import { recordProcess } from "../processLog";
@@ -186,7 +186,7 @@ export async function buildShfContent(
   content.appendChild(results);
 
   const hint = document.createElement("div");
-  hint.className = "mc-chain-note";
+  hint.className = "mc-chain-note pane-note";
   hint.textContent =
     "Five families: FOIL (Cuddy 1993/2017), Brooks-Corey 1964, Skelt-Harrison 1995, Thomeer 1960, Leverett 1941. Log-driven — needs computed PHIE, SW and a TVDSS curve (+ PERM for Leverett-J). Export into the forward sw_height law.";
   content.appendChild(hint);
@@ -401,7 +401,8 @@ function renderResults(host: HTMLElement, res: CuddyFoilResult, ctl: FwlCtl): ()
 
   const cap = document.createElement("div");
   cap.className = "mc-hist-caption";
-  cap.textContent = "BVW vs height above FWL (log–log) with the fitted FOIL line — drag to nudge the FWL";
+  cap.textContent = "BVW against height above the free-water level";
+  queueMicrotask(() => cap.after(paneNote("Both axes are decade axes and the line is the fitted law. Drag sideways on the plot to nudge the free-water level; the fit is made again when the mouse is let go.")));
   host.appendChild(cap);
   const canvas = document.createElement("canvas");
   canvas.className = "mc-hist mc-xy plot-canvas";
@@ -414,7 +415,8 @@ function renderResults(host: HTMLElement, res: CuddyFoilResult, ctl: FwlCtl): ()
   if (res.scan.length > 0) {
     const scap = document.createElement("div");
     scap.className = "mc-hist-caption";
-    scap.textContent = "FWL scan — fit residual vs candidate free-water level (Cuddy Eq 19) — click to pick";
+    scap.textContent = "Fit residual by candidate free-water level";
+    queueMicrotask(() => scap.after(paneNote("The fit is repeated at each candidate level; the dashed line marks the best. Click the curve to take a level.")));
     host.appendChild(scap);
     const scanCanvas = document.createElement("canvas");
     scanCanvas.className = "mc-hist plot-canvas";

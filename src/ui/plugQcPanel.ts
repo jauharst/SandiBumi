@@ -47,7 +47,7 @@ export async function buildPlugQcContent(
   content.className = "module-pane";
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Pairs two measurements made on the same plug and plots one against the other. Samples are " +
     "matched by depth within the tolerance below; a sample with no partner inside it is dropped " +

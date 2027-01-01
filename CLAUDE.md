@@ -1890,6 +1890,47 @@ Pinned from both sides by
 `a_sandimin_run_records_the_unit_of_each_curve_it_writes_and_a_rebuilt_log_takes_the_unit_of_the_log_it_read`
 (a constant unit fails it on the kg/m3 well; no declaration fails it on the first curve).
 
+## A pane keeps its notes off its face; its Help lists them (2027-01-01)
+
+Jauhar, with three screenshots (a crossplot under a range line, a paragraph of instructions
+and two statistics records; a Pickett pane the same; a paragraph under Flow Units): *"lot of
+narration we dont need in the main ui, delete em or if that very2 important keep straight
+forward or move it to help guide"*. It is the 2026-12-31 ruling below carried from the module
+panes to every pane, and it is done the same way: nothing is deleted from the code, one
+stylesheet rule keeps it off the face.
+
+- **A note is `.pane-note`, and the stylesheet never shows one on a pane.** What explains a
+  control or a plot is built where that thing is built, as before, and given the class (or
+  made with `paneNote(text)`, `modal.ts`). **The pane's Help lists every note the pane holds**
+  (`workspace.ts` `paneNotes`, read by Project ▸ Help and by "Help for this panel…"), after the
+  pane's own help text, each once, in the pane's order. So a new explanation in a pane is a
+  note, never a visible paragraph; and an explanation cut from a caption is kept as a note
+  beside it, not dropped. The ML pane's "why" lines are notes by their class (`.ml-norm-why`).
+- **A record line follows the Sources switch.** The statistics record under a plot
+  (`.plot-record`), the axis-range note above it and the line of counts under it say what was
+  plotted; a plot is not read by them. They are built exactly as before - four signed
+  requirements are pinned on them - and shown only where Sources is on
+  (`recordsShown()`, `plotCanvas.ts`; a plot is drawn again when the switch is flipped). The
+  sample box is not a record line and is always drawn.
+- **What stays on a pane's face:** its controls, its results, a refusal, a warning about the
+  state it is in, an empty-state line, and ONE short plain line where a field is required or a
+  value would otherwise be misread. A plot's caption is a title of a few words: what is
+  plotted against what. How to use the plot (drag, click, wheel) is a note.
+- **A dialog has no Help of its own, so its description is one plain line**: what pressing OK
+  does, or the one thing that prevents a mistake (a name is suffixed and nothing overwritten;
+  a blank cell is not a zero; one import is one lab fluid system). A value stays where it is
+  needed to fill a field.
+- **Not swept here:** the Layout properties dialog's notes, the core-imaging and petrography
+  panes' state lines that mix advice with a result, and the start sheet's tip. The inventory
+  that found the rest is by class (`eq-note`, `modal-hint`, `mc-chain-note`, `sm-hint`,
+  `form-hint`, `modal-doc`) plus every text over 110 characters set on an element; run it
+  again before saying a pane is clean.
+
+Pinned from both sides by
+`a_pane_keeps_its_notes_and_record_lines_off_its_face_and_its_help_lists_the_notes`: the notes
+and the records are still built, the Help reads them, and the sample box is not behind the
+switch.
+
 ## A pane shows fields, not notes (2026-12-31)
 
 Jauhar, with five screenshots of module panes: *"i dont want any remarks 'shipped blabla2' or like

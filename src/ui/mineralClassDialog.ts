@@ -51,7 +51,7 @@ export async function buildMineralClassContent(): Promise<{ el: HTMLElement; dis
   }
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Click on the plate to label what is under the pointer, the way you would point count. The " +
     "model is trained on those clicks and applied to the whole delivery. Nothing is shipped " +
