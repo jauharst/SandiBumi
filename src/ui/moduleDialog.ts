@@ -253,6 +253,18 @@ export function renderDespikeContaminationPreview(
   }
 }
 
+/** The few words an output is labelled with in the Output curves box: its description up to
+ *  the first colon, and where that is still long, up to its first bracket, dash or comma. What
+ *  is cut is in the label's tooltip. */
+export function shortOutputLabel(desc: string): string {
+  let text = desc.split(": ")[0].trim();
+  if (text.length > 44) {
+    const cut = [" (", " — ", " - ", ", "].map((mark) => text.indexOf(mark, 12)).filter((at) => at > 0);
+    if (cut.length) text = text.slice(0, Math.min(...cut)).trim();
+  }
+  return text;
+}
+
 /** Builds the auto-generated parameter form for one module: input-curve selectors,
  *  option dropdowns, and validated numeric parameters — all straight from the manifest
  *  (module-manifest model). Hosted as a dock pane (workspace component "module", panel id
@@ -566,7 +578,7 @@ export async function buildModuleContent(
   const contaminationBody = document.createElement("div");
   contaminationBody.className = "module-contamination-body";
   contaminationBody.textContent =
-    "Set WINDOW and K to inspect the estimator branch the selected curve will actually use.";
+    "Set WINDOW and K to see it.";
   contaminationCard.append(contaminationTitle, contaminationBody);
   content.appendChild(contaminationCard);
 
@@ -617,23 +629,26 @@ export async function buildModuleContent(
   for (const arg of outArgs) {
     const label = document.createElement("label");
     label.className = "module-output-label";
-    label.textContent = arg.desc || arg.name;
-    if (arg.unit) label.textContent += ` (${argumentUnitLabel(arg.unit)})`;
-    if (arg.flag_kind === "EXCLUSION_MASK") label.textContent += " — exclusion mask";
-    if (arg.flag_kind === "DIAGNOSTIC_INDICATOR") label.textContent += " — diagnostic indicator";
+    // The label is a few words: which output this name belongs to. The whole description, its
+    // unit, what kind of flag it is and its declared role are in the tooltip; they are also in
+    // the module's Help and its chapter of the guidebook.
+    const full = [arg.desc || arg.name];
+    if (arg.unit) full[0] += ` (${argumentUnitLabel(arg.unit)})`;
+    if (arg.flag_kind === "EXCLUSION_MASK") full.push("exclusion mask");
+    if (arg.flag_kind === "DIAGNOSTIC_INDICATOR") full.push("diagnostic indicator");
     if (arg.porosity_output) {
       const role = arg.porosity_output.output_role.toLowerCase().replace(/_/g, " ");
       const method = arg.porosity_output.method.replace(/_/g, " ");
-      label.textContent += ` — POR ${role} · ${method}`;
-      label.title =
-        `Declared as ${arg.name}; family ${arg.porosity_output.family}; ` +
-        `convention ${arg.porosity_output.convention}; limit policy ` +
-        `${arg.porosity_output.limiting_policy} (${arg.porosity_output.limiting_policy_source}); ` +
-        `reason contract ${arg.porosity_output.flag_contract} is ${arg.porosity_output.flag_emission}; ` +
-        `output naming ${arg.porosity_output.output_naming_contract}.`;
-    } else {
-      label.title = `Declared as ${arg.name}`;
+      full.push(
+        `POR ${role} · ${method}`,
+        `family ${arg.porosity_output.family}; convention ${arg.porosity_output.convention}; limit policy ` +
+          `${arg.porosity_output.limiting_policy} (${arg.porosity_output.limiting_policy_source}); ` +
+          `reason contract ${arg.porosity_output.flag_contract} is ${arg.porosity_output.flag_emission}; ` +
+          `output naming ${arg.porosity_output.output_naming_contract}`,
+      );
     }
+    label.textContent = shortOutputLabel(arg.desc || arg.name);
+    label.title = `${full.join(" — ")}. Declared as ${arg.name}.`;
     const input = document.createElement("input");
     input.className = "form-control module-output-name";
     input.type = "text";
@@ -644,8 +659,8 @@ export async function buildModuleContent(
   }
   const preconditionFlagLabel = document.createElement("label");
   preconditionFlagLabel.className = "module-output-label";
-  preconditionFlagLabel.textContent = "Precondition companion flag — diagnostic indicator (1 = violation)";
-  preconditionFlagLabel.title = "Framework-owned companion output; its deterministic name cannot be separated from the flagged-result contract.";
+  preconditionFlagLabel.textContent = "Precondition flag";
+  preconditionFlagLabel.title = "Diagnostic indicator: 1 where a sample violates a precondition. Its name is fixed: it cannot be separated from the flagged result.";
   preconditionFlagLabel.hidden = true;
   const preconditionFlagName = document.createElement("input");
   preconditionFlagName.className = "form-control module-output-name";
@@ -768,7 +783,7 @@ export async function buildModuleContent(
         contaminationBody.textContent = `${method} does not use K; no K-based contamination ceiling applies.`;
       } else if (!(windowValue > 0) || !(kValue > 0)) {
         contaminationBody.textContent =
-          "Set WINDOW and K to inspect the estimator branch the selected curve will actually use.";
+          "Set WINDOW and K to see it.";
       } else if (scope.getWellIds().length === 0) {
         contaminationBody.textContent = "No wells are in scope, so the estimator branch cannot be evaluated.";
       } else {

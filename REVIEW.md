@@ -23342,3 +23342,27 @@ Sources is on.
       it works now: on, every panel follows the selected well; off, only the active panel.
 - [ ] **Look at the Equation Editor chapter's first picture.** The note's last line is blank
       where the interpreter path was.
+
+## Module panes, screened one by one (2027-01-01)
+
+Every one of the 52 module panes and 43 tool panes was opened in the running application with
+Sources off, and every text it shows was listed.
+
+- No module pane shows a "Shipped values elsewhere" line or a condition card. (They appear
+  with Sources on, and a condition the selected wells cannot meet is always shown.)
+- The Output curves box has short labels now ("PHIE from density (unlimited)", "Limited
+  effective porosity"). Hovering a label gives the whole description, the unit and the role.
+- The sentence under RUN ON is gone unless no well is in scope.
+- The empty "Precondition companion flag" field at the bottom of every pane is gone; the row
+  appears only when "When only some samples violate a condition" is set to flag them.
+- Condition Core Photos, Condition Plates and the Database Inspector lost their explanatory
+  lines (they are in Help).
+
+- [ ] **Open Porosity from Density.** Fields and the Output curves box only; no underlined
+      "Shipped values elsewhere" lines, no grey condition cards, no sentence under RUN ON.
+- [ ] **Hover an output label** (for example "Limited effective porosity"): the tooltip gives
+      the full description and its role.
+- [ ] **Set "When only some samples violate a condition" to the flag choice.** The
+      "Precondition flag" row appears under the outputs with its fixed name.
+- [ ] **Press Sources.** The source lines and condition cards come back; press it again and
+      they are gone.
