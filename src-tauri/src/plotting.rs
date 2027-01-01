@@ -1718,6 +1718,50 @@ mod tests {
         );
     }
 
+    /// DEC-100. OHMM, OHM-M and US/F are delivered spellings of ohm.m and us/ft. A computed curve
+    /// is typed by its unit alone, so a rebuilt log that copies one of them from the log it
+    /// rebuilds was refused by every plot. Pinned from both sides: left out, the curve stays
+    /// refused; mapped to any other canonical unit, a sample would be scaled at import. API is
+    /// held out, because it labels gamma-ray tools and old neutron tools alike (SB-DIO-027).
+    #[test]
+    fn ohmm_ohm_m_and_us_f_are_typed_as_the_unit_they_spell_and_no_sample_is_scaled() {
+        use crate::curves::{convert_to_canonical, resolve_unit_token, unconverted_unit, QuantityKind};
+        let stored = [0.2_f32, 2.0, 2000.0, f32::NAN];
+        for (token, canonical, kind, quantity, curve, family) in [
+            ("OHMM", "ohm.m", QuantityKind::Resistivity, "resistivity", "RT", "RES_DEEP"),
+            ("OHM-M", "ohm.m", QuantityKind::Resistivity, "resistivity", "RXO", "RXO"),
+            ("US/F", "us/ft", QuantityKind::Slowness, "slowness", "DT", "DT"),
+        ] {
+            let entry = resolve_unit_token(token).unwrap_or_else(|| panic!("{token} is not a registered spelling"));
+            assert_eq!((entry.canonical_unit, entry.quantity_kind), (canonical, kind), "{token}");
+            assert_eq!(
+                quantity_name(token, "SM_CT_REC").as_deref(),
+                Some(quantity),
+                "a computed curve in {token} is typed by that unit and drawn"
+            );
+            // Its own family: nothing is scaled, and the import no longer reports it unconverted.
+            let mut values = stored;
+            assert!(convert_to_canonical(curve, family, Some(token), &mut values).is_none(), "{token} converts nothing");
+            assert_eq!(values.map(f32::to_bits), stored.map(f32::to_bits), "{token} must not move a sample");
+            assert!(unconverted_unit(curve, Some(family), Some(token)).is_none(), "{token} is the unit of {family}");
+            // A family of another quantity: still nothing scaled, and still reported.
+            let mut density = stored;
+            assert!(convert_to_canonical("RHOB", "RHOB", Some(token), &mut density).is_none());
+            assert_eq!(density.map(f32::to_bits), stored.map(f32::to_bits), "{token} must not move a density");
+            assert!(unconverted_unit("RHOB", Some("RHOB"), Some(token)).is_some(), "{token} on a density is still reported");
+        }
+        // A sonic in us/m is still converted: the new spellings did not switch conversion off.
+        let mut sonic = [100.0_f32];
+        assert!(convert_to_canonical("DT", "DT", Some("US/M"), &mut sonic).is_some());
+        assert!((sonic[0] - 30.48).abs() < 1e-4, "100 us/m is 30.48 us/ft, got {}", sonic[0]);
+
+        // API is not an alias. The family already types it two ways, which is why the unit cannot.
+        assert!(resolve_unit_token("API").is_none(), "API names two quantities and waits for a ruling");
+        assert_eq!(quantity_name("API", "GR").as_deref(), Some("gamma_ray"));
+        assert_eq!(quantity_name("API", "NEUT").as_deref(), Some("fraction"));
+        assert_eq!(quantity_name("API", "SM_GR_REC"), None, "a computed curve in API is still not typed");
+    }
+
     /// SB-DIO-034 (DEC-030): the plot surface's family selection is a TYPED semantic request
     /// whose answer NAMES the concrete curve it chose - a GR track showing the well's GRN says
     /// so in its resolution reason, never a silent stand-in - and an exact-mnemonic hit says
