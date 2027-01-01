@@ -5653,6 +5653,9 @@ h4.field-label {
   margin-bottom: 12px;
   padding: 6px 0 8px;
   background: var(--bg-panel);
+  /* The pane's own inset sits above a bar stuck at the top, and scrolled content showed through
+     it as a strip over the tabs. The shadow paints that strip in the panel's colour. */
+  box-shadow: 0 -12px 0 var(--bg-panel);
   display: flex;
 }
 .ml-section[hidden] {
