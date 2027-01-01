@@ -296,6 +296,17 @@ pub fn open_and_migrate(path: &str) -> Result<duckdb::Connection, String> {
     db::migrate_array_log_axis(&conn).map_err(|e| format!("array log axis migration failed: {e}"))?;
     crate::diagnostics::boot_step("migrate_array_log_axis", t.elapsed());
 
+    // SandiMin curves written before a run recorded their units: no plot can read them. They
+    // are given their units once, here. It adds rows and rewrites nothing, so there is no
+    // backup; and a failure costs the labels, never the open.
+    let t = std::time::Instant::now();
+    match crate::sandimin::backfill_output_units(&conn) {
+        Ok(0) => {}
+        Ok(n) => db::boot_note(format!("One-time upgrade: {n} SandiMin curve(s) were given their units, so plots can read them")),
+        Err(e) => db::boot_note(format!("SandiMin curve units could not be recorded ({e}); plots of SandiMin results stay refused until a run writes them again")),
+    }
+    crate::diagnostics::boot_step("backfill_sandimin_output_units", t.elapsed());
+
     // Last, after every one-time upgrade above: those rewrite whole tables, and a project must
     // not fail to open for want of scratch space. From here on one query may take only so much.
     db::cap_scratch_space(&conn);

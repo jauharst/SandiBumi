@@ -23234,9 +23234,8 @@ all, with the rows past each axis limit written on the side they fall off.
   for the automatic scale, and typed limits (X from-to, Y from-to, Auto) under each plot. The
   sentences under the two plots are gone.
 - **SandiMin's reconstruction scatter** gained the grid, the zoom and pan, and the box; it had
-  none of them. It cannot be checked by clicking yet: a SandiMin run records no unit for the
-  curves it writes, so the plot read refuses them and the scatter does not appear. Found in this
-  change and not fixed in it.
+  none of them. It did not appear on a real run when this was written; the next section is what
+  made it appear.
 - The line of counts under Crossplot, Histogram and Pickett (n, non-finite excluded, and so on)
   is still there: it states rows the box does not.
 
@@ -23253,3 +23252,42 @@ all, with the rows past each axis limit written on the side they fall off.
       takes them and the box counts what fell off each side. Auto, or a double-click on the
       plot, brings the automatic scale back. A lower limit above the upper one is refused at
       the field.
+
+## SandiMin results can be plotted, and the tool panes' plots have the box and the zoom (2027-01-01)
+
+Two things, both from the sample-box work above.
+
+**SandiMin units.** A SandiMin run recorded no unit for the curves it wrote, so a crossplot or a
+histogram refused every one of them, and the pane's reconstruction scatter never appeared. A run
+now records them, and a project that already holds SandiMin results is given them once, when it
+is opened (a line in the Processing history says how many curves).
+
+- Volumes, porosities, saturations and the clay volume are `v/v`; the misfit, the quality and a
+  tool's residual have no unit; a rebuilt log has the unit of the log it rebuilds.
+- Not cured: a rebuilt resistivity or U log whose input's unit the application does not know by
+  that spelling (`OHMM`, `B/C3`, `US/F`) is still refused by Crossplot and Histogram, with a
+  message that names the unit. The reconstruction scatter in the SandiMin pane draws them.
+- The reconstruction scatter now reads the log the run read (from its input log set), pairs it
+  with the rebuilt log depth by depth, and names under the plot any tool it could not draw.
+
+**Tool panes.** The plots of Plug QC, Calibrate RtC, Calibrate S, Flow Units, SHF Fit and Pc Fit
+are now drawn like the main plots: tick numbers on both axes, a gridded plot area, the sample
+box, Ctrl+wheel to zoom and a double-click to reset. A drag pans, except on the two SHF plots,
+where a drag still nudges the free-water level. Monte Carlo's histogram shows the box too.
+
+- [ ] **Open a project that already holds SandiMin results, then a Crossplot of `SM_PHIE`
+      against `SM_SWE`** (or a Histogram of `VOL_QUARTZ`). It draws; before, it was refused
+      with "no declared source unit".
+- [ ] **Run SandiMin on one well with Reconstruction QC ticked.** The scatter appears under the
+      result, one colour per tool, with the sample box above it. A tool that could not be drawn
+      is named under the plot.
+- [ ] **In Flow Units, cluster the core plugs.** Both plots have numbers on their axes and the
+      box. Click a row of the table: that unit stays bright, the others fade. Zoom in with
+      Ctrl+wheel: the numbers round the box count what left the plot.
+- [ ] **In SHF Fit, fit a curve.** Samples with a saturation above 1 are no longer drawn on the
+      top edge: the number above the box counts them. Dragging sideways still nudges the
+      free-water level, and a click on the scan still picks a level.
+- [ ] **In Pc Fit, click through the plugs.** The upper plot shows the chosen plug with its entry
+      pressure marked `Pd`; the lower one rings it among all plugs.
+- [ ] **In Calibrate RtC (or Plug QC), look at the fit scatter.** It has the box, and hovering a
+      point still names its well and depth.

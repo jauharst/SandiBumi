@@ -1536,7 +1536,7 @@ fn finite_standard_count(conn: &Connection, well_id: &str, column: &str) -> i64 
     .unwrap_or(0)
 }
 
-fn resolve_one_curve(
+pub(crate) fn resolve_one_curve(
     conn: &Connection,
     well_id: &str,
     semantic_request: &str,

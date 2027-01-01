@@ -4159,4 +4159,54 @@ test("a_plots_sample_box_counts_each_row_once_inside_the_limits_or_past_the_side
   const ml = await read("mlDialog.ts");
   assert.ok(!/samples drawn|beyond the axis, not drawn|of \$\{res\.blind_total/.test(ml), "no count is written as a sentence under an ML plot");
   assert.match(await read("mlPlots.ts"), /attachZoomPan\(/, "an ML plot's scale is adjustable like every other plot's");
+
+  // The plots the tool panes draw themselves: the calibration scatter, the flow units, the
+  // saturation-height and the capillary-pressure fits state their counts the same way and zoom
+  // through the one shared wiring; Monte Carlo's histogram states its count.
+  for (const panel of ["fitScatter.ts", "hfuDialog.ts", "shfDialog.ts", "thomeerDialog.ts", "monteCarloDialog.ts"]) {
+    assert.match(await read(panel), /drawSampleBox\(/, `${panel} draws the sample box`);
+  }
+  for (const panel of ["hfuDialog.ts", "shfDialog.ts", "thomeerDialog.ts"]) {
+    const text = await read(panel);
+    assert.match(text, /attachPlot\(/, `${panel} zooms through the shared wiring`);
+    assert.ok(!/getContext\("2d"\)/.test(text), `${panel} draws on the shared plot canvas, not on a context of its own`);
+  }
+  assert.match(await read("fitScatter.ts"), /attachZoomPan\(/, "a calibration scatter's scale is adjustable");
+
+  // The window a plot opens on. On a decade axis only a value above zero has a place, and the
+  // room either side is a share of a decade; with nothing to place there is no window.
+  const { openingLimits } = await load("/src/ui/plotCanvas.ts");
+  const near = (got, want, what) => assert.ok(Math.abs(got - want) < 1e-9, `${what}: got ${got}, want ${want}`);
+  const linear = openingLimits([2, NaN, 12, 7], false, 0.1);
+  near(linear[0], 1, "a tenth of the span below the smallest");
+  near(linear[1], 13, "a tenth of the span above the largest");
+  const decade = openingLimits([0, -5, 1, 100, NaN], true, 0.5);
+  near(Math.log10(decade[0]), -0.5, "half a decade below the smallest value above zero");
+  near(Math.log10(decade[1]), 2.5, "half a decade above the largest");
+  assert.equal(openingLimits([0, -1, NaN], true), null, "nothing above zero has no place on a decade axis");
+  assert.equal(openingLimits([], false), null, "no value, no window");
+  const one = openingLimits([5, 5], false);
+  assert.ok(one[0] < 5 && one[1] > 5, "one value still gets a window round it");
+  // With no room asked for, the limits are the values themselves. Worked back from a logarithm
+  // the lower limit can come out a hair above the smallest value, and the sample on the limit is
+  // then counted as past it while it is drawn in the first bar - seen on real core plugs.
+  const awkward = [0.069, 0.3, 17.578];
+  assert.deepEqual(openingLimits(awkward, true, 0), [0.069, 17.578], "the smallest and the largest, untouched");
+  const edge = openingLimits(awkward, true, 0);
+  const onEdge = limitCounts(awkward, null, axis(edge[0], edge[1], { log: true }), null);
+  assert.deepEqual([onEdge.shown, onEdge.left, onEdge.right], [3, 0, 0], "a value on the limit is inside");
+  assert.deepEqual(openingLimits([2, 12], false, 0), [2, 12], "and on a plain axis too");
+
+  // SandiMin's reconstruction scatter sets a rebuilt log against the log it rebuilds. The two
+  // are paired by depth: a log that starts two samples higher is not read two samples off.
+  const { pairByDepth } = await load("/src/ui/plotCanvas.ts");
+  const logDepth = [98, 99, 100, 101, 102, 103];
+  const logValue = [9.8, 9.9, 10, NaN, 10.2, 10.3];
+  const rebuiltDepth = [100, 101, 102, 104];
+  const rebuiltValue = [1.0, 1.1, 1.2, 1.4];
+  assert.deepEqual(pairByDepth(logDepth, logValue, rebuiltDepth, rebuiltValue), [[10, 10.2], [1.0, 1.2]], "same depth only; a missing value and a depth one curve lacks give no pair");
+  assert.notDeepEqual(pairByDepth(logDepth, logValue, rebuiltDepth, rebuiltValue)[0], [9.8, 9.9], "never the first values by position");
+  const recon = await read("sandiminDialog.ts");
+  assert.match(recon, /pairByDepth\(measC\.depth, measC\.value, recC\.depth, recC\.value\)/, "the reconstruction scatter pairs by depth");
+  assert.ok(!/getCurveData/.test(recon), "and reads its two curves whole, not through a read that refuses a unit it cannot type");
 });

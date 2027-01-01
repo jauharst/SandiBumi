@@ -3965,6 +3965,10 @@ pub fn run_sandimin(
         if out_names.is_empty() {
             out_names = curves.iter().map(|(n, _)| n.clone()).collect();
         }
+        // The run's own outputs, before any curve of an earlier run is added below to be cleared.
+        // A unit is stated for these only: a curve this run merely cleared keeps the unit the
+        // run that produced it stated.
+        let produced: Vec<String> = curves.iter().map(|(n, _)| n.to_uppercase()).collect();
         // A zone run rewrites whole curves like any other run - the write discipline is unchanged -
         // but outside the zone each curve carries the value it already had, read back from the
         // current computed store (never from an import that happens to share the mnemonic).
@@ -4099,8 +4103,11 @@ pub fn run_sandimin(
             },
             &well_out_names,
         );
-        let write_err = zone_error
-            .map_or(spec, Err)
+        let spec = zone_error.map_or(spec, Err);
+        // What each curve of this run is measured in, from the record about to be stored.
+        let mut units = spec.as_ref().map(|spec| output_units(&spec.ancestry, &mut |input| recorded_input_unit(&conn, input))).unwrap_or_default();
+        units.retain(|(name, _)| produced.contains(name));
+        let write_err = spec
             .and_then(|spec| {
                 crate::ancestry::create_complete_log_set(&conn, well_id, &spec)
             .map(|(id, _)| id)
@@ -4108,6 +4115,11 @@ pub fn run_sandimin(
             .and_then(|set_id| {
                 crate::ancestry::write_computed_curves_with_ancestry(&conn, well_id, &depth, &refs, &set_id)})
             .err();
+        // After the write and never in place of it, as for a module run: a unit is a statement
+        // about a curve, so failing to record it costs the statement and not the run.
+        if write_err.is_none() {
+            let _ = crate::db::declare_curve_units(&conn, well_id, &units);
+        }
         if write_err.is_none() && has_u_fluids {
             let method_flag_name = format!("{prefix}_SW_METHOD");
             let _ = crate::db::declare_class_curves(
@@ -4170,6 +4182,199 @@ pub fn run_sandimin(
         }),
         error: None,
     }
+}
+
+/// The unit of the stored values one recorded input was read from, where that curve states one.
+/// A computed input is looked up by its name; an imported one by the curve the record names.
+fn recorded_input_unit(conn: &Connection, input: &crate::ancestry::AncestryInput) -> Option<String> {
+    let id = input.chosen_curve_id.as_deref()?;
+    if id.starts_with("computed:") {
+        return crate::db::curve_unit_for(conn, &input.well_id, &input.curve);
+    }
+    conn.query_row("SELECT unit FROM curve_meta WHERE CAST(curve_id AS VARCHAR) = ?1", duckdb::params![id], |row| row.get::<_, Option<String>>(0))
+        .ok()
+        .flatten()
+        .map(|unit| unit.trim().to_string())
+        .filter(|unit| !unit.is_empty())
+}
+
+/// The unit of each curve one SandiMin run PRODUCES, read from that run's own record. It is the
+/// one statement of these units: the run declares them as it writes, and a project whose curves
+/// were written before units were recorded gets them from the same rule when it is opened
+/// ([`backfill_output_units`]). Without a unit a plot refuses a curve as a quantity it cannot
+/// name, which is what every SandiMin result used to be. `unit_read` says what unit the log
+/// behind one recorded input is in ([`recorded_input_unit`]).
+///
+/// * A volume, a share of the solids, a porosity, a saturation, the clay volume and the moved
+///   hydrocarbon are fractions of rock or of pore space: `v/v`.
+/// * The misfit, the quality, a tool's residual (it is in that tool's uncertainties) and the
+///   saturation-method code have no dimension: `-`.
+/// * A rebuilt log is in the unit of the log the run READ for that tool, because the run's own
+///   premise is that the endpoints are in that unit; a rebuilt resistivity is a resistivity and a
+///   rebuilt PEF is a PEF (`recon_display`). The grain density is the solids' density endpoints
+///   weighted by volume, so it is in the density log's unit. Where that log states no unit, or
+///   the model reads no density log, the unit is given as empty: not known is not guessed.
+///
+/// A record also lists curves of EARLIER runs that this run only cleared, and this rule says
+/// nothing about most of them: a rebuilt log or a residual of a tool this run does not read, a
+/// grain density where the run writes none. A name is read as the run's own output family
+/// before it is read as a volume, so a run whose prefix is `VOL` is not all fractions; and an
+/// unclipped saturation twin is matched by its whole name, never by how it starts.
+pub(crate) fn output_units(run: &crate::ancestry::CurveAncestry, unit_read: &mut dyn FnMut(&crate::ancestry::AncestryInput) -> Option<String>) -> Vec<(String, String)> {
+    const FRACTIONS: [&str; 8] = ["PHIE", "PHIT", "SWE", "SWT", "SXOT", "MOVEDHC", "VSH", "VSH_NORM"];
+    const TWINS: [&str; 3] = ["SWE_", "SWT_", "SXOT_"];
+    let parameter = |name: &str| run.parameters.iter().find(|parameter| parameter.name == name).map(|parameter| &parameter.value);
+    let prefix = parameter("output_prefix").and_then(|value| value.as_str()).map(|text| text.trim().to_uppercase()).unwrap_or_default();
+    let writes_grain_density = parameter("normalized").and_then(|value| value.as_bool()).unwrap_or(false);
+    let tools: Vec<(String, Option<String>)> =
+        run.inputs.iter().map(|input| (curve_token(&input.argument), unit_read(input))).collect();
+    let read_in = |tag: &str| tools.iter().find(|(tool, _)| tool == tag).map(|(_, unit)| unit.clone().unwrap_or_default());
+    // `<SWE|SWT|SXOT>_<TOKEN>`: the token is one word, as every method's is.
+    let is_twin = |rest: &str| TWINS.iter().any(|twin| rest.strip_prefix(twin).is_some_and(|token| !token.is_empty() && token.chars().all(|c| c.is_ascii_alphabetic())));
+    let fraction = || Some("v/v".to_string());
+    let none = || Some("-".to_string());
+    let mut units = Vec::new();
+    for output in &run.outputs {
+        let name = output.curve.trim().to_uppercase();
+        let own = if prefix.is_empty() { None } else { name.strip_prefix(&format!("{prefix}_")) };
+        let by_family = own.and_then(|rest| {
+            if matches!(rest, "RECON" | "QUALITY" | "SW_METHOD") {
+                none()
+            } else if rest == "RHOG" {
+                writes_grain_density.then(|| read_in("RHOB").unwrap_or_default())
+            } else if FRACTIONS.contains(&rest) || is_twin(rest) {
+                fraction()
+            } else if let Some(read) = rest.strip_suffix("_REC").and_then(|tag| read_in(tag)) {
+                Some(read)
+            } else if rest.strip_suffix("_DIF").is_some_and(|tag| read_in(tag).is_some()) {
+                none()
+            } else {
+                None
+            }
+        });
+        let unit = by_family.or_else(|| name.starts_with("VOL_").then(|| "v/v".to_string()));
+        if let Some(unit) = unit {
+            units.push((name, unit));
+        }
+    }
+    units
+}
+
+const OUTPUT_UNITS_KEY: &str = "sandimin_output_units";
+const OUTPUT_UNITS_DONE: &str = "V1";
+
+/// Gives the SandiMin curves of an existing project their units, once, when it is opened. A
+/// project written before a run recorded them holds results no plot can read, and running every
+/// zone of every well again to get a label is not a fix.
+///
+/// Only a curve whose rows the project holds NOW under a SandiMin run is looked at - a restored
+/// SandiMin version counts, its record being the restored run's own - and a curve that already
+/// has a unit row is left alone. A curve takes the unit [`output_units`] reads from the record
+/// of the run that holds its rows. Where that run only cleared the curve (a zone run whose
+/// model does not read that tool rewrites the curve under its own name), the unit is taken
+/// from the newest earlier SandiMin run of the well that did produce it. A unit no record gives
+/// is left out, never recorded as none. Runs are read oldest first, so a run that read another
+/// run's output finds that output's unit already stated.
+///
+/// One transaction: every unit and the mark, or nothing. (A commit for each row took half a
+/// minute on a field study.) Returns how many curves were given a unit.
+pub(crate) fn backfill_output_units(conn: &Connection) -> Result<usize, String> {
+    let text = |error: duckdb::Error| error.to_string();
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS project_meta (key VARCHAR PRIMARY KEY, value VARCHAR);").map_err(text)?;
+    let done: i64 = conn
+        .query_row("SELECT count(*) FROM project_meta WHERE key = ?1", duckdb::params![OUTPUT_UNITS_KEY], |row| row.get(0))
+        .map_err(text)?;
+    if done > 0 {
+        return Ok(0);
+    }
+    const RUNS: &str = "module IN ('sandimin', 'restore')";
+    // One pass over the current store, grouped on the stored columns so that no sample is cast
+    // or upper-cased; the run records are read once, afterwards.
+    let held: Vec<(String, String, String)> = {
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT CAST(well_id AS VARCHAR), CAST(set_id AS VARCHAR), upper(curve_name) FROM (SELECT well_id, set_id, curve_name FROM computed_curves WHERE set_id IN (SELECT set_id FROM log_sets WHERE {RUNS}) GROUP BY 1, 2, 3)"
+            ))
+            .map_err(text)?;
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?))).map_err(text)?;
+        rows.collect::<duckdb::Result<Vec<_>>>().map_err(text)?
+    };
+    let mut names_of: HashMap<(String, String), Vec<String>> = HashMap::new();
+    for (well, set, name) in held {
+        names_of.entry((well, set)).or_default().push(name);
+    }
+    // Every SandiMin run of the project, oldest first. A restore carries the record of the run
+    // it restored, so it is told from a restore of anything else by the module its record names.
+    let records: Vec<(String, String, String)> = {
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT CAST(well_id AS VARCHAR), CAST(set_id AS VARCHAR), params_json FROM log_sets WHERE {RUNS} AND params_json IS NOT NULL ORDER BY created_at, version"
+            ))
+            .map_err(text)?;
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?))).map_err(text)?;
+        rows.collect::<duckdb::Result<Vec<_>>>().map_err(text)?
+    };
+    let sandimin_run = |json: &str| crate::ancestry::parse_curve_ancestry(json).ok().filter(|run| run.module == "sandimin");
+
+    crate::db::with_txn(conn, |conn| -> Result<usize, duckdb::Error> {
+        let state = |well: &str, name: &str, unit: &str| {
+            conn.execute(
+                "INSERT INTO curve_unit (well_id, curve_name, unit) VALUES (?1, ?2, ?3) ON CONFLICT (well_id, curve_name) DO NOTHING",
+                duckdb::params![well, name, unit.trim()],
+            )
+        };
+        let mut given = 0usize;
+        // The runs of a well read the same few logs over and over, so an imported log's unit is
+        // looked up once. A computed input is always asked again: its unit may have been stated
+        // a moment ago, in this same pass.
+        let mut seen: HashMap<String, Option<String>> = HashMap::new();
+        let mut unit_read = |input: &crate::ancestry::AncestryInput| -> Option<String> {
+            match input.chosen_curve_id.as_deref() {
+                Some(id) if !id.starts_with("computed:") => seen.entry(id.to_string()).or_insert_with(|| recorded_input_unit(conn, input)).clone(),
+                _ => recorded_input_unit(conn, input),
+            }
+        };
+        // A curve the run that holds it cannot speak for: it only cleared it.
+        let mut unexplained: HashMap<String, Vec<String>> = HashMap::new();
+        for (well, set, json) in &records {
+            let Some(names) = names_of.get(&(well.clone(), set.clone())) else {
+                continue;
+            };
+            // A restore of some other module's version: not a SandiMin curve, not ours to label.
+            let Some(run) = sandimin_run(json) else {
+                continue;
+            };
+            let units = output_units(&run, &mut unit_read);
+            for name in names {
+                match units.iter().find(|(known, _)| known == name) {
+                    Some((_, unit)) if !unit.trim().is_empty() => given += state(well, name, unit)?,
+                    Some(_) => {}
+                    None => unexplained.entry(well.clone()).or_default().push(name.clone()),
+                }
+            }
+        }
+        for (well, mut names) in unexplained {
+            for (_, _, json) in records.iter().rev().filter(|(of, _, _)| *of == well) {
+                if names.is_empty() {
+                    break;
+                }
+                let Some(run) = sandimin_run(json) else {
+                    continue;
+                };
+                for (name, unit) in output_units(&run, &mut unit_read) {
+                    if let Some(at) = names.iter().position(|left| *left == name) {
+                        names.swap_remove(at);
+                        if !unit.trim().is_empty() {
+                            given += state(&well, &name, &unit)?;
+                        }
+                    }
+                }
+            }
+        }
+        conn.execute("INSERT INTO project_meta (key, value) VALUES (?1, ?2)", duckdb::params![OUTPUT_UNITS_KEY, OUTPUT_UNITS_DONE])?;
+        Ok(given)
+    })
+    .map_err(text)
 }
 
 /// Names of the curves earlier SandiMin runs wrote for this well that belong to the same output
@@ -9687,5 +9892,184 @@ mod tests {
         two.insert(2, second);
         let several = refusal(two, SwModel::Indonesia);
         assert!(several.contains("more than one wet clay/shale"), "{several}");
+    }
+
+    /// A SandiMin run records the unit of each curve it writes. Until it did, a plot refused
+    /// every SandiMin result as a curve of unknown quantity, and the pane's own reconstruction
+    /// scatter dropped each tool without a word. Pinned from both sides: a rebuilt log and the
+    /// grain density take the unit of the log the run READ - a constant would pass on a g/cc
+    /// well and be wrong on the next - and where that log states no unit none is recorded, so
+    /// the plot still refuses that one curve while every other curve of the run plots. A run
+    /// states units for the curves it produced and for no other: a zone run whose model drops a
+    /// tool rewrites that tool's curves to clear them, and must not take their units with it.
+    /// An older project gets the same units once, when it is opened - from the run that
+    /// produced a curve where the run that holds it only cleared it, through a restore, never
+    /// over a unit already stated, and never for a curve that is not SandiMin's.
+    #[test]
+    fn a_sandimin_run_records_the_unit_of_each_curve_it_writes_and_a_rebuilt_log_takes_the_unit_of_the_log_it_read() {
+        let (quartz, illite) = (lib_get("Quartz"), lib_get("Illite"));
+        let mut water = lib_get("Water Sxo");
+        water.name = "Water".into();
+        water.zone = String::new();
+        let comps = [quartz.clone(), illite.clone(), water.clone()];
+        // One well of quartz 0.6, illite 0.2, water 0.2 with a zone of two samples.
+        // `density_unit` is what the imported density log says it is in.
+        let project = |density_unit: Option<&str>| -> (Mutex<Connection>, String) {
+            let log = |key: &str| comps.iter().zip([0.6, 0.2, 0.2]).map(|(c, v)| c.endpoints[key] * v).sum::<f64>() as f32;
+            let n = 6usize;
+            let depth: Vec<f32> = (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect();
+            let conn = Connection::open_in_memory().unwrap();
+            crate::db::create_schema(&conn).unwrap();
+            let wid = uuid::Uuid::new_v4();
+            crate::db::insert_well(&conn, wid, "SANDI-UNIT", None, None, None).unwrap();
+            crate::db::insert_standard_curves_as_opened_project(&conn, wid, depth, vec![log("GR"); n], vec![10.0; n], vec![log("NPHI"); n], vec![log("RHOB"); n], vec![80.0; n], vec![f32::NAN; n]).unwrap();
+            let well = wid.to_string();
+            conn.execute("UPDATE curve_meta SET unit = ?1 WHERE well_id = ?2 AND upper(mnemonic) = 'RHOB'", duckdb::params![density_unit, well]).unwrap();
+            crate::db::upsert_md_zone(&conn, &well, "Sand A", 2001.0, 2002.0).unwrap();
+            (Mutex::new(conn), well)
+        };
+        // The per-tool rebuilt logs are on; the normalised volumes (and so the grain density) as asked.
+        let run = |db: &Mutex<Connection>, well: &str, tools: &[(&str, f64)], prefix: &str, normalized: bool, zone: Option<&str>| -> SandiminResult {
+            let res = run_sandimin(
+                db,
+                &SandiminRequest {
+                    input_set: None,
+                    output_set: None,
+                    custody: crate::workflow::test_run_custody(),
+                    components: comps.to_vec(),
+                    tools: tools.iter().map(|(key, sigma)| ToolSpec { key: key.to_string(), curve: key.to_string(), sigma: *sigma }).collect(),
+                    apply_well_ids: vec![well.to_string()],
+                    output_prefix: prefix.into(),
+                    unity: true,
+                    fluid: None,
+                    ftemp_curve: None,
+                    recon_qc: true,
+                    normalized,
+                    sw_model: SwModel::default(),
+                    porosity_source: PorositySource::default(),
+                    enforce_porosity: true,
+                    enforce_bndwat: true,
+                    enforce_water_mud: true,
+                    sigma_constraint: 0.01,
+                    zone: zone.map(str::to_string),
+                    fluid_responses: None,
+                    neutron_excavation: false,
+                },
+                None,
+            );
+            assert!(res.error.is_none() && res.wells[0].error.is_none(), "the run failed: {:?} {:?}", res.error, res.wells.first().and_then(|w| w.error.clone()));
+            res
+        };
+        const ALL: [(&str, f64); 3] = [("RHOB", 0.0264), ("NPHI", 0.014), ("GR", 6.0)];
+        let unit = |db: &Mutex<Connection>, well: &str, name: &str| crate::db::curve_unit_for(&db.lock().unwrap(), well, name);
+        let plots = |db: &Mutex<Connection>, well: &str, name: &str| crate::plotting::resolve_one_curve(&db.lock().unwrap(), well, name).map(|found| found.map(|curve| curve.quantity));
+        // An older project: no unit recorded and the upgrade not yet made. Returns what it gave.
+        let opened_as_older = |db: &Mutex<Connection>| -> usize {
+            let conn = db.lock().unwrap();
+            conn.execute("DELETE FROM curve_unit", []).unwrap();
+            conn.execute_batch("CREATE TABLE IF NOT EXISTS project_meta (key VARCHAR PRIMARY KEY, value VARCHAR);").unwrap();
+            conn.execute("DELETE FROM project_meta WHERE key = ?1", duckdb::params![OUTPUT_UNITS_KEY]).unwrap();
+            backfill_output_units(&conn).unwrap()
+        };
+
+        // Every curve of the run has its unit, and each is the unit of what the curve is.
+        let (db, well) = project(Some("g/cc"));
+        let res = run(&db, &well, &ALL, "SM", true, None);
+        for name in &res.outputs {
+            assert!(unit(&db, &well, name).is_some(), "{name} was written with no unit; the run wrote {:?}", res.outputs);
+        }
+        for name in ["VOL_QUARTZ", "VOL_WATER", "VOL_QUARTZ_NORM", "SM_PHIE", "SM_PHIT", "SM_SWE", "SM_SWT", "SM_VSH", "SM_VSH_NORM", "SM_NPHI_REC"] {
+            assert_eq!(unit(&db, &well, name).as_deref(), Some("v/v"), "{name} is a fraction");
+        }
+        for name in ["SM_RECON", "SM_QUALITY", "SM_RHOB_DIF", "SM_GR_DIF", "SM_SW_METHOD"] {
+            assert_eq!(unit(&db, &well, name).as_deref(), Some("-"), "{name} has no dimension");
+        }
+        let gamma: Option<String> = db.lock().unwrap().query_row("SELECT unit FROM curve_meta WHERE well_id = ?1 AND upper(mnemonic) = 'GR'", duckdb::params![well], |row| row.get(0)).unwrap();
+        assert!(gamma.is_some(), "the fixture's gamma ray states a unit");
+        assert_eq!(unit(&db, &well, "SM_GR_REC"), gamma, "a rebuilt gamma ray is in the gamma ray's unit");
+        assert_eq!(unit(&db, &well, "SM_RHOB_REC").as_deref(), Some("g/cc"));
+        assert_eq!(unit(&db, &well, "SM_RHOG").as_deref(), Some("g/cc"), "the grain density is in the density log's unit");
+        // So a plot reads them.
+        assert_eq!(plots(&db, &well, "SM_PHIE").unwrap().as_deref(), Some("fraction"));
+        assert_eq!(plots(&db, &well, "VOL_QUARTZ").unwrap().as_deref(), Some("fraction"));
+        assert_eq!(plots(&db, &well, "SM_RHOB_REC").unwrap().as_deref(), Some("bulk_density"));
+        assert_eq!(plots(&db, &well, "SM_RECON").unwrap().as_deref(), Some("dimensionless"));
+
+        // The other side: the unit is the log's own, not a constant.
+        let (metric, metric_well) = project(Some("kg/m3"));
+        run(&metric, &metric_well, &ALL, "SM", true, None);
+        assert_eq!(unit(&metric, &metric_well, "SM_RHOB_REC").as_deref(), Some("kg/m3"));
+        assert_eq!(unit(&metric, &metric_well, "SM_RHOG").as_deref(), Some("kg/m3"));
+        // And a log that states no unit gives none: not known is not guessed, for that curve only.
+        let (bare, bare_well) = project(None);
+        run(&bare, &bare_well, &ALL, "SM", true, None);
+        assert_eq!(unit(&bare, &bare_well, "SM_RHOB_REC"), None);
+        assert_eq!(unit(&bare, &bare_well, "SM_RHOG"), None);
+        let refused = plots(&bare, &bare_well, "SM_RHOB_REC").unwrap_err();
+        assert!(refused.contains("no declared source unit"), "{refused}");
+        assert_eq!(unit(&bare, &bare_well, "SM_PHIE").as_deref(), Some("v/v"), "the other curves of that run keep their units");
+        assert_eq!(unit(&bare, &bare_well, "SM_GR_REC"), gamma);
+        // A run's own output family is read before the volumes: a prefix of VOL is not all fractions.
+        let (vol, vol_well) = project(Some("g/cc"));
+        run(&vol, &vol_well, &ALL, "VOL", true, None);
+        assert_eq!(unit(&vol, &vol_well, "VOL_RHOB_REC").as_deref(), Some("g/cc"));
+        assert_eq!(unit(&vol, &vol_well, "VOL_RECON").as_deref(), Some("-"));
+        assert_eq!(unit(&vol, &vol_well, "VOL_QUARTZ").as_deref(), Some("v/v"));
+
+        // A project whose SandiMin curves were written before units were recorded gets the same
+        // units when it is opened - once, and never over a unit that is already stated. A curve
+        // something else wrote gets none, whatever its name looks like.
+        let before: Vec<(String, Option<String>)> = res.outputs.iter().map(|name| (name.clone(), unit(&db, &well, name))).collect();
+        {
+            let conn = db.lock().unwrap();
+            let depth: Vec<f32> = (0..6).map(|i| 2000.0 + i as f32 * 0.5).collect();
+            crate::equations::write_computed_curves_batch(&conn, &well, &depth, &[("VOL_NOT_SANDIMIN", &[0.5f32; 6]), ("SM_NOT_SANDIMIN_REC", &[1.0f32; 6])]).unwrap();
+            conn.execute("DELETE FROM curve_unit", []).unwrap();
+            crate::db::declare_curve_units(&conn, &well, &[("VOL_QUARTZ".to_string(), "%".to_string())]).unwrap();
+            assert_eq!(backfill_output_units(&conn).unwrap(), before.len() - 1, "every curve but the one already stated");
+        }
+        for (name, was) in &before {
+            let want = if name == "VOL_QUARTZ" { Some("%".to_string()) } else { was.clone() };
+            assert_eq!(unit(&db, &well, name), want, "{name} after the project was opened");
+        }
+        assert_eq!(unit(&db, &well, "VOL_NOT_SANDIMIN"), None, "a curve SandiMin did not write is not its to label");
+        assert_eq!(unit(&db, &well, "SM_NOT_SANDIMIN_REC"), None);
+        {
+            let conn = db.lock().unwrap();
+            conn.execute("DELETE FROM curve_unit", []).unwrap();
+            assert_eq!(backfill_output_units(&conn).unwrap(), 0, "it is done once for a project");
+        }
+        assert_eq!(unit(&db, &well, "SM_PHIE"), None);
+
+        // A zone run whose model reads no gamma ray and writes no grain density. It rewrites
+        // the whole-well run's gamma-ray curves and grain density to clear them inside the zone,
+        // so they are now held under ITS name - and it must not take their units with it.
+        let (zoned, zoned_well) = project(Some("g/cc"));
+        run(&zoned, &zoned_well, &ALL, "SM", true, None);
+        let second = run(&zoned, &zoned_well, &ALL[..2], "SM", false, Some("Sand A"));
+        let holder = |name: &str| -> i64 {
+            zoned.lock().unwrap().query_row("SELECT max(s.version) FROM computed_curves c JOIN log_sets s ON s.set_id = c.set_id WHERE c.well_id = ?1 AND upper(c.curve_name) = ?2", duckdb::params![zoned_well, name], |row| row.get(0)).unwrap()
+        };
+        assert_eq!((holder("SM_PHIE"), holder("SM_GR_REC"), holder("SM_RHOG")), (2, 2, 2), "the zone run holds the curves it cleared as well as its own: {:?}", second.outputs);
+        let after_zone_run = |what: &str| {
+            assert_eq!(unit(&zoned, &zoned_well, "SM_GR_REC"), gamma, "{what}: the cleared rebuilt gamma ray keeps the gamma ray's unit");
+            assert_eq!(unit(&zoned, &zoned_well, "SM_GR_DIF").as_deref(), Some("-"), "{what}: its residual keeps none");
+            assert_eq!(unit(&zoned, &zoned_well, "SM_RHOG").as_deref(), Some("g/cc"), "{what}: the grain density the zone run does not write keeps its unit");
+            assert_eq!(unit(&zoned, &zoned_well, "SM_RHOB_REC").as_deref(), Some("g/cc"), "{what}");
+            assert_eq!(unit(&zoned, &zoned_well, "SM_PHIE").as_deref(), Some("v/v"), "{what}");
+        };
+        after_zone_run("as written");
+        // The same project opened as an older one: the run that holds those curves cannot speak
+        // for them, so their units come from the run that produced them.
+        assert!(opened_as_older(&zoned) > 0);
+        after_zone_run("after the upgrade");
+
+        // A restored version is held under a restore's name and carries the restored run's record.
+        let first_set: String = zoned.lock().unwrap().query_row("SELECT CAST(set_id AS VARCHAR) FROM log_sets WHERE well_id = ?1 AND module = 'sandimin' AND version = 1", duckdb::params![zoned_well], |row| row.get(0)).unwrap();
+        crate::ancestry::restore_log_set(&zoned.lock().unwrap(), &first_set).unwrap();
+        let module: String = zoned.lock().unwrap().query_row("SELECT s.module FROM computed_curves c JOIN log_sets s ON s.set_id = c.set_id WHERE c.well_id = ?1 AND upper(c.curve_name) = 'SM_GR_REC' LIMIT 1", duckdb::params![zoned_well], |row| row.get(0)).unwrap();
+        assert_eq!(module, "restore", "the restored curves are held by the restore");
+        assert!(opened_as_older(&zoned) > 0);
+        after_zone_run("after a restore and the upgrade");
     }
 }

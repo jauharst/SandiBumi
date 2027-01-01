@@ -6482,10 +6482,15 @@ h4.field-label {
   border-radius: var(--r-sm);
   background: var(--bg-panel, #fbf7ee);
 }
-/* SandiMin's reconstruction scatter: a crossplot with its sample box above it needs a crossplot's
-   height, which the 200 px of a small histogram strip is not. */
-.sm-recon-plot {
+/* A crossplot with its sample box above it needs a crossplot's height, which the 200 px of a
+   small strip is not; a histogram strip needs the room its two-line box takes. The plot area
+   is drawn by the shared plot canvas, so the canvas itself has no ground of its own. */
+.sm-recon-plot,
+.mc-xy {
   height: 340px;
+}
+.mc-strip {
+  height: 240px;
 }
 
 /* Sensitivity options + tornado chart */

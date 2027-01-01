@@ -189,6 +189,17 @@ export class PlotCanvas {
         const v = Math.pow(10, e);
         if (v >= spec.min && v <= spec.max) out.push(v);
       }
+      // A window of less than two decades shows one decade mark or none, and an axis with one
+      // number on it cannot be read: there the 2 and the 5 of each decade are marked as well.
+      if (out.length < 2) {
+        for (let e = lo - 1; e <= hi; e++) {
+          for (const rung of [2, 5]) {
+            const v = rung * Math.pow(10, e);
+            if (v >= spec.min && v <= spec.max) out.push(v);
+          }
+        }
+        out.sort((a, b) => a - b);
+      }
       return out;
     }
     const span = spec.max - spec.min;
@@ -655,9 +666,11 @@ export function attachZoomPan(opts: {
     redraw();
   };
   const endPan = () => {
+    // Only a pan changed the cursor, so only a pan gives it back: a pane may have set its own
+    // (a plot whose drag moves a level), and this runs on every mouse-up in the window.
+    if (panning) canvas.style.cursor = "";
     panning = false;
     last = null;
-    canvas.style.cursor = "";
   };
   const onDbl = () => {
     if (!view.current) return;
@@ -870,6 +883,105 @@ export function attachResizeRedraw(canvas: HTMLCanvasElement, redraw: () => void
   return () => {
     ro.disconnect();
     if (raf) cancelAnimationFrame(raf);
+  };
+}
+
+/** The values two curves hold at the SAME depth, as two lists of equal length, in the second
+ *  curve's order. Paired by depth and never by position: two curves of one well need not start
+ *  at the same depth or hold the same number of samples, and paired by position a curve is set
+ *  against its neighbour's value a few samples away with nothing to show it. A depth only one
+ *  of them holds, or where either value is missing, gives no pair. */
+export function pairByDepth(
+  aDepth: ArrayLike<number>,
+  aValue: ArrayLike<number>,
+  bDepth: ArrayLike<number>,
+  bValue: ArrayLike<number>,
+): [number[], number[]] {
+  const at = new Map<number, number>();
+  for (let i = 0; i < aDepth.length; i++) at.set(aDepth[i], aValue[i]);
+  const a: number[] = [];
+  const b: number[] = [];
+  for (let i = 0; i < bDepth.length; i++) {
+    const va = at.get(bDepth[i]);
+    const vb = bValue[i];
+    if (va !== undefined && Number.isFinite(va) && Number.isFinite(vb)) {
+      a.push(va);
+      b.push(vb);
+    }
+  }
+  return [a, b];
+}
+
+/** An axis of a [`PlotCanvas`]: its label, its two limits, and whether it is a decade axis. */
+export function plotAxis(label: string, min: number, max: number, log = false): AxisSpec {
+  return { label, min, max, log, invert: false };
+}
+
+/** The two limits a set of values opens on: the smallest and the largest, with `pad` of room
+ *  either side - a share of the span, or of a decade on a decade axis, where only values above
+ *  zero count. Null where no value can be placed.
+ *
+ *  With no room asked for, the limits are the smallest and the largest value THEMSELVES, never
+ *  a value worked back from a logarithm: that comes out a hair off, and the sample sitting on
+ *  the limit is then counted as past it while it is drawn inside. */
+export function openingLimits(values: ArrayLike<number>, log = false, pad = 0.04): [number, number] | null {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (!Number.isFinite(v) || (log && !(v > 0))) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  if (!(hi >= lo)) return null;
+  if (log) return pad > 0 ? [Math.pow(10, Math.log10(lo) - pad), Math.pow(10, Math.log10(hi) + pad)] : [lo, hi];
+  const room = (hi - lo) * pad || Math.abs(hi) * pad || (pad > 0 ? 1 : 0);
+  return [lo - room, hi + room];
+}
+
+/** Wires one plot drawn on the shared canvas: its zoom window, Ctrl+wheel to zoom, drag to pan,
+ *  double-click for the opening window again, and a redraw when the canvas changes size.
+ *
+ *  `draw` is given the zoomed window (null = the plot's own opening window), draws, and returns
+ *  the plot it drew - or null where there was nothing to draw, in which case the canvas is left
+ *  clear. The first draw is made here, at once: a draw put off to the next frame never happens
+ *  in a window that is not being shown.
+ *
+ *  `axes: "x"` keeps the vertical range (a histogram). `pan: false` leaves a drag to the pane,
+ *  for a plot where dragging already means something; the wheel and the double-click stay. */
+export function attachPlot(
+  canvas: HTMLCanvasElement,
+  draw: (view: Viewport | null) => PlotCanvas | null,
+  opts: { axes?: "both" | "x"; pan?: boolean } = {},
+): { redraw: () => void; plot: () => PlotCanvas | null; dispose: () => void } {
+  const view: ViewportRef = { current: null };
+  let plot: PlotCanvas | null = null;
+  const redraw = () => {
+    fitCanvasBackingStore(canvas);
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    plot = draw(view.current);
+  };
+  redraw();
+  const offZoom = attachZoomPan({
+    canvas,
+    getPlot: () => plot,
+    view,
+    redraw,
+    axes: opts.axes,
+    onPanStart: opts.pan === false ? () => false : undefined,
+  });
+  const offResize = attachResizeRedraw(canvas, redraw);
+  return {
+    redraw,
+    plot: () => plot,
+    dispose: () => {
+      offZoom();
+      offResize();
+    },
   };
 }
 

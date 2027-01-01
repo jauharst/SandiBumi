@@ -1,5 +1,5 @@
 import { runThomeerFit, type ThomeerResult, type ThomeerSampleFit } from "../ipc";
-import { attachResizeRedraw, canvasFont, readTheme } from "./plotCanvas";
+import { attachPlot, limitCounts, openingLimits, plotAxis, PlotCanvas, SAMPLE_BOX_TOP, type Viewport } from "./plotCanvas";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
 
@@ -100,18 +100,19 @@ function renderThomeer(host: HTMLElement, res: ThomeerResult): () => void {
   table.appendChild(head);
 
   const pcCanvas = document.createElement("canvas");
-  pcCanvas.className = "mc-hist";
+  pcCanvas.className = "mc-hist mc-xy plot-canvas";
   const pdgCanvas = document.createElement("canvas");
   // Both axes of the Pd-G plane are data, so it is a crossplot and is marked as one: it stays
   // roughly square instead of filling a wide pane. The Pc curve above it is read left to right
   // against a single axis and is free to fill.
-  pdgCanvas.className = "mc-hist mc-hist-plane";
+  pdgCanvas.className = "mc-hist mc-xy mc-hist-plane plot-canvas";
 
   const bodyRows: HTMLTableRowElement[] = [];
+  // Wired once the canvases are in the pane: a plot is drawn at the size it has there.
+  let plots: Array<{ redraw: () => void; dispose: () => void }> = [];
   const redraw = () => {
     bodyRows.forEach((tr, i) => tr.classList.toggle("ml-diag", i === selected));
-    drawPcCurve(pcCanvas, res.fits[selected]);
-    drawPdG(pdgCanvas, res.fits, selected);
+    plots.forEach((plot) => plot.redraw());
   };
   res.fits.forEach((f, i) => {
     const tr = document.createElement("tr");
@@ -161,14 +162,15 @@ function renderThomeer(host: HTMLElement, res: ThomeerResult): () => void {
   host.appendChild(cap2);
   host.appendChild(pdgCanvas);
 
+  // Each reads the live `selected`. Ctrl+wheel zooms, a drag pans, a double-click gives the
+  // opening window again. The pane no longer caps at the form-column width, so these canvases
+  // really do change size, and each is drawn again when it does.
+  plots = [
+    attachPlot(pcCanvas, (view) => drawPcCurve(pcCanvas, res.fits[selected], view)),
+    attachPlot(pdgCanvas, (view) => drawPdG(pdgCanvas, res.fits, selected, view)),
+  ];
   redraw();
-
-  // The pane no longer caps at the form-column width, so these canvases really do change size.
-  // A canvas whose CSS box grows without a redraw is a scaled bitmap, not a bigger plot.
-  return attachAll([
-    attachResizeRedraw(pcCanvas, () => drawPcCurve(pcCanvas, res.fits[selected])),
-    attachResizeRedraw(pdgCanvas, () => drawPdG(pdgCanvas, res.fits, selected)),
-  ]);
+  return attachAll(plots.map((plot) => plot.dispose));
 }
 
 /** Collapse several detachers into one, so a caller holds a single handle per render. */
@@ -178,137 +180,60 @@ function attachAll(detachers: Array<() => void>): () => void {
   };
 }
 
-/** Selected plug: Bv (linear) vs log10 Pc scatter + the fitted hyperbola. */
-function drawPcCurve(canvas: HTMLCanvasElement, fit: ThomeerSampleFit | undefined): void {
-  const theme = readTheme(canvas);
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 360;
-  const h = canvas.clientHeight || 200;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, w, h);
-  if (!fit) return;
-
-  const pcs = [...fit.scatter, ...fit.curve].map(([pc]) => pc).filter((pc) => pc > 0);
-  if (pcs.length === 0) return;
-  const xmin = Math.log10(Math.min(...pcs));
-  const xmax = Math.log10(Math.max(...pcs));
-  const ymax = Math.max(...fit.scatter.map(([, bv]) => bv), fit.bv_inf) * 1.05 || 1;
-  const padL = 44;
-  const padB = 22;
-  const X = (pc: number) => padL + ((Math.log10(pc) - xmin) / (xmax - xmin || 1)) * (w - padL - 8);
-  const Y = (bv: number) => 8 + (1 - bv / ymax) * (h - padB - 8);
-
-  ctx.strokeStyle = theme.axis;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(padL, 8);
-  ctx.lineTo(padL, h - padB);
-  ctx.lineTo(w - 8, h - padB);
-  ctx.stroke();
-  ctx.fillStyle = theme.text;
-  ctx.font = canvasFont(theme, 10, 400);
-  ctx.textAlign = "center";
-  ctx.fillText("log10 Pc (psi)", (padL + w) / 2, h - 4);
-  ctx.save();
-  ctx.translate(11, (h - padB) / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText("Bv (v/v bulk)", 0, 0);
-  ctx.restore();
-
-  // Entry pressure marker.
-  ctx.strokeStyle = theme.grid;
-  ctx.setLineDash([4, 3]);
-  ctx.beginPath();
-  ctx.moveTo(X(fit.pd), 8);
-  ctx.lineTo(X(fit.pd), h - padB);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Scatter.
-  ctx.fillStyle = theme.accent2;
-  for (const [pc, bv] of fit.scatter) {
-    if (!(pc > 0)) continue;
-    ctx.beginPath();
-    ctx.arc(X(pc), Y(bv), 1.8, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Fitted hyperbola.
-  ctx.strokeStyle = theme.accent;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  let pen = false;
-  for (const [pc, bv] of fit.curve) {
-    if (!(pc > 0)) continue;
-    const x = X(pc);
-    const y = Y(bv);
-    if (pen) ctx.lineTo(x, y);
-    else ctx.moveTo(x, y);
-    pen = true;
-  }
-  ctx.stroke();
+/** The selected plug: bulk volume occupied against capillary pressure (a decade axis), with
+ *  the fitted curve and the entry pressure marked. */
+function drawPcCurve(canvas: HTMLCanvasElement, fit: ThomeerSampleFit | undefined, view: Viewport | null): PlotCanvas | null {
+  if (!fit) return null;
+  const pc = fit.scatter.map(([p]) => p);
+  const bv = fit.scatter.map(([, b]) => b);
+  const ox = openingLimits([...pc, ...fit.curve.map(([p]) => p)], true);
+  if (!ox) return null;
+  const top = Math.max(...bv, fit.bv_inf) * 1.05 || 1;
+  const plot = new PlotCanvas(
+    canvas,
+    plotAxis("capillary pressure (psi)", view?.xMin ?? ox[0], view?.xMax ?? ox[1], true),
+    plotAxis("bulk volume occupied (v/v)", view?.yMin ?? 0, view?.yMax ?? top),
+    { top: SAMPLE_BOX_TOP.xy },
+  );
+  plot.drawFrame();
+  plot.drawVMarker(fit.pd, plot.theme.text, "Pd");
+  plot.drawScatter(pc, bv, plot.theme.series1, 1.8);
+  plot.drawLine(fit.curve.filter(([p]) => p > 0), plot.theme.accent, 2);
+  plot.drawSampleBox(limitCounts(pc, bv, plot.x, plot.y));
+  return plot;
 }
 
-/** All plugs on the (log10 Pd, G) plane; the selected plug ringed. */
-function drawPdG(canvas: HTMLCanvasElement, fits: ThomeerSampleFit[], selected: number): void {
-  const theme = readTheme(canvas);
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 360;
-  const h = canvas.clientHeight || 200;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, w, h);
-  if (fits.length === 0) return;
-
-  const lx = fits.map((f) => Math.log10(f.pd));
-  const gy = fits.map((f) => f.g);
-  const xmin = Math.min(...lx) - 0.2;
-  const xmax = Math.max(...lx) + 0.2;
-  const ymin = 0;
-  const ymax = Math.max(...gy, 1) * 1.1;
-  const padL = 40;
-  const padB = 22;
-  const X = (v: number) => padL + ((v - xmin) / (xmax - xmin || 1)) * (w - padL - 8);
-  const Y = (v: number) => 8 + (1 - (v - ymin) / (ymax - ymin || 1)) * (h - padB - 8);
-
-  ctx.strokeStyle = theme.axis;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(padL, 8);
-  ctx.lineTo(padL, h - padB);
-  ctx.lineTo(w - 8, h - padB);
-  ctx.stroke();
-  ctx.fillStyle = theme.text;
-  ctx.font = canvasFont(theme, 10, 400);
-  ctx.textAlign = "center";
-  ctx.fillText("log10 Pd (psi)", (padL + w) / 2, h - 4);
-  ctx.save();
-  ctx.translate(11, (h - padB) / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText("G", 0, 0);
-  ctx.restore();
-
-  fits.forEach((f, i) => {
-    const x = X(Math.log10(f.pd));
-    const y = Y(f.g);
-    ctx.fillStyle = i === selected ? theme.accent : theme.accent2;
-    ctx.beginPath();
-    ctx.arc(x, y, i === selected ? 4 : 2.4, 0, Math.PI * 2);
-    ctx.fill();
-    if (i === selected) {
-      ctx.strokeStyle = theme.accent;
+/** Every plug by its entry pressure (a decade axis) and its pore geometrical factor; the
+ *  selected plug is ringed. */
+function drawPdG(canvas: HTMLCanvasElement, fits: ThomeerSampleFit[], selected: number, view: Viewport | null): PlotCanvas | null {
+  const pd = fits.map((f) => f.pd);
+  const g = fits.map((f) => f.g);
+  const ox = openingLimits(pd, true, 0.2);
+  if (!ox) return null;
+  const plot = new PlotCanvas(
+    canvas,
+    plotAxis("entry pressure Pd (psi)", view?.xMin ?? ox[0], view?.xMax ?? ox[1], true),
+    plotAxis("pore geometrical factor G", view?.yMin ?? 0, view?.yMax ?? Math.max(...g, 1) * 1.1),
+    { top: SAMPLE_BOX_TOP.xy },
+  );
+  plot.drawFrame();
+  plot.drawScatter(pd, g, plot.theme.series1, 2.4);
+  const chosen = fits[selected];
+  if (chosen && chosen.pd > 0) {
+    const [px, py] = plot.toPx(chosen.pd, chosen.g);
+    if (plot.inPlot(px, py)) {
+      const { ctx } = plot;
+      ctx.fillStyle = plot.theme.accent;
+      ctx.strokeStyle = plot.theme.accent;
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.arc(px, py, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px, py, 7, 0, Math.PI * 2);
       ctx.stroke();
     }
-  });
+  }
+  plot.drawSampleBox(limitCounts(pd, g, plot.x, plot.y));
+  return plot;
 }

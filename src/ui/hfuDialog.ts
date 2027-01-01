@@ -1,5 +1,5 @@
 import { runHfuCluster, type HfuMethod, type HfuResult } from "../ipc";
-import { attachResizeRedraw, canvasFont, faciesColor, readTheme } from "./plotCanvas";
+import { attachPlot, faciesColor, limitCounts, openingLimits, plotAxis, PlotCanvas, SAMPLE_BOX_TOP, type Viewport } from "./plotCanvas";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
 import { formRow } from "./modal";
@@ -140,15 +140,16 @@ function renderHfu(host: HTMLElement, res: HfuResult): () => void {
   table.appendChild(head);
 
   const rqiCanvas = document.createElement("canvas");
-  rqiCanvas.className = "mc-hist";
+  rqiCanvas.className = "mc-hist mc-xy plot-canvas";
   const histCanvas = document.createElement("canvas");
-  histCanvas.className = "mc-hist";
+  histCanvas.className = "mc-hist mc-strip plot-canvas";
 
   const bodyRows: HTMLTableRowElement[] = [];
+  // Wired once the canvases are in the pane: a plot is drawn at the size it has there.
+  let plots: Array<{ redraw: () => void; dispose: () => void }> = [];
   const redraw = () => {
     bodyRows.forEach((tr, i) => tr.classList.toggle("ml-diag", i === selected));
-    drawRqiPhiz(rqiCanvas, res, selected);
-    drawFziHist(histCanvas, res, selected);
+    plots.forEach((plot) => plot.redraw());
   };
 
   res.clusters.forEach((c, i) => {
@@ -190,196 +191,109 @@ function renderHfu(host: HTMLElement, res: HfuResult): () => void {
 
   const cap1 = document.createElement("div");
   cap1.className = "mc-hist-caption";
-  cap1.textContent = "RQI vs φz (log-log) coloured by HFU, with each HFU's unit-slope FZI_gm line";
+  cap1.textContent = "RQI against the normalised porosity index (decade axes), coloured by HFU, with each HFU's unit-slope FZI_gm line";
   host.appendChild(cap1);
   host.appendChild(rqiCanvas);
 
   const cap2 = document.createElement("div");
   cap2.className = "mc-hist-caption";
-  cap2.textContent = "log10 FZI histogram with the HFU cut(s); click a table row to highlight one unit";
+  cap2.textContent = "Flow zone indicator histogram (decade axis) with the HFU cut(s); click a table row to highlight one unit";
   host.appendChild(cap2);
   host.appendChild(histCanvas);
 
-  redraw();
-
-  // Repaint the canvases at the new pixel size when the pane is resized (otherwise the fixed
-  // backing store stretches and blurs until the next row click). Each reads the live `selected`.
-  const detachers = [
-    attachResizeRedraw(rqiCanvas, () => drawRqiPhiz(rqiCanvas, res, selected)),
-    attachResizeRedraw(histCanvas, () => drawFziHist(histCanvas, res, selected)),
+  // Each reads the live `selected`. Ctrl+wheel zooms, a drag pans, a double-click gives the
+  // opening window again; the histogram keeps its count axis.
+  plots = [
+    attachPlot(rqiCanvas, (view) => drawRqiPhiz(rqiCanvas, res, selected, view)),
+    attachPlot(histCanvas, (view) => drawFziHist(histCanvas, res, selected, view), { axes: "x" }),
   ];
-  return () => detachers.forEach((d) => d());
+  redraw();
+  return () => plots.forEach((plot) => plot.dispose());
 }
 
-/** Prepares a DPR-scaled 2D context and paints the background; returns null if unavailable. */
-function setupCanvas(canvas: HTMLCanvasElement, bg: string): { ctx: CanvasRenderingContext2D; w: number; h: number } | null {
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 360;
-  const h = canvas.clientHeight || 200;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-  return { ctx, w, h };
-}
+/** RQI against the normalised porosity index on two decade axes, coloured by flow unit, with
+ *  one unit-slope line per flow unit at its mean flow zone indicator. */
+function drawRqiPhiz(canvas: HTMLCanvasElement, res: HfuResult, selected: number, view: Viewport | null): PlotCanvas | null {
+  const xs = res.points.map((p) => p.phiz);
+  const ys = res.points.map((p) => p.rqi);
+  // Room of 0.15 of a decade round the data, so a flow unit's line is seen past its own plugs.
+  const ox = openingLimits(xs, true, 0.15);
+  const oy = openingLimits(ys, true, 0.15);
+  if (!ox || !oy) return null;
+  const plot = new PlotCanvas(
+    canvas,
+    plotAxis("normalised porosity index", view?.xMin ?? ox[0], view?.xMax ?? ox[1], true),
+    plotAxis("RQI (µm)", view?.yMin ?? oy[0], view?.yMax ?? oy[1], true),
+    { top: SAMPLE_BOX_TOP.xy },
+  );
+  plot.drawFrame();
+  const { ctx } = plot;
+  const chosen = selected >= 0 ? res.clusters[selected]?.hfu : undefined;
 
-/** RQI (log) vs φz (log) scatter coloured by HFU, plus one unit-slope line per HFU at FZI_gm. */
-function drawRqiPhiz(canvas: HTMLCanvasElement, res: HfuResult, selected: number): void {
-  const theme = readTheme(canvas);
-  const s = setupCanvas(canvas, theme.bg);
-  if (!s) return;
-  const { ctx, w, h } = s;
-  const pts = res.points.filter((p) => p.phiz > 0 && p.rqi > 0);
-  if (pts.length === 0) return;
-
-  const lxs = pts.map((p) => Math.log10(p.phiz));
-  const lys = pts.map((p) => Math.log10(p.rqi));
-  // Include the FZI_gm lines' reach so they never clip.
-  const xmin = Math.min(...lxs) - 0.15;
-  const xmax = Math.max(...lxs) + 0.15;
-  const ymin = Math.min(...lys) - 0.15;
-  const ymax = Math.max(...lys) + 0.15;
-  const padL = 48;
-  const padB = 26;
-  const X = (lx: number) => padL + ((lx - xmin) / (xmax - xmin || 1)) * (w - padL - 10);
-  const Y = (ly: number) => 8 + (1 - (ly - ymin) / (ymax - ymin || 1)) * (h - padB - 8);
-
-  // Axes + decade gridlines.
-  ctx.strokeStyle = theme.grid;
-  ctx.lineWidth = 1;
-  for (let d = Math.ceil(xmin); d <= Math.floor(xmax); d++) {
-    ctx.beginPath();
-    ctx.moveTo(X(d), 8);
-    ctx.lineTo(X(d), h - padB);
-    ctx.stroke();
-  }
-  for (let d = Math.ceil(ymin); d <= Math.floor(ymax); d++) {
-    ctx.beginPath();
-    ctx.moveTo(padL, Y(d));
-    ctx.lineTo(w - 10, Y(d));
-    ctx.stroke();
-  }
-  ctx.strokeStyle = theme.axis;
-  ctx.beginPath();
-  ctx.moveTo(padL, 8);
-  ctx.lineTo(padL, h - padB);
-  ctx.lineTo(w - 10, h - padB);
-  ctx.stroke();
-  ctx.fillStyle = theme.text;
-  ctx.font = canvasFont(theme, 10, 400);
-  ctx.textAlign = "center";
-  ctx.fillText("log10 φz", (padL + w) / 2, h - 4);
-  ctx.save();
-  ctx.translate(12, (h - padB) / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText("log10 RQI (µm)", 0, 0);
-  ctx.restore();
-
-  // Clip the data region: an FZI_gm line's slope-1 extension can overshoot a cluster's own φz
-  // coverage vertically, so without this it would paint over the axis label / frame.
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(padL, 8, w - 10 - padL, h - padB - 8);
-  ctx.clip();
-
-  // Unit-slope FZI_gm lines: RQI = FZI_gm·φz → log RQI = log FZI_gm + log φz.
+  // RQI = FZI x the porosity index: a straight line of slope one on two decade axes.
   for (const c of res.clusters) {
-    const dim = selected >= 0 && res.clusters[selected]?.hfu !== c.hfu;
-    ctx.strokeStyle = faciesColor(c.hfu - 1);
+    const dim = chosen !== undefined && chosen !== c.hfu;
     ctx.globalAlpha = dim ? 0.25 : 0.9;
-    ctx.lineWidth = dim ? 1 : 2;
-    const lg = Math.log10(c.fzi_gm);
-    ctx.beginPath();
-    ctx.moveTo(X(xmin), Y(lg + xmin));
-    ctx.lineTo(X(xmax), Y(lg + xmax));
-    ctx.stroke();
+    plot.drawLine([[plot.x.min, c.fzi_gm * plot.x.min], [plot.x.max, c.fzi_gm * plot.x.max]], faciesColor(c.hfu - 1), dim ? 1 : 2);
+  }
+  // The plugs of the other flow units first and faint, the chosen unit's over them.
+  for (const front of [false, true]) {
+    const part = res.points.filter((p) => (chosen === undefined || chosen === p.hfu) === front);
+    ctx.globalAlpha = front ? 1 : 0.2;
+    plot.drawScatter(part.map((p) => p.phiz), part.map((p) => p.rqi), part.map((p) => faciesColor(p.hfu - 1)), front ? 2.4 : 1.6);
   }
   ctx.globalAlpha = 1;
-  ctx.lineWidth = 1;
-
-  // Scatter.
-  for (const p of pts) {
-    const dim = selected >= 0 && res.clusters[selected]?.hfu !== p.hfu;
-    ctx.fillStyle = faciesColor(p.hfu - 1);
-    ctx.globalAlpha = dim ? 0.2 : 1;
-    ctx.beginPath();
-    ctx.arc(X(Math.log10(p.phiz)), Y(Math.log10(p.rqi)), dim ? 1.6 : 2.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  ctx.restore(); // end plot-region clip
+  plot.drawSampleBox(limitCounts(xs, ys, plot.x, plot.y));
+  return plot;
 }
 
-/** Histogram of log10 FZI, bars coloured by the HFU their centre falls in, with cut lines. */
-function drawFziHist(canvas: HTMLCanvasElement, res: HfuResult, selected: number): void {
-  const theme = readTheme(canvas);
-  const s = setupCanvas(canvas, theme.bg);
-  if (!s) return;
-  const { ctx, w, h } = s;
-  const xs = res.points.filter((p) => p.fzi > 0).map((p) => Math.log10(p.fzi));
-  if (xs.length === 0) return;
-
-  let xmin = Math.min(...xs);
-  let xmax = Math.max(...xs);
-  if (!(xmax > xmin)) {
-    xmin -= 0.5;
-    xmax += 0.5;
-  }
+/** Histogram of the flow zone indicator on a decade axis, each bar in the colour of the flow
+ *  unit its middle falls in, with the cuts between units. The bars are counted over the whole
+ *  range of the data whatever the window shows. */
+function drawFziHist(canvas: HTMLCanvasElement, res: HfuResult, selected: number, view: Viewport | null): PlotCanvas | null {
+  const fzi = res.points.map((p) => p.fzi);
+  const logs = fzi.filter((v) => v > 0).map((v) => Math.log10(v));
+  // The window opens on the smallest and the largest value themselves, so every plug that is
+  // in a bar is inside the axis; one value alone gets half a decade either side.
+  const ends = openingLimits(fzi, true, 0);
+  if (!ends) return null;
+  const open = ends[1] > ends[0] ? ends : openingLimits(fzi, true, 0.5)!;
+  const xmin = Math.log10(open[0]);
+  const xmax = Math.log10(open[1]);
   // Same clamp as the backend histogram_boundaries (8..40) so bars and cut lines share resolution.
-  const bins = Math.min(40, Math.max(8, Math.round(Math.sqrt(xs.length))));
+  const bins = Math.min(40, Math.max(8, Math.round(Math.sqrt(logs.length))));
   const width = (xmax - xmin) / bins;
   const counts = new Array<number>(bins).fill(0);
-  for (const x of xs) {
-    const b = Math.min(bins - 1, Math.floor((x - xmin) / width));
-    counts[b]++;
-  }
-  const cmax = Math.max(...counts, 1);
-  const padL = 40;
-  const padB = 26;
-  const X = (x: number) => padL + ((x - xmin) / (xmax - xmin || 1)) * (w - padL - 10);
-  const Y = (c: number) => 8 + (1 - c / cmax) * (h - padB - 8);
-  const lnBoundaries = res.boundaries.map((b) => Math.log10(b));
-  // HFU (1-based) whose interval contains x: 1 + count of boundaries at or below x.
-  const hfuAt = (x: number) => 1 + lnBoundaries.filter((b) => x >= b).length;
+  for (const x of logs) counts[Math.min(bins - 1, Math.floor((x - xmin) / width))]++;
+  const cuts = res.boundaries.map((b) => Math.log10(b));
+  // The flow unit (counted from one) whose interval holds x: one more than the cuts at or below it.
+  const hfuAt = (x: number) => 1 + cuts.filter((b) => x >= b).length;
+  const chosen = selected >= 0 ? res.clusters[selected]?.hfu : undefined;
 
-  ctx.strokeStyle = theme.axis;
-  ctx.lineWidth = 1;
+  const plot = new PlotCanvas(
+    canvas,
+    plotAxis("flow zone indicator (µm)", view?.xMin ?? open[0], view?.xMax ?? open[1], true),
+    plotAxis("plugs", 0, Math.max(...counts, 1) * 1.05),
+    { top: SAMPLE_BOX_TOP.x },
+  );
+  plot.drawFrame();
+  const { ctx } = plot;
+  const r = plot.plotRect;
+  ctx.save();
   ctx.beginPath();
-  ctx.moveTo(padL, 8);
-  ctx.lineTo(padL, h - padB);
-  ctx.lineTo(w - 10, h - padB);
-  ctx.stroke();
-
+  ctx.rect(r.x0, r.y0, r.w, r.h);
+  ctx.clip();
   for (let b = 0; b < bins; b++) {
     if (counts[b] === 0) continue;
-    const cx = xmin + (b + 0.5) * width;
-    const hfu = hfuAt(cx);
-    const dim = selected >= 0 && res.clusters[selected]?.hfu !== hfu;
-    const x0 = X(xmin + b * width);
-    const x1 = X(xmin + (b + 1) * width);
+    const hfu = hfuAt(xmin + (b + 0.5) * width);
+    const [x0, y1] = plot.toPx(Math.pow(10, xmin + b * width), counts[b]);
+    const [x1, y0] = plot.toPx(Math.pow(10, xmin + (b + 1) * width), 0);
     ctx.fillStyle = faciesColor(hfu - 1);
-    ctx.globalAlpha = dim ? 0.25 : 0.9;
-    ctx.fillRect(x0 + 0.5, Y(counts[b]), Math.max(1, x1 - x0 - 1), h - padB - Y(counts[b]));
+    ctx.globalAlpha = chosen !== undefined && chosen !== hfu ? 0.25 : 0.9;
+    ctx.fillRect(x0 + 0.5, y1, Math.max(1, x1 - x0 - 1), y0 - y1);
   }
-  ctx.globalAlpha = 1;
-
-  // Cut lines.
-  ctx.strokeStyle = theme.warn;
-  ctx.setLineDash([4, 3]);
-  for (const lb of lnBoundaries) {
-    if (lb < xmin || lb > xmax) continue;
-    ctx.beginPath();
-    ctx.moveTo(X(lb), 8);
-    ctx.lineTo(X(lb), h - padB);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-
-  ctx.fillStyle = theme.text;
-  ctx.font = canvasFont(theme, 10, 400);
-  ctx.textAlign = "center";
-  ctx.fillText("log10 FZI (µm)", (padL + w) / 2, h - 4);
+  ctx.restore();
+  for (const b of res.boundaries) plot.drawVMarker(b, plot.theme.warn);
+  plot.drawSampleBox(limitCounts(fzi, null, plot.x, null));
+  return plot;
 }
