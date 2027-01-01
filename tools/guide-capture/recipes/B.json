@@ -1,0 +1,655 @@
+[
+ {
+  "chapter": "despike",
+  "title": "Despike",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Despike",
+   "tracks": [
+    {
+     "title": "GR / GR_C",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 150
+      },
+      {
+       "curve_name": "GR_C",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 150
+      }
+     ]
+    },
+    {
+     "title": "GR_C_SPK",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR_C_SPK",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 2
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "WINDOW": "1",
+   "K": "3",
+   "OPT_METHOD": "HAMPEL",
+   "CURVE": "GR",
+   "OPT_FLAG": "YES",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-despike-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-despike-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "61 of 1185 samples replaced",
+    "at K 3, 61 samples are replaced (the largest change 6.4 gAPI)",
+    "loosened to K 6, only 9 samples still read as spikes"
+   ]
+  },
+  "needs": [],
+  "notes": "THRESH and MAX_RATE are empty ('no bound'). In the pane picture the log view shows GR_C mirrored against GR and GR_C_SPK as a solid block (left over from earlier runs on the same curve names); the result picture shows GR_C overlying GR with spike flags. The pictures also show a 'Live contamination ceiling' card in the pane."
+ },
+ {
+  "chapter": "smooth",
+  "title": "Smooth",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Smooth",
+   "tracks": [
+    {
+     "title": "GR / GR_C",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 150
+      },
+      {
+       "curve_name": "GR_C",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 150
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "WINDOW": "1",
+   "OPT_METHOD": "MEAN",
+   "CURVE": "GR",
+   "OPT_FLAG": "YES",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-smooth-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-smooth-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "the gamma-ray standard deviation moves from 29.72 to 29.54 gAPI",
+    "Widened to 3 m the deviation drops to 29.01",
+    "The changed-sample flag reads 1 at every sample here"
+   ]
+  },
+  "needs": [],
+  "notes": ""
+ },
+ {
+  "chapter": "clip",
+  "title": "Clip",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Clip",
+   "tracks": [
+    {
+     "title": "GR / GR_C",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 150
+      },
+      {
+       "curve_name": "GR_C",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 150
+      }
+     ]
+    },
+    {
+     "title": "GR_C_CLP",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR_C_CLP",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 2
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MIN": "0",
+   "MAX": "200",
+   "OPT_ACTION": "BLANK",
+   "CURVE": "GR",
+   "OPT_FLAG": "YES",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-clip-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-clip-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "3 clean, 0 blanked",
+    "MAX 110 gAPI blanks 184 of 1185 samples",
+    "this gamma ray runs 40.2 to 115.6 gAPI"
+   ]
+  },
+  "needs": [],
+  "notes": ""
+ },
+ {
+  "chapter": "fill_gaps",
+  "title": "Fill Gaps",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide FillGaps",
+   "tracks": [
+    {
+     "title": "GR / GR_C",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 150
+      },
+      {
+       "curve_name": "GR_C",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 150
+      }
+     ]
+    },
+    {
+     "title": "GR_C_FILL",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR_C_FILL",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 2
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MAX_GAP": "1.5",
+   "OPT_METHOD": "LINEAR",
+   "CURVE": "GR",
+   "OPT_FLAG": "YES",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-fillgaps-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-fillgaps-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "3 clean, 21 filled, every one flagged",
+    "PHIE far from continuous (573 of its 1185 samples are finite)",
+    "7 samples wide, from the masked washout, 1.22 m live-to-live",
+    "exactly those 21 samples filled across the three wells, the curve goes 573 to 594 finite",
+    "MAX_GAP 1 m (just under the hole): 0 filled"
+   ]
+  },
+  "needs": [
+   "PHIE with bad-hole exclusion, if the chapter's numbers are to be reproduced (the pictures run on GR)"
+  ],
+  "notes": "CONFLICT: both pictures show CURVE = GR with outputs GR_C and GR_C_FILL, but the chapter text's numbers and SQL (PHIE_C_FILL, 573 to 594 finite) describe a run on PHIE. Fields follow the picture; the quoted numbers will not come from a GR run."
+ },
+ {
+  "chapter": "flip",
+  "title": "Flip Polarity",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Flip",
+   "tracks": [
+    {
+     "title": "GR / GR_C",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 150
+      },
+      {
+       "curve_name": "GR_C",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 150
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "PIVOT": "75",
+   "OPT_PIVOT": "VALUE",
+   "CURVE": "GR",
+   "OPT_FLAG": "YES",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-flip-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-flip-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "GR spanning 40.21 to 115.60 gAPI flips to 34.40 to 109.79",
+    "2 × 75 − 115.60 = 34.40 and 2 × 75 − 40.21 = 109.79",
+    "78.305, 78.365 and 77.335 for the three wells"
+   ]
+  },
+  "needs": [],
+  "notes": "In the pane picture GR_C still overlies GR (output of an earlier conditioning run); the result picture shows it mirrored."
+ },
+ {
+  "chapter": "normalize",
+  "title": "Normalize",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Normalize",
+   "tracks": [
+    {
+     "title": "GR / GR_N",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 150
+      },
+      {
+       "curve_name": "GR_N",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 150
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_METHOD": "TWO_POINT",
+   "OPT_SPACE": "LINEAR",
+   "P_LOW": "3",
+   "P_HIGH": "97",
+   "REF_LOW": "43.18",
+   "REF_HIGH": "112.37",
+   "CURVE": "GR",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-normalize-refused.png",
+    "role": "other",
+    "shows": "Only the Wells pane (SANDI-01 highlighted) and the Normalize pane, no log view. REF_LOW and REF_HIGH empty, RUN SOURCE / REFERENCE 'Reference pair left unset to demonstrate the refusal', outcome '0 clean · 0 degraded · 3 failed' after Run."
+   },
+   {
+    "file": "guide-normalize-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-normalize-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "which on these wells gives 43.18 / 112.37 gAPI",
+    "every well's P3/P97 of the normalized curve reads exactly 43.18 / 112.37",
+    "each well's P3/P97 lands at 42.45 to 42.73 and 112.87 to 112.91",
+    "per-well P3/P97 within 0.4 gAPI before normalizing",
+    "0 clean, 3 failed"
+   ]
+  },
+  "needs": [],
+  "notes": "REF_LOW and REF_HIGH are empty in the pane and refused pictures (REF_MEAN and REF_SD empty in all). The refused picture must be taken first, with RUN SOURCE / REFERENCE as given in its 'shows'. In the pane picture GR_N is already drawn and the Run button is cut off at the bottom."
+ },
+ {
+  "chapter": "block",
+  "title": "Block (Upscale)",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Block",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PHIE / PHIE_BLK",
+     "width_weight": 1.3,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE",
+       "color": "#9ab0d0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_BLK",
+       "color": "#a8422f",
+       "min": 0.5,
+       "max": 0,
+       "draw_style": "step"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "INTERVAL": "2",
+   "SENS": "2",
+   "OPT_BEDS": "INTERVAL",
+   "OPT_STAT": "MEAN",
+   "CURVE": "PHIE",
+   "BEDS": "FACIES",
+   "OPT_FLAG": "YES",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-block-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-block-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "the blocked curve carries 48 distinct values across the three wells",
+    "the same porosity collapses to 15 distinct values",
+    "48 interval blocks against 15 facies blocks"
+   ]
+  },
+  "needs": [
+   "PHIE",
+   "FACIES",
+   "core plugs (diamond points in the porosity track)"
+  ],
+  "notes": "The PHIE / PHIE_BLK track also draws diamond points (apparently core porosity); no header entry names them, so no point series is put in the layout. MIN_BED is empty ('no bound'). PHIE_BLK differs between the two pictures (the pane picture shows an earlier PHIE_BLK, probably CLASS beds)."
+ },
+ {
+  "chapter": "bed_detect",
+  "title": "Bed Detect",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide BedDetect",
+   "tracks": [
+    {
+     "title": "GR / GR_BED",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 150
+      },
+      {
+       "curve_name": "GR_BED",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 150,
+       "draw_style": "step"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MIN_BED": "1",
+   "SENS": "2",
+   "CURVE": "GR",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-beddetect-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-beddetect-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "SENS 2 finds 19, 20 and 19 beds in the three wells",
+    "Halving to SENS 1 finds 47, 44 and 45",
+    "3 clean, about 19 beds per well",
+    "19 to 20 beds per well at the shipped sensitivity"
+   ]
+  },
+  "needs": [],
+  "notes": ""
+ },
+ {
+  "chapter": "midplot",
+  "title": "Apparent Matrix (MID plot: UMAA / RHOMAA)",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Midplot",
+   "tracks": [
+    {
+     "title": "PEF",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PEF",
+       "color": "#7a5ea8",
+       "min": 0,
+       "max": 10
+      }
+     ]
+    },
+    {
+     "title": "RHOMAA",
+     "width_weight": 1.25,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOMAA",
+       "color": "#c96a1e",
+       "min": 2.5,
+       "max": 3
+      }
+     ]
+    },
+    {
+     "title": "UMAA",
+     "width_weight": 1.25,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "UMAA",
+       "color": "#7a5ea8",
+       "min": 4,
+       "max": 16
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_PHIA": "CHART",
+   "TOOL": "TNPH",
+   "SALINITY": "FRESH",
+   "RHO_MA_SS": "2.65",
+   "RHO_MA_LS": "2.71",
+   "RHO_MA_DOL": "2.87",
+   "RHO_MA_A": "2.71",
+   "RHO_FL": "1",
+   "U_FL": "0.398",
+   "PHIA_MAX": "0.5",
+   "RHOB": "RHOB",
+   "NPHI": "NPHI",
+   "PEF": "PEF",
+   "PHI_IN": "PHIT",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-midplot-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-midplot-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "Medians: RHOMAA 2.9541 g/cc, UMAA 9.6456 b/cm3",
+    "the apparent porosity the chart read actually used at 0.2642",
+    "XPLOT on the same picks moves the medians to RHOMAA 2.9073, UMAA 9.4343, φ 0.2457",
+    "about 0.05 g/cc and 0.2 b/cm3 here"
+   ]
+  },
+  "needs": [
+   "PHIT",
+   "PEF"
+  ],
+  "notes": "Chapter text gives the matrix lines as 2.65 / 2.71 / 2.85, but both pictures show RHO_MA_DOL = 2.87; the picture's value is used."
+ }
+]

@@ -23370,3 +23370,54 @@ Sources is on.
 - [ ] **Crossplot `SM_GR_REC` on a well whose gamma ray is in API.** Still refused, by name.
       That is expected until API is ruled on.
 - [ ] **Crossplot `SM_U_REC`.** Still refused, by name. Expected.
+
+## Module panes, screened one by one (2027-01-01)
+
+Every one of the 52 module panes and 43 tool panes was opened in the running application with
+Sources off, and every text it shows was listed.
+
+- No module pane shows a "Shipped values elsewhere" line or a condition card. (They appear
+  with Sources on, and a condition the selected wells cannot meet is always shown.)
+- The Output curves box has short labels now ("PHIE from density (unlimited)", "Limited
+  effective porosity"). Hovering a label gives the whole description, the unit and the role.
+- The sentence under RUN ON is gone unless no well is in scope.
+- The empty "Precondition companion flag" field at the bottom of every pane is gone; the row
+  appears only when "When only some samples violate a condition" is set to flag them.
+- Condition Core Photos, Condition Plates and the Database Inspector lost their explanatory
+  lines (they are in Help).
+
+- [ ] **Open Porosity from Density.** Fields and the Output curves box only; no underlined
+      "Shipped values elsewhere" lines, no grey condition cards, no sentence under RUN ON.
+- [ ] **Hover an output label** (for example "Limited effective porosity"): the tooltip gives
+      the full description and its role.
+- [ ] **Set "When only some samples violate a condition" to the flag choice.** The
+      "Precondition flag" row appears under the outputs with its fixed name.
+- [ ] **Press Sources.** The source lines and condition cards come back; press it again and
+      they are gone.
+
+## Guide pictures retaken, first part: 39 module chapters (2027-01-01)
+
+78 of the guide's 173 pictures now show today's interface. Each was taken through the pane,
+with the chapter's own values, and kept only where the run gave the chapter's outcome line and
+quoted numbers.
+
+- [ ] Open the guidebook at **VSH from Gamma Ray**. Both pictures show the pane with no source
+  notes and no condition cards, short labels in the Output curves box, and the run line
+  "0 clean · 3 degraded", as the chapter says.
+- [ ] Open **Porosity from Density**. The picture's exclusion flag fields read "(none)", and the
+  chapter's numbers (median PHIE 0.0848, three wells degraded) are that run's.
+- [ ] Open **Rock Typing** and **Permeability — Wyllie-Rose**. The log view starts at the
+  reservoir (about 1512 m) at 1:200, with core plugs drawn over the curves.
+- [ ] Open **SSC** or **SSPW**. The Advance tab is the one in front.
+- [ ] Open **Normalize**, **Rock Type from Cutoffs**, **TOC** and **Permeability — Coates**. Each
+  refusal picture shows the refusal its chapter quotes. (These and Normalize's two other
+  pictures bring the count to 84 pictures in 40 chapters.)
+- [ ] Open **SW — Archie**, **SW — Indonesia** and **SW — Simandoux**. Each picture's run line
+  reads "0 clean · 3 degraded", as the chapter says. (With these the count is 90 pictures in
+  43 chapters.)
+- [ ] Open **Porosity Ceiling**. The refusal picture shows the linear mode refused, and the run
+  picture is the run that caps 12 samples. Open **Brittleness**: both pictures show the run
+  failing for want of a shear sonic, as the chapter says. (93 pictures, 44 chapters.)
+- [ ] No retaken picture shows a folder of the machine it was taken on.
+- [ ] Thin Beds, gas-in-place, the MID plot chapter, and every tool chapter still show the
+  August pictures. That is known, and listed in `tools/guide-capture/README.md`.

@@ -1,0 +1,906 @@
+[
+ {
+  "chapter": "vsh_gr",
+  "title": "VSH from Gamma Ray",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide VshGr",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "VSH_GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSH_GR",
+       "color": "#8a6a62",
+       "min": 0,
+       "max": 1,
+       "fill": "left",
+       "fill_color": "#8a6a62"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_GR": "LINEAR",
+   "GR_MA": "44",
+   "GR_SH": "112",
+   "GR": "Auto",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-vshgr-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-vshgr-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "Per well, 72, 75 and 83 samples (230 in all) computed an index outside [0, 1] and were clamped",
+    "median VSH 0.5415 on the LINEAR form",
+    "drops the median to 0.2509, less than half, while the outside-range count stays exactly 230"
+   ]
+  },
+  "needs": [
+   "tops MENTARI 1512.0, LESTARI 1528.0, PURNAMA 1544.0 MD are shown"
+  ],
+  "notes": ""
+ },
+ {
+  "chapter": "vsh_dn",
+  "title": "VSH from Density-Neutron",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide VshDn",
+   "tracks": [
+    {
+     "title": "NPHI / RHOB",
+     "width_weight": 2.2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "NPHI",
+       "color": "#1f5fb4",
+       "min": 0.45,
+       "max": -0.15,
+       "fill": "curve",
+       "fill_to": "RHOB",
+       "fill_color": "#f2d675",
+       "fill_color2": "#b8cbe6"
+      },
+      {
+       "curve_name": "RHOB",
+       "color": "#c07030",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "VSH_DN",
+     "width_weight": 1.8,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSH_DN",
+       "color": "#8a6a62",
+       "min": 0,
+       "max": 1,
+       "fill": "left",
+       "fill_color": "#8a6a62"
+      }
+     ]
+    },
+    {
+     "title": "VSH_DN_FLAG",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSH_DN_FLAG",
+       "color": "#a84030",
+       "min": 0,
+       "max": 2,
+       "fill": "left",
+       "fill_color": "#a84030"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "RHO_MA": "2.65",
+   "RHO_SH": "2.45",
+   "RHO_FL": "1",
+   "NPHI_MA": "0",
+   "NPHI_SH": "0.42",
+   "NPHI_FL": "1",
+   "GR_MA": "44",
+   "GR_SH": "112",
+   "FLAG_TOL": "0.25",
+   "RHOB": "Auto",
+   "NPHI": "Auto",
+   "GR": "Auto",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-vshdn-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-vshdn-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "90 samples per well computed outside [0, 1] and were limited",
+    "Median VSH_DN 0.7094, reading above the gamma ray's 0.5415",
+    "277 samples flagged where the two indicators disagree by more than 0.25",
+    "pushes the unlimited VSH_DN median to 1.1856",
+    "the flag count explodes from 277 to 1145 of the 1185 samples"
+   ]
+  },
+  "needs": [
+   "point data (blue diamonds) in the NPHI / RHOB track",
+   "tops MENTARI, LESTARI, PURNAMA"
+  ],
+  "notes": "The NPHI/RHOB shading is a crossover between the two curves (yellow where NPHI plots left of RHOB, light blue where right), written as fill 'curve'. The diamonds are a point series whose source and scale the picture's header does not name; it is not in the layout."
+ },
+ {
+  "chapter": "phi_den",
+  "title": "Porosity from Density",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide PhiDen",
+   "tracks": [
+    {
+     "title": "RHOB",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOB",
+       "color": "#c07030",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "PHIT_DEN / PHIE_DEN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_DEN",
+       "color": "#5aa0f0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_DEN",
+       "color": "#1f5fb4",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#b8cbe6"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "RHO_MA": "2.65",
+   "RHO_SH": "2.45",
+   "RHO_FL": "1",
+   "RHO_DSH": "2.7",
+   "RHO_W": "1",
+   "OPT_PHIEMAX": "SHALE_REDUCED",
+   "PHIE_MAX": "0.3",
+   "PHIE_FLOOR": "0.001",
+   "VSH_SHALE": "0.95",
+   "BADHOLE": "BADHOLE",
+   "GAS_FLAG": "XOVER_FLAG",
+   "COAL_FLAG": "COAL_FLAG",
+   "TIGHT_FLAG": "TIGHT_FLAG",
+   "COND_FLAG": "COND_FLAG",
+   "RHOB": "RHOB",
+   "VSH": "VSH",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-phiden-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-phiden-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "median PHIE 0.0848, median PHIT 0.1686",
+    "in a section whose median VSH is 0.54",
+    "lifts the medians to 0.0924 / 0.1776"
+   ]
+  },
+  "needs": [
+   "VSH (earlier VSH run)",
+   "BADHOLE, XOVER_FLAG, COAL_FLAG, TIGHT_FLAG, COND_FLAG",
+   "point data (diamonds) in both tracks"
+  ],
+  "notes": "DPHIMAX and VCL_CUTOFF are empty (placeholder 'no bound'). The diamonds (orange in RHOB, light blue in the porosity track) are point series not named in the header; not in the layout."
+ },
+ {
+  "chapter": "phi_dn",
+  "title": "Porosity from Density-Neutron",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide PhiDn",
+   "tracks": [
+    {
+     "title": "NPHI / RHOB",
+     "width_weight": 1.2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "NPHI",
+       "color": "#1f5fb4",
+       "min": 0.45,
+       "max": -0.15,
+       "fill": "curve",
+       "fill_to": "RHOB",
+       "fill_color": "#f2d675",
+       "fill_color2": "#b8cbe6"
+      },
+      {
+       "curve_name": "RHOB",
+       "color": "#c07030",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "PHIT_DN / PHIE_DN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_DN",
+       "color": "#5aa0f0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_DN",
+       "color": "#1f5fb4",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#b8cbe6"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_XPLOT": "AVERAGE",
+   "RHO_MA": "2.65",
+   "RHO_SH": "2.45",
+   "RHO_FL": "1",
+   "NPHI_SH": "0.38",
+   "RHO_DSH": "2.7",
+   "RHO_W": "1",
+   "OPT_PHIEMAX": "SHALE_REDUCED",
+   "PHIE_MAX": "0.3",
+   "PHIE_FLOOR": "0.001",
+   "VSH_SHALE": "0.95",
+   "RHOSR_MIN": "1.95",
+   "RHOSR_MAX": "3",
+   "NPHISR_MIN": "-0.015",
+   "NPHISR_MAX": "0.4",
+   "BADHOLE": "BADHOLE",
+   "GAS_FLAG": "XOVER_FLAG",
+   "COAL_FLAG": "COAL_FLAG",
+   "TIGHT_FLAG": "TIGHT_FLAG",
+   "COND_FLAG": "COND_FLAG",
+   "RHOB": "RHOB",
+   "NPHI": "NPHI",
+   "VSH": "VSH",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-phidn-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-phidn-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "median PHIE_DN 0.034",
+    "moves the whole-section median only from 0.034 to 0.035",
+    "the median moves from 0.1963 to 0.2057"
+   ]
+  },
+  "needs": [
+   "VSH",
+   "BADHOLE, XOVER_FLAG, COAL_FLAG, TIGHT_FLAG, COND_FLAG (Data Conditioning Flags)",
+   "point data (diamonds) in both tracks"
+  ],
+  "notes": "DPHIMAX and VCL_CUTOFF are empty ('no bound'). NPHI/RHOB shading is a crossover (fill 'curve'). Diamond point series not named in the header; not in the layout."
+ },
+ {
+  "chapter": "phi_dnbk",
+  "title": "Porosity from Bateman-Konen N-D Crossplot",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide PhiDnbk",
+   "tracks": [
+    {
+     "title": "NPHI / RHOB",
+     "width_weight": 1.5,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "NPHI",
+       "color": "#1f5fb4",
+       "min": 0.45,
+       "max": -0.15,
+       "fill": "curve",
+       "fill_to": "RHOB",
+       "fill_color": "#f2d675",
+       "fill_color2": "#b8cbe6"
+      },
+      {
+       "curve_name": "RHOB",
+       "color": "#c07030",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "PHIT_DNBK / PHIE_DNBK",
+     "width_weight": 1.25,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_DNBK",
+       "color": "#5aa0f0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_DNBK",
+       "color": "#1f5fb4",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#b8cbe6"
+      }
+     ]
+    },
+    {
+     "title": "RHOMAA_BK",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOMAA_BK",
+       "color": "#7a58a0",
+       "min": 2.5,
+       "max": 3
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "RHO_SH": "2.45",
+   "RHO_FL": "1",
+   "NPHI_SH": "0.38",
+   "RHO_DSH": "2.7",
+   "RHO_W": "1",
+   "OPT_PHIEMAX": "SHALE_REDUCED",
+   "PHIE_MAX": "0.3",
+   "PHIE_FLOOR": "0.001",
+   "VSH_SHALE": "0.95",
+   "BADHOLE": "BADHOLE",
+   "GAS_FLAG": "XOVER_FLAG",
+   "COAL_FLAG": "COAL_FLAG",
+   "TIGHT_FLAG": "TIGHT_FLAG",
+   "COND_FLAG": "COND_FLAG",
+   "NPHISR_MIN": "-0.015",
+   "NPHISR_MAX": "1",
+   "RHOB": "RHOB",
+   "NPHI": "NPHI",
+   "VSH": "VSH",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-phidnbk-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-phidnbk-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "median PHIE_DNBK 0.0383, and median RHOMAA_BK 2.7385 g/cc",
+    "the analytic answer reads +0.0068 (median, sample-paired)",
+    "lifts the median to 0.0699 and pushes RHOMAA_BK up to 2.7544",
+    "the divergence from the quick-look nearly triples to +0.0186"
+   ]
+  },
+  "needs": [
+   "VSH",
+   "BADHOLE, XOVER_FLAG, COAL_FLAG, TIGHT_FLAG, COND_FLAG",
+   "PHIE_DN from the phi_dn run (used by the chapter's comparison query)",
+   "point data (diamonds) in the first two tracks"
+  ],
+  "notes": "DPHIMAX and VCL_CUTOFF are empty ('no bound'). NPHI/RHOB shading is a crossover (fill 'curve'). Diamond point series not named in the header; not in the layout."
+ },
+ {
+  "chapter": "phi_son",
+  "title": "Porosity from Sonic",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide PhiSon",
+   "tracks": [
+    {
+     "title": "DT",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DT",
+       "color": "#3a78a8",
+       "min": 140,
+       "max": 40
+      }
+     ]
+    },
+    {
+     "title": "PHIT_SON / PHIE_SON",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_SON",
+       "color": "#5aa0f0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_SON",
+       "color": "#1f5fb4",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#b8cbe6"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_SON": "WYLLIE",
+   "OPT_CP": "OFF",
+   "DT_MA": "55.5",
+   "DT_FL": "189",
+   "DT_SH": "118",
+   "RHO_MA": "2.65",
+   "RHO_FL": "1",
+   "BADHOLE": "BADHOLE",
+   "GAS_FLAG": "XOVER_FLAG",
+   "COAL_FLAG": "COAL_FLAG",
+   "TIGHT_FLAG": "TIGHT_FLAG",
+   "COND_FLAG": "COND_FLAG",
+   "DT": "DT",
+   "VSH": "VSH",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-phison-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-phison-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 3 degraded · 0 failed",
+   "quoted": [
+    "median PHIT_SON 0.3717, median PHIE_SON 0.1144",
+    "density PHIT (0.1686)",
+    "RHG80 reads 0.3473 / 0.2098 against Wyllie's 0.3717 / 0.1144"
+   ]
+  },
+  "needs": [
+   "VSH",
+   "BADHOLE, XOVER_FLAG, COAL_FLAG, TIGHT_FLAG, COND_FLAG",
+   "point data (diamonds) in the porosity track"
+  ],
+  "notes": "CFO is empty ('no bound'). Diamond point series not named in the header; not in the layout. The RHG80 refusal and comparison run have no picture."
+ },
+ {
+  "chapter": "phimax",
+  "title": "Porosity Ceiling (φmax)",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Phimax",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PHIE / CAP / MAX",
+     "width_weight": 1.4,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE",
+       "color": "#9ab4d8",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_CAP",
+       "color": "#a84030",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_MAX",
+       "color": "#7a8a5e",
+       "min": 0.5,
+       "max": 0
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MODE": "constant",
+   "PHIMAX0": "0.27",
+   "PHI": "PHIE",
+   "TVDSS": "TVDSS",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-phimax-refused.png",
+    "role": "other",
+    "shows": "Same log view (Guide Phimax) and the Porosity Ceiling pane with MODE 'linear', PHIMAX0, TVDSS_REF, PHIMAX_GRAD and ATHY_K empty; beside the Run button: 'PHIMAX0 must be set — φmax at TVDSS_REF (also the CONSTANT cap value)'."
+   },
+   {
+    "file": "guide-phimax-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-phimax-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "12 of 1185 samples capped",
+    "PHIE_MAX reads exactly 0.27 everywhere",
+    "reading 0.253–0.2605 across the section and caps 17 samples"
+   ]
+  },
+  "needs": [
+   "PHIE (density porosity run)",
+   "point data (diamonds) in the porosity track",
+   "no deviation survey (chapter)"
+  ],
+  "notes": "Pictures disagree: the refused picture has MODE linear and an empty PHIMAX0, and its message is about PHIMAX0, not the chapter's 'TVDSS_REF is required when MODE = linear.' (the chapter describes a ceiling value entered, which the picture does not show). The pane picture also still shows the PHIMAX0 message beside Run although PHIMAX0 is 0.27 (stale line), so it has no outcome line and is taken as 'pane'. Fields are the result picture's; TVDSS_REF, PHIMAX_GRAD, ATHY_K empty. Diamond point series not named in the header; not in the layout."
+ },
+ {
+  "chapter": "ssc",
+  "title": "SSC — Sand-Silt-Clay (Kuttan)",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Ssc",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "VSAND / VSILT / VDCL",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSAND",
+       "color": "#c4a878",
+       "min": 0,
+       "max": 1
+      },
+      {
+       "curve_name": "VSILT",
+       "color": "#8a94a8",
+       "min": 0,
+       "max": 1
+      },
+      {
+       "curve_name": "VDCL",
+       "color": "#8a6a62",
+       "min": 0,
+       "max": 1
+      }
+     ]
+    },
+    {
+     "title": "PHIT_SSC / PHIE_SSC",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_SSC",
+       "color": "#5aa0f0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_SSC",
+       "color": "#1f5fb4",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#b8cbe6"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_VSHGR": "LINEAR",
+   "GR_MA": "44",
+   "GR_SH": "112",
+   "RHOB_MA": "2.65",
+   "NPHI_MA": "0",
+   "RHOB_FL": "1",
+   "NPHI_FL": "1",
+   "RHOB_WCL": "2.3",
+   "NPHI_WCL": "0.6",
+   "RHOB_DCL": "2.71",
+   "NPHI_WSI": "0.3",
+   "DCLF_SI": "0.1",
+   "PHIT_CL": "0.24",
+   "SWIRR_MIN": "0",
+   "PHIT_TIGHT": "0.05",
+   "GAS_C": "1.6",
+   "GR": "GR",
+   "RHOB": "RHOB",
+   "NPHI": "NPHI_SS",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-ssc-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-ssc-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "median PHIT_SSC 0.1528, PHIE_SSC 0.062",
+    "591 of the 1164 answered samples fall to the tight and ultra-shaly conditioning rules",
+    "median VSAND is 0.2656, PHIE_SSC 0.1894, free fluid 0.1137 and SWIRR_T 0.4466",
+    "drops the whole-section PHIE_SSC median from 0.062 to 0.0307",
+    "lifts clay-bound water from 0.0876 to 0.1153"
+   ]
+  },
+  "needs": [
+   "NPHI_SS (Neutron Matrix Conversion)",
+   "point data (diamonds) in the porosity track"
+  ],
+  "notes": "Opened from the Advance ribbon tab. The VSAND trace differs between the pane and result pictures (curve data only; same layout). Diamond point series not named in the header; not in the layout."
+ },
+ {
+  "chapter": "sspw",
+  "title": "SSPW — Sandstone Petrophysical Workflow",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Sspw",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1.25,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PHIT_SSPW / PHIE_SSPW",
+     "width_weight": 1.25,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_SSPW",
+       "color": "#5aa0f0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_SSPW",
+       "color": "#1f5fb4",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#b8cbe6"
+      }
+     ]
+    },
+    {
+     "title": "SWIRR_SSPW",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "SWIRR_SSPW",
+       "color": "#a84030",
+       "min": 0,
+       "max": 1
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "RHOB_MAT": "2.65",
+   "NPHI_MAT": "0",
+   "RHOB_SH": "2.45",
+   "NPHI_SH": "0.42",
+   "RHOB_DSH": "2.71",
+   "VOL_CBW_SH": "0.1",
+   "SWIRR_MIN": "0",
+   "GAS_C": "1.6",
+   "RHO_W": "1",
+   "RHOB_FL": "1",
+   "NPHI_FL": "1",
+   "RHOB": "RHOB",
+   "NPHI": "NPHI",
+   "VSH": "VSH",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo re-run, parameters unchanged"
+  },
+  "pictures": [
+   {
+    "file": "guide-sspw-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-sspw-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "PHIT_SSPW 0.1702, PHIE_SSPW 0.1169, PHIFF_SSPW 0.0846, SWIRR_SSPW 0.4678",
+    "CBW 0.0541 and CAPBW 0.0282",
+    "PHIE and PHIFF nearly coincide, 0.1959 against 0.1938, and SWIRR drops to 0.0547",
+    "drops the PHIE_SSPW median from 0.1169 to 0.0856 and collapses CAPBW to 0.0002"
+   ]
+  },
+  "needs": [
+   "VSH from the Gamma Ray module (chapter: re-run vsh_gr if the density-neutron VSH is standing)",
+   "NPHI_SS (chapter)",
+   "point data (diamonds) in the porosity track"
+  ],
+  "notes": "Picture and text disagree: both pictures show the NPHI input as 'NPHI', the chapter says to point it at NPHI_SS. The recipe keeps the picture's value. Opened from the Advance ribbon tab. Diamond point series not named in the header; not in the layout."
+ }
+]

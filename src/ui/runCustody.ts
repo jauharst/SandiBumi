@@ -39,7 +39,7 @@ export function buildRunCustodyControls(): RunCustodyControls {
   const source = document.createElement("textarea");
   source.className = "form-control";
   source.rows = 2;
-  source.placeholder = "Cited method, study/calibration record, plot provenance, or other exact reference";
+  source.placeholder = "Method, study or other reference";
 
   const collect = (): RunCustody => {
     const actorIdentity = identity.value.trim();
