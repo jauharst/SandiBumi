@@ -23366,3 +23366,30 @@ Sources off, and every text it shows was listed.
       "Precondition flag" row appears under the outputs with its fixed name.
 - [ ] **Press Sources.** The source lines and condition cards come back; press it again and
       they are gone.
+
+## Guide pictures retaken, first part: 39 module chapters (2027-01-01)
+
+78 of the guide's 173 pictures now show today's interface. Each was taken through the pane,
+with the chapter's own values, and kept only where the run gave the chapter's outcome line and
+quoted numbers.
+
+- [ ] Open the guidebook at **VSH from Gamma Ray**. Both pictures show the pane with no source
+  notes and no condition cards, short labels in the Output curves box, and the run line
+  "0 clean · 3 degraded", as the chapter says.
+- [ ] Open **Porosity from Density**. The picture's exclusion flag fields read "(none)", and the
+  chapter's numbers (median PHIE 0.0848, three wells degraded) are that run's.
+- [ ] Open **Rock Typing** and **Permeability — Wyllie-Rose**. The log view starts at the
+  reservoir (about 1512 m) at 1:200, with core plugs drawn over the curves.
+- [ ] Open **SSC** or **SSPW**. The Advance tab is the one in front.
+- [ ] Open **Normalize**, **Rock Type from Cutoffs**, **TOC** and **Permeability — Coates**. Each
+  refusal picture shows the refusal its chapter quotes. (These and Normalize's two other
+  pictures bring the count to 84 pictures in 40 chapters.)
+- [ ] Open **SW — Archie**, **SW — Indonesia** and **SW — Simandoux**. Each picture's run line
+  reads "0 clean · 3 degraded", as the chapter says. (With these the count is 90 pictures in
+  43 chapters.)
+- [ ] Open **Porosity Ceiling**. The refusal picture shows the linear mode refused, and the run
+  picture is the run that caps 12 samples. Open **Brittleness**: both pictures show the run
+  failing for want of a shear sonic, as the chapter says. (93 pictures, 44 chapters.)
+- [ ] No retaken picture shows a folder of the machine it was taken on.
+- [ ] Thin Beds, gas-in-place, the MID plot chapter, and every tool chapter still show the
+  August pictures. That is known, and listed in `tools/guide-capture/README.md`.
