@@ -23387,6 +23387,9 @@ quoted numbers.
 - [ ] Open **SW — Archie**, **SW — Indonesia** and **SW — Simandoux**. Each picture's run line
   reads "0 clean · 3 degraded", as the chapter says. (With these the count is 90 pictures in
   43 chapters.)
+- [ ] Open **Porosity Ceiling**. The refusal picture shows the linear mode refused, and the run
+  picture is the run that caps 12 samples. Open **Brittleness**: both pictures show the run
+  failing for want of a shear sonic, as the chapter says. (93 pictures, 44 chapters.)
 - [ ] No retaken picture shows a folder of the machine it was taken on.
 - [ ] Thin Beds, gas-in-place, the MID plot chapter, and every tool chapter still show the
   August pictures. That is known, and listed in `tools/guide-capture/README.md`.

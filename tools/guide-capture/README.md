@@ -37,7 +37,7 @@ to set a state up), `name!` takes the chapter's refused-run picture.
 
 This is the part that cost the most to find, and the reason the order of a run list matters.
 A chapter's numbers reproduce exactly, but only on the state that chapter was measured on.
-Three states cover the 43 chapters retaken so far; each was identified by setting it up and
+Three states cover the 44 chapters retaken so far; each was identified by setting it up and
 getting the chapter's own figures back to the last digit.
 
 **State 1: book order through porosity.** Prep, Condition, then VSH and porosity.
@@ -49,13 +49,12 @@ getting the chapter's own figures back to the last digit.
   exclusion flags**: density porosity on all 1185 samples, median PHIE 0.0848, three wells
   degraded by the shale ceiling. Their flag fields are set to `(none)`. With the flags set the
   same run gives 573 samples and three clean wells.
-- `phi_den` last of the four, so `phimax` caps the density porosity (12 of 1185 samples).
 - `fill_gaps` quotes PHIE **with** the exclusion (573 finite samples, 594 after filling), so
   density porosity is run once more with its flags (`phi_den_flags`, no picture) before it.
 
 Run list: `ftemp_grad precalc badhole condflag nphimat gascorr gr_hole_corr nphi_env_corr
 rhob_hole_corr log_predict depth_shift splice despike smooth clip flip bed_detect vsh_dn vsh_gr
-phi_dn phi_dnbk phi_son phi_den phimax ssc sspw phi_den_flags fill_gaps`
+phi_dn phi_dnbk phi_son phi_den ssc sspw phi_den_flags fill_gaps`
 
 **State 2: permeability, rock typing, facies, unconventional.** The density-neutron VSH is the
 one standing, and density porosity carries its exclusion flags (PHIE_DEN median 0.1627 on 573
@@ -76,7 +75,13 @@ picture); the gamma-ray VSH is then restored for the saturation runs. Medians on
 SWT_ARCH 0.3811, SWE_ARCH 0.0626, SWE_INDO 0.6615, SWE_SIM 0.7008, and Archie's wet sand
 0.4549.
 
-Run list: `vsh_dn~ phi_son_flags vsh_gr~ sw_arch sw_indo sw_sim`
+The Porosity Ceiling chapter belongs here too: on this porosity its ceiling of 0.27 caps
+exactly the 12 samples the chapter quotes. On density porosity the same run also ends
+"3 clean" and caps none, which is how it was first retaken in the wrong state: **an outcome
+line that matches is the weakest check a picture can pass; the chapter's own count or median
+is the check.**
+
+Run list: `vsh_dn~ phi_son_flags vsh_gr~ sw_arch sw_indo sw_sim phimax phimax!`
 
 It was found in SQL, not by running: Archie with a = 1 and m = n = 2 is
 `sqrt(RW / (PHIT^2 * RT))` limited to the floor, computed against every stored porosity curve
@@ -103,7 +108,7 @@ the same way.
 
 ## Still to do
 
-Two refused-run pictures (`phimax!`, to be taken inside State 1 so the log beside it is that
-state's, and `gip!`, with its chapter), the crossplot pictures, `midplot` (its text says dolomite 2.85 and
+One refused-run picture (`gip!`, with its chapter), the crossplot pictures, `midplot` (its text says dolomite 2.85 and
 its old picture 2.87; not retaken until that is settled), the calibration chapters (`sw_rtc`,
-`sw_imts`, `sw_height`), `brittleness`, `thin_bed_ts`, `gip`, and every tool chapter.
+`sw_imts`, `sw_height`), `thin_bed_ts`, `gip`, and every tool chapter. (`brittleness` fits any
+state: its run is refused for inputs the delivery does not carry.)

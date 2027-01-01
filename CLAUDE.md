@@ -1967,11 +1967,11 @@ the module manifests and were never stale.
   required field first (`perm_transform`, `perm_wyllie_rose`, `thin_bed_ts`; `perm_coates`
   was brought up to date with its retaken picture),
   and `tool_pickett` quotes counts its picture does not show. They are known and open.
-- **90 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 83
-  still show August's.** Retaken: the pane and result pictures of 43 module chapters (Prep,
+- **93 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 80
+  still show August's.** Retaken: the pane and result pictures of 44 module chapters (Prep,
   Condition, VSH, porosity, the three saturation equations, permeability, rock typing, facies,
-  TOC and kerogen) and four refused-run pictures. Not yet: Thin Beds, gas-in-place, the
-  calibration chapters, the crossplot pictures, two refused-run pictures, and every tool and
+  TOC, kerogen and brittleness) and five refused-run pictures. Not yet: Thin Beds,
+  gas-in-place, the calibration chapters, the crossplot pictures, and every tool and
   first-hour picture. An old picture shows source notes and paragraphs on the panes, record lines under
   the plots and no sample box; its chapter's text is right.
 - **A picture is retaken through the pane, by `tools/guide-capture`, and is kept only where the
@@ -1991,8 +1991,13 @@ the module manifests and were never stale.
   before running it**: Archie with a = 1 and m = n = 2 is one line, and computing it against
   every stored porosity curve at once found the state that three-minute runs had not. **One
   matching number does not settle a state**: the first sonic candidate gave the chapter's
-  wet-sand median exactly and still had the wrong effective porosity. The state of Thin Beds
-  and gas-in-place is still not found, and they are not retaken.
+  wet-sand median exactly and still had the wrong effective porosity. **An outcome line that
+  matches is the weakest check**: the Porosity Ceiling run ends "3 clean" on density porosity
+  and caps no sample, and on the sonic porosity its chapter was measured on it caps the 12 the
+  chapter quotes; it was first retaken on the wrong one and passed on its outcome line. A
+  picture is accepted on the chapter's own count or median, run through the chapter's own
+  query where it gives one. The state of Thin Beds and gas-in-place is still not found, and
+  they are not retaken.
 - **Where a chapter's text and its old picture disagreed, the text is what the reader is told
   to do and the new picture follows it** (Pre-Calculation in degC, the synthetic log with its
   mask, the splice onto the hole-corrected curve, Fill Gaps on PHIE, SSPW on the converted
