@@ -531,13 +531,10 @@ out to have been delivered at the wrong depth.</p>
   <li><b>Scale is a field-of-view width in mm, never &micro;m per
     pixel.</b> The stored copy is resampled, so a per-pixel scale belongs
     to whichever copy it was measured on; "this picture is 2.5&nbsp;mm
-    across" is true of every copy. The <b>&#8697;</b> button on each row
-    measures a scale bar burned into the plate: drag along the bar, type
-    its printed length, and the field of view follows as a pure ratio.</li>
-  <li><b>Delivery-wide values fill the blanks; what is stored belongs to
-    the plate.</b> One impregnation run and one staining bath are
-    delivery facts, but magnification genuinely varies, so the per-plate
-    row always wins. Applying to a whole delivery requires choosing one
+    across" is true of every copy. The measure button beside each row's field of view measures a scale bar burned into the plate: drag along the bar, type
+    its printed length, and the field of view follows as a pure ratio; the row's <b>Save</b> keeps it.</li>
+  <li><b>Apply to whole delivery writes every plate; what is stored belongs to the plate.</b> One impregnation run and one staining bath are
+    delivery facts, but magnification genuinely varies, so correct the exceptions row by row afterwards. Applying to a whole delivery requires choosing one
     dataset first; with "All datasets" selected the pane refuses:</li>
 </ul>
 
@@ -587,8 +584,7 @@ you can read and a wrong number that plots.</p>
   <li><b>A magnification is not a field of view.</b> "10x" needs the
     camera sensor and tube factor to become micrometres, and the
     delivery states neither; measure the scale bar instead.</li>
-  <li><b>Applying a scale to the delivery never overwrites
-    preparation.</b> Each plate keeps what the section was made of; a
+  <li><b>Applying a measured scale bar to the delivery never overwrites preparation.</b> Each plate keeps what the section was made of; a
     scale must never quietly rewrite a stain.</li>
 </ul></div>
 </div>

@@ -1906,6 +1906,11 @@ stylesheet rule keeps it off the face.
   pane's own help text, each once, in the pane's order. So a new explanation in a pane is a
   note, never a visible paragraph; and an explanation cut from a caption is kept as a note
   beside it, not dropped. The ML pane's "why" lines are notes by their class (`.ml-norm-why`).
+- **The pane's Help links to its chapter of the guidebook** (`PANEL_GUIDE` in `workspace.ts`,
+  41 pane kinds). The tool chapters had been written and bundled, and no pane could open one:
+  only a module's Help card had the link. A pane kind added later gets an entry there when
+  its chapter is written; the test fails on a link to a chapter that does not exist. "Coming
+  soon" is said only where a pane has no help text, no note and no chapter.
 - **A record line follows the Sources switch.** The statistics record under a plot
   (`.plot-record`), the axis-range note above it and the line of counts under it say what was
   plotted; a plot is not read by them. They are built exactly as before - four signed
@@ -1930,6 +1935,40 @@ Pinned from both sides by
 `a_pane_keeps_its_notes_and_record_lines_off_its_face_and_its_help_lists_the_notes`: the notes
 and the records are still built, the Help reads them, and the sample box is not behind the
 switch.
+
+## The guidebook's text follows the application; its pictures are from August (2027-01-01)
+
+Jauhar: *"update all help guide based on today basis sandibumi"*. The 98 hand-written chapters
+(`docs/guide/chapters/`) were last written in late August 2026. Their TEXT was checked against
+the source on 2027-01-01 and 68 were corrected; the generated facts of each chapter come from
+the module manifests and were never stale.
+
+- **What was corrected is interface statements only**: where a thing is opened, what a pane,
+  a button or a field is called, what a pane shows on its face, how a thing is done. The
+  common ones: a query is run in the SQL Query pane, not the Database Inspector; a tool is a
+  pane, not a dialog; a source note shows with Sources on; an explanation is in the pane's
+  Help; a plot carries the sample box and shows its record lines with Sources on; a run button
+  reads `Run <the title up to its dash>`.
+- **No number, equation, reference or picture was changed by that pass.** A chapter's result
+  lines ("3 clean", "612 of 1185 samples") were captured live in August and were NOT run again.
+  Four chapters quote a refusal the pane now words differently because it stops a blank
+  required field first (`perm_coates`, `perm_transform`, `perm_wyllie_rose`, `thin_bed_ts`),
+  and `tool_pickett` quotes counts its picture does not show. They are known and open.
+- **The 173 pictures (`docs/guide/img/`) still show the August interface**: source notes and
+  explanatory paragraphs on the panes, record lines under the plots, no sample box, no tick
+  numbers on the tool panes' plots. A chapter's text is right and its picture is old until
+  the pictures are taken again; that needs the example project driven pane by pane and is the
+  next piece of this work (the tutorial-video prompt asks for the same captures).
+- **A guide picture must not show a path of the machine it was taken on.** Two pictures
+  (`guide-equation.png`, `guide-workspace.png`) showed the Windows account name inside the
+  Python interpreter's path, in a note the Equation Editor no longer has. The line is painted
+  over in both. Every picture was then searched for the same drawn text at the same size and
+  none other holds it; a path drawn at another size, or another kind of machine detail, was
+  not searched for. The earlier pictures remain in the repository's history. Look at a new
+  capture for a path, an account name or a project location before it is committed.
+- **The book has one name for a thing the pane does not print**: "the custody line" is the
+  pane's Run source / reference field (with Actor kind and Session operator beside it). It is
+  left as the book's word; change it everywhere or nowhere.
 
 ## A pane shows fields, not notes (2026-12-31)
 

@@ -533,8 +533,7 @@ fragments.</p>
   <li><b>Add minerals, then click.</b> Each class is a chip carrying its
     click count; the filmstrip tiles count their labels too, so "which
     plates have I already counted" is visible at a glance.</li>
-  <li><b>The labels are the artefact, not the model.</b> Clicks persist
-    with the delivery and the forest is refitted from them, seeded, on
+  <li><b>The labels are the artefact, not the model.</b> <b>Save labels</b> keeps the clicks with the delivery, and the forest is refitted from the clicks, seeded, on
     every run; a list of clicks can be read, argued with and corrected,
     where a stored model blob can be none of those.</li>
   <li><b>Two refusals fire before anything trains.</b> One class is not a
@@ -543,7 +542,8 @@ fragments.</p>
 </ul>
 
 <pre class="equations">the classifier needs at least two minerals labelled, and this run has one. A classifier
-with a single class has nothing to decide, so its 100% is a number about nothing.
+with a single class has nothing to decide, so its 100% is a number about nothing. Click
+examples of a second mineral, then train.
 
 'Lithic' has 2 click(s); every mineral needs at least 3 before the model can be checked
 on clicks it has not seen</pre>

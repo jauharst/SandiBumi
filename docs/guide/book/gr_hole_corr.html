@@ -546,8 +546,8 @@ per-tool, per-mud number to read from the chart, not a constant of nature.</p>
 
 <ol>
   <li>Open <b>Petrophysics ▸ Data Prep ▸ GR Hole-Size Correction</b>.</li>
-  <li>Enter the chart-derived K_GR for the logging tool, and the bit size if
-    the delivery has no BS curve.</li>
+  <li>Enter the chart-derived K_GR for the logging tool, and the bit size
+    BS_DEF, which the pane requires; it is used where there is no BS curve.</li>
   <li>Fill the custody line and press <b>Run GR Hole-Size Correction</b>.</li>
 </ol>
 
@@ -566,7 +566,7 @@ maximum of <b>+1.80&nbsp;gAPI</b> in the deepest washouts. Small numbers, and
 that is worth reading correctly: on an 8.6&nbsp;in hole over an 8.5&nbsp;in
 bit almost nothing changes, and only the 2.5&nbsp;in washouts earn a visible
 shift. A correction that moves quiet hole is a miscalibrated one. Compare
-before and after in the Database Inspector:</p>
+before and after in the SQL Query pane:</p>
 
 <pre class="equations">SELECT AVG(g.value - s.gr), MAX(g.value - s.gr)
 FROM computed_curves g

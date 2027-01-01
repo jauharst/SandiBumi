@@ -61,7 +61,7 @@ you might shrug at in degC lands directly in every resistivity-based answer.</p>
   <li>Open <b>Petrophysics ▸ Data Prep ▸ Pre-Calculation</b>.</li>
   <li>Set OPT_TU to your entry unit, then the temperature trend, the pressure
     pair, and the Rmf measurement with the temperature it was read at.</li>
-  <li>Fill the custody line and press <b>Run Pre-Calculation</b>.</li>
+  <li>Fill the custody line and press <b>Run Pre-Calculation (P / T / Rmf / Ct / Cxo)</b>.</li>
 </ol>
 
 <figure>
@@ -77,8 +77,7 @@ you might shrug at in degC lands directly in every resistivity-based answer.</p>
 per-well report: FTEMP, FPRESS, RMF and CT all answered in full (1185 finite
 samples each), but CXO is empty, because this delivery carries no shallow
 resistivity RXO. Degraded means "part of what this module offers had no
-evidence", not "something went wrong". The honest census, from the Database
-Inspector:</p>
+evidence", not "something went wrong". The honest census, from the <b>SQL Query</b> panel:</p>
 
 <pre class="equations">SELECT curve_name, COUNT(*) FILTER (WHERE NOT isnan(value)) AS finite
 FROM computed_curves

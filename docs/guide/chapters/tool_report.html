@@ -24,9 +24,9 @@ and for the Batch button when every well needs its own document.</p>
 </figure>
 
 <ul>
-  <li><b>The cutoffs row is deliberately unsettled.</b> Each of the four
-    cutoff fields (VSH/PHIE/SWE/PERM) carries a chip instead of a quiet
-    default:</li>
+  <li><b>The cutoffs row is deliberately unsettled.</b> Each of the VSH,
+    PHIE and SWE cutoff fields carries a chip instead of a quiet default when
+    Sources is switched on (the <b>Sources</b> button in any module pane's header):</li>
 </ul>
 
 <pre class="equations">Shipped values elsewhere (4) — this number is not settled</pre>
@@ -37,11 +37,9 @@ and for the Batch button when every well needs its own document.</p>
     report whose cutoffs were never chosen should look unfinished, and
     it does.</li>
   <li><b>The methodology table is yours.</b> One row per line (Parameter |
-    Method | Remarks), blank for the built-in template; it persists as a
-    project document, so the next report starts from the last one's
+    Method | Remarks), blank for the built-in template; <b>Save Template</b> keeps it as a project document, so the next report starts from the last one's
     wording.</li>
-  <li><b>Input log set and scope</b> choose which interpretation and which
-    wells: the RUN ON pill runs the pinned well, the selection, all
+  <li><b>Input log set and scope</b> choose which interpretation and which wells: the RUN ON pill sets what Batch covers, the pinned well, the selection, all
     wells, or a custom list; Batch renders one file per well, as PDF or
     Word.</li>
 </ul>
@@ -51,7 +49,7 @@ and for the Batch button when every well needs its own document.</p>
 <ol>
   <li>Open <b>Plot &#9656; Report&hellip;</b>; set the study title and
     author, pick the layout and scale for the composite pages, and settle
-    the cutoffs, since the chips show what other tools shipped and the
+    the cutoffs, since the chips (shown when Sources is on) list what other tools shipped and the
     number chosen here is the one the pay summary uses.</li>
   <li><b>Render</b>, and complete the custody prompt. Rendering computes
     the SAND/RESERVOIR/PAY flags in place, so the run is recorded like

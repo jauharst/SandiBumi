@@ -49,8 +49,8 @@ normalization parameters (precondition ref_low.required_when_two_point)</pre>
     guess.</figcaption>
 </figure>
 
-<p>Deriving the pair is one query in the Database Inspector's read-only SQL
-panel, over the field's pooled distribution:</p>
+<p>Deriving the pair is one query in the read-only SQL Query
+pane, over the field's pooled distribution:</p>
 
 <pre class="equations">SELECT round(quantile_cont(gr, 0.03), 2), round(quantile_cont(gr, 0.97), 2)
 FROM standard_curves WHERE NOT isnan(gr)</pre>

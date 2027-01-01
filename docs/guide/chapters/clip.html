@@ -67,7 +67,7 @@ unbounded on that side, not an omission.</p>
 
 <p><b>3 clean</b>, <b>0 blanked</b>: the whole log sits inside physical
 validity. The flag curve exists anyway, all zeros, which is itself the
-record that the check ran. Count in the Database Inspector:</p>
+record that the check ran. Count in the SQL Query pane:</p>
 
 <pre class="equations">SELECT COUNT(*) FILTER (WHERE value = 1)
 FROM computed_curves WHERE curve_name = 'GR_C_CLP'</pre>

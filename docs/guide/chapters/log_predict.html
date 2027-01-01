@@ -52,7 +52,7 @@ belong to the clustering methods (the Electrofacies chapter), not to KNN.</p>
   <li>Open <b>Petrophysics ▸ Data Prep ▸ Synthetic Log (KNN Predict)</b>.</li>
   <li>Keep RHOB as the target with GR, NPHI, DT as predictors, set
     OPT_COMBINE to MAX_RAW, and select BADHOLE in the Mask field.</li>
-  <li>Fill the custody line and press <b>Run Synthetic Log</b>.</li>
+  <li>Fill the custody line and press <b>Run Synthetic Log (KNN Predict)</b>.</li>
 </ol>
 
 <figure>
@@ -72,7 +72,7 @@ trimming model scatter (median +0.005, at most +0.043&nbsp;g/cc). MAX_RAW
 applies everywhere the reading is lighter than the model expects, not only
 where the flag is set; the flag kept those samples out of training, and the
 combine rule then acts on the whole well. Median RHOB_SYN is
-2.447&nbsp;g/cc. Verify the split in the Database Inspector:</p>
+2.447&nbsp;g/cc. Verify the split in the SQL Query pane:</p>
 
 <pre class="equations">SELECT b.value AS flagged, COUNT(*), MAX(g.value - s.rhob)
 FROM computed_curves g

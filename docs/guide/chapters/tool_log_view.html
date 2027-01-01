@@ -15,13 +15,11 @@ per well of interest and keep it open; the other panels exist to feed it.</p>
 <p>The header states the well, the field and the stored depth coverage
 (SANDI-01 covers 1500.0&ndash;1560.0 m). The toolbar under it owns the display:
 the vertical scale select (1:200 for reading beds, 1:1000 to see the whole
-well at once), track width, the depth-unit badge, track add/remove, and the
-pin. Everything there acts on this view only; there are no ribbon controls
+well at once), zoom, the depth and temperature unit buttons, track width, reset, Layout properties, track header and border display, and tops and highlight editing. Apart from the two unit buttons, which change the display for every view, everything there acts on this view only; there are no ribbon controls
 that target "the active log view".</p>
 
 <ul>
-  <li><b>Following the selection.</b> A log view follows the selected well in
-    the Wells pane unless its own pin is pressed; clicking a top in the Tops
+  <li><b>Following the selection.</b> A log view follows the selected well while the pin in the Wells pane is on (the default); with it off, only the active panel follows; clicking a top in the Tops
     pane scrolls every view to that depth.</li>
   <li><b>Scale is a statement, not a zoom level.</b> 1:200 means 1&nbsp;cm of
     screen is 2&nbsp;m of rock, the same ratio the composite prints at. Plain
@@ -47,8 +45,7 @@ that target "the active log view".</p>
   <li>Set the scale to the question: 1:1000 first to see the whole section
     and pick where to work, then 1:200 on the interval that matters.</li>
   <li>Add tracks for what you are checking (module outputs resolve by name,
-    imported sets plot on their own stored depths), and right-click a curve
-    to edit its style, scale or fill without leaving the view.</li>
+    imported sets plot on their own stored depths), right-click a track to edit a curve's values, and open Layout properties to change a curve's style, scale or fill without leaving the view.</li>
   <li>Save the arrangement as a named layout once it earns its keep; the
     composite and report reuse the same track definitions.</li>
 </ol>

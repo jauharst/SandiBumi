@@ -508,8 +508,7 @@
 <h2>What this is and when to reach for it</h2>
 
 <p>Reframe puts curves onto a different depth sampling and writes the result
-as a new set, and it states its own non-destructive contract at the top of
-the pane:</p>
+as a new set, and it states its own non-destructive contract in its Help:</p>
 
 <pre class="equations">Resamples a set onto a different sampling and writes it as a new set. The
 original is left exactly as it is — nothing here overwrites a curve.</pre>
@@ -529,15 +528,14 @@ before field work that compares them depth by depth.</p>
 </figure>
 
 <ul>
-  <li><b>Source</b>: a versioned log set, an imported set, or the well's raw
+  <li><b>Resample from</b>: a versioned log set, an imported set, or the well's raw
     standard curves. <b>Onto</b>: a step you give, regularize onto the
     source's own median spacing, or borrow another well's or set's
     frame.</li>
-  <li><b>Align</b> puts every well on one top, base and step. The pane
-    states why it matters: "Same top, base and step for every well, so they
-    can be compared depth by depth. Without it each well anchors on its own
-    first reading and no two share a depth."</li>
-  <li><b>Averaging</b> per curve: Auto (average a measurement, carry a class
+  <li><b>Align</b> puts every well on one top, base and step. The pane states "Same top, base and step for every well.", and its Help says why it matters: "With one frame
+    for every well, the wells can be compared depth by depth. Without it each well anchors on its own first
+    reading and no two share a depth."</li>
+  <li><b>Averaging</b>: Auto (average a measurement, carry a class
     curve by mode), or an explicit Mean / Geometric / Harmonic / Median /
     Interpolate / Nearest / Mode.</li>
   <li><b>Curves come from a named saved selection.</b> Running without one
@@ -559,8 +557,7 @@ before field work that compares them depth by depth.</p>
     each curve will get, ending "Nothing has been written. Press Reframe to
     commit."</li>
   <li>Press <b>Reframe</b>. The run custody dialog asks who is writing and
-    on what basis ("These details travel with every output curve and into
-    its deliverables"), then the pane reports "3/3 well(s) written to
+    on what basis ("Recorded with every output curve and its deliverables."), then the pane reports "3/3 well(s) written to
     REFRAMED."</li>
 </ol>
 

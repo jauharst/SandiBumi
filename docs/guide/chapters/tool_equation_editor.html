@@ -23,18 +23,17 @@ module would be ceremony.</p>
 </figure>
 
 <ul>
-  <li><b>The hint line is the contract.</b> Input curves arrive as float32
+  <li><b>The Language box's tooltip is the contract.</b> Input curves arrive as float32
     arrays with NaN for missing, plus <code>depth</code>; the script
-    assigns the output name. The same line reports what a probe found on
-    this machine, so "is Python set up" is answered before anything
-    runs:</li>
+    assigns the output name. Which interpreter and scipy this machine has
+    is listed under <b>Project &#9656; Prerequisites</b>, and the editor
+    shows a warning when no Python is found. The tooltip reads:</li>
 </ul>
 
 <pre class="equations">Python (numpy): input curves are float32 arrays (NaN = missing) plus `depth`; assign the
 output curve name, e.g. vsh = np.clip((gr - 20) / 120, 0, 1). If scipy is installed,
 `signal`, `interpolate`, `optimize`, `stats` and `ndimage` are also bound — e.g.
-grs = signal.savgol_filter(gr, 11, 2) (Python equations is available in
-C:\Users\...\Python312\python.exe · scipy 1.18.0)</pre>
+grs = signal.savgol_filter(gr, 11, 2)</pre>
 
 <ul>
   <li><b>Python runs as a separate process, never inside the app</b>, so
@@ -69,7 +68,8 @@ C:\Users\...\Python312\python.exe · scipy 1.18.0)</pre>
 <pre class="equations">Enter the source/reference covering this run's explicit values.</pre>
 
 <ol start="4">
-  <li>Tick <b>Apply to all wells</b> to run field-wide; leave it off to
+  <li>Tick <b>Apply to all wells</b> to run field-wide (the active well
+  group, when one is set); leave it off to
     run only the selected well.</li>
 </ol>
 

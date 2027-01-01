@@ -33,7 +33,7 @@ work begins.</p>
 <h2>The picks and why</h2>
 
 <p>The shipped thresholds are practitioner starting values, marked as such in
-the pane; tune them against your own log views. Two picks deserve special
+the pane when Sources is on; tune them against your own log views. Two picks deserve special
 attention:</p>
 
 <ul>
@@ -65,13 +65,13 @@ attention:</p>
   <img src="../img/guide-condflag-pane.png"
        alt="The Data Conditioning Flags pane with the shipped thresholds" />
   <figcaption>Every threshold is a starting value and says so. The pane's
-    source notes name where each came from.</figcaption>
+    source notes (shown with Sources on) name where each came from.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
 <p><b>3 clean</b>, COND_FLAG at <b>648 of 1185</b>, XOVER_FLAG at <b>265</b>.
-Check the split per cause in the Database Inspector:</p>
+Check the split per cause in the SQL Query pane:</p>
 
 <pre class="equations">SELECT curve_name, COUNT(*) FILTER (WHERE value = 1) AS set
 FROM computed_curves

@@ -27,10 +27,9 @@ compute, and whenever two similarly named curves need telling apart.</p>
     query.</li>
   <li><b>Valid / Total</b> is a finite-value scan, not a row count: a curve
     that exists at 395 depths but answers at 191 shows both numbers.</li>
-  <li><b>Ancestry</b> on each row opens the curve's custody record: which
+  <li><b>Ancestry</b> on a computed curve's row opens the curve's custody record: which
     run wrote it, from which inputs, under whose declared identity.</li>
-  <li>Set actions (<b>Mark Final</b>, <b>Promote</b>, <b>Delete</b>) manage
-    the RAW / EDIT / FINAL life cycle of versioned log sets.</li>
+  <li>Imported curves carry <b>Mark Final</b>, <b>Promote</b> and <b>Delete</b>; the Log sets list under the table offers <b>Ancestry</b> and <b>Restore</b> on each version.</li>
   <li>The pane's other tab is the Equation Editor, covered by its own
     chapter; the two share the pane because a computed curve and its
     formula are usually inspected together.</li>
@@ -39,7 +38,7 @@ compute, and whenever two similarly named curves need telling apart.</p>
 <h2>Step by step</h2>
 
 <ol>
-  <li>Open <b>Data ▸ Curve Catalog</b> with the well selected.</li>
+  <li>Open <b>Data ▸ Curve Catalog</b> with the well selected, and choose the <b>Curve Catalog</b> tab.</li>
   <li>Search for the curve in question; read its Set column first (which
     set, which version), then Module / Source, then Valid / Total.</li>
   <li>Press <b>Ancestry</b> when the question is "who wrote this and from
@@ -65,7 +64,6 @@ assumed was recent is actually months old.</p>
     name but a suspiciously small valid count may be a different quantity
     wearing the mnemonic (the RT class-curve shadowing case in the
     unconventional book was caught exactly this way).</li>
-  <li><b>Delete here is a data operation.</b> It removes a curve or set the
-    project reads; prefer Mark Final / Promote for life-cycle moves and
+  <li><b>Delete here is a data operation.</b> It removes an imported curve the project reads; prefer Mark Final / Promote for life-cycle moves and
     keep deletion for genuine mistakes.</li>
 </ul>

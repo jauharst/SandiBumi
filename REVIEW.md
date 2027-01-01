@@ -23319,3 +23319,26 @@ Sources is on.
 - [ ] **Open Calibrate RtC.** The line about the wet interval reads "Required: the interval
       must be rock you know is water-bearing." The reason is in Help.
 - [ ] **Open Import LAS (the set dialog) and Data Sets.** Each description is one line.
+
+## Help: every pane links to its guide chapter, and the guide's text is current (2027-01-01)
+
+- **Help link.** The Help of a tool pane (Project ▸ Help, or right-click ▸ Help for this
+  panel…) now has **See complete guidebook**, which opens that pane's chapter. The 45 tool
+  chapters were in the book and no pane could open one.
+- **Chapter text.** All 98 chapters were checked against today's application and 68 were
+  corrected: where a thing is opened, what it is called, what a pane shows, how it is done.
+  No number, equation, reference or picture was changed.
+- **Pictures are still from August.** They show the old interface (notes on the panes, no
+  sample box). Taking them again is the next piece of work.
+- **Two pictures showed the Windows account name** in a Python path; that line is painted
+  over in both.
+- The Pickett help line no longer says the plot reads Rw: it fits m and the product a·Rw.
+
+- [ ] **Open a Crossplot, press Project ▸ Help, then See complete guidebook.** The Crossplot
+      chapter opens in the browser. Its text says the sample box is above the plot and that
+      the record lines need Sources.
+- [ ] **Do the same from Flow Units, SHF Fit and SandiMin.** Each opens its own chapter.
+- [ ] **Read the first-hour chapter's part on the Wells pane.** The pin button is described as
+      it works now: on, every panel follows the selected well; off, only the active panel.
+- [ ] **Look at the Equation Editor chapter's first picture.** The note's last line is blank
+      where the interpreter path was.

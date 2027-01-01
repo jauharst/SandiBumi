@@ -573,7 +573,7 @@ follow directly:</p>
 them flagged. The three companion curves are the audit trail: the flag says
 which samples changed, the original-values curve says what they were, and
 together they make the operation fully reversible by inspection. Check the
-population in the Database Inspector:</p>
+population in the SQL Query pane:</p>
 
 <pre class="equations">SELECT COUNT(*) FILTER (WHERE value = 1)
 FROM computed_curves WHERE curve_name = 'GR_C_SPK'</pre>

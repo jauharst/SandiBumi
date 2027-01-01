@@ -62,7 +62,7 @@ never for anything quantitative.</p>
 <p><b>3 clean</b>. The output curve mirrors exactly, and the companion curve
 records the pivot actually used at every sample, which under VALUE is your
 number everywhere and under MIDRANGE or MEAN is each well's own. Verify the
-mirroring in the Database Inspector:</p>
+mirroring in the SQL Query pane:</p>
 
 <pre class="equations">SELECT round(MIN(value), 2), round(MAX(value), 2)
 FROM computed_curves WHERE curve_name = 'GR_C' AND NOT isnan(value)</pre>

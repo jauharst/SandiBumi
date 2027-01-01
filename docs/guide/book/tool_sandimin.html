@@ -540,8 +540,9 @@ consistent volume model rather than a stack of separate curves.</p>
     (Clastic, SSC-style, Carbonate, Organic); the endpoints matrix shows
     exactly which component sees which log, with the U-zone water's
     conductivity marked "auto".</li>
-  <li><b>Reconstruction QC</b> writes the per-sample incoherence, which is
-    what the Results QC pane's recon check reads.</li>
+  <li><b>Reconstruction QC</b> writes each tool's rebuilt curve and misfit and plots them against the
+    measured logs. The per-sample incoherence, which is what the Results QC pane's recon check reads, is
+    written by every run.</li>
   <li>The run goes through run custody like every other write, and outputs
     land in their own named set.</li>
 </ul>
@@ -554,7 +555,7 @@ consistent volume model rather than a stack of separate curves.</p>
     logs than components means over-determined, and the misfit becomes
     meaningful; equal counts means any answer reconstructs perfectly and
     the misfit proves nothing.</li>
-  <li>Review the endpoints matrix, press <b>Run</b>, and complete the
+  <li>Review the endpoints matrix, press <b>Run SandiMin</b>, and complete the
     custody dialog.</li>
   <li>Read the incoherence per well first, then the core calibration.</li>
 </ol>

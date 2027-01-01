@@ -69,8 +69,8 @@ exactly that.</p>
 
 <p>The run reports <b>3 clean</b> wells. FTEMP spans <b>97.563 to
 101.120&nbsp;degC</b> across the 1185 samples of the three wells, exactly the
-hand arithmetic above. Verify it yourself in the Database Inspector's read-only
-SQL panel:</p>
+hand arithmetic above. Verify it yourself in the read-only
+SQL Query pane:</p>
 
 <pre class="equations">SELECT MIN(value), MAX(value) FROM computed_curves
 WHERE curve_name = 'FTEMP' AND NOT isnan(value)</pre>
