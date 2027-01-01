@@ -2166,7 +2166,23 @@ export interface MlResult {
   model_name: string | null;
   /** Which wells were fitted on and which were held blind; null when no split was asked for. */
   split: SplitReport | null;
+  /** The picture of a regression's blind score. Absent or null when nothing was held blind. */
+  blind_plot?: BlindPlot | null;
   error: string | null;
+}
+
+/** What the pane draws of a blind score. The crossplot rows (`actual`, `pred`, `well`, aligned) are
+ *  a SAMPLE, `sampled` of `total`; `hist` and `wells` are over every blind row. `well` holds ids. */
+export interface BlindPlot {
+  actual: (number | null)[];
+  pred: (number | null)[];
+  well: string[];
+  sampled: number;
+  total: number;
+  /** Predicted minus measured in equal bins from `lo` to `hi`; `outside` rows are in no bin. */
+  hist: { lo: number; hi: number; counts: number[]; outside: number };
+  /** `r2` is null where the well's measured values do not vary. `bias` = mean(predicted − measured). */
+  wells: { well: string; n: number; r2: number | null; rmse: number; bias: number }[];
 }
 
 /** Runs a scikit-learn model (subprocess): supervised tasks fit on the train wells'

@@ -4,9 +4,9 @@
  "capture_command": "cargo test -- --list plus exact source attribute scan",
  "evidence_class": "CHARACTERIZATION",
  "evidence_note": "Ignored means not run by the default green gate. No row in this inventory is evidence that its subject passes.",
- "expected_ignored_test_count": 45,
+ "expected_ignored_test_count": 46,
  "expected_category_counts": {
-  "OPTIONAL-PACKAGE": 28,
+  "OPTIONAL-PACKAGE": 29,
   "CONTROLLED-CORPUS": 9,
   "MANUAL-ARTIFACT": 8
  },
@@ -118,6 +118,11 @@
    "tests": [
     {
      "key": "src/ml.rs|a_blind_split_scores_the_model_on_wells_it_was_never_fitted_on",
+     "ignore_reason": null,
+     "bare_ignore": true
+    },
+    {
+     "key": "src/ml.rs|the_blind_picture_agrees_with_the_blind_score_and_is_stored_nowhere",
      "ignore_reason": null,
      "bare_ignore": true
     }

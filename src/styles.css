@@ -6167,6 +6167,44 @@ h4.field-label {
   border-radius: 50%;
   display: inline-block;
 }
+/* --- The picture of a blind score: crossplot beside the error histogram --------
+   Two squares side by side on a wide pane, stacked where there is no room. Each is a plot and
+   keeps a plot's size; the per-well table under them is data and stays dense. */
+.ml-blind-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.ml-blind-cell {
+  min-width: 0;
+}
+.ml-blind-note {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  text-align: center;
+}
+.ml-xh-bar {
+  fill: var(--text-dim);
+  opacity: 0.7;
+}
+/* The mean error. Solid and in the accent beside the dashed zero line: the distance between the
+   two is the reading. */
+.ml-xh-bias {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.ml-blind-wells {
+  margin-top: 8px;
+}
+.ml-blind-wells td:not(:first-child),
+.ml-multi-table td:not(:first-child):not(:nth-child(2)) {
+  font-variant-numeric: tabular-nums;
+}
+/* A fit that ran out of iterations: its row still holds numbers, so the name says it. */
+.ml-not-converged {
+  color: var(--qc-alert);
+}
 /* Cross-model consensus reuses the importance row geometry on purpose: it answers the same shape of
    question one level up, and a second visual language for "which curve carries" would read as a
    second kind of measurement. */

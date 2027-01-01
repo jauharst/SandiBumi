@@ -4064,3 +4064,32 @@ test("run_model_sends_the_input_and_output_log_set_the_pane_shows", async () => 
   assert.equal(sends("input_set: setPicker.inputSet(),"), 4, "Data QC, Compare, Apply and Run Model");
   assert.equal(sends("input_set: distSetPicker.inputSet(),"), 1, "Distribute has its own picker");
 });
+
+test("a_run_with_a_blind_share_draws_its_picture_once_and_lists_the_blind_wells_worst_first", async () => {
+  // The picture of a blind score (crossplot, error histogram, each well's score). A well whose
+  // measured values do not vary has no R2: a dash, never zero. The worst well leads, because a
+  // blind score over many wells hides the one it fails in.
+  const { blindWellRows } = await load("/src/ui/mlDialog.ts");
+  const plot = {
+    actual: [], pred: [], well: [], sampled: 0, total: 30,
+    hist: { lo: -1, hi: 1, counts: [], outside: 0 },
+    wells: [
+      { well: "a", n: 10, r2: 0.9, rmse: 0.05, bias: 0.001 },
+      { well: "b", n: 12, r2: null, rmse: 0.2, bias: -0.03 },
+      { well: "c", n: 8, r2: -0.4, rmse: 0.1, bias: 0 },
+    ],
+  };
+  const rows = blindWellRows(plot, (id) => `SANDI-${id}`);
+  assert.deepEqual(rows.map((r) => r.well), ["b", "c", "a"], "highest RMSE first");
+  assert.equal(rows[0].name, "SANDI-b", "named as the Wells pane names it");
+  assert.equal(rows[0].r2, "—", "no R2 is a dash");
+  assert.equal(rows[1].r2, "-0.4000", "a negative R2 is printed, not hidden");
+  assert.equal(rows[0].bias, "-0.0300");
+  assert.equal(rows[2].bias, "+0.0010", "which way a model misses is always signed");
+  assert.equal(rows[1].bias, "0.0000");
+
+  const source = (await readFile(new URL("../src/ui/mlDialog.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  assert.ok(source.includes('if (picture) renderBlindPicture(host, [{ label: "", res }], nameOf);'), "a single run draws its picture");
+  assert.ok(source.includes("renderResults(inner, res, nameOf, false);"), "a compared run's own result does not draw it a second time");
+  assert.ok(source.includes("renderBlindPicture(host, ordered.map("), "the comparison draws one picture with a picker");
+});
