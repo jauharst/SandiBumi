@@ -54,6 +54,9 @@ const REFUSED = {
   gip: ["guide-gip-refused.png", { VL: "" }],
   perm_coates: ["guide-permcoates-refused.png", { CONST_COATES: "" }],
 };
+// The saturation chapters quote a run on SONIC porosity with its exclusion flags (573 samples):
+// sonic porosity is run with its flags, unpictured, before them.
+all["phi_son_flags"] = Object.assign(structuredClone(all["phi_son"]), { pictures: [], run: true, expect: {} });
 const [out, ...names] = process.argv.slice(2);
 const list = names.map((n0) => {
   const quiet = n0.endsWith('~'); const n = quiet ? n0.slice(0, -1) : n0; const made = build(n); if (quiet) { made.pictures = []; made.run = true; } return made; });

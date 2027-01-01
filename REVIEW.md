@@ -23384,6 +23384,9 @@ quoted numbers.
 - [ ] Open **Normalize**, **Rock Type from Cutoffs**, **TOC** and **Permeability — Coates**. Each
   refusal picture shows the refusal its chapter quotes. (These and Normalize's two other
   pictures bring the count to 84 pictures in 40 chapters.)
+- [ ] Open **SW — Archie**, **SW — Indonesia** and **SW — Simandoux**. Each picture's run line
+  reads "0 clean · 3 degraded", as the chapter says. (With these the count is 90 pictures in
+  43 chapters.)
 - [ ] No retaken picture shows a folder of the machine it was taken on.
-- [ ] The saturation chapters, the MID plot chapter, and every tool chapter still show the
+- [ ] Thin Beds, gas-in-place, the MID plot chapter, and every tool chapter still show the
   August pictures. That is known, and listed in `tools/guide-capture/README.md`.
