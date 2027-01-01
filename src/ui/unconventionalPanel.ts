@@ -519,7 +519,7 @@ export async function buildUnconventionalContent(
   leftCol.appendChild(overlayCanvas);
 
   const leftHint = document.createElement("p");
-  leftHint.className = "modal-hint";
+  leftHint.className = "modal-hint pane-note";
   leftHint.textContent =
     "Passey ΔlogR: resistivity (log) and the baselined porosity curve overlie in non-source rock and " +
     "separate over organic-rich intervals — the shaded gap is ΔlogR, the input to the TOC (toc_passey) " +
@@ -560,7 +560,7 @@ export async function buildUnconventionalContent(
   rightCol.appendChild(langCanvas);
 
   const rightHint = document.createElement("p");
-  rightHint.className = "modal-hint";
+  rightHint.className = "modal-hint pane-note";
   rightHint.textContent =
     "Langmuir isotherm Gs = VL·P/(PL+P) (scf/ton): storage capacity vs pressure with the VL ceiling and " +
     "the reservoir-pressure point. Enter an in-situ gas content GC (< VL) for undersaturated coal/shale to " +

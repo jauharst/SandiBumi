@@ -22,6 +22,7 @@ import {
   type PlotStatisticsRecord,
   type Viewport,
   type ViewportRef,
+  recordsShown,
 } from "./plotCanvas";
 import {
   buildPlotTemplateBar,
@@ -400,12 +401,12 @@ export function drawPickett(
   plot.drawFrame();
   // The sample box: rows drawn over rows in the analysis population, and those past each limit.
   const sampleBox = plot.drawSampleBox(limitCounts(plotRt, plotPhi, plot.x, plot.y));
-  plot.drawTopNote(formatAxisRangeSummary(resolvedRanges), sampleBox.x0 - 6);
+  if (recordsShown()) plot.drawTopNote(formatAxisRangeSummary(resolvedRanges), sampleBox.x0 - 6);
   plot.ctx.save();
   plot.ctx.font = canvasFont(plot.theme, 9);
   plot.ctx.fillStyle = plot.theme.axis;
   plot.ctx.textAlign = "right";
-  plot.ctx.fillText(
+  if (recordsShown()) plot.ctx.fillText(
     `${formatPlotRangePolicySummary(population, {
       statistics: true,
       fitInputs: line && pickPopulation ? pickPopulation.analysisCount : null,
@@ -603,7 +604,7 @@ export async function buildPickettContent(
   const scopeRow = document.createElement("div");
   scopeRow.style.display = "none";
   const scopeStaticHint = document.createElement("p");
-  scopeStaticHint.className = "modal-hint";
+  scopeStaticHint.className = "modal-hint pane-note";
   scopeStaticHint.textContent =
     "Context wells are display-only: the fitted M and a·Rw line, water-line picks, brushing and tooltips all belong to the " +
     "active well. a and Rw are not separately identified, and saturation guides need independently sourced parameters. " +
@@ -706,14 +707,14 @@ export async function buildPickettContent(
   content.appendChild(canvas);
 
   const hint = document.createElement("p");
-  hint.className = "modal-hint";
+  hint.className = "modal-hint pane-note";
   hint.textContent =
     "Click TWO points along the water-bearing (lowest-RT) trend to fit M and the identifiable product a·Rw — or type those values " +
     "directly. The fit does not identify a or Rw separately. Ctrl+wheel = zoom, drag = pan, double-click = reset zoom, right-click = properties. " +
     "Needs a computed porosity curve (run a Porosity module first).";
   content.appendChild(hint);
   const statisticsInfo = document.createElement("p");
-  statisticsInfo.className = "modal-hint";
+  statisticsInfo.className = "modal-hint plot-record";
   statisticsInfo.style.whiteSpace = "pre-wrap";
   content.appendChild(statisticsInfo);
 

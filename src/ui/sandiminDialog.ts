@@ -26,7 +26,7 @@ import {
 import { appState, bumpDataVersion } from "../state";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 import {
   attachResizeRedraw,
   attachZoomPan,
@@ -490,7 +490,7 @@ export async function buildSandiminContent(
   const wsBCell = mkExtraCell("B override (0=auto)", wsBInp);
   fluidBox.appendChild(swExtra);
   const swNote = document.createElement("div");
-  swNote.className = "sm-hint";
+  swNote.className = "sm-hint pane-note";
   fluidBox.appendChild(swNote);
   function syncSwModel(): void {
     const val = swModelSel.value;
@@ -831,8 +831,7 @@ export async function buildSandiminContent(
   // A hint keeps the Fluid tab from looking empty when no conductivity tool needs it.
   const fluidHint = document.createElement("div");
   fluidHint.className = "sm-hint";
-  fluidHint.textContent =
-    "Fluid properties feed the CT/CXO conductivity rows. No conductivity tool (CT or CXO) is active right now, so these values won't affect the solve — turn one on in Log inputs to use them.";
+  fluidHint.textContent = "No CT or CXO input is on, so these values are not used.";
   fluidPanel.appendChild(fluidHint);
   fluidPanel.appendChild(fluidBox);
 
@@ -908,7 +907,7 @@ export async function buildSandiminContent(
   wcpHead.textContent = "Wet-clay porosity φ (per clay)";
   wcpBox.appendChild(wcpHead);
   const wcpNote = document.createElement("div");
-  wcpNote.className = "sm-hint";
+  wcpNote.className = "sm-hint pane-note";
   wcpNote.textContent =
     "Used only when Porosity Source = Wet Clay Porosity (Constraints tab). k = φ/(1−φ). " +
     "Dry-clay Apply also updates a clay's φ. Smectite's φ=1.0 is a placeholder — the solver falls back to its CEC there.";
@@ -947,7 +946,7 @@ export async function buildSandiminContent(
   wetHead.textContent = "Wet clay/shale (per clay)";
   wetBox.appendChild(wetHead);
   const wetNote = document.createElement("div");
-  wetNote.className = "sm-hint";
+  wetNote.className = "sm-hint pane-note";
   wetNote.textContent =
     "Tick Wet when a clay's endpoints are those of the shale itself, bound water included. Its " +
     "porosity is the Wet-clay porosity above. Needs Sw equation = Indonesia, one wet clay/shale, and " +
@@ -1199,7 +1198,7 @@ export async function buildSandiminContent(
   psHead.textContent = "Porosity source (clay bound water)";
   psBox.appendChild(psHead);
   const psNote = document.createElement("div");
-  psNote.className = "sm-hint";
+  psNote.className = "sm-hint pane-note";
   psNote.textContent =
     "What drives the BNDWAT tie v_bw = k·v_dryclay. CEC (default): k = α·96·CEC·ρ/(T+298). " +
     "Wet Clay Porosity: k = φ/(1−φ) from the per-clay φ on the Clay tab — this moves PHIE.";
@@ -1778,7 +1777,7 @@ export async function buildSandiminContent(
   const planHead = document.createElement("div");
   planHead.className = "sm-group-head";
   const planNote = document.createElement("div");
-  planNote.className = "sm-hint";
+  planNote.className = "sm-hint pane-note";
   planNote.textContent =
     "Give each zone the parameter set it is solved with. A zone left at 'not run' keeps what its curves hold. " +
     "Run zone plan solves every planned zone of every well chosen under Run on, each well by its own plan.";
@@ -2203,9 +2202,8 @@ async function renderReconQc(
 
   const cap = document.createElement("div");
   cap.className = "mc-hist-caption";
-  cap.textContent =
-    "Reconstruction QC — measured (x) vs reconstructed (y) per tool, normalized to each tool's range; " +
-    "the dashed 1:1 line is a perfect fit. Off-diagonal scatter is that tool's incoherence.";
+  cap.textContent = "Reconstruction: measured against rebuilt, per tool";
+  queueMicrotask(() => cap.after(paneNote("Each tool is put on its own range, measured and rebuilt together, so tools in different units share one square. The dashed line is a perfect fit; scatter off it is that tool's misfit.")));
   host.appendChild(cap);
   const canvas = document.createElement("canvas");
   canvas.className = "mc-hist plot-canvas sm-recon-plot";

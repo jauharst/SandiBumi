@@ -23291,3 +23291,31 @@ where a drag still nudges the free-water level. Monte Carlo's histogram shows th
       pressure marked `Pd`; the lower one rings it among all plugs.
 - [ ] **In Calibrate RtC (or Plug QC), look at the fit scatter.** It has the box, and hovering a
       point still names its well and depth.
+
+## Panes without narration (2027-01-01)
+
+The explanatory text on the panes is off their faces. Nothing was deleted from the
+application: a pane's notes are listed in its Help, and a plot's record lines show when
+Sources is on.
+
+- **Crossplot, Histogram, Pickett:** no range line above the plot, no line of counts under
+  it, no paragraph of instructions, no statistics records. The sample box stays.
+- **Tool panes** (Flow Units, SHF Fit, Pc Fit, Lorenz, Calibrate RtC, Calibrate S, Plug QC,
+  Pore Area, Depth Registration, Fluid Contacts, Versions, Zones, Reframe, Statistics,
+  Unconventional, SandiMin, ML): the introductory and explanatory paragraphs are gone from
+  the face. A plot's caption is a short title.
+- **Dialogs** (Import LAS/DLIS set, core import, Data Sets, Workbook, Deck, sessions, Shift
+  Core, deviation, well locations, rename a curve, run custody): the description is one line.
+- **What stays:** results, refusals, warnings about the state a pane is in, empty-state lines,
+  and a short "Required: ..." line where a field is required.
+
+- [ ] **Open a Crossplot.** Only the controls, the plot and the sample box. Press Project ▸
+      Help with the crossplot active: the dialog lists what used to be written under the plot.
+- [ ] **Open any module pane and press Sources** (its header). Go back to the crossplot: the
+      range line, the line of counts and the statistics records are shown again. Press Sources
+      again: they are gone.
+- [ ] **Open Flow Units and cluster.** No orange paragraph under the plots; the two captions
+      are short titles. Project ▸ Help lists the explanation.
+- [ ] **Open Calibrate RtC.** The line about the wet interval reads "Required: the interval
+      must be rock you know is water-bearing." The reason is in Help.
+- [ ] **Open Import LAS (the set dialog) and Data Sets.** Each description is one line.

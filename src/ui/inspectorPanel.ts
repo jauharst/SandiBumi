@@ -45,7 +45,7 @@ function showCurveAncestry(label: string, ancestry: CurveAncestry): void {
     // conversion happens only here, at the screen.
     `${ancestry.actor.identity} · ${new Date(ancestry.timestamp_utc_ms).toLocaleString()}`;
   const note = document.createElement("p");
-  note.className = "modal-hint";
+  note.className = "modal-hint pane-note";
   note.textContent =
     "Complete stored record: input well/set identities, sourced values or named absent states, zone scope, custody, timestamp, and output derivations.";
   const record = document.createElement("pre");

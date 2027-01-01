@@ -68,7 +68,7 @@ export async function buildFaciesTieContent(
   content.appendChild(results);
 
   const hint = document.createElement("div");
-  hint.className = "mc-chain-note";
+  hint.className = "mc-chain-note pane-note";
   hint.textContent =
     "Rows = reference (core) class, columns = predicted (log) class. High dominant-class purity means the log classification maps cleanly onto the core rock types.";
   content.appendChild(hint);

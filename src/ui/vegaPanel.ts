@@ -1067,9 +1067,9 @@ export async function buildVegaContent(
   const chartHost = document.createElement("div");
   chartHost.className = "vega-chart-host";
   const rangeInfo = document.createElement("p");
-  rangeInfo.className = "modal-hint";
+  rangeInfo.className = "modal-hint plot-record";
   const statisticsInfo = document.createElement("details");
-  statisticsInfo.className = "modal-hint";
+  statisticsInfo.className = "modal-hint plot-record";
   statisticsInfo.hidden = true;
   const statisticsHeading = document.createElement("summary");
   const statisticsBody = document.createElement("pre");

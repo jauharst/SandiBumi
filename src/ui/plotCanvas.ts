@@ -564,6 +564,14 @@ export function limitCounts(
   return c;
 }
 
+/** Whether a plot writes its record lines on its face: the axis-range note above the plot
+ *  and the line of counts under it. They are the record of what was plotted, not something a
+ *  plot is read by, so they follow the application's one Sources switch and are off unless it
+ *  is on. The sample box is not one of them: it is always drawn. */
+export function recordsShown(): boolean {
+  return typeof document !== "undefined" && document.documentElement.hasAttribute("data-show-sources");
+}
+
 /** A zoom/pan window in data space (min < max even for inverted axes). Null = auto range. */
 export interface Viewport {
   xMin: number;
@@ -683,7 +691,10 @@ export function attachZoomPan(opts: {
   window.addEventListener("mousemove", onMove);
   window.addEventListener("mouseup", endPan);
   canvas.addEventListener("dblclick", onDbl);
+  // The record lines come and go with the Sources switch, which is flipped somewhere else.
+  window.addEventListener("sandibumi:sources-shown", redraw);
   return () => {
+    window.removeEventListener("sandibumi:sources-shown", redraw);
     canvas.removeEventListener("wheel", onWheel);
     canvas.removeEventListener("mousedown", onDown);
     window.removeEventListener("mousemove", onMove);

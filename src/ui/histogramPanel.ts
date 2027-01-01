@@ -28,6 +28,7 @@ import {
   type PlotStatisticsRecord,
   type Viewport,
   type ViewportRef,
+  recordsShown,
 } from "./plotCanvas";
 import {
   buildPlotTemplateBar,
@@ -368,12 +369,12 @@ export function drawHistogram(
   // The sample box: values inside the window over the analysis population, and those past each
   // end. The default window is P2 to P98, so the two side counts are the tails it leaves out.
   const sampleBox = plot.drawSampleBox(limitCounts(analysisValues, null, plot.x, null));
-  plot.drawTopNote(formatAxisRangeSummary(resolvedRanges), sampleBox.x0 - 6);
+  if (recordsShown()) plot.drawTopNote(formatAxisRangeSummary(resolvedRanges), sampleBox.x0 - 6);
   plot.ctx.save();
   plot.ctx.font = canvasFont(plot.theme, 9);
   plot.ctx.fillStyle = plot.theme.axis;
   plot.ctx.textAlign = "right";
-  plot.ctx.fillText(
+  if (recordsShown()) plot.ctx.fillText(
     formatPlotRangePolicySummary(population, { statistics: true }),
     plot.plotRect.x0 + plot.plotRect.w,
     plot.plotRect.y0 + plot.plotRect.h + 31,
@@ -652,7 +653,7 @@ export async function buildHistogramContent(
   const scopeRow = document.createElement("div");
   scopeRow.style.display = "none";
   const scopeStaticHint = document.createElement("p");
-  scopeStaticHint.className = "modal-hint";
+  scopeStaticHint.className = "modal-hint pane-note";
   scopeStaticHint.textContent =
     "Context wells are display-only and normalized per well (shape comparison — a bigger well never dwarfs the active one): " +
     "statistics, chips, picks and brushing act on the active well only. " +
@@ -785,11 +786,11 @@ export async function buildHistogramContent(
   content.appendChild(canvas);
 
   const statisticsInfo = document.createElement("p");
-  statisticsInfo.className = "modal-hint";
+  statisticsInfo.className = "modal-hint plot-record";
   content.appendChild(statisticsInfo);
 
   const hint = document.createElement("p");
-  hint.className = "modal-hint";
+  hint.className = "modal-hint pane-note";
   content.appendChild(hint);
   const updateHint = () => {
     hint.textContent =

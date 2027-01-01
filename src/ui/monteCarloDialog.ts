@@ -19,7 +19,7 @@ import {
 } from "../ipc";
 import { argumentUnitLabel } from "../depthUnitPref";
 import { loadCutoffDefaults } from "./cutoffs";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 import { canvasFont, plotAxis, PlotCanvas, readTheme, SAMPLE_BOX_TOP } from "./plotCanvas";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
@@ -757,7 +757,8 @@ function renderResults(histHost: HTMLElement, tableHost: HTMLElement, res: McRes
   histHead.className = "mc-plot-head";
   const caption = document.createElement("div");
   caption.className = "mc-hist-caption";
-  caption.textContent = `HPV distribution (click a table row) — bars with ${labels.lo} / ${labels.mid} / ${labels.hi} markers`;
+  caption.textContent = "HPV distribution";
+  queueMicrotask(() => caption.after(paneNote("The bars are the realizations of one well and zone, with the low, middle and high percentiles marked. Click a row of the table to plot that one.")));
   const histGear = gearButton();
   histHead.append(caption, histGear);
   const histProps = buildHistProps(histOpts, applyHist);

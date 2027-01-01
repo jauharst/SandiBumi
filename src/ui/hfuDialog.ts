@@ -2,7 +2,7 @@ import { runHfuCluster, type HfuMethod, type HfuResult } from "../ipc";
 import { attachPlot, faciesColor, limitCounts, openingLimits, plotAxis, PlotCanvas, SAMPLE_BOX_TOP, type Viewport } from "./plotCanvas";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 
 /** Hydraulic Flow Unit clustering (Wave B item 8, increment 2 — data-driven rock typing). Reads
  *  the scoped wells' core φ-k, computes FZI = 0.0314·√(k/φ)/(φ/(1−φ)), and partitions log10(FZI)
@@ -59,7 +59,7 @@ export async function buildHfuContent(
   content.appendChild(results);
 
   const hint = document.createElement("div");
-  hint.className = "mc-chain-note";
+  hint.className = "mc-chain-note pane-note";
   hint.textContent =
     "Clusters the core φ-k cloud (routine core analysis) — not log curves — so the HFU boundaries " +
     "come from the data, unlike the fixed GHE bins in the Rock Typing module. HFU 1 = lowest FZI " +
@@ -191,15 +191,16 @@ function renderHfu(host: HTMLElement, res: HfuResult): () => void {
 
   const cap1 = document.createElement("div");
   cap1.className = "mc-hist-caption";
-  cap1.textContent = "RQI against the normalised porosity index (decade axes), coloured by HFU, with each HFU's unit-slope FZI_gm line";
+  cap1.textContent = "RQI against the porosity index, by flow unit";
   host.appendChild(cap1);
   host.appendChild(rqiCanvas);
 
   const cap2 = document.createElement("div");
   cap2.className = "mc-hist-caption";
-  cap2.textContent = "Flow zone indicator histogram (decade axis) with the HFU cut(s); click a table row to highlight one unit";
+  cap2.textContent = "Flow zone indicator, with the cuts between units";
   host.appendChild(cap2);
   host.appendChild(histCanvas);
+  host.appendChild(paneNote("Both axes of the first plot are decade axes, and each flow unit has a line of slope one at its mean flow zone indicator. Click a row of the table to keep one unit bright."));
 
   // Each reads the live `selected`. Ctrl+wheel zooms, a drag pans, a double-click gives the
   // opening window again; the histogram keeps its count axis.

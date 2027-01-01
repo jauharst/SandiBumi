@@ -240,10 +240,7 @@ export function openDataSetsDialog(
 
   const doc = document.createElement("p");
   doc.className = "modal-doc";
-  doc.textContent =
-    "Every delivery ever imported for this well — core, SCAL, deviation surveys and point data (XRD, CEC, oil show, …). " +
-    "One of each is ACTIVE (●) — that is what log overlays, φ-k plots, Pc/J-fits, calibration, TVD/TVDSS and the data " +
-    "panels read. The rest are kept, not lost.";
+  doc.textContent = "Every delivery imported for this well. The one marked ● is the one every plot and calculation reads; the rest are kept.";
   wrap.appendChild(doc);
 
   const core = buildSection<CoreSetInfo>({
@@ -380,9 +377,7 @@ export function openDataSetsDialog(
 
   const note = document.createElement("p");
   note.className = "form-hint";
-  note.textContent =
-    "Switching a survey recomputes TVD/TVDSS from it straight away, so height calculations never keep the old geometry. " +
-    "Deleting the active one hands over to the next newest.";
+  note.textContent = "Switching a survey recomputes TVD and TVDSS at once.";
   wrap.appendChild(note);
 
   openModal(`Data Sets — ${well.well_name}`, wrap, 620);

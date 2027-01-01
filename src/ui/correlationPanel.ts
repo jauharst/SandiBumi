@@ -299,7 +299,7 @@ export async function buildCorrelationContent(
   const props = document.createElement("div");
   props.className = "plot-props";
   const rangeInfo = document.createElement("p");
-  rangeInfo.className = "modal-hint";
+  rangeInfo.className = "modal-hint plot-record";
   rangeInfo.style.whiteSpace = "pre-wrap";
   const canvasHost = document.createElement("div");
   canvasHost.className = "correlation-canvas-host";

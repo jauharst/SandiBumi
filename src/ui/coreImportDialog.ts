@@ -277,9 +277,7 @@ export async function openCoreImportWizard(
   );
   const setHint = document.createElement("p");
   setHint.className = "form-hint";
-  setHint.textContent =
-    "The imported set becomes each receiving well's ACTIVE core — what the log overlay, φ-k plots and " +
-    "calibration read. Switch or delete deliveries later in Data → Tools → Data Sets…";
+  setHint.textContent = "The imported set becomes each well's active core.";
   wrap.appendChild(setHint);
 
   // --- Depth unit (the silent-3.28× guard). ---
@@ -396,8 +394,7 @@ export async function openCoreImportWizard(
     }
     const note = document.createElement("p");
     note.className = "form-hint";
-    note.textContent =
-      "Values are stored exactly as written — numbers as numbers, anything else as text. No unit or percent conversion is applied to these.";
+    note.textContent = "Stored as written: no unit or percent conversion.";
     extrasList.appendChild(note);
   };
   extrasToggle.addEventListener("change", renderExtras);

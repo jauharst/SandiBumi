@@ -153,9 +153,7 @@ export function openImportSetDialog(
 
     const setHint = document.createElement("p");
     setHint.className = "form-hint";
-    setHint.textContent =
-      "Upper-cased; spaces become underscores. If a well already has a set with this name, " +
-      "the new one is suffixed (FPROOH → FPROOH_1) — an import never overwrites an earlier delivery.";
+    setHint.textContent = "A name already used on a well is suffixed (FPROOH_1); nothing is overwritten.";
     wrap.appendChild(setHint);
 
     const attachBox = document.createElement("input");
@@ -172,10 +170,7 @@ export function openImportSetDialog(
 
     const attachHint = document.createElement("p");
     attachHint.className = "form-hint";
-    attachHint.textContent =
-      "On (recommended): re-importing the same field under a new set name keeps one record per well. " +
-      "Off: every file creates its own well record, even when the name already exists. " +
-      "A name matching several existing wells is always ambiguous — those import as separate records and say so.";
+    attachHint.textContent = "On: a file whose well name matches one existing well joins that well. Off: every file makes its own well.";
     wrap.appendChild(attachHint);
 
     const samplingStyle = document.createElement("select");

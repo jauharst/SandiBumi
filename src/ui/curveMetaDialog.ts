@@ -28,10 +28,7 @@ export function openCurveMetaDialog(
 
   const doc = document.createElement("p");
   doc.className = "modal-doc";
-  doc.textContent =
-    "Renames this curve where it is stored. No values change. Modules find their inputs by " +
-    "mnemonic first and family second, so this also decides which module reads this curve — " +
-    "renaming a delivery's GRN_CS to GR makes every GR-based module see it.";
+  doc.textContent = "Renames the stored curve; no value changes. Modules find inputs by name, so a new name changes which modules read it.";
   content.appendChild(doc);
 
   const mnemonic = document.createElement("input");

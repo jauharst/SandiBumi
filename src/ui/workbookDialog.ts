@@ -96,10 +96,7 @@ export async function openWorkbookDialog(): Promise<void> {
 
   const hint = document.createElement("div");
   hint.className = "form-hint";
-  hint.textContent =
-    "Numbers are exported as numbers, so the workbook can be pivoted and re-averaged. " +
-    "A blank cell means the well was not interpreted over that zone — it is not a zero. " +
-    "Nothing is written back to the project: the pay flags are computed in memory only.";
+  hint.textContent = "A blank cell means not interpreted, not zero. Nothing is written back to the project.";
   wrap.appendChild(hint);
 
   if (!support.xlsxwriter) {

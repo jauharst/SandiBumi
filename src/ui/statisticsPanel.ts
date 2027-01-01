@@ -14,7 +14,7 @@ import {
 } from "../ipc";
 import { recordProcess } from "../processLog";
 import { buildLogSetPicker } from "./logSetPicker";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 import { buildWellScope } from "./wellScope";
 
 /** **Statistics** — the five table-producing tools in one pane (Jauhar, 2026-08-05).
@@ -144,6 +144,9 @@ export async function buildStatisticsContent(
 
   const note = document.createElement("div");
   note.className = "module-status";
+  // What a mode's numbers mean: a note of the pane, read in its Help, not a line on its face.
+  const why = paneNote("");
+  queueMicrotask(() => note.after(why));
   content.appendChild(note);
 
   const tableWrap = document.createElement("div");
@@ -263,6 +266,7 @@ export async function buildStatisticsContent(
     for (const [id, btn] of segBtns) btn.classList.toggle("active", id === active);
     controls.innerHTML = "";
     note.textContent = "";
+    why.textContent = "";
     switch (active) {
       case "curve":
         controls.appendChild(formRow("Curves", curveMulti, "Ctrl-click for several."));
@@ -274,7 +278,7 @@ export async function buildStatisticsContent(
       case "pair":
         controls.appendChild(formRow("X curve", pairX));
         controls.appendChild(formRow("Y curve", pairY));
-        note.textContent =
+        why.textContent =
           "Pearson answers “is this a straight line”, which is the right question only " +
           "when both axes are the same quantity. Spearman answers “do they move together” " +
           "and is the one to read for two different measurements.";
@@ -285,7 +289,7 @@ export async function buildStatisticsContent(
         controls.appendChild(formRow("Predictors", fitPreds, "Ctrl-click for several."));
         controls.appendChild(formRow("Fit log10(target)", logTarget, "The usual form for permeability."));
         controls.appendChild(formRow("Fit log10(predictors)", logPreds));
-        note.textContent =
+        why.textContent =
           "Scored by leave-one-WELL-out, never leave-one-sample-out: neighbouring log samples are " +
           "nearly identical, so a sample-wise split scores the fit on data it has already seen.";
         runBtn.textContent = "Run Fit";
@@ -308,7 +312,7 @@ export async function buildStatisticsContent(
           wrap.append(condCurve, condOp, condVal);
           controls.appendChild(formRow("Condition", wrap));
         }
-        note.textContent =
+        why.textContent =
           "True vertical thickness is reported wherever the well has a TVD curve, and left BLANK " +
           "where it does not — a vertical well and an unsurveyed deviated one look identical " +
           "in the data. Asked for pay, this counts the FLAG_PAY curve the cutoff engine wrote " +

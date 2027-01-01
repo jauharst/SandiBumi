@@ -28,7 +28,7 @@ export async function buildVersionsContent(
   content.className = "module-pane";
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Every run is kept as a version - nothing is overwritten. Label versions so a report can cite " +
     "them, restore an older one (as a NEW version - history never rewinds), or purge superseded " +

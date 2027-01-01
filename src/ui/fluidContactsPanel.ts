@@ -52,7 +52,7 @@ export async function buildFluidContactsContent(): Promise<{ el: HTMLElement }> 
   wrap.className = "module-pane";
 
   const intro = document.createElement("div");
-  intro.className = "eq-note";
+  intro.className = "eq-note pane-note";
   intro.textContent =
     "Every fluid contact in the project. A contact belongs to the markers it governs and to a " +
     "compartment — several stacked sands can share one contact, and two fault blocks should not.";
@@ -326,7 +326,7 @@ export async function buildFluidContactsContent(): Promise<{ el: HTMLElement }> 
   qcBox.appendChild(qcHead);
 
   const qcNote = document.createElement("div");
-  qcNote.className = "eq-note";
+  qcNote.className = "eq-note pane-note";
   qcNote.textContent =
     "A contact is flat in TVDSS, so the wells sharing one should sit on one surface. Each group " +
     "below is one contact — one type, one compartment, one set of markers — and is fitted on its " +
@@ -436,7 +436,7 @@ export async function buildFluidContactsContent(): Promise<{ el: HTMLElement }> 
   fwlBox.appendChild(fwlHead);
 
   const fwlNote = document.createElement("div");
-  fwlNote.className = "eq-note";
+  fwlNote.className = "eq-note pane-note";
   fwlNote.textContent =
     "A free-water level lives in two places: here, where it is picked and drawn, and in the zone " +
     "parameters, where a saturation-height run reads it. Nothing reconciled them, so the panel " +

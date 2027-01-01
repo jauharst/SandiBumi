@@ -101,10 +101,7 @@ export async function openDeckDialog(): Promise<void> {
 
   const hint = document.createElement("div");
   hint.className = "form-hint";
-  hint.textContent =
-    "Title, scope and cutoffs, field roll-up by zone, net and HPV per zone, N/G–PHIE–SWE distributions, " +
-    "a well ranking, and any well that produced nothing, named. Box plots use the app's own statistics, " +
-    "so they match the Field Dashboard. Composite log plots stay in the PDF. Nothing is written back to the project.";
+  hint.textContent = "Nothing is written back to the project. Composite log plots stay in the PDF.";
   wrap.appendChild(hint);
 
   if (!ready) {

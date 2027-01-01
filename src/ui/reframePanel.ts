@@ -15,7 +15,7 @@ import {
   type WellSummary,
 } from "../ipc";
 import { appState, bumpDataVersion } from "../state";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
 import { pushUndo } from "../undo";
@@ -57,7 +57,7 @@ export async function buildReframeContent(
   el.appendChild(head);
 
   const lead = document.createElement("p");
-  lead.className = "modal-hint";
+  lead.className = "modal-hint pane-note";
   lead.textContent =
     "Resamples a set onto a different sampling and writes it as a new set. The original is left " +
     "exactly as it is — nothing here overwrites a curve.";
@@ -129,9 +129,8 @@ export async function buildReframeContent(
   const alignRow = formRow("Align", alignControl);
   const alignHint = document.createElement("p");
   alignHint.className = "form-hint";
-  alignHint.textContent =
-    "Same top, base and step for every well, so they can be compared depth by depth. Without it " +
-    "each well anchors on its own first reading and no two share a depth.";
+  alignHint.textContent = "Same top, base and step for every well.";
+  queueMicrotask(() => alignHint.after(paneNote("With one frame for every well, the wells can be compared depth by depth. Without it each well anchors on its own first reading and no two share a depth.")));
   grid.append(stepRow, matchWellRow, matchSetRow, alignRow, alignHint);
 
   // --- Method ---------------------------------------------------------------
@@ -233,7 +232,7 @@ export async function buildReframeContent(
   el.appendChild(grid);
 
   const callout = document.createElement("div");
-  callout.className = "module-callout";
+  callout.className = "module-callout pane-note";
   callout.textContent =
     "A re-framed set carries its own depths. Point a module's Input log set at it and the whole " +
     "run happens on that sampling — the other curves come along, resampled the same way.";

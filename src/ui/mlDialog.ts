@@ -31,7 +31,7 @@ import { appState, bumpDataVersion, setStatus } from "../state";
 import { buildLogSetPicker } from "./logSetPicker";
 import { faciesColor } from "./plotCanvas";
 import { buildErrorHistPlot, buildXyPlot, disposeMlPlots, fmtSigned, wellColor } from "./mlPlots";
-import { formRow } from "./modal";
+import { formRow, paneNote } from "./modal";
 import { buildParamSources } from "./paramSources";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
@@ -1975,7 +1975,7 @@ export async function buildMlContent(
   });
 
   const hint = document.createElement("div");
-  hint.className = "mc-chain-note";
+  hint.className = "mc-chain-note pane-note";
   hint.textContent =
     "Runs in Python. Project ▸ Help ▸ Prerequisites shows whether this machine has what ML needs, " +
     "and the command that installs what is missing.";
@@ -3639,9 +3639,8 @@ export function renderLeaderboard(host: HTMLElement, res: MlEvalResult, isClf: b
     const note = document.createElement("div");
     note.className = "mc-chain-note ml-tie-note";
     note.textContent =
-      `Top ${tied} are within their own fold-to-fold spread — this run does not separate them. ` +
-      `Choose on grounds it can support: fewer curves, a cheaper model, or one whose ` +
-      `importances hold across wells.`;
+      `Top ${tied} are within their own fold-to-fold spread: this run does not separate them.`;
+    host.appendChild(paneNote("Where the leading models are not separated by the run, choose on grounds it can support: fewer curves, a cheaper model, or one whose importances hold across wells."));
     host.appendChild(note);
   }
   renderScoreChart(host, res, isClf, tied);
@@ -3773,12 +3772,9 @@ export function renderMetricBars(
     const note = document.createElement("div");
     note.className = "mc-chain-note ml-consensus-note";
     note.textContent = isClf
-      ? `${ok[bestScoreIdx].algorithm} has the best accuracy and ${ok[bestSecIdx].algorithm} the best macro-F1. ` +
-        `Accuracy is dominated by the commonest class, macro-F1 weights every class equally — so the second ` +
-        `model is doing better on the thin facies, which is usually the ones worth predicting.`
-      : `${ok[bestScoreIdx].algorithm} has the best R² and ${ok[bestSecIdx].algorithm} the lowest RMSE. ` +
-        `R² is a share of variance explained and rewards a model tested over a wide range; RMSE is the error ` +
-        `in the units the answer gets quoted in. Where they disagree, RMSE is the one a volumetric inherits.`;
+      ? `${ok[bestScoreIdx].algorithm} has the best accuracy and ${ok[bestSecIdx].algorithm} the best macro-F1.`
+      : `${ok[bestScoreIdx].algorithm} has the best R² and ${ok[bestSecIdx].algorithm} the lowest RMSE.`;
+    wrap.appendChild(paneNote("Where two models lead on different scores: accuracy is dominated by the commonest class and macro-F1 weights every class equally, so the second is the one doing better on thin facies. R² is a share of variance explained and rewards a wide range; RMSE is the error in the units the answer is quoted in, and is the one a volumetric inherits."));
     wrap.appendChild(note);
   }
   host.appendChild(wrap);
@@ -4946,12 +4942,9 @@ export function renderPredictorConsensus(host: HTMLElement, res: MlEvalResult): 
     note.className = "mc-chain-note ml-consensus-note";
     note.textContent =
       bestTop === consensusTop
-        ? `${consensusTop} leads both the best-scoring model and the run as a whole — the same curve wins ` +
-          `whichever way the problem is fitted, which is the strongest form this evidence takes.`
-        : `The best-scoring model (${best?.algorithm}) leans hardest on ${bestTop}, but ${consensusTop} is what ` +
-          `carries across the run. Not a contradiction — ${bestTop} is that algorithm's preference, and a curve ` +
-          `only one algorithm relies on is a fact about the fit rather than about the rock. Both are worth ` +
-          `logging; only ${consensusTop} is worth planning around.`;
+        ? `${consensusTop} leads both the best-scoring model and the run as a whole.`
+        : `The best-scoring model (${best?.algorithm}) leans hardest on ${bestTop}; across the run ${consensusTop} carries.`;
+    wrap.appendChild(paneNote("A curve that leads whichever way the problem is fitted is the strongest form this evidence takes. A curve only one algorithm relies on is a fact about that fit rather than about the rock: worth logging, not worth planning around."));
     wrap.appendChild(note);
   }
   host.appendChild(wrap);

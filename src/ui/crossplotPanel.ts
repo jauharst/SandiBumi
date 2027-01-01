@@ -37,6 +37,7 @@ import {
   type PlotStatisticsRecord,
   type Viewport,
   type ViewportRef,
+  recordsShown,
 } from "./plotCanvas";
 import { parsePercentiles } from "./histogramPanel";
 import { AXIS_ALIASES, type AxisKind, type ChartOverlayDef } from "./chartOverlays";
@@ -1193,7 +1194,7 @@ export function drawCrossplot(
     limitCounts(plotXs, plotYs, plot.x, plot.y),
     opts.marginals ? plot.width - 2 : undefined,
   );
-  plot.drawTopNote(formatAxisRangeSummary(resolvedRanges), sampleBox.x0 - 6);
+  if (recordsShown()) plot.drawTopNote(formatAxisRangeSummary(resolvedRanges), sampleBox.x0 - 6);
   const pointColor = opts.color || plot.theme.series1;
 
   // Z coloring only when a Z curve is selected. Discrete class curves (electrofacies,
@@ -1261,7 +1262,7 @@ export function drawCrossplot(
   const marginalSummary = marginalHistograms
     ? ` · marginal displayed n X=${marginalHistograms.x?.displayedTotal ?? 0}, Y=${marginalHistograms.y?.displayedTotal ?? 0}`
     : "";
-  plot.ctx.fillText(
+  if (recordsShown()) plot.ctx.fillText(
     `${formatPlotRangePolicySummary(population, {
       statistics: true,
       fitInputs: opts.regression ? population.analysisCount : null,
@@ -1545,7 +1546,7 @@ export async function buildCrossplotContent(
   const scopeRow = document.createElement("div");
   scopeRow.style.display = "none";
   const scopeStaticHint = document.createElement("p");
-  scopeStaticHint.className = "modal-hint";
+  scopeStaticHint.className = "modal-hint pane-note";
   scopeStaticHint.textContent =
     "Context wells are display-only: brushing, parameter picks, zone writes, core and T-S overlays act on the active well only. " +
     "Zone/top windows are resolved per well by NAME (a well without that zone or top is skipped).";
@@ -1662,10 +1663,10 @@ export async function buildCrossplotContent(
   content.appendChild(canvas);
 
   const hint = document.createElement("p");
-  hint.className = "modal-hint";
+  hint.className = "modal-hint pane-note";
   content.appendChild(hint);
   const statisticsInfo = document.createElement("p");
-  statisticsInfo.className = "modal-hint";
+  statisticsInfo.className = "modal-hint plot-record";
   statisticsInfo.style.whiteSpace = "pre-wrap";
   content.appendChild(statisticsInfo);
   const updateHint = () => {
