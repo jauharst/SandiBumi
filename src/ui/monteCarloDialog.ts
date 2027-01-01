@@ -20,7 +20,7 @@ import {
 import { argumentUnitLabel } from "../depthUnitPref";
 import { loadCutoffDefaults } from "./cutoffs";
 import { formRow } from "./modal";
-import { canvasFont, readTheme } from "./plotCanvas";
+import { canvasFont, plotAxis, PlotCanvas, readTheme, SAMPLE_BOX_TOP } from "./plotCanvas";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
 import { requestRunCustody } from "./runCustody";
@@ -879,7 +879,8 @@ function drawHistogram(canvas: HTMLCanvasElement, z: McZoneResult, labels: PctLa
   const step = niceStep(maxCount, 4);
   const yMax = step * Math.ceil(maxCount / step); // tidy ceiling ≥ tallest bar
 
-  const pad = { l: opts.showYAxis ? 40 : 10, r: 12, t: 12, b: 30 };
+  // The top margin is the room the sample box takes.
+  const pad = { l: opts.showYAxis ? 40 : 10, r: 12, t: SAMPLE_BOX_TOP.x, b: 30 };
   const plotW = W - pad.l - pad.r;
   const plotH = H - pad.t - pad.b;
   ctx.font = canvasFont(readTheme(canvas), 10);
@@ -972,6 +973,19 @@ function drawHistogram(canvas: HTMLCanvasElement, z: McZoneResult, labels: PctLa
       ctx.fillText(lbl, x, pad.t - 1);
     }
   }
+
+  // The sample box: realizations in the bars over realizations that gave a value. The bars span
+  // every value, so none is past either end; a realization that gave no value is not a row.
+  const binned = binVals.reduce((sum, c) => sum + c, 0);
+  const axis = plotAxis("", 0, 1);
+  new PlotCanvas(canvas, axis, axis, { left: pad.l, right: pad.r, top: pad.t, bottom: pad.b }).drawSampleBox({
+    shown: binned,
+    total: binned,
+    left: 0,
+    right: 0,
+    above: null,
+    below: null,
+  });
 }
 
 // --- Sensitivity / tornado rendering ---------------------------------------

@@ -1761,10 +1761,8 @@ fall off (four numbers round a crossplot's box, two beside a histogram's).
   It is drawn in the TOP MARGIN above the right corner of the plot, never over the plot area, so
   it cannot cover a point; a plot that draws it takes `SAMPLE_BOX_TOP.xy` (two data axes) or
   `.x` (one) as its top margin. Crossplot, histogram, Pickett, the Buckles plot, the cutoff
-  crossplot, SandiMin's reconstruction scatter and the two ML plots draw it. (That scatter does
-  not appear on a real run yet: a SandiMin run records no unit for the curves it writes, the
-  plot read refuses a curve with no unit, and the pane drops each refused tool without a word.
-  Found here, not fixed here; its drawing was checked with made-up numbers only.)
+  crossplot, SandiMin's reconstruction scatter, the two ML plots and the tool panes' plots of
+  the next section draw it.
 - **Three counting rules, and `shown + left + right + above + below = total` is what they keep.**
   A missing value is not a row: "not measured" is not "off the plot". A side is the side of the
   DRAWING: on a reversed axis a value above the upper limit falls off the left. A row past a
@@ -1787,6 +1785,110 @@ fall off (four numbers round a crossplot's box, two beside a histogram's).
 
 Pinned from both sides by
 `a_plots_sample_box_counts_each_row_once_inside_the_limits_or_past_the_side_it_falls_off`.
+
+## The tool panes' plots are the shared plot canvas (2027-01-01)
+
+The calibration scatter (`fitScatter.ts`: Plug QC, the RtC fit, the S-factor fit), the flow-unit
+pane's two plots, the saturation-height pane's three and the capillary-pressure pane's two each
+drew on a context of their own, with their own axis and pixel arithmetic: no tick numbers, no
+sample box, no zoom, and the whole canvas painted in the plot ground. They are now drawn by
+`PlotCanvas`, so each has the gridded plot area, the sample box and an adjustable scale.
+
+- **One call wires a plot: `attachPlot(canvas, draw, opts)`** (`plotCanvas.ts`). `draw` is given
+  the zoomed window (null = the plot's own opening window) and returns the `PlotCanvas` it drew,
+  or null where there is nothing to draw. The helper holds the window, Ctrl+wheel, the drag, the
+  double-click and the redraw on a size change, and makes the first draw at once. A new plot in
+  a tool pane is a draw function and this call, never a context of its own; `openingLimits` and
+  `plotAxis` state the opening window.
+- **Where a drag already means something, the plot does not pan** (`pan: false`): on the two
+  saturation-height plots a drag nudges the free-water level, and on the scan a click picks a
+  level. The wheel and the double-click stay. The shared pan gives the cursor back only after a
+  pan, because it hears every mouse-up in the window and a pane may have set a cursor of its own.
+- **A click or a hover is placed by the plot's own mapping** (`plot.toData`, `plot.toPx`), never
+  by restating its margins: the scan's click used to repeat the drawing's left margin as a
+  number, and would have picked the wrong level under any zoom.
+- **A sample past an axis limit is counted, never moved to the edge.** The saturation-height
+  plot pinned a saturation above one to its top edge; it now opens on 0 to 1 and the box says
+  how many samples are above. A sample with no place on a decade axis (no height, no porosity)
+  is counted off the low end, so a box's total is every sample the fit was given.
+- **A decade axis showing less than two decades marks the 2 and the 5 of each decade too**
+  (`PlotCanvas.ticks`). One number on an axis cannot be read; the calibration scatter had this
+  rule of its own and the shared canvas, the main crossplot and Pickett included, now has it.
+- **A window with no room round the data has the data's own smallest and largest value as its
+  limits** (`openingLimits` with no padding), never a value worked back from a logarithm. On
+  real core plugs the flow-unit histogram read 322 of 323 with 1 past the left end, while that
+  plug was drawn in the first bar: 0.069 had come back as 0.06900000000000002.
+- **A curve is not a set of samples and carries no box**: the scan of free-water levels, the
+  Lorenz curve, the depth-registration overlay and correlogram, the saturation envelope, the
+  Monte Carlo tornado. They are left as they were, except the scan, which sits under a
+  converted plot and was moved with it.
+- **Monte Carlo's histogram keeps its own drawing and settings and states its count in the
+  same box**: realizations in the bars over realizations that gave a value. The bars span every
+  value, so nothing is past either end.
+- **The canvas classes say what a plot needs**: `.mc-xy` for a crossplot with its box (340 px),
+  `.mc-strip` for a histogram strip with its box (240 px); `.mc-hist` alone is the old 200 px.
+
+Checked with made-up numbers in the preview (every converted plot, a zoomed one included: the
+box's five numbers add up to its total) and pinned by
+`a_plots_sample_box_counts_each_row_once_inside_the_limits_or_past_the_side_it_falls_off`.
+
+## A SandiMin run records the unit of each curve it writes (2027-01-01)
+
+Until it did, no plot could read a SandiMin result: the plot's read refuses a computed curve
+with no unit as a quantity it cannot name, a module run declares its outputs' units from its
+manifest, and SandiMin is not a module run. Measured on a field study: 0 of the 43 SandiMin
+curves of one well could be crossplotted, and the pane's own reconstruction scatter dropped
+every tool without a word.
+
+- **The rule is one function, `sandimin::output_units`, and it reads the run's own record**:
+  which log each tool read, which curves were written. A run declares its units after its
+  write; a failed declaration costs the labels, never the run.
+- **A run states units for the curves it PRODUCED, and for no other.** A zone run whose model
+  does not read a tool rewrites that tool's rebuilt log and residual to clear them inside the
+  zone, so they are held under its name and listed in its record; the rule says nothing about
+  them, and they keep the unit the run that produced them stated. The grain density likewise,
+  where the run writes none. A name is read as the run's own output family before it is read
+  as a volume (a prefix of `VOL` is not all fractions), and an unclipped saturation twin is
+  matched by its whole name.
+- **The last run to write a curve states its unit.** Zone runs that read one tool from logs in
+  different units build a curve of mixed units, and no label can be right for it; the label is
+  the last run's. Known, and not cured here.
+- **A volume, a share of the solids, a porosity, a saturation, the clay volume and the moved
+  hydrocarbon are `v/v`. The misfit, the quality, a tool's residual and the saturation-method
+  code have no dimension (`-`).**
+- **A rebuilt log is in the unit of the log the run READ for that tool**, and the grain density
+  in the density log's unit: the run's own premise is that the endpoints are in those units.
+  Never a constant - on a well whose density is in kg/m3 both say kg/m3. Where that log states
+  no unit, none is recorded: not known is not guessed, and a plot still refuses that one curve.
+- **An older project gets the same units once, when it is opened**
+  (`sandimin::backfill_output_units`, marked in `project_meta`). Each curve takes its unit from
+  the record of the run that holds its rows NOW; where that run only cleared the curve, from
+  the newest earlier SandiMin run of the well that produced it. A restored SandiMin version
+  counts (a restore carries the restored run's record; it is told from a restore of anything
+  else by the module that record names). A curve that already has a unit row is left alone,
+  and a curve no SandiMin run holds is never labelled, whatever its name looks like. It adds
+  rows and rewrites nothing, so it takes no backup, and a failure is a note, not a failed
+  open. **One transaction, every unit and the mark or nothing**, and an imported log's unit is
+  looked up once, not once for every run that read it. Measured on a field study of 116
+  million computed rows (2,251 SandiMin runs; 2,044 curves on 49 wells given a unit): 32.5 s
+  with a commit for each row and a lookup for each tool of each run, 17 s after, in a debug
+  build, once. What is left is the one read of the current store, which has no index.
+- **What it does not cure: a rebuilt log whose input's unit token the unit registry does not
+  know.** The token is copied as the log states it (`OHMM`, `US/F`, `B/C3`), and the plot's read
+  types a computed curve by its unit alone, where it types the imported log by its family. So a
+  rebuilt resistivity or U log is still refused by the general plots, by name. Adding those
+  tokens to the registry changes how every import and every module reads a unit: a decision,
+  not part of this. Do not record a family's unit in place of the token to get round it - the
+  import does not convert a token it does not know, so that would state a unit nobody checked.
+- **The pane's reconstruction scatter does not go through the plot's typed read.** Its axes are
+  each tool's own range and carry no unit. It reads the rebuilt log and the log the run read
+  (from the run's input set where that is a delivered set) whole, on their own depths, and
+  pairs them BY DEPTH (`pairByDepth`), never by position; a tool it cannot draw is named under
+  the plot, not dropped.
+
+Pinned from both sides by
+`a_sandimin_run_records_the_unit_of_each_curve_it_writes_and_a_rebuilt_log_takes_the_unit_of_the_log_it_read`
+(a constant unit fails it on the kg/m3 well; no declaration fails it on the first curve).
 
 ## A pane shows fields, not notes (2026-12-31)
 

@@ -8,7 +8,7 @@ import {
 } from "../ipc";
 import { buildLogSetPicker } from "./logSetPicker";
 import { formRow } from "./modal";
-import { attachResizeRedraw, canvasFont, readTheme } from "./plotCanvas";
+import { attachPlot, limitCounts, openingLimits, plotAxis, PlotCanvas, SAMPLE_BOX_TOP, type Viewport } from "./plotCanvas";
 import { preferredCurveSelect } from "./plotCommon";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
@@ -404,10 +404,11 @@ function renderResults(host: HTMLElement, res: CuddyFoilResult, ctl: FwlCtl): ()
   cap.textContent = "BVW vs height above FWL (log–log) with the fitted FOIL line — drag to nudge the FWL";
   host.appendChild(cap);
   const canvas = document.createElement("canvas");
-  canvas.className = "mc-hist";
+  canvas.className = "mc-hist mc-xy plot-canvas";
   host.appendChild(canvas);
-  drawFoil(canvas, res);
-  detachers.push(attachResizeRedraw(canvas, () => drawFoil(canvas, res)));
+  // A drag on this plot nudges the free-water level, so it does not pan: Ctrl+wheel zooms and
+  // a double-click gives the opening window again.
+  detachers.push(attachPlot(canvas, (view) => drawFoil(canvas, res, view), { pan: false }).dispose);
   attachFwlDrag(canvas, () => res.fwl_used, ctl);
 
   if (res.scan.length > 0) {
@@ -416,22 +417,20 @@ function renderResults(host: HTMLElement, res: CuddyFoilResult, ctl: FwlCtl): ()
     scap.textContent = "FWL scan — fit residual vs candidate free-water level (Cuddy Eq 19) — click to pick";
     host.appendChild(scap);
     const scanCanvas = document.createElement("canvas");
-    scanCanvas.className = "mc-hist";
+    scanCanvas.className = "mc-hist plot-canvas";
     host.appendChild(scanCanvas);
-    drawScan(scanCanvas, res);
-    detachers.push(attachResizeRedraw(scanCanvas, () => drawScan(scanCanvas, res)));
-    // Click-to-pick a candidate FWL straight off the scan curve.
+    // A curve, not samples, so it carries no sample box. A click picks a candidate level, so
+    // a drag does not pan here either.
+    const scan = attachPlot(scanCanvas, (view) => drawScan(scanCanvas, res, view), { pan: false });
+    detachers.push(scan.dispose);
     scanCanvas.style.cursor = "crosshair";
     scanCanvas.addEventListener("click", (e) => {
+      const plot = scan.plot();
+      if (!plot) return;
       const rect = scanCanvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const w = scanCanvas.clientWidth || 360;
-      const padL = 48;
+      const [fwl] = plot.toData(e.clientX - rect.left, e.clientY - rect.top);
       const xs = res.scan.map((p) => p.fwl);
-      const xmin = Math.min(...xs);
-      const xmax = Math.max(...xs);
-      const fwl = xmin + ((x - padL) / (w - padL - 8)) * (xmax - xmin);
-      if (Number.isFinite(fwl)) ctl.setFwl(Math.min(xmax, Math.max(xmin, fwl)));
+      if (Number.isFinite(fwl)) ctl.setFwl(Math.min(Math.max(...xs), Math.max(Math.min(...xs), fwl)));
     });
   }
 
@@ -440,127 +439,44 @@ function renderResults(host: HTMLElement, res: CuddyFoilResult, ctl: FwlCtl): ()
   };
 }
 
-/** Log–log scatter of (H, BVW) with the fitted power-law line. */
-function drawFoil(canvas: HTMLCanvasElement, res: CuddyFoilResult): void {
-  const theme = readTheme(canvas);
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 360;
-  const h = canvas.clientHeight || 200;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, w, h);
-
-  const pts = res.points.filter((p) => p.h > 0 && p.bvw > 0);
-  if (pts.length === 0) return;
-  const lx = pts.map((p) => Math.log10(p.h));
-  const ly = pts.map((p) => Math.log10(p.bvw));
-  const xmin = Math.min(...lx);
-  const xmax = Math.max(...lx);
-  const ymin = Math.min(...ly);
-  const ymax = Math.max(...ly);
-  const padL = 44;
-  const padB = 22;
-  const X = (v: number) => padL + ((v - xmin) / (xmax - xmin || 1)) * (w - padL - 8);
-  const Y = (v: number) => 8 + (1 - (v - ymin) / (ymax - ymin || 1)) * (h - padB - 8);
-
-  // Axes.
-  ctx.strokeStyle = theme.axis;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(padL, 8);
-  ctx.lineTo(padL, h - padB);
-  ctx.lineTo(w - 8, h - padB);
-  ctx.stroke();
-  ctx.fillStyle = theme.text;
-  ctx.font = canvasFont(theme, 10, 400);
-  ctx.textAlign = "center";
-  ctx.fillText("log10 H (height above FWL)", (padL + w) / 2, h - 4);
-  ctx.save();
-  ctx.translate(11, (h - padB) / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText("log10 BVW", 0, 0);
-  ctx.restore();
-
-  // Scatter.
-  ctx.fillStyle = theme.accent2;
-  for (let i = 0; i < pts.length; i++) {
-    ctx.beginPath();
-    ctx.arc(X(lx[i]), Y(ly[i]), 1.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Fitted line: log10 BVW = log10 a + b·log10 H.
-  const loga = Math.log10(res.a);
-  ctx.strokeStyle = theme.accent;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(X(xmin), Y(loga + res.b * xmin));
-  ctx.lineTo(X(xmax), Y(loga + res.b * xmax));
-  ctx.stroke();
+/** Bulk volume of water against height above the free-water level on two decade axes, with
+ *  the fitted power law. A sample with no height or no water has no place on a decade axis and
+ *  is counted off the low end in the sample box. */
+function drawFoil(canvas: HTMLCanvasElement, res: CuddyFoilResult, view: Viewport | null): PlotCanvas | null {
+  const hs = res.points.map((p) => p.h);
+  const bvw = res.points.map((p) => p.bvw);
+  const ox = openingLimits(hs, true);
+  const oy = openingLimits(bvw, true);
+  if (!ox || !oy) return null;
+  const plot = new PlotCanvas(
+    canvas,
+    plotAxis("height above the free-water level", view?.xMin ?? ox[0], view?.xMax ?? ox[1], true),
+    plotAxis("bulk volume of water", view?.yMin ?? oy[0], view?.yMax ?? oy[1], true),
+    { top: SAMPLE_BOX_TOP.xy },
+  );
+  plot.drawFrame();
+  plot.drawScatter(hs, bvw, plot.theme.series1, 1.6);
+  // BVW = a x H^b: a straight line on two decade axes.
+  const at = (h: number): [number, number] => [h, res.a * Math.pow(h, res.b)];
+  plot.drawLine([at(plot.x.min), at(plot.x.max)], plot.theme.accent, 2);
+  plot.drawSampleBox(limitCounts(hs, bvw, plot.x, plot.y));
+  return plot;
 }
 
-/** FWL scan residual curve with the minimum marked. */
-function drawScan(canvas: HTMLCanvasElement, res: CuddyFoilResult): void {
-  const theme = readTheme(canvas);
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 360;
-  const h = canvas.clientHeight || 200;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, w, h);
-
-  const s = res.scan;
-  if (s.length === 0) return;
-  const xs = s.map((p) => p.fwl);
-  const ys = s.map((p) => p.residual);
-  const xmin = Math.min(...xs);
-  const xmax = Math.max(...xs);
-  const ymin = Math.min(...ys);
-  const ymax = Math.max(...ys);
-  const padL = 48;
-  const padB = 22;
-  const X = (v: number) => padL + ((v - xmin) / (xmax - xmin || 1)) * (w - padL - 8);
-  const Y = (v: number) => 8 + (1 - (v - ymin) / (ymax - ymin || 1)) * (h - padB - 8);
-
-  ctx.strokeStyle = theme.axis;
-  ctx.beginPath();
-  ctx.moveTo(padL, 8);
-  ctx.lineTo(padL, h - padB);
-  ctx.lineTo(w - 8, h - padB);
-  ctx.stroke();
-  ctx.fillStyle = theme.text;
-  ctx.font = canvasFont(theme, 10, 400);
-  ctx.textAlign = "center";
-  ctx.fillText("candidate FWL (TVDSS)", (padL + w) / 2, h - 4);
-
-  ctx.strokeStyle = theme.accent2;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  s.forEach((p, i) => {
-    const x = X(p.fwl);
-    const y = Y(p.residual);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-
-  if (res.fwl_best != null) {
-    ctx.strokeStyle = theme.accent;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(X(res.fwl_best), 8);
-    ctx.lineTo(X(res.fwl_best), h - padB);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
+/** The fit's residual against each candidate free-water level, with the best one marked. */
+function drawScan(canvas: HTMLCanvasElement, res: CuddyFoilResult, view: Viewport | null): PlotCanvas | null {
+  const ox = openingLimits(res.scan.map((p) => p.fwl), false, 0);
+  const oy = openingLimits(res.scan.map((p) => p.residual));
+  if (!ox || !oy) return null;
+  const plot = new PlotCanvas(
+    canvas,
+    plotAxis("candidate free-water level (TVDSS)", view?.xMin ?? ox[0], view?.xMax ?? ox[1]),
+    plotAxis("fit residual", view?.yMin ?? oy[0], view?.yMax ?? oy[1]),
+  );
+  plot.drawFrame();
+  plot.drawLine(res.scan.map((p): [number, number] => [p.fwl, p.residual]), plot.theme.series1, 1.5);
+  if (res.fwl_best != null) plot.drawVMarker(res.fwl_best, plot.theme.accent);
+  return plot;
 }
 
 /** Height-domain fit results: param table, per-RT tabs, diagnostics, and the Sw-vs-height
@@ -627,12 +543,12 @@ function renderShfResults(host: HTMLElement, res: ShfFitResult, ctl: FwlCtl): ()
       `Sw vs height above FWL (log H) with the fitted ${res.method} curve — drag to nudge the FWL`;
     detail.appendChild(cap);
     const canvas = document.createElement("canvas");
-    canvas.className = "mc-hist";
+    canvas.className = "mc-hist mc-xy plot-canvas";
     detail.appendChild(canvas);
     const pts = gp ? res.points.filter((p) => p.rt === gp.rt) : res.points;
     const curve = gp ? gp.curve : res.curve;
-    drawShfFit(canvas, pts, curve);
-    detachPlot = attachResizeRedraw(canvas, () => drawShfFit(canvas, pts, curve));
+    // A drag nudges the free-water level here too, so the plot zooms by the wheel only.
+    detachPlot = attachPlot(canvas, (view) => drawShfFit(canvas, pts, curve, view), { pan: false }).dispose;
     attachFwlDrag(canvas, ctl.getFwl, ctl);
   };
 
@@ -661,83 +577,29 @@ function renderShfResults(host: HTMLElement, res: ShfFitResult, ctl: FwlCtl): ()
   return () => detachPlot?.();
 }
 
-/** Sw (linear, 0–1) vs height (log10) scatter + the fitted Sw(H) curve. */
+/** Water saturation against height above the free-water level (a decade axis), with the
+ *  fitted curve. The plot opens on saturations of 0 to 1; a sample past that is not moved to
+ *  the edge, it is counted above or below in the sample box. */
 function drawShfFit(
   canvas: HTMLCanvasElement,
   points: { h: number; sw: number }[],
   curve: [number, number][],
-): void {
-  const theme = readTheme(canvas);
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 360;
-  const h = canvas.clientHeight || 200;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, w, h);
-
-  const pts = points.filter((p) => p.h > 0 && p.sw > 0);
-  const curvePos = curve.filter(([hh]) => hh > 0);
-  if (pts.length === 0 && curvePos.length === 0) return;
-  const lx = pts.map((p) => Math.log10(p.h));
-  const lc = curvePos.map(([hh]) => Math.log10(hh));
-  const xmin = Math.min(...lx, ...lc);
-  const xmax = Math.max(...lx, ...lc);
-  const padL = 40;
-  const padB = 22;
-  const X = (v: number) => padL + ((v - xmin) / (xmax - xmin || 1)) * (w - padL - 8);
-  const Y = (sw: number) => 8 + (1 - Math.min(1, Math.max(0, sw))) * (h - padB - 8); // Sw 0..1
-
-  // Axes.
-  ctx.strokeStyle = theme.axis;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(padL, 8);
-  ctx.lineTo(padL, h - padB);
-  ctx.lineTo(w - 8, h - padB);
-  ctx.stroke();
-  ctx.fillStyle = theme.text;
-  ctx.font = canvasFont(theme, 10, 400);
-  ctx.textAlign = "center";
-  ctx.fillText("log10 H (height above FWL)", (padL + w) / 2, h - 4);
-  ctx.save();
-  ctx.translate(11, (h - padB) / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText("Sw", 0, 0);
-  ctx.restore();
-  // Sw gridlines at 0 / 0.5 / 1.
-  ctx.strokeStyle = theme.grid;
-  ctx.globalAlpha = 0.4;
-  for (const sw of [0, 0.5, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(padL, Y(sw));
-    ctx.lineTo(w - 8, Y(sw));
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-
-  // Scatter.
-  ctx.fillStyle = theme.accent2;
-  for (let i = 0; i < pts.length; i++) {
-    ctx.beginPath();
-    ctx.arc(X(lx[i]), Y(pts[i].sw), 1.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Fitted curve.
-  ctx.strokeStyle = theme.accent;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  let pen = false;
-  for (const [hh, sw] of curvePos) {
-    const x = X(Math.log10(hh));
-    const y = Y(sw);
-    if (pen) ctx.lineTo(x, y);
-    else ctx.moveTo(x, y);
-    pen = true;
-  }
-  ctx.stroke();
+  view: Viewport | null,
+): PlotCanvas | null {
+  const hs = points.map((p) => p.h);
+  const sw = points.map((p) => p.sw);
+  const drawn = curve.filter(([h]) => h > 0);
+  const ox = openingLimits([...hs, ...drawn.map(([h]) => h)], true);
+  if (!ox) return null;
+  const plot = new PlotCanvas(
+    canvas,
+    plotAxis("height above the free-water level", view?.xMin ?? ox[0], view?.xMax ?? ox[1], true),
+    plotAxis("water saturation", view?.yMin ?? 0, view?.yMax ?? 1),
+    { top: SAMPLE_BOX_TOP.xy },
+  );
+  plot.drawFrame();
+  plot.drawScatter(hs, sw, plot.theme.series1, 1.6);
+  plot.drawLine(drawn, plot.theme.accent, 2);
+  plot.drawSampleBox(limitCounts(hs, sw, plot.x, plot.y));
+  return plot;
 }

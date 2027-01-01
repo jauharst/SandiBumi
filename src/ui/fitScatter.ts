@@ -1,4 +1,17 @@
-import { attachResizeRedraw, attachScatterTooltip, canvasFont, faciesColor, fitCanvasBackingStore, readTheme } from "./plotCanvas";
+import {
+  attachResizeRedraw,
+  attachScatterTooltip,
+  attachZoomPan,
+  canvasFont,
+  faciesColor,
+  fitCanvasBackingStore,
+  limitCounts,
+  PlotCanvas,
+  readTheme,
+  SAMPLE_BOX_TOP,
+  type Viewport,
+  type ViewportRef,
+} from "./plotCanvas";
 import { buildImageExportButtons } from "./plotExport";
 import { setStatus } from "../state";
 import { applyPlotRecordLimit } from "./plotLimits";
@@ -57,44 +70,6 @@ export interface FitScatterSpec {
   logY?: boolean;
 }
 
-interface Frame {
-  padL: number;
-  padR: number;
-  padT: number;
-  padB: number;
-  xmin: number;
-  xmax: number;
-  ymin: number;
-  ymax: number;
-  w: number;
-  h: number;
-}
-
-function nice(v: number): string {
-  if (!Number.isFinite(v)) return "—";
-  const a = Math.abs(v);
-  if (a === 0) return "0";
-  if (a < 0.001 || a >= 100000) return v.toExponential(1);
-  if (a < 1) return v.toFixed(4);
-  if (a < 100) return v.toFixed(2);
-  return v.toFixed(0);
-}
-
-/** Rounded tick step for a span, so labels land on readable numbers. */
-function tickStep(span: number): number {
-  if (!(span > 0) || !Number.isFinite(span)) return 1;
-  const raw = span / 4;
-  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const norm = raw / mag;
-  const step = norm >= 5 ? 5 : norm >= 2 ? 2 : 1;
-  return step * mag;
-}
-
-/** Value → plot space. A decade axis works in log10 throughout, so every window, tick and hit
- *  test below is in the SAME space and there is only one place the transform happens. */
-const fwd = (v: number, log: boolean): number => (log ? Math.log10(v) : v);
-const inv = (v: number, log: boolean): number => (log ? Math.pow(10, v) : v);
-
 /** Can this point be drawn on these axes? A value at or below zero has no position on a decade
  *  axis, and flooring it to the smallest positive value would state a magnitude it does not have. */
 function usable(p: FitScatterPoint, spec: FitScatterSpec): boolean {
@@ -104,36 +79,12 @@ function usable(p: FitScatterPoint, spec: FitScatterSpec): boolean {
   return true;
 }
 
-interface Tick {
-  /** Plot space. */
-  at: number;
-  label: string;
-}
+/** Value to plot space and back: a decade axis is padded and sampled in log10. */
+const fwd = (v: number, log: boolean): number => (log ? Math.log10(v) : v);
+const inv = (v: number, log: boolean): number => (log ? Math.pow(10, v) : v);
 
-function ticksFor(lo: number, hi: number, log: boolean): Tick[] {
-  const out: Tick[] = [];
-  if (!log) {
-    const s = tickStep(hi - lo);
-    for (let v = Math.ceil(lo / s) * s; v <= hi; v += s) out.push({ at: v, label: nice(v) });
-    return out;
-  }
-  const d0 = Math.floor(lo);
-  const d1 = Math.ceil(hi);
-  if (!Number.isFinite(d0) || !Number.isFinite(d1) || d1 - d0 > 12) return out;
-  // Inside a couple of decades the 1-2-5 rungs are what makes a log axis readable; beyond that
-  // they crowd into a smear and the decades alone carry it.
-  const mantissas = d1 - d0 <= 2 ? [1, 2, 5] : [1];
-  for (let d = d0; d <= d1; d++) {
-    for (const m of mantissas) {
-      const at = d + Math.log10(m);
-      if (at < lo || at > hi) continue;
-      out.push({ at, label: nice(m * Math.pow(10, d)) });
-    }
-  }
-  return out;
-}
-
-function frameFor(spec: FitScatterSpec, w: number, h: number): Frame | null {
+/** The window the plot opens on, in data values - or null where no point can be drawn. */
+function autoWindow(spec: FitScatterSpec): Viewport | null {
   const lx = !!spec.logX;
   const ly = !!spec.logY;
   const pts = spec.points.filter((p) => usable(p, spec));
@@ -151,7 +102,7 @@ function frameFor(spec: FitScatterSpec, w: number, h: number): Frame | null {
     xmin = ymin = lo;
     xmax = ymax = hi;
   } else if (spec.line.kind === "origin") {
-    // Proportionality is the claim being made, so the origin has to be on the page — except on a
+    // Proportionality is the claim being made, so the origin has to be on the page - except on a
     // decade axis, where zero is infinitely far away and the demand is meaningless.
     if (!lx) {
       xmin = Math.min(0, xmin);
@@ -166,134 +117,68 @@ function frameFor(spec: FitScatterSpec, w: number, h: number): Frame | null {
   const padX = (xmax - xmin) * 0.04 || 1;
   const padY = (ymax - ymin) * 0.04 || 1;
   return {
-    padL: 52,
-    padR: 10,
-    padT: 10,
-    padB: 30,
-    xmin: xmin - padX,
-    xmax: xmax + padX,
-    ymin: ymin - padY,
-    ymax: ymax + padY,
-    w,
-    h,
+    xMin: inv(xmin - padX, lx),
+    xMax: inv(xmax + padX, lx),
+    yMin: inv(ymin - padY, ly),
+    yMax: inv(ymax + padY, ly),
   };
 }
 
-function draw(canvas: HTMLCanvasElement, spec: FitScatterSpec): void {
-  const theme = readTheme(canvas);
-  const dpr = fitCanvasBackingStore(canvas);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  // The backing store is sized in DEVICE pixels; everything below is written in CSS pixels, so
-  // the transform has to carry the ratio or a HiDPI screen draws the whole plot at half scale in
-  // the top-left corner. Same idiom as cutoffDialog/histogramPanel.
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const w = canvas.clientWidth || 380;
-  const h = canvas.clientHeight || 220;
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, w, h);
-
-  const fr = frameFor(spec, w, h);
-  if (!fr) {
+/** Draws the scatter on the shared plot canvas: the gridded plot area, the reference line, the
+ *  points by well, and the sample box. `view` is a zoomed window; null is the opening one.
+ *  Returns null where there is nothing to draw. */
+function draw(canvas: HTMLCanvasElement, spec: FitScatterSpec, view: Viewport | null): PlotCanvas | null {
+  fitCanvasBackingStore(canvas);
+  const auto = autoWindow(spec);
+  const win = view ?? auto;
+  if (!win) {
+    const theme = readTheme(canvas);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    const w = canvas.clientWidth || 380;
+    const h = canvas.clientHeight || 220;
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = theme.text;
     ctx.font = canvasFont(theme, 11, 400);
     ctx.textAlign = "center";
     ctx.fillText("no points returned", w / 2, h / 2);
-    return;
+    return null;
   }
-  const X = (v: number) => fr.padL + ((v - fr.xmin) / (fr.xmax - fr.xmin)) * (w - fr.padL - fr.padR);
-  const Y = (v: number) => fr.padT + (1 - (v - fr.ymin) / (fr.ymax - fr.ymin)) * (h - fr.padT - fr.padB);
-
-  // Ticks and gridlines.
-  ctx.font = canvasFont(theme, 9, 400);
-  ctx.strokeStyle = theme.grid;
-  ctx.lineWidth = 1;
-  ctx.fillStyle = theme.text;
-  ctx.textAlign = "center";
-  for (const t of ticksFor(fr.xmin, fr.xmax, !!spec.logX)) {
-    const px = X(t.at);
-    ctx.beginPath();
-    ctx.moveTo(px, fr.padT);
-    ctx.lineTo(px, h - fr.padB);
-    ctx.stroke();
-    ctx.fillText(t.label, px, h - fr.padB + 12);
-  }
-  ctx.textAlign = "right";
-  for (const t of ticksFor(fr.ymin, fr.ymax, !!spec.logY)) {
-    const py = Y(t.at);
-    ctx.beginPath();
-    ctx.moveTo(fr.padL, py);
-    ctx.lineTo(w - fr.padR, py);
-    ctx.stroke();
-    ctx.fillText(t.label, fr.padL - 4, py + 3);
-  }
-
-  // Axes.
-  ctx.strokeStyle = theme.axis;
-  ctx.beginPath();
-  ctx.moveTo(fr.padL, fr.padT);
-  ctx.lineTo(fr.padL, h - fr.padB);
-  ctx.lineTo(w - fr.padR, h - fr.padB);
-  ctx.stroke();
+  const plot = new PlotCanvas(
+    canvas,
+    { label: spec.xLabel, min: win.xMin, max: win.xMax, log: !!spec.logX, invert: false },
+    { label: spec.yLabel, min: win.yMin, max: win.yMax, log: !!spec.logY, invert: false },
+    { top: SAMPLE_BOX_TOP.xy },
+  );
+  plot.drawFrame();
 
   // The reference line, drawn UNDER the points so a dense cloud is not hidden by it. Sampled
-  // across the window rather than drawn end to end: on a decade axis y = slope·x is not a straight
+  // across the window rather than drawn end to end: on a decade axis y = slope*x is not a straight
   // line in plot space, and sampling is the one version that is right on every axis combination.
   const slope = spec.line.kind === "identity" ? 1 : spec.line.kind === "origin" ? spec.line.slope : NaN;
   if (Number.isFinite(slope)) {
-    ctx.strokeStyle = theme.accent;
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash(spec.line.kind === "identity" ? [5, 4] : []);
-    ctx.beginPath();
-    let started = false;
-    const steps = 64;
-    for (let i = 0; i <= steps; i++) {
-      const px = fr.xmin + ((fr.xmax - fr.xmin) * i) / steps;
-      const yv = slope * inv(px, !!spec.logX);
-      if (!Number.isFinite(yv) || (spec.logY && !(yv > 0))) {
-        started = false;
-        continue;
-      }
-      const py = fwd(yv, !!spec.logY);
-      if (py < fr.ymin || py > fr.ymax) {
-        started = false;
-        continue;
-      }
-      if (started) ctx.lineTo(X(px), Y(py));
-      else {
-        ctx.moveTo(X(px), Y(py));
-        started = true;
-      }
+    const lx = !!spec.logX;
+    const x0 = fwd(plot.x.min, lx);
+    const x1 = fwd(plot.x.max, lx);
+    const line: [number, number][] = [];
+    for (let i = 0; i <= 64; i++) {
+      const vx = inv(x0 + ((x1 - x0) * i) / 64, lx);
+      const vy = slope * vx;
+      if (Number.isFinite(vy) && (!spec.logY || vy > 0)) line.push([vx, vy]);
     }
-    ctx.stroke();
-    ctx.setLineDash([]);
+    plot.drawLine(line, plot.theme.accent, 1.6, spec.line.kind === "identity" ? [5, 4] : []);
   }
 
-  // Points, coloured by well. Anything outside the window is SKIPPED, not clamped to an edge —
-  // a point pinned to the frame states a value it does not have (same rule as the point tracks).
+  // Points, coloured by well. A point outside the window is not drawn and not moved to an edge:
+  // it is counted in the sample box on the side it falls off.
   const groups = [...new Set(spec.points.map((p) => p.group))];
   const colorOf = new Map(groups.map((g, i) => [g, faciesColor(i)]));
-  for (const p of spec.points) {
-    if (!usable(p, spec)) continue;
-    const px = fwd(p.x, !!spec.logX);
-    const py = fwd(p.y, !!spec.logY);
-    if (px < fr.xmin || px > fr.xmax || py < fr.ymin || py > fr.ymax) continue;
-    ctx.fillStyle = colorOf.get(p.group) ?? theme.accent2;
-    ctx.beginPath();
-    ctx.arc(X(px), Y(py), 2.1, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Axis titles.
-  ctx.fillStyle = theme.text;
-  ctx.font = canvasFont(theme, 10, 500);
-  ctx.textAlign = "center";
-  ctx.fillText(spec.xLabel, (fr.padL + w - fr.padR) / 2, h - 4);
-  ctx.save();
-  ctx.translate(11, (fr.padT + h - fr.padB) / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText(spec.yLabel, 0, 0);
-  ctx.restore();
+  const xs = spec.points.map((p) => p.x);
+  const ys = spec.points.map((p) => p.y);
+  plot.drawScatter(xs, ys, spec.points.map((p) => colorOf.get(p.group) ?? plot.theme.accent2), 2.1);
+  plot.drawSampleBox(limitCounts(xs, ys, plot.x, plot.y));
+  return plot;
 }
 
 /** Legend of the wells contributing points, in the same colour order the canvas uses. */
@@ -356,7 +241,7 @@ export function buildFitScatter(spec: FitScatterSpec): FitScatter {
   head.appendChild(cap);
 
   const canvas = document.createElement("canvas");
-  canvas.className = "mc-hist plot-canvas";
+  canvas.className = "mc-hist mc-xy plot-canvas";
   head.appendChild(buildImageExportButtons(
     () => canvas,
     spec.exportName,
@@ -370,30 +255,31 @@ export function buildFitScatter(spec: FitScatterSpec): FitScatter {
   wrap.appendChild(canvas);
   wrap.appendChild(buildLegend(spec.points));
 
-  const redraw = () => draw(canvas, spec);
+  // The same plot every other pane has: Ctrl+wheel to zoom, drag to pan, double-click for the
+  // opening window again.
+  const view: ViewportRef = { current: null };
+  let plot: PlotCanvas | null = null;
+  const redraw = () => {
+    plot = draw(canvas, spec, view.current);
+  };
   // The FIRST paint is the caller's, synchronously after inserting `el`, and deliberately NOT
   // deferred to requestAnimationFrame: rAF only fires while the tab is compositing, so in an
-  // occluded or background window the plot would stay blank until something resized it — and
+  // occluded or background window the plot would stay blank until something resized it - and
   // `attachResizeRedraw` schedules through rAF too, so there is no fallback. Reading clientWidth
   // after insertion forces layout, which is all the first draw needs.
   const stopResize = attachResizeRedraw(canvas, redraw);
+  const stopZoom = attachZoomPan({ canvas, getPlot: () => plot, view, redraw });
 
   // Hover readout: which well and depth a point came from. On a calibration this is the question
-  // that follows "one of these is off the trend" — and the answer is not in the table.
+  // that follows "one of these is off the trend" - and the answer is not in the table.
   const stopTip = attachScatterTooltip(canvas, (px, py) => {
-    const fr = frameFor(spec, canvas.clientWidth || 380, canvas.clientHeight || 220);
-    if (!fr) return null;
-    const w = fr.w;
-    const h = fr.h;
-    const X = (v: number) => fr.padL + ((v - fr.xmin) / (fr.xmax - fr.xmin)) * (w - fr.padL - fr.padR);
-    const Y = (v: number) => fr.padT + (1 - (v - fr.ymin) / (fr.ymax - fr.ymin)) * (h - fr.padT - fr.padB);
+    if (!plot || !plot.inPlot(px, py)) return null;
     let best: FitScatterPoint | null = null;
-    let bestD = 81; // 9 px, squared — beyond that the pointer is not on a point
+    let bestD = 81; // 9 px, squared - beyond that the pointer is not on a point
     for (const p of spec.points) {
       if (!usable(p, spec)) continue;
-      const dx = X(fwd(p.x, !!spec.logX)) - px;
-      const dy = Y(fwd(p.y, !!spec.logY)) - py;
-      const d = dx * dx + dy * dy;
+      const [qx, qy] = plot.toPx(p.x, p.y);
+      const d = (qx - px) * (qx - px) + (qy - py) * (qy - py);
       if (d < bestD) {
         bestD = d;
         best = p;
@@ -407,6 +293,7 @@ export function buildFitScatter(spec: FitScatterSpec): FitScatter {
     redraw,
     dispose: () => {
       stopResize();
+      stopZoom();
       stopTip();
     },
   };

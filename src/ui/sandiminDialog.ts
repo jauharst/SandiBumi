@@ -1,7 +1,7 @@
 import { buildLogSetPicker } from "./logSetPicker";
 import {
   deleteDocument,
-  getCurveData,
+  getTrackData,
   listDocuments,
   listWells,
   listZones,
@@ -38,6 +38,7 @@ import {
   SAMPLE_BOX_TOP,
   type Viewport,
   type ViewportRef,
+  pairByDepth,
 } from "./plotCanvas";
 import { requestRunCustody } from "./runCustody";
 import { metresInStored, storedDepthLabel } from "../depthUnitPref";
@@ -2130,7 +2131,7 @@ export async function buildSandiminContent(
         const firstOk = res.wells.find((w) => !w.error && w.rows_solved > 0);
         if (firstOk) {
           const prefix = (prefixInp.value.trim() || "SM").toUpperCase();
-          detachRecon = await renderReconQc(resultBox, firstOk.well_id, prefix, params.tools);
+          detachRecon = await renderReconQc(resultBox, firstOk.well_id, prefix, params.tools, req.input_set ?? null);
         }
       }
     } else {
@@ -2159,33 +2160,44 @@ async function renderReconQc(
   wellId: string,
   prefix: string,
   tools: { key: string; curve: string }[],
+  inputSet: string | null,
 ): Promise<(() => void) | null> {
   // Curve-safe token matching the backend curve_token() (uppercase, non-alphanumeric → '_').
   const token = (s: string) =>
     s.trim().toUpperCase().replace(/[^A-Z0-9]/g, "_").replace(/^_+|_+$/g, "");
   const series: { label: string; meas: number[]; rec: number[] }[] = [];
+  const leftOut: string[] = [];
+  // Each curve whole and on its own depths, the read the log view makes. Not the plot's typed
+  // read: these axes are each tool's own range and carry no unit, and that read refuses a log
+  // whose unit token it cannot type. `class_curve` is the request's "do not thin this" switch.
+  const whole = (curve_name: string, set_name?: string | null) => ({ curve_name, set_name: set_name || null, class_curve: true });
   for (const t of tools) {
+    const input = t.curve.trim().toUpperCase();
     const recName = `${prefix}_${token(t.key)}_REC`;
+    if (!input) continue;
     try {
-      const got = await getCurveData(wellId, [t.curve.trim().toUpperCase(), recName], null, null);
-      const measC = got.find((g) => g.curve_name.toUpperCase() === t.curve.trim().toUpperCase());
-      const recC = got.find((g) => g.curve_name.toUpperCase() === recName);
-      if (!measC || !recC) continue;
-      const meas: number[] = [];
-      const rec: number[] = [];
-      const n = Math.min(measC.value.length, recC.value.length);
-      for (let i = 0; i < n; i++) {
-        const m = measC.value[i];
-        const r = recC.value[i];
-        if (Number.isFinite(m) && Number.isFinite(r)) {
-          meas.push(m);
-          rec.push(r);
-        }
+      // The input is read from the log set the run named, where that is a delivered set that
+      // holds it; otherwise by the name alone, as the run read it.
+      let got = inputSet ? await getTrackData(wellId, [whole(input, inputSet), whole(recName)], 1).catch(() => []) : [];
+      if (got.length < 2 || got[0].depth.length === 0) got = await getTrackData(wellId, [whole(input), whole(recName)], 1);
+      const [measC, recC] = got;
+      if (!measC || !recC || recC.depth.length === 0) {
+        leftOut.push(`${t.key} (no rebuilt log)`);
+        continue;
       }
+      // Paired by depth, never by position: the two curves need not start at the same depth.
+      const [meas, rec] = pairByDepth(measC.depth, measC.value, recC.depth, recC.value);
       if (meas.length > 0) series.push({ label: t.key, meas, rec });
-    } catch {
-      // A missing/unreadable curve just drops that tool from the QC plot.
+      else leftOut.push(`${t.key} (no depth holds both the log and its rebuilt log)`);
+    } catch (e) {
+      leftOut.push(`${t.key} (${String((e as Error)?.message ?? e)})`);
     }
+  }
+  if (series.length === 0 && leftOut.length > 0) {
+    const none = document.createElement("div");
+    none.className = "sm-hint";
+    none.textContent = `Reconstruction QC could not be drawn: ${leftOut.join("; ")}.`;
+    host.appendChild(none);
   }
   if (series.length === 0) return null;
 
@@ -2198,6 +2210,12 @@ async function renderReconQc(
   const canvas = document.createElement("canvas");
   canvas.className = "mc-hist plot-canvas sm-recon-plot";
   host.appendChild(canvas);
+  if (leftOut.length > 0) {
+    const part = document.createElement("div");
+    part.className = "sm-hint";
+    part.textContent = `Not in this plot: ${leftOut.join("; ")}.`;
+    host.appendChild(part);
+  }
 
   // Normalized ONCE, each tool over the range its measured AND reconstructed values share, so a
   // perfect fit lands on the diagonal and tools in very different units share one square.
