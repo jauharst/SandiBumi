@@ -23381,6 +23381,9 @@ quoted numbers.
 - [ ] Open **Rock Typing** and **Permeability — Wyllie-Rose**. The log view starts at the
   reservoir (about 1512 m) at 1:200, with core plugs drawn over the curves.
 - [ ] Open **SSC** or **SSPW**. The Advance tab is the one in front.
+- [ ] Open **Normalize**, **Rock Type from Cutoffs**, **TOC** and **Permeability — Coates**. Each
+  refusal picture shows the refusal its chapter quotes. (These and Normalize's two other
+  pictures bring the count to 84 pictures in 40 chapters.)
 - [ ] No retaken picture shows a folder of the machine it was taken on.
 - [ ] The saturation chapters, the MID plot chapter, and every tool chapter still show the
   August pictures. That is known, and listed in `tools/guide-capture/README.md`.

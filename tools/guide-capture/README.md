@@ -37,7 +37,7 @@ to set a state up), `name!` takes the chapter's refused-run picture.
 
 This is the part that cost the most to find, and the reason the order of a run list matters.
 A chapter's numbers reproduce exactly, but only on the state that chapter was measured on.
-Three states cover the 39 chapters retaken so far; each was identified by setting it up and
+Three states cover the 40 chapters retaken so far; each was identified by setting it up and
 getting the chapter's own figures back to the last digit.
 
 **State 1: book order through porosity.** Prep, Condition, then VSH and porosity.
@@ -62,7 +62,13 @@ one standing, and density porosity carries its exclusion flags (PHIE_DEN median 
 samples).
 
 Run list: `vsh_dn~ phi_den_flags perm_wyllie_rose perm_coates perm_transform rocktyping
-lucia_rfn pittman_rx rt_cutoff electrofacies gmm_facies block toc_passey kerogen`
+lucia_rfn pittman_rx rt_cutoff electrofacies gmm_facies block toc_passey kerogen normalize!
+normalize rt_cutoff! toc_passey! perm_coates!` (Normalize reads the gamma ray alone and fits
+any state.)
+
+A refused-run picture is checked against the refusal its chapter quotes. Three matched word
+for word; the Coates chapter quoted the module's own refusal where the pane now stops a blank
+required field first, and its text was brought up to the pane's line.
 
 **State 3: not yet identified.** `sw_arch`, `sw_indo`, `sw_sim`, `thin_bed_ts` and `gip` match
 their outcome lines in several states but their quoted medians in none tried so far (gamma-ray
@@ -85,7 +91,7 @@ retaken until their state is found the same way.
 
 ## Still to do
 
-The refused-run pictures (six are prepared: `normalize! phimax! rt_cutoff! toc_passey! gip!
-perm_coates!`), the crossplot pictures, `normalize`, `midplot` (its text says dolomite 2.85 and
+Two refused-run pictures (`phimax!`, to be taken inside State 1 so the log beside it is that
+state's, and `gip!`, with its chapter), the crossplot pictures, `midplot` (its text says dolomite 2.85 and
 its old picture 2.87; not retaken until that is settled), the calibration chapters (`sw_rtc`,
 `sw_imts`, `sw_height`), `brittleness`, State 3, and every tool chapter.

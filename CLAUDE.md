@@ -1963,14 +1963,15 @@ the module manifests and were never stale.
   reads `Run <the title up to its dash>`.
 - **No number, equation, reference or picture was changed by that pass.** A chapter's result
   lines ("3 clean", "612 of 1185 samples") were captured live in August and were NOT run again.
-  Four chapters quote a refusal the pane now words differently because it stops a blank
-  required field first (`perm_coates`, `perm_transform`, `perm_wyllie_rose`, `thin_bed_ts`),
+  Three chapters quote a refusal the pane now words differently because it stops a blank
+  required field first (`perm_transform`, `perm_wyllie_rose`, `thin_bed_ts`; `perm_coates`
+  was brought up to date with its retaken picture),
   and `tool_pickett` quotes counts its picture does not show. They are known and open.
-- **78 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 95
-  still show August's.** Retaken: the pane and result pictures of 39 module chapters (Prep,
-  Condition, VSH, porosity, permeability, rock typing, facies, TOC and kerogen). Not yet: the
-  saturation chapters, the refused-run and crossplot pictures, and every tool and first-hour
-  picture. An old picture shows source notes and paragraphs on the panes, record lines under
+- **84 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 89
+  still show August's.** Retaken: the pane and result pictures of 40 module chapters (Prep,
+  Condition, VSH, porosity, permeability, rock typing, facies, TOC and kerogen) and four
+  refused-run pictures. Not yet: the saturation chapters, the crossplot pictures, two
+  refused-run pictures, and every tool and first-hour picture. An old picture shows source notes and paragraphs on the panes, record lines under
   the plots and no sample box; its chapter's text is right.
 - **A picture is retaken through the pane, by `tools/guide-capture`, and is kept only where the
   run gives its chapter's own outcome line and quoted numbers.** The README there holds the
