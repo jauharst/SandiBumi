@@ -3920,6 +3920,14 @@ test("a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed", 
   }
   assert.match(ruleFor('.workflow-dialog input:not([class]):not([type="checkbox"]):not([type="radio"])'), /background:\s*var\(--bg-app\)/, "a plain field in the Workflow Builder is themed");
   assert.match(ruleFor(".sm-dialog input:not([type])"), /background:\s*var\(--bg-app\)/, "and so is a field written without a type in SandiMin");
+  // The Monte Carlo family (flow units, Lorenz, the saturation-height fit): a plain field is
+  // themed, and the rule weighs nothing, so a pane with field rules of its own keeps them. Both
+  // halves: without the rule the Lorenz pane showed white browser boxes; with a rule of ordinary
+  // weight SandiMin's dense matrix fields, which share the `.mc-dialog` root, would be restyled.
+  assert.match(ruleFor(":where(.mc-dialog select:not([class]))"), /background:\s*var\(--bg-app\)/, "a plain dropdown in a Monte Carlo family pane is themed");
+  const plainFieldRule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, sel]) => sel.includes(":where(.mc-dialog input:not([class])") && !sel.includes(":focus"));
+  assert.ok(plainFieldRule && /border:\s*1px solid var\(--border\)/.test(plainFieldRule[2]), "and so is a plain field");
+  assert.ok(!/(^|,)\s*\.mc-dialog (input|select):not\(\[class\]\)/.test(css), "only inside :where(), where it cannot outweigh a pane's own field rules");
   // The small-button base look must come BEFORE the active state, which has the same weight.
   assert.ok(css.indexOf(".workflow-mini,\n.mc-mini {") < css.indexOf(".workflow-mini-active {"), "the active state is stated after the base look so it wins");
 });

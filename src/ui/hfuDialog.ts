@@ -23,9 +23,13 @@ export async function buildHfuContent(
   kInput.max = "12";
   kInput.step = "1";
   kInput.value = "5";
-  kInput.style.width = "5rem";
+  // A field takes the themed class, or it is drawn as the browser's own white box.
+  kInput.className = "form-control";
+  kInput.style.maxWidth = "72px";
 
   const methodSel = document.createElement("select");
+  methodSel.className = "form-control";
+  methodSel.style.maxWidth = "240px"; // two short options: as wide as its longest, not as the pane
   for (const [val, label] of [
     ["ward", "Ward (min-variance)"],
     ["histogram", "Histogram (antimodes)"],
@@ -98,7 +102,7 @@ export async function buildHfuContent(
         const skipNote = res.skipped > 0 ? `, ${res.skipped} plug(s) skipped` : "";
         statusLine.textContent = `${res.clusters.length} HFU(s) from ${res.n_plugs} plug(s)${skipNote} • ${ms} ms`;
         recordProcess("RockType", `HFU cluster (${res.method}): ${res.clusters.length} unit(s), ${res.n_plugs} plug(s)`);
-        detachRender = renderHfu(results, res);
+        detachRender = renderHfu(results, res, res.clusters.length < k);
       }
     } catch (e) {
       statusLine.textContent = `Failed: ${e}`;
@@ -117,14 +121,16 @@ export async function buildHfuContent(
 }
 
 /** Renders the results and returns a cleanup that detaches the plots' resize observers. */
-function renderHfu(host: HTMLElement, res: HfuResult): () => void {
+function renderHfu(host: HTMLElement, res: HfuResult, fellShort: boolean): () => void {
   host.innerHTML = "";
   let selected = -1; // -1 = none highlighted
 
   if (res.note) {
+    // The warning colour is for a run that gave fewer units than were asked for. The note that
+    // only names which criterion ran is information, and is drawn dim like any other.
     const note = document.createElement("div");
-    note.className = "mc-chain-note";
-    note.style.color = "var(--warn)";
+    note.className = fellShort ? "mc-chain-note" : "sm-hint";
+    if (fellShort) note.style.color = "var(--warn)";
     note.textContent = `Note: ${res.note}`;
     host.appendChild(note);
   }

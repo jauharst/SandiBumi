@@ -23421,3 +23421,19 @@ quoted numbers.
 - [ ] No retaken picture shows a folder of the machine it was taken on.
 - [ ] Thin Beds, gas-in-place, the MID plot chapter, and every tool chapter still show the
   August pictures. That is known, and listed in `tools/guide-capture/README.md`.
+
+## Flow units, Lorenz and saturation-height panes: plain fields are themed (2027-01-02)
+
+Found while retaking the guide's flow-unit picture: the pane's K box and Method list were the
+browser's own white controls, beside themed ones. The Lorenz pane had two of them and the SHF
+Fit pane three.
+
+- [ ] Open **HFU Clustering (FZI)** from a window's + menu. The K box and the Method list look
+  like every other field (cream ground, thin border), and the Method list is not stretched
+  across the pane.
+- [ ] Press **Cluster HFUs**. The line that names the criterion ("Note: clustered by ...") is in
+  the dim text colour. Ask for more units than the data has levels (K 12 on the example core):
+  the note that says fewer were found is in the warning colour.
+- [ ] Open **Lorenz Plot** and **SHF Fit**. No white boxes.
+- [ ] Open **SandiMin Solver**, **Machine Learning** and **Monte Carlo**. Their fields look as
+  they did before.
