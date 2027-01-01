@@ -27,7 +27,18 @@ import { appState, bumpDataVersion } from "../state";
 import { recordProcess } from "../processLog";
 import { buildWellScope } from "./wellScope";
 import { formRow } from "./modal";
-import { attachResizeRedraw, canvasFont, faciesColor, readTheme } from "./plotCanvas";
+import {
+  attachResizeRedraw,
+  attachZoomPan,
+  canvasFont,
+  faciesColor,
+  fitCanvasBackingStore,
+  limitCounts,
+  PlotCanvas,
+  SAMPLE_BOX_TOP,
+  type Viewport,
+  type ViewportRef,
+} from "./plotCanvas";
 import { requestRunCustody } from "./runCustody";
 import { metresInStored, storedDepthLabel } from "../depthUnitPref";
 import {
@@ -2185,50 +2196,12 @@ async function renderReconQc(
     "the dashed 1:1 line is a perfect fit. Off-diagonal scatter is that tool's incoherence.";
   host.appendChild(cap);
   const canvas = document.createElement("canvas");
-  canvas.className = "mc-hist";
+  canvas.className = "mc-hist plot-canvas sm-recon-plot";
   host.appendChild(canvas);
 
-  const draw = () => drawReconScatter(canvas, series);
-  draw();
-  return attachResizeRedraw(canvas, draw);
-}
-
-/** Per-tool measured-vs-reconstructed scatter, each tool min-max normalized to [0,1] so tools with
- *  very different units (RHOB ~2.5 vs DT ~90) share one square with a single 1:1 reference line. */
-function drawReconScatter(canvas: HTMLCanvasElement, series: { label: string; meas: number[]; rec: number[] }[]): void {
-  const theme = readTheme(canvas);
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 360;
-  const h = canvas.clientHeight || 240;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, w, h);
-
-  const padL = 34;
-  const padB = 24;
-  const padT = 8;
-  const padR = 10;
-  const X = (x: number) => padL + x * (w - padL - padR);
-  const Y = (y: number) => padT + (1 - y) * (h - padT - padB);
-
-  ctx.strokeStyle = theme.axis;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(X(0), Y(1), w - padL - padR, h - padT - padB);
-  // 1:1 line.
-  ctx.strokeStyle = theme.warn;
-  ctx.setLineDash([5, 4]);
-  ctx.beginPath();
-  ctx.moveTo(X(0), Y(0));
-  ctx.lineTo(X(1), Y(1));
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  series.forEach((s, si) => {
-    // Shared min/max over measured AND reconstructed so a perfect fit lands on the diagonal.
+  // Normalized ONCE, each tool over the range its measured AND reconstructed values share, so a
+  // perfect fit lands on the diagonal and tools in very different units share one square.
+  const points: ReconPoints[] = series.map((s) => {
     let lo = Infinity;
     let hi = -Infinity;
     for (const v of s.meas) {
@@ -2240,28 +2213,63 @@ function drawReconScatter(canvas: HTMLCanvasElement, series: { label: string; me
       hi = Math.max(hi, v);
     }
     const span = hi - lo || 1;
-    ctx.fillStyle = faciesColor(si);
-    for (let i = 0; i < s.meas.length; i++) {
-      const nx = (s.meas[i] - lo) / span;
-      const ny = (s.rec[i] - lo) / span;
-      ctx.beginPath();
-      ctx.arc(X(nx), Y(ny), 1.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    return { label: s.label, x: s.meas.map((v) => (v - lo) / span), y: s.rec.map((v) => (v - lo) / span) };
   });
 
-  // Legend + axis labels.
-  ctx.font = canvasFont(theme, 10, 400);
+  const view: ViewportRef = { current: null };
+  let plot: PlotCanvas | null = null;
+  const draw = () => {
+    plot = drawReconScatter(canvas, points, view.current);
+  };
+  draw();
+  // The same plot every other pane has: Ctrl+wheel to zoom, drag to pan, double-click for the
+  // full square again.
+  const offZoom = attachZoomPan({ canvas, getPlot: () => plot, view, redraw: draw });
+  const offResize = attachResizeRedraw(canvas, draw);
+  return () => {
+    offZoom();
+    offResize();
+  };
+}
+
+interface ReconPoints {
+  label: string;
+  x: number[];
+  y: number[];
+}
+
+/** Per-tool measured-vs-reconstructed scatter on the shared plot canvas: the gridded plot area,
+ *  the 1:1 line, one colour per tool, and the sample box (points drawn over points in all, with
+ *  those past each limit of a zoomed view). */
+function drawReconScatter(canvas: HTMLCanvasElement, points: ReconPoints[], view: Viewport | null): PlotCanvas {
+  fitCanvasBackingStore(canvas);
+  const plot = new PlotCanvas(
+    canvas,
+    { label: "measured (each tool on its own range)", min: view?.xMin ?? 0, max: view?.xMax ?? 1, log: false, invert: false },
+    { label: "reconstructed", min: view?.yMin ?? 0, max: view?.yMax ?? 1, log: false, invert: false },
+    { top: SAMPLE_BOX_TOP.xy },
+  );
+  plot.drawFrame();
+  const d0 = Math.min(plot.x.min, plot.y.min);
+  const d1 = Math.max(plot.x.max, plot.y.max);
+  plot.drawLine([[d0, d0], [d1, d1]], plot.theme.warn, 1, [5, 4]);
+  points.forEach((s, si) => plot.drawScatter(s.x, s.y, faciesColor(si), 1.8));
+  plot.drawSampleBox(limitCounts(points.flatMap((s) => s.x), points.flatMap((s) => s.y), plot.x, plot.y));
+
+  // The tools' colour key, in the top margin beside the sample box.
+  const { ctx } = plot;
+  ctx.save();
+  ctx.font = canvasFont(plot.theme, 10, 400);
   ctx.textAlign = "left";
-  let lx = padL + 4;
-  for (let si = 0; si < series.length; si++) {
+  let lx = plot.plotRect.x0;
+  const ly = plot.margin.top - 8;
+  for (let si = 0; si < points.length; si++) {
     ctx.fillStyle = faciesColor(si);
-    ctx.fillRect(lx, padT + 2, 8, 8);
-    ctx.fillStyle = theme.text;
-    ctx.fillText(series[si].label, lx + 11, padT + 10);
-    lx += 11 + ctx.measureText(series[si].label).width + 12;
+    ctx.fillRect(lx, ly - 8, 8, 8);
+    ctx.fillStyle = plot.theme.text;
+    ctx.fillText(points[si].label, lx + 11, ly);
+    lx += 11 + ctx.measureText(points[si].label).width + 12;
   }
-  ctx.fillStyle = theme.text;
-  ctx.textAlign = "center";
-  ctx.fillText("measured (normalized)", (padL + w - padR) / 2, h - 4);
+  ctx.restore();
+  return plot;
 }

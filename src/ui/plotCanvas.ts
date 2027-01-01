@@ -405,6 +405,152 @@ export class PlotCanvas {
     ctx.fillText(label, px + 6, py - 5);
     ctx.restore();
   }
+
+  /** One line of small text in the top margin, from the left edge of the plot, cut off at
+   *  `endX`: the note shares that margin with the sample box and must stop before it, or in a
+   *  narrow pane a long note runs under the box's numbers. */
+  drawTopNote(text: string, endX: number): void {
+    const { ctx } = this;
+    const r = this.plotRect;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(r.x0, 0, Math.max(0, endX - r.x0), this.margin.top);
+    ctx.clip();
+    ctx.font = canvasFont(this.theme, 9);
+    ctx.fillStyle = this.theme.axis;
+    ctx.textAlign = "left";
+    ctx.fillText(text, r.x0 + 4, this.margin.top - 7);
+    ctx.restore();
+  }
+
+  /**
+   * The sample box, above the top right corner of the plot: rows drawn over rows in all, in two
+   * stacked cells, with the rows past each axis limit written on the side they fall off.
+   *
+   * Jauhar, 2027-01-01, on a crossplot that stated its counts as a sentence under the plot:
+   * *"instead of sentence, use box style for samples showed in xplot or histogram"*, pointing at
+   * the reference suite's own plots. The layout is that suite's: a count is read where the eye
+   * already is, and a row that fell off the left is written on the left.
+   *
+   * It is drawn in the TOP MARGIN, never over the plot area, so it cannot cover a point; the
+   * caller gives the plot the margin it needs ([`SAMPLE_BOX_TOP`]). `rightEdge` moves it where
+   * the corner above the plot is taken. Returns its rectangle, for a hover readout.
+   */
+  drawSampleBox(c: LimitCounts, rightEdge?: number): { x0: number; y0: number; w: number; h: number } {
+    const { ctx } = this;
+    const r = this.plotRect;
+    const fmt = (n: number) => n.toLocaleString("en-US");
+    const twoAxes = c.above != null && c.below != null;
+    ctx.save();
+    ctx.font = canvasFont(this.theme, 10, 600);
+    const wOf = (s: string) => ctx.measureText(s).width;
+    const shown = fmt(c.shown);
+    const total = fmt(c.total);
+    const left = fmt(c.left);
+    const right = fmt(c.right);
+    const cellW = Math.max(30, Math.ceil(Math.max(wOf(shown), wOf(total))) + 10);
+    const sideW = Math.ceil(Math.max(wOf(left), wOf(right))) + 4;
+    const x1 = (rightEdge ?? r.x0 + r.w) - sideW;
+    const x0 = x1 - cellW;
+    const yBase = r.y0 - 4 - (twoAxes ? SAMPLE_BOX_NUM : 0);
+    const y0 = yBase - 2 * SAMPLE_BOX_ROW;
+    const mid = (x0 + x1) / 2;
+
+    ctx.setLineDash([]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = this.theme.text;
+    ctx.strokeRect(x0 + 0.5, y0 + 0.5, cellW, 2 * SAMPLE_BOX_ROW);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + SAMPLE_BOX_ROW + 0.5);
+    ctx.lineTo(x1, y0 + SAMPLE_BOX_ROW + 0.5);
+    ctx.stroke();
+
+    ctx.fillStyle = this.theme.text;
+    ctx.textAlign = "center";
+    ctx.fillText(shown, mid, y0 + SAMPLE_BOX_ROW - 4);
+    ctx.fillText(total, mid, y0 + 2 * SAMPLE_BOX_ROW - 4);
+    ctx.textAlign = "right";
+    ctx.fillText(left, x0 - 4, y0 + SAMPLE_BOX_ROW + 4);
+    ctx.textAlign = "left";
+    ctx.fillText(right, x1 + 5, y0 + SAMPLE_BOX_ROW + 4);
+    if (twoAxes) {
+      ctx.textAlign = "center";
+      ctx.fillText(fmt(c.above as number), mid, y0 - 3);
+      ctx.fillText(fmt(c.below as number), mid, yBase + SAMPLE_BOX_NUM - 2);
+    }
+    ctx.restore();
+    const top = y0 - (twoAxes ? SAMPLE_BOX_NUM : 0);
+    return { x0: x0 - sideW, y0: top, w: cellW + 2 * sideW, h: r.y0 - 4 - top };
+  }
+}
+
+const SAMPLE_BOX_ROW = 14;
+const SAMPLE_BOX_NUM = 12;
+
+/** The top margin a plot needs for its sample box: `xy` with two data axes (a count above and
+ *  below the box as well), `x` with one (a histogram). */
+export const SAMPLE_BOX_TOP = {
+  xy: 4 + 2 * SAMPLE_BOX_NUM + 2 * SAMPLE_BOX_ROW + 2,
+  x: 4 + 2 * SAMPLE_BOX_ROW + 2,
+} as const;
+
+/** What a plot's sample box states: rows drawn inside the axis limits, rows in all, and the rows
+ *  past each limit. `above` and `below` are null on a plot with one data axis (a histogram). */
+export interface LimitCounts {
+  shown: number;
+  total: number;
+  left: number;
+  right: number;
+  above: number | null;
+  below: number | null;
+}
+
+/**
+ * Counts rows against the limits of the axes they are drawn on, for the sample box.
+ *
+ * Three rules, and the sum `shown + left + right + above + below = total` is what they keep.
+ * **A missing value is not a row**: it is in no count, because "not measured" is not "off the
+ * plot". **A side is the side of the DRAWING**: on a reversed axis a value above the upper limit
+ * falls off the left, and that is where it is counted. **A row past a corner is counted once, by
+ * its x** - this last one is a choice made here and was not read off another product.
+ *
+ * On a decade axis a value at or below zero has no place; it is counted past the low end.
+ * `indices` restricts the count to a population chosen elsewhere (a plot's analysis rows).
+ */
+export function limitCounts(
+  xs: ArrayLike<number>,
+  ys: ArrayLike<number> | null,
+  x: AxisSpec,
+  y: AxisSpec | null,
+  indices?: ArrayLike<number>,
+): LimitCounts {
+  const side = (spec: AxisSpec, v: number): number => {
+    const lo = Math.min(spec.min, spec.max);
+    const hi = Math.max(spec.min, spec.max);
+    const s = v < lo || (spec.log && !(v > 0)) ? -1 : v > hi ? 1 : 0;
+    return s !== 0 && spec.invert ? -s : s;
+  };
+  const two = !!ys && !!y;
+  const c: LimitCounts = { shown: 0, total: 0, left: 0, right: 0, above: two ? 0 : null, below: two ? 0 : null };
+  const n = indices ? indices.length : xs.length;
+  for (let k = 0; k < n; k++) {
+    const i = indices ? indices[k] : k;
+    const vx = xs[i];
+    if (!Number.isFinite(vx)) continue;
+    const vy = two ? (ys as ArrayLike<number>)[i] : 0;
+    if (!Number.isFinite(vy)) continue;
+    c.total++;
+    const sx = side(x, vx);
+    if (sx < 0) c.left++;
+    else if (sx > 0) c.right++;
+    else {
+      const sy = two ? side(y as AxisSpec, vy) : 0;
+      if (sy > 0) c.above = (c.above ?? 0) + 1;
+      else if (sy < 0) c.below = (c.below ?? 0) + 1;
+      else c.shown++;
+    }
+  }
+  return c;
 }
 
 /** A zoom/pan window in data space (min < max even for inverted axes). Null = auto range. */

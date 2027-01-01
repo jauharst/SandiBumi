@@ -29,7 +29,8 @@ import {
 } from "../ipc";
 import { appState, bumpDataVersion, setStatus } from "../state";
 import { buildLogSetPicker } from "./logSetPicker";
-import { FACIES_PALETTE, faciesColor } from "./plotCanvas";
+import { faciesColor } from "./plotCanvas";
+import { buildErrorHistPlot, buildXyPlot, disposeMlPlots, fmtSigned, wellColor } from "./mlPlots";
 import { formRow } from "./modal";
 import { buildParamSources } from "./paramSources";
 import { recordProcess } from "../processLog";
@@ -2572,6 +2573,7 @@ export async function buildMlContent(
   return {
     el: content,
     dispose: () => {
+      disposeMlPlots(content);
       scope.dispose();
       distScope.dispose();
       fitInterval.dispose();
@@ -2949,6 +2951,7 @@ export function renderResults(
   // Off where several runs share one picture above their own results.
   picture = true,
 ): void {
+  disposeMlPlots(host);
   host.innerHTML = "";
   if (res.error) return;
 
@@ -3052,6 +3055,7 @@ export function renderMultiResults(
   runs: { algo: AlgoSpec; res: MlResult }[],
   nameOf?: (id: string) => string,
 ): void {
+  disposeMlPlots(host);
   host.innerHTML = "";
   const cap = document.createElement("div");
   cap.className = "ml-seg-cap";
@@ -3533,6 +3537,7 @@ function renderCurveValue(host: HTMLElement, vals: CurveValue[], isClf: boolean)
  *  only route to exercising frontend logic — there is no TS test runner, and the tie rule and the
  *  whisker geometry are both wrong in ways a screenshot shows and a type check does not. */
 export function renderLeaderboard(host: HTMLElement, res: MlEvalResult, isClf: boolean): void {
+  disposeMlPlots(host);
   host.innerHTML = "";
   if (res.error || !res.rows.length) return;
   // Above the model table on purpose. When somebody asked for every combination they asked a
@@ -3831,16 +3836,21 @@ export function renderBlindCrossplot(host: HTMLElement, res: MlEvalResult, isClf
   const wells = [...new Set(res.blind_well)];
   const draw = (i: number): void => {
     const row = ok[i];
+    disposeMlPlots(plotHost);
     plotHost.innerHTML = "";
-    cap.textContent =
-      `Predicted vs measured on held-out rows · ${res.blind_sampled.toLocaleString()} of ` +
-      `${res.blind_total.toLocaleString()} shown · both axes on one scale, so the dashed line is 1:1`;
-    const scatter = blindScatterSvg(res, row, wells);
-    plotHost.appendChild(scatter);
-    // Re-attached on every redraw, because the export has to copy the model currently on screen. A
-    // toolbar built once beside a picker that swaps the chart under it would quietly go on
-    // exporting whichever model happened to be drawn first.
-    attachChartExport(plotHost, scatter, `ML predicted vs measured - ${row.algorithm}`);
+    cap.textContent = "Predicted vs measured on held-out rows";
+    // Built again on every redraw, export buttons included, because the export has to copy the
+    // model currently on screen. A toolbar built once beside a picker that swaps the chart under
+    // it would quietly go on exporting whichever model happened to be drawn first.
+    plotHost.appendChild(buildXyPlot({
+      actual: res.blind_actual,
+      pred: row.blind_pred,
+      wellOf: res.blind_well,
+      wells,
+      yTitle: "predicted (out of fold)",
+      total: res.blind_total,
+      exportName: `ML predicted vs measured - ${row.algorithm}`,
+    }));
     const legend = document.createElement("div");
     legend.className = "ml-xplot-legend";
     wells.forEach((w, wi) => {
@@ -3859,80 +3869,8 @@ export function renderBlindCrossplot(host: HTMLElement, res: MlEvalResult, isClf
   host.appendChild(wrap);
 }
 
-/** Per-well colour for the crossplot. Reads from the app's own facies palette so a well keeps a
- *  recognisable colour beside the facies tracks, and cycles rather than running out. */
-function wellColor(i: number): string {
-  return FACIES_PALETTE[i % FACIES_PALETTE.length];
-}
-
-function blindScatterSvg(res: MlEvalResult, row: MlEvalRow, wells: string[]): SVGSVGElement {
-  return scatterSvg(res.blind_actual, row.blind_pred, res.blind_well, wells, "predicted (out of fold)");
-}
-
-/** Predicted against measured on ONE scale, coloured by well. Shared by the cross-validation
- *  crossplot and the blind-rows one, so the two cannot come to be read differently. */
-function scatterSvg(
-  actual: (number | null)[],
-  pred: (number | null)[],
-  wellOf: string[],
-  wells: string[],
-  yTitle: string,
-): SVGSVGElement {
-  const pts: { x: number; y: number; w: number }[] = [];
-  for (let i = 0; i < actual.length; i++) {
-    const x = actual[i];
-    const y = pred[i];
-    if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) continue;
-    pts.push({ x, y, w: Math.max(0, wells.indexOf(wellOf[i] ?? "")) });
-  }
-  const size = 360;
-  const pad = 42;
-  const svg = svgEl("svg", { viewBox: `0 0 ${size} ${size}`, class: "ml-xplot-svg", width: "100%" });
-  if (pts.length === 0) return svg;
-
-  // ONE range for both axes. A predicted-vs-measured plot is read against the 1:1 line, and two
-  // independently scaled axes would draw that line at 45° whatever the model did — turning a
-  // systematic bias into a picture of a perfect fit.
-  const lo = Math.min(...pts.map((p) => Math.min(p.x, p.y)));
-  const hi = Math.max(...pts.map((p) => Math.max(p.x, p.y)));
-  const m = (hi - lo) * 0.05 || 1e-6;
-  const a = lo - m;
-  const b = hi + m;
-  const X = (v: number) => pad + ((v - a) / (b - a)) * (size - pad - 10);
-  const Y = (v: number) => size - pad - ((v - a) / (b - a)) * (size - pad - 10);
-
-  svg.appendChild(svgEl("rect", { x: pad, y: 10, width: size - pad - 10, height: size - pad - 10, class: "ml-xp-frame" }));
-  svg.appendChild(svgEl("line", { x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), class: "ml-xp-unity" }));
-  for (const p of pts) {
-    const c = svgEl("circle", { cx: X(p.x), cy: Y(p.y), r: 1.9, class: "ml-xp-pt" });
-    c.setAttribute("fill", wellColor(p.w));
-    svg.appendChild(c);
-  }
-  const lab = (x: number, y: number, s: string, cls: string, anchor = "middle") => {
-    const t = svgEl("text", { x, y, class: cls, "text-anchor": anchor });
-    t.textContent = s;
-    svg.appendChild(t);
-  };
-  const f = (v: number) => (Math.abs(v) >= 0.01 && Math.abs(v) < 1e5 ? v.toFixed(2) : v.toExponential(1));
-  lab(X(a), size - pad + 14, f(a), "ml-xp-axis", "start");
-  lab(X(b), size - pad + 14, f(b), "ml-xp-axis", "end");
-  lab(size / 2, size - 6, "measured", "ml-xp-axis");
-  const yl = svgEl("text", { x: 12, y: size / 2, class: "ml-xp-axis", "text-anchor": "middle", transform: `rotate(-90 12 ${size / 2})` });
-  yl.textContent = yTitle;
-  svg.appendChild(yl);
-  // Only the y MAX is labelled. Both axes deliberately share one range — that is what makes the
-  // dashed line 1:1 — so the y minimum is the same number as the x minimum, printed a few pixels
-  // away from it in the corner where the two axes meet. Two identical numbers touching read as a
-  // rendering fault, and the second one carries nothing the first did not.
-  lab(pad - 5, Y(b) + 4, f(b), "ml-xp-axis", "end");
-  return svg;
-}
-
 /** A score the way the pane prints one: four decimals, or an exponent where that would be zeros. */
 const fmtScore = (v: number): string => (Math.abs(v) >= 0.01 || v === 0 ? v.toFixed(4) : v.toExponential(2));
-/** The same with its sign always shown, for a bias: which way a model misses is the reading. */
-const fmtSigned = (v: number): string =>
-  (v > 0 ? "+" : "") + (Math.abs(v) >= 5e-5 || v === 0 ? v.toFixed(4) : v.toExponential(1));
 
 /**
  * The blind wells' own scores, worst first.
@@ -3959,47 +3897,6 @@ export function blindWellRows(
     }));
 }
 
-/** Predicted minus measured over EVERY blind row. The dashed line is zero; the solid one is the
- *  mean error, so a model that reads high or low everywhere shows as the two lines apart. */
-function blindHistSvg(plot: BlindPlot, bias: number | null): SVGSVGElement {
-  const { lo, hi, counts } = plot.hist;
-  const size = 360;
-  const pad = 42;
-  const svg = svgEl("svg", { viewBox: `0 0 ${size} ${size}`, class: "ml-xplot-svg", width: "100%" });
-  const top = Math.max(...counts, 1);
-  const w = (size - pad - 10) / counts.length;
-  const X = (v: number) => pad + ((v - lo) / (hi - lo)) * (size - pad - 10);
-  const H = (c: number) => (c / top) * (size - pad - 20);
-  svg.appendChild(svgEl("rect", { x: pad, y: 10, width: size - pad - 10, height: size - pad - 10, class: "ml-xp-frame" }));
-  counts.forEach((c, i) => {
-    if (!c) return;
-    const bar = svgEl("rect", { x: pad + i * w + 0.5, y: size - pad - H(c), width: Math.max(w - 1, 1), height: H(c), class: "ml-xh-bar" });
-    const t = document.createElementNS(SVG_NS, "title");
-    const a = lo + ((hi - lo) * i) / counts.length;
-    t.textContent = `${fmtSigned(a)} to ${fmtSigned(a + (hi - lo) / counts.length)}: ${c.toLocaleString()} samples`;
-    bar.appendChild(t);
-    svg.appendChild(bar);
-  });
-  svg.appendChild(svgEl("line", { x1: X(0), y1: 10, x2: X(0), y2: size - pad, class: "ml-xp-unity" }));
-  if (bias != null && bias > lo && bias < hi) {
-    svg.appendChild(svgEl("line", { x1: X(bias), y1: 10, x2: X(bias), y2: size - pad, class: "ml-xh-bias" }));
-  }
-  const lab = (x: number, y: number, s: string, anchor = "middle") => {
-    const t = svgEl("text", { x, y, class: "ml-xp-axis", "text-anchor": anchor });
-    t.textContent = s;
-    svg.appendChild(t);
-  };
-  lab(X(lo), size - pad + 14, fmtSigned(lo), "start");
-  lab(X(0), size - pad + 14, "0");
-  lab(X(hi), size - pad + 14, fmtSigned(hi), "end");
-  lab(size / 2, size - 6, "predicted − measured");
-  lab(pad - 5, 20, top.toLocaleString(), "end");
-  const yl = svgEl("text", { x: 12, y: size / 2, class: "ml-xp-axis", "text-anchor": "middle", transform: `rotate(-90 12 ${size / 2})` });
-  yl.textContent = "samples";
-  svg.appendChild(yl);
-  return svg;
-}
-
 /**
  * The picture of a blind score: predicted against measured, the error histogram, each well's score.
  *
@@ -4009,13 +3906,13 @@ function blindHistSvg(plot: BlindPlot, bias: number | null): SVGSVGElement {
  * RUN with a blind share had a score and no picture of it.
  *
  * Three readings, and each answers what the others cannot. The crossplot shows HOW the model
- * misses (rotated, flat, saturating). The histogram shows whether it misses one way: the dashed
- * line is zero and the solid one the mean error. The table shows WHERE: a blind score over many
+ * misses (rotated, flat, saturating). The histogram shows whether it misses one way: the plain
+ * line is zero and the labelled one the mean error. The table shows WHERE: a blind score over many
  * wells can be good in all but one, and that one is the answer to "will it work in the next well".
  *
- * **The crossplot is a sample; the histogram and the table are every blind row.** The caption says
- * how many are drawn, and a row beyond the histogram's axis is counted there, never drawn into its
- * last bar.
+ * **The crossplot is a sample; the histogram and the table are every blind row.** The sample box
+ * above each plot says how many are drawn of how many, and a row beyond the histogram's axis is
+ * counted beside that box, never drawn into its last bar.
  *
  * With several runs a picker chooses the model. They share the split and the seed, so the same
  * rows are drawn for each and only the predictions change.
@@ -4059,6 +3956,7 @@ export function renderBlindPicture(
   const draw = (i: number): void => {
     const { label, res } = ok[i];
     const plot = res.blind_plot as BlindPlot;
+    disposeMlPlots(body);
     body.innerHTML = "";
     const r2 = num(res, "r2_blind");
     const rmse = num(res, "rmse_blind");
@@ -4072,29 +3970,30 @@ export function renderBlindPicture(
     const wells = [...new Set(plot.well)];
     const grid = document.createElement("div");
     grid.className = "ml-blind-grid";
-    const cell = (svg: SVGSVGElement, note: string, name: string): void => {
+    // Built per redraw, export buttons included, so the export copies the model on screen and not
+    // the first one drawn. No sentence under either plot: how many rows are drawn is the sample
+    // box above its corner, and the mean error is labelled on its own line.
+    const cell = (el: HTMLElement): void => {
       const c = document.createElement("div");
       c.className = "ml-blind-cell";
-      c.appendChild(svg);
-      const n = document.createElement("div");
-      n.className = "ml-blind-note";
-      n.textContent = note;
-      c.appendChild(n);
-      // Attached per redraw, so the export copies the model on screen and not the first one drawn.
-      attachChartExport(c, svg, name);
+      c.appendChild(el);
       grid.appendChild(c);
     };
-    cell(
-      scatterSvg(plot.actual, plot.pred, plot.well, wells, "predicted"),
-      `${plot.sampled.toLocaleString()} of ${plot.total.toLocaleString()} blind samples drawn · one scale on both axes, so the dashed line is 1:1`,
-      `ML predicted vs measured, blind - ${label || res.outputs[0] || "model"}`,
-    );
-    cell(
-      blindHistSvg(plot, bias),
-      `all ${plot.total.toLocaleString()} blind samples · dashed line zero, solid line the mean error` +
-        (plot.hist.outside ? ` · ${plot.hist.outside.toLocaleString()} beyond the axis, not drawn` : ""),
-      `ML blind error histogram - ${label || res.outputs[0] || "model"}`,
-    );
+    cell(buildXyPlot({
+      actual: plot.actual,
+      pred: plot.pred,
+      wellOf: plot.well,
+      wells,
+      labelOf: nameOf,
+      yTitle: "predicted",
+      total: plot.total,
+      exportName: `ML predicted vs measured, blind - ${label || res.outputs[0] || "model"}`,
+    }));
+    cell(buildErrorHistPlot({
+      plot,
+      bias,
+      exportName: `ML blind error histogram - ${label || res.outputs[0] || "model"}`,
+    }));
     body.appendChild(grid);
 
     const table = document.createElement("table");

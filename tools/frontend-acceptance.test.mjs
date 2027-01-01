@@ -71,6 +71,22 @@ class FakeElement {
     for (const child of children) this.appendChild(child);
   }
 
+  // Only the attribute form `[name]`, which is all the code under test asks for: every element
+  // below this one that carries the attribute.
+  querySelectorAll(selector) {
+    const name = /^\[([^\]=]+)\]$/.exec(selector)?.[1];
+    if (!name) throw new Error(`the fake element cannot answer ${selector}`);
+    const found = [];
+    const walk = (el) => {
+      for (const child of el.children ?? []) {
+        if (child.attributes?.has(name)) found.push(child);
+        walk(child);
+      }
+    };
+    walk(this);
+    return found;
+  }
+
   setAttribute(name, value) {
     this.attributes.set(name, String(value));
   }
@@ -4092,4 +4108,55 @@ test("a_run_with_a_blind_share_draws_its_picture_once_and_lists_the_blind_wells_
   assert.ok(source.includes('if (picture) renderBlindPicture(host, [{ label: "", res }], nameOf);'), "a single run draws its picture");
   assert.ok(source.includes("renderResults(inner, res, nameOf, false);"), "a compared run's own result does not draw it a second time");
   assert.ok(source.includes("renderBlindPicture(host, ordered.map("), "the comparison draws one picture with a picker");
+});
+
+test("a_plots_sample_box_counts_each_row_once_inside_the_limits_or_past_the_side_it_falls_off", async () => {
+  // The sample box above a plot: rows drawn over rows in all, and the rows past each axis limit on
+  // the side they fall off. A missing value is no row; a row past a corner is counted once, by x.
+  const { limitCounts } = await load("/src/ui/plotCanvas.ts");
+  const { binnedLimitCounts } = await load("/src/ui/mlPlots.ts");
+  const axis = (min, max, extra = {}) => ({ label: "", min, max, log: false, invert: false, ...extra });
+  const sum = (c) => c.shown + c.left + c.right + (c.above ?? 0) + (c.below ?? 0);
+
+  //            inside  left  right above below corner  missing-x missing-y
+  const xs = [  0.5,   -1,    2,   0.5,  0.5,    2,     NaN,      0.5 ];
+  const ys = [  0.5,   0.5,  0.5,   2,   -1,     2,     0.5,      NaN ];
+  const c = limitCounts(xs, ys, axis(0, 1), axis(0, 1));
+  assert.deepEqual(c, { shown: 1, total: 6, left: 1, right: 2, above: 1, below: 1 }, "each row once; the corner row by its x");
+  assert.equal(sum(c), c.total, "what is shown and what fell off add up to every row");
+
+  // A reversed axis: a value above the upper limit falls off the LEFT of the drawing.
+  const rev = limitCounts([2], [0.5], axis(0, 1, { invert: true }), axis(0, 1));
+  assert.equal(rev.left, 1, "counted on the side of the drawing it falls off");
+  assert.equal(rev.right, 0);
+  const revY = limitCounts([0.5], [2], axis(0, 1), axis(0, 1, { invert: true }));
+  assert.equal(revY.below, 1, "the same on a reversed y: depth increasing downward");
+
+  // A decade axis: zero and a negative value have no place and are past the low end.
+  const log = limitCounts([0, -3, 10, 1e6], null, axis(1, 1000, { log: true }), null);
+  assert.deepEqual(log, { shown: 1, total: 4, left: 2, right: 1, above: null, below: null }, "one data axis states no above or below");
+
+  // A chosen population: only the named rows are counted.
+  assert.equal(limitCounts(xs, ys, axis(0, 1), axis(0, 1), [0, 1]).total, 2);
+
+  // A histogram that arrives binned: a bin is inside when its centre is, and the rows the backend
+  // left out of every bin are past the ends whatever the window.
+  const hist = { lo: -1, hi: 1, counts: [1, 2, 3, 4], outside: 7, below: 5, above: 2 };
+  assert.deepEqual(
+    binnedLimitCounts(hist, -1, 1),
+    { shown: 10, total: 17, left: 5, right: 2, above: null, below: null },
+    "the full window shows every binned row",
+  );
+  const zoomed = binnedLimitCounts(hist, -0.5, 0.5);
+  assert.deepEqual([zoomed.shown, zoomed.left, zoomed.right, zoomed.total], [5, 6, 6, 17], "a narrower window moves bins to the sides, never out of the total");
+
+  // Every plot that draws rows against limits draws the box, and the ML pictures state no count
+  // as a sentence.
+  const read = async (p) => (await readFile(new URL(`../src/ui/${p}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  for (const panel of ["crossplotPanel.ts", "histogramPanel.ts", "pickettPanel.ts", "resultsQcPanel.ts", "cutoffDialog.ts", "sandiminDialog.ts", "mlPlots.ts"]) {
+    assert.match(await read(panel), /drawSampleBox\(/, `${panel} draws the sample box`);
+  }
+  const ml = await read("mlDialog.ts");
+  assert.ok(!/samples drawn|beyond the axis, not drawn|of \$\{res\.blind_total/.test(ml), "no count is written as a sentence under an ML plot");
+  assert.match(await read("mlPlots.ts"), /attachZoomPan\(/, "an ML plot's scale is adjustable like every other plot's");
 });

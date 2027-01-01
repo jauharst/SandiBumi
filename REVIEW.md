@@ -23201,15 +23201,15 @@ only under Compare algorithms, where its points come from cross-validation. A ru
 wells back now draws the picture of its own blind score.
 
 - **One run:** under the blind-test box, a crossplot of predicted against measured on the blind
-  rows (coloured by well, dashed 1:1 line) beside a histogram of predicted minus measured (dashed
-  line zero, solid line the mean error), then a table of each blind well's samples, R2, RMSE and
-  mean error, worst well first.
+  rows (coloured by well, dashed 1:1 line) beside a histogram of predicted minus measured (plain
+  line zero, labelled line the mean error), then a table of each blind well's samples, R2, RMSE
+  and mean error, worst well first.
 - **Several runs ("Also run"):** the comparison table now holds fitted, cross-validation and
   blind R2 side by side with blind RMSE and mean error, best blind score first; bars of blind R2
   and RMSE; and one picture with a picker for the model. A fit that did not converge says so in
   its row.
-- The crossplot draws a sample of the blind rows and says how many; the histogram and the
-  per-well table use every blind row.
+- The crossplot draws a sample of the blind rows and its sample box says how many; the histogram
+  and the per-well table use every blind row.
 
 - [ ] **In ML Models, run a regression with "Hold wells back as a blind test" on.** Under the
       blind-test box there is a crossplot and an error histogram, and a table with one line per
@@ -23220,3 +23220,36 @@ wells back now draws the picture of its own blind score.
 - [ ] **Use Copy or Image under either plot.** The picture that is copied is the model shown.
 - [ ] **Open the Curve Catalog, Ancestry of a predicted curve.** The record holds the scores and
       no list of plotted points.
+
+## Plots: the sample box, and the ML plots on the shared plot canvas (2027-01-01)
+
+A plot used to state how many rows it shows in a sentence, or not at all. It now has a small box
+above its top right corner, laid out as the reference suite's: the rows shown over the rows in
+all, with the rows past each axis limit written on the side they fall off.
+
+- **Where:** Crossplot, Histogram, Pickett, the Buckles plot of Results QC, the cutoff crossplot
+  of Cutoff Sensitivity, the reconstruction scatter of SandiMin, and the two ML plots.
+- **ML plots:** the crossplot and the error histogram are now the application's own plot: a
+  white, gridded plot area on the card's ground, Ctrl+wheel to zoom, drag to pan, double-click
+  for the automatic scale, and typed limits (X from-to, Y from-to, Auto) under each plot. The
+  sentences under the two plots are gone.
+- **SandiMin's reconstruction scatter** gained the grid, the zoom and pan, and the box; it had
+  none of them. It cannot be checked by clicking yet: a SandiMin run records no unit for the
+  curves it writes, so the plot read refuses them and the scatter does not appear. Found in this
+  change and not fixed in it.
+- The line of counts under Crossplot, Histogram and Pickett (n, non-finite excluded, and so on)
+  is still there: it states rows the box does not.
+
+- [ ] **Open a Histogram of GR.** Above the right corner there is a two-cell box: the upper
+      number is the samples inside the axis, the lower number all samples, and the numbers to
+      its left and right are the samples past each end. Zoom in with Ctrl+wheel: the upper
+      number falls and the side numbers rise, and the three always add up to the lower number.
+- [ ] **Open a Crossplot (NPHI against RHOB).** The box has four numbers round it. Zoom so that
+      part of the cloud leaves the plot at the top: the number above the box counts those rows.
+- [ ] **In ML Models, run a regression with a blind test.** The crossplot's box reads drawn rows
+      over all blind rows; hovering the box says so in words. The histogram's box reads the rows
+      inside the axis over all rows, with the rows past each end beside it.
+- [ ] **Type limits under the ML crossplot (for example X 2.2 to 2.5, Y 2.2 to 2.5).** The plot
+      takes them and the box counts what fell off each side. Auto, or a double-click on the
+      plot, brings the automatic scale back. A lower limit above the upper one is refused at
+      the field.

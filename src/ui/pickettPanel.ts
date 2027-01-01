@@ -10,8 +10,10 @@ import {
   fitCanvasBackingStore,
   formatPlotStatisticsRecord,
   fmtValue,
+  limitCounts,
   makeCanvasAccessible,
   PlotCanvas,
+  SAMPLE_BOX_TOP,
   canvasFont,
   readTheme,
   percentile,
@@ -393,13 +395,15 @@ export function drawPickett(
       log: true,
       invert: phiRange.min > phiRange.max,
     },
+    { top: SAMPLE_BOX_TOP.xy },
   );
   plot.drawFrame();
+  // The sample box: rows drawn over rows in the analysis population, and those past each limit.
+  const sampleBox = plot.drawSampleBox(limitCounts(plotRt, plotPhi, plot.x, plot.y));
+  plot.drawTopNote(formatAxisRangeSummary(resolvedRanges), sampleBox.x0 - 6);
   plot.ctx.save();
   plot.ctx.font = canvasFont(plot.theme, 9);
   plot.ctx.fillStyle = plot.theme.axis;
-  plot.ctx.textAlign = "left";
-  plot.ctx.fillText(formatAxisRangeSummary(resolvedRanges), plot.plotRect.x0 + 4, plot.margin.top - 7);
   plot.ctx.textAlign = "right";
   plot.ctx.fillText(
     `${formatPlotRangePolicySummary(population, {
