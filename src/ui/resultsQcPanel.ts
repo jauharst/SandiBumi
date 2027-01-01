@@ -21,8 +21,10 @@ import {
   canvasFont,
   faciesColor,
   fitCanvasBackingStore,
+  limitCounts,
   PlotCanvas,
   readTheme,
+  SAMPLE_BOX_TOP,
 } from "./plotCanvas";
 import { type PlotContent } from "./plotCommon";
 
@@ -619,8 +621,12 @@ function drawBucklesPlot(canvas: HTMLCanvasElement, b: BucklesResult): void {
     canvas,
     { label: "Sw (v/v)", min: 0, max: 1, log: false, invert: false },
     { label: "PHIE (v/v)", min: 0, max: phiMax, log: false, invert: false },
+    { top: SAMPLE_BOX_TOP.xy },
   );
   pc.drawFrame();
+  // The axes are fixed (Sw 0 to 1, PHIE to at most 0.6), so a saturation above one or a porosity
+  // past the top is off the plot: the sample box says how many.
+  pc.drawSampleBox(limitCounts(b.swe, b.phie, pc.x, pc.y));
 
   // constant bulk-volume-water hyperbolae φ = BVW / Sw
   for (const bvw of [0.02, 0.04, 0.06, 0.08, 0.1]) {

@@ -2179,8 +2179,9 @@ export interface BlindPlot {
   well: string[];
   sampled: number;
   total: number;
-  /** Predicted minus measured in equal bins from `lo` to `hi`; `outside` rows are in no bin. */
-  hist: { lo: number; hi: number; counts: number[]; outside: number };
+  /** Predicted minus measured in equal bins from `lo` to `hi`; `outside` rows are in no bin, and
+   *  `below` / `above` say which end of the axis each of them fell off. */
+  hist: { lo: number; hi: number; counts: number[]; outside: number; below?: number; above?: number };
   /** `r2` is null where the well's measured values do not vary. `bias` = mean(predicted − measured). */
   wells: { well: string; n: number; r2: number | null; rmse: number; bias: number }[];
 }

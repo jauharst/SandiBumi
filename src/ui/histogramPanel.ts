@@ -16,10 +16,12 @@ import {
   buildPlotStatisticsRecord,
   fitCanvasBackingStore,
   formatPlotStatisticsRecord,
+  limitCounts,
   makeCanvasAccessible,
   percentile,
   plotStatisticsInterval,
   PlotCanvas,
+  SAMPLE_BOX_TOP,
   canvasFont,
   readTheme,
   type BasicStats,
@@ -360,13 +362,16 @@ export function drawHistogram(
     canvas,
     { label: curveName, min: Math.min(xResolution.min, xResolution.max), max: Math.max(xResolution.min, xResolution.max), log: false, invert: xInvert },
     { label: yLabel, min: Math.min(yResolution.min, yResolution.max), max: Math.max(yResolution.min, yResolution.max), log: false, invert: yResolution.min > yResolution.max },
+    { top: SAMPLE_BOX_TOP.x },
   );
   plot.drawFrame();
+  // The sample box: values inside the window over the analysis population, and those past each
+  // end. The default window is P2 to P98, so the two side counts are the tails it leaves out.
+  const sampleBox = plot.drawSampleBox(limitCounts(analysisValues, null, plot.x, null));
+  plot.drawTopNote(formatAxisRangeSummary(resolvedRanges), sampleBox.x0 - 6);
   plot.ctx.save();
   plot.ctx.font = canvasFont(plot.theme, 9);
   plot.ctx.fillStyle = plot.theme.axis;
-  plot.ctx.textAlign = "left";
-  plot.ctx.fillText(formatAxisRangeSummary(resolvedRanges), plot.plotRect.x0 + 4, plot.margin.top - 7);
   plot.ctx.textAlign = "right";
   plot.ctx.fillText(
     formatPlotRangePolicySummary(population, { statistics: true }),

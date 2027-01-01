@@ -1211,7 +1211,8 @@ def blind_score(model, kind):
                 "actual": fin(yb[ix]), "pred": fin(pb[ix]), "group": [int(v) for v in gb[ix]],
                 "sampled": int(len(ix)), "total": nb,
                 "hist": {"lo": -lim, "hi": lim, "counts": [int(c) for c in counts],
-                         "outside": int(np.sum(np.abs(err) > lim))},
+                         "outside": int(np.sum(np.abs(err) > lim)),
+                         "below": int(np.sum(err < -lim)), "above": int(np.sum(err > lim))},
                 "wells": per,
             }
         else:
@@ -2445,13 +2446,17 @@ pub struct BlindPlot {
 }
 
 /// Predicted minus measured, in equal bins from `lo` to `hi`. A row beyond the axis is counted in
-/// `outside` and is in no bin.
+/// `outside` and is in no bin; `below` and `above` say which end it fell off, for the sample box.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlindHist {
     pub lo: f64,
     pub hi: f64,
     pub counts: Vec<u64>,
     pub outside: u64,
+    #[serde(default)]
+    pub below: u64,
+    #[serde(default)]
+    pub above: u64,
 }
 
 /// One well's share of the blind score. `r2` is `None` where the well's measured values do not
@@ -8616,6 +8621,7 @@ mod tests {
         assert!(p.well.iter().all(|w| sp.blind_wells.contains(w)), "every row drawn is from a blind well: {:?}", p.well);
         let in_bins: u64 = p.hist.counts.iter().sum();
         assert_eq!(in_bins + p.hist.outside, n_blind as u64, "every blind row is in a bin or counted outside");
+        assert_eq!(p.hist.below + p.hist.above, p.hist.outside, "a row beyond the axis fell off one end or the other");
         assert_eq!(p.wells.len(), 2);
         assert_eq!(p.wells.iter().map(|w| w.n).sum::<usize>(), n_blind, "the wells add up to the blind rows");
         let pooled_mse: f64 = p.wells.iter().map(|w| w.n as f64 * w.rmse * w.rmse).sum::<f64>() / n_blind as f64;

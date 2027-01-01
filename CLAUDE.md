@@ -1748,6 +1748,46 @@ nothing touched outside the agreed list). Read it before pointing any second ass
   opening code lanes. **The real ceiling is the human**, not tokens: every lane returns a PR to read
   and a `REVIEW.md` entry to field-verify.
 
+## A plot states its counts in a sample box (2027-01-01)
+
+Jauhar, on an ML crossplot that said "1,500 of 86,625 blind samples drawn" in a sentence under
+the plot: *"instead of sentence, use box style for samples showed in xplot or histogram"*,
+pointing at the reference suite's plots; and *"put grid with different background color, also
+adjustable scale"*. Its layout was read off that suite's own help, not remembered: two stacked
+cells, rows shown over rows in all, with the rows past each axis limit written on the side they
+fall off (four numbers round a crossplot's box, two beside a histogram's).
+
+- **The box is `PlotCanvas.drawSampleBox`, and its numbers are `limitCounts`** (`plotCanvas.ts`).
+  It is drawn in the TOP MARGIN above the right corner of the plot, never over the plot area, so
+  it cannot cover a point; a plot that draws it takes `SAMPLE_BOX_TOP.xy` (two data axes) or
+  `.x` (one) as its top margin. Crossplot, histogram, Pickett, the Buckles plot, the cutoff
+  crossplot, SandiMin's reconstruction scatter and the two ML plots draw it. (That scatter does
+  not appear on a real run yet: a SandiMin run records no unit for the curves it writes, the
+  plot read refuses a curve with no unit, and the pane drops each refused tool without a word.
+  Found here, not fixed here; its drawing was checked with made-up numbers only.)
+- **Three counting rules, and `shown + left + right + above + below = total` is what they keep.**
+  A missing value is not a row: "not measured" is not "off the plot". A side is the side of the
+  DRAWING: on a reversed axis a value above the upper limit falls off the left. A row past a
+  corner is counted once, by its x - that one is a choice made here, not read off the reference.
+- **In the three main plots the total is the analysis population**, the `n` of the summary line
+  under the plot, so the two never disagree. That line stays: it also states the rows left out
+  as non-finite, outside a decade axis or outside a validity range, which the box does not.
+- **A plot that draws a sample of its rows says so in the box, not in a sentence.** The ML
+  crossplot's upper cell is the drawn rows inside the limits and its lower cell every row, so
+  there the sides do not add up to the total; the hover over the box says it in words.
+- **The ML plots are the application's own plot canvas** (`mlPlots.ts`: `buildXyPlot`,
+  `buildErrorHistPlot`), not drawings of their own, so they have what every plot has: Ctrl+wheel
+  to zoom, drag to pan, double-click for the automatic scale, and typed limits over the same
+  viewport. `.ml-plot` sets `--plot-bg` and `--plot-grid` for its canvas, because the card round
+  an ML chart is already the plot ground and a plot area in the same colour has no edge.
+  **The error histogram's window never leaves the binned range**: rows past it are counted, not
+  binned, and an axis pulled further out would show empty room where there are rows.
+- **A plot built here listens on the window** (a pan ends wherever the mouse is let go), so a
+  host holding one is cleared through `disposeMlPlots`, never by emptying it alone.
+
+Pinned from both sides by
+`a_plots_sample_box_counts_each_row_once_inside_the_limits_or_past_the_side_it_falls_off`.
+
 ## A pane shows fields, not notes (2026-12-31)
 
 Jauhar, with five screenshots of module panes: *"i dont want any remarks 'shipped blabla2' or like

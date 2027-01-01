@@ -6124,31 +6124,44 @@ h4.field-label {
   max-width: 300px;
   margin-left: auto;
 }
-.ml-xplot-svg {
+/* A plot inside an ML chart card (mlPlots.ts). The card is already on the plot ground, so here the
+   plot AREA takes the panel colour and ruled grid lines: a gridded area on a ground of its own, as
+   every other plot has against its panel. plotCanvas.readTheme reads both through the canvas. */
+.ml-plot {
+  --plot-bg: var(--bg-panel);
+  --plot-grid: var(--border-strong);
+  min-width: 0;
+}
+.ml-plot-canvas {
   display: block;
-  max-width: 380px;
+  width: 100%;
+  max-width: 440px;
+  aspect-ratio: 1;
   margin: 0 auto;
 }
-.ml-xp-frame {
-  fill: none;
-  stroke: var(--border);
+/* The scale limits and the export buttons share one line under the plot, as wide as the plot. */
+.ml-plot-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  max-width: 440px;
+  margin: 4px auto 0;
 }
-/* The subject of the plot, not decoration: a score says how close the cloud is to this line, the
-   picture says HOW it misses. Dashed so points on top of it stay readable. */
-.ml-xp-unity {
-  stroke: var(--text-dim);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
-  opacity: 0.8;
+.ml-plot-foot .ml-chart-export {
+  margin-top: 0;
 }
-.ml-xp-pt {
-  opacity: 0.62;
+.ml-plot-scale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
 }
-.ml-xp-axis {
-  font-family: var(--font-body);
-  font-size: 10px;
-  fill: var(--text-dim);
-  font-variant-numeric: tabular-nums;
+.ml-scale-num {
+  width: 72px;
 }
 .ml-xplot-legend {
   display: flex;
@@ -6180,22 +6193,6 @@ h4.field-label {
 }
 .ml-blind-cell {
   min-width: 0;
-}
-.ml-blind-note {
-  margin-top: 4px;
-  font-size: var(--fs-sm);
-  color: var(--text-dim);
-  text-align: center;
-}
-.ml-xh-bar {
-  fill: var(--text-dim);
-  opacity: 0.7;
-}
-/* The mean error. Solid and in the accent beside the dashed zero line: the distance between the
-   two is the reading. */
-.ml-xh-bias {
-  stroke: var(--accent);
-  stroke-width: 1.5;
 }
 .ml-blind-wells {
   margin-top: 8px;
@@ -6484,6 +6481,11 @@ h4.field-label {
   border: 1px solid var(--border, #e6e0d2);
   border-radius: var(--r-sm);
   background: var(--bg-panel, #fbf7ee);
+}
+/* SandiMin's reconstruction scatter: a crossplot with its sample box above it needs a crossplot's
+   height, which the 200 px of a small histogram strip is not. */
+.sm-recon-plot {
+  height: 340px;
 }
 
 /* Sensitivity options + tornado chart */

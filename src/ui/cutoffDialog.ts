@@ -16,7 +16,7 @@ import { loadCutoffDefaults } from "./cutoffs";
 import { buildLogSetPicker } from "./logSetPicker";
 import { formRow } from "./modal";
 import { PARAM_SOURCE_TOPICS, withParamSources } from "./paramSources";
-import { PlotCanvas, attachResizeRedraw, canvasFont, faciesColor, fitCanvasBackingStore, readTheme, type AxisSpec } from "./plotCanvas";
+import { PlotCanvas, SAMPLE_BOX_TOP, attachResizeRedraw, canvasFont, faciesColor, fitCanvasBackingStore, limitCounts, readTheme, type AxisSpec } from "./plotCanvas";
 import { nearestDepthIndex } from "./plotCommon";
 import { buildWellScope } from "./wellScope";
 
@@ -372,8 +372,9 @@ export async function buildCutoffContent(
     yCut = clampAxis(yCut, y0, y1);
     const x: AxisSpec = { label: xAxisLabel, min: x0, max: x1, log: false, invert: false };
     const y: AxisSpec = { label: yAxisLabel, min: y0, max: y1, log: false, invert: false };
-    pc = new PlotCanvas(canvas, x, y);
+    pc = new PlotCanvas(canvas, x, y, { top: SAMPLE_BOX_TOP.xy });
     pc.drawFrame();
+    pc.drawSampleBox(limitCounts(xsets.flatMap((s) => Array.from(s.x)), xsets.flatMap((s) => Array.from(s.y)), x, y));
     // Non-DST first (dim), DST on top (coloured per well) so tested rock stands out.
     const dimX: number[] = [];
     const dimY: number[] = [];

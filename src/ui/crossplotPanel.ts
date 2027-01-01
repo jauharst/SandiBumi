@@ -24,11 +24,13 @@ import {
   fitCanvasBackingStore,
   formatPlotStatisticsRecord,
   fmtValue,
+  limitCounts,
   looksDiscrete,
   makeCanvasAccessible,
   percentile,
   plotStatisticsInterval,
   PlotCanvas,
+  SAMPLE_BOX_TOP,
   canvasFont,
   readTheme,
   type ColormapName,
@@ -1182,15 +1184,16 @@ export function drawCrossplot(
     canvas,
     { label: xName, min: xr.min, max: xr.max, log: opts.xLog, invert: xr.invert },
     { label: yName, min: yr.min, max: yr.max, log: opts.yLog, invert: yr.invert },
-    opts.marginals ? { top: 56, right: 64 } : undefined,
+    opts.marginals ? { top: SAMPLE_BOX_TOP.xy, right: 64 } : { top: SAMPLE_BOX_TOP.xy },
   );
   plot.drawFrame();
-  plot.ctx.save();
-  plot.ctx.font = canvasFont(plot.theme, 9);
-  plot.ctx.fillStyle = plot.theme.axis;
-  plot.ctx.textAlign = "left";
-  plot.ctx.fillText(formatAxisRangeSummary(resolvedRanges), plot.plotRect.x0 + 4, plot.margin.top - 7);
-  plot.ctx.restore();
+  // The sample box: rows drawn over rows in the analysis population, and those past each limit.
+  // With the marginal strips on, the corner above the right strip is the room that is left.
+  const sampleBox = plot.drawSampleBox(
+    limitCounts(plotXs, plotYs, plot.x, plot.y),
+    opts.marginals ? plot.width - 2 : undefined,
+  );
+  plot.drawTopNote(formatAxisRangeSummary(resolvedRanges), sampleBox.x0 - 6);
   const pointColor = opts.color || plot.theme.series1;
 
   // Z coloring only when a Z curve is selected. Discrete class curves (electrofacies,
