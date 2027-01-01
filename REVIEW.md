@@ -23467,3 +23467,20 @@ Fit pane three.
 - [ ] Open **Lorenz Plot** and **SHF Fit**. No white boxes.
 - [ ] Open **SandiMin Solver**, **Machine Learning** and **Monte Carlo**. Their fields look as
   they did before.
+
+## Guide pictures retaken, third part: eight tool chapters (2027-01-02)
+
+Ten pictures of eight tool chapters now show today's interface: Histogram, Crossplot (two),
+Vega Chart, Field Map, Log View (two), Composite Log, HFU Clustering and the Equation Editor.
+113 of the guide's 173 pictures are retaken.
+
+- [ ] Open the guidebook at **Histogram**. The picture shows the sample box above the plot, the
+  cumulative curve and the box strip, and the chips P5 43.51, P50 80.38, P95 111.8, n 395.
+- [ ] Open **Crossplot**. The first picture's caption now says the gas sand plots lowest and the
+  shale upper right, which is what the picture shows. The sample box reads 388.
+- [ ] Open **Vega Chart**. The caption now says the record under the chart shows with Sources on.
+- [ ] Open **Field Map**. The info line reads "3 located · UTM 50S", with a 200 m scale bar.
+- [ ] Open **HFU Clustering**. The pane's fields are themed, and the table is the chapter's
+  (five units, FZI 0.954 to 3.669).
+- [ ] Open **Equation Editor**. The result line reads "3/3 well(s) succeeded, 1185 rows written."
+- [ ] No retaken picture shows a folder of the machine it was taken on.
