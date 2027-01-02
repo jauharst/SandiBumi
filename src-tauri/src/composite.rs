@@ -111,6 +111,11 @@ pub(crate) struct WellHeader {
     pub(crate) x: Option<f64>,
     pub(crate) y: Option<f64>,
     pub(crate) zone: Option<String>,
+    /// The project's own lines for the head of a printed page (`PrintHeaderDoc`): none of the
+    /// three is a property of the well.
+    pub(crate) company: Option<String>,
+    pub(crate) project: Option<String>,
+    pub(crate) author: Option<String>,
     /// Label of the unit the project stores its depths in. TD, KB and the page interval are
     /// stored depths, so the header prints them with this label - it used to print "m" on every
     /// project, which on a foot project put metres beside foot numbers.
@@ -188,25 +193,107 @@ pub(crate) struct PageOps {
     pub(crate) idx: usize,
 }
 
+/// What a project keeps for the head of its printed pages: three lines of text and up to two
+/// logos. Stored as ONE document (`PRINT_HEADER_DOC`), written by the Composite pane. A logo is
+/// kept as the JPEG the pane made of the chosen picture, because a JPEG is the one format the
+/// PDF writer can carry; its pixel size rides beside it so neither writer has to decode it.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct PrintHeaderDoc {
+    #[serde(default)]
+    company: String,
+    #[serde(default)]
+    project: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    logos: Vec<PrintLogo>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PrintLogo {
+    #[serde(default)]
+    name: String,
+    mime: String,
+    width: u32,
+    height: u32,
+    /// The picture's bytes, base64.
+    data: String,
+}
+
+/// The document type and name the print header is stored under.
+pub(crate) const PRINT_HEADER_DOC: (&str, &str) = ("print_header", "default");
+/// A well block carries at most this many logos, side by side.
+const MAX_LOGOS: usize = 2;
+
+/// The project's print header, or an empty one: a project that never set one, and a document
+/// that cannot be read, print the well block with no logo and no extra line.
+pub(crate) fn print_header_doc(conn: &Connection) -> PrintHeaderDoc {
+    conn.query_row(
+        "SELECT json FROM documents WHERE doc_type = ?1 AND name = ?2",
+        params![PRINT_HEADER_DOC.0, PRINT_HEADER_DOC.1],
+        |row| row.get::<_, String>(0),
+    )
+    .ok()
+    .and_then(|json| serde_json::from_str(&json).ok())
+    .unwrap_or_default()
+}
+
+/// The logos of a print header, ready for both writers. A logo whose bytes cannot be read, or
+/// that states no size, is left out: a frame where a logo should be is worse than no logo.
+fn header_logos(doc: &PrintHeaderDoc, next_id: &mut usize) -> Vec<std::sync::Arc<PrintImage>> {
+    doc.logos
+        .iter()
+        .filter_map(|logo| {
+            let data = B64.decode(logo.data.trim()).ok()?;
+            if data.is_empty() || logo.width == 0 || logo.height == 0 {
+                return None;
+            }
+            let components = crate::images::sniff(&data).map(|m| m.components).unwrap_or(3);
+            let img = std::sync::Arc::new(PrintImage {
+                id: *next_id,
+                mime: logo.mime.clone(),
+                data,
+                px_w: logo.width,
+                px_h: logo.height,
+                components: if components == 0 { 3 } else { components },
+                name: logo.name.clone(),
+            });
+            *next_id += 1;
+            Some(img)
+        })
+        .take(MAX_LOGOS)
+        .collect()
+}
+
 pub(crate) fn fetch_header(conn: &Connection, well_id: &str) -> Result<WellHeader, String> {
     let depth_unit = crate::units::project_depth_unit(conn).map_err(|e| e.to_string())?.unwrap_or_default().label();
-    conn.query_row(
-        "SELECT well_name, field_name, td, kb, surface_x, surface_y, utm_zone FROM wells WHERE well_id = ?1",
-        params![well_id],
-        |row| {
-            Ok(WellHeader {
-                name: row.get(0)?,
-                field: row.get(1)?,
-                td: row.get::<_, Option<f32>>(2)?,
-                kb: row.get::<_, Option<f32>>(3)?,
-                x: row.get(4)?,
-                y: row.get(5)?,
-                zone: row.get::<_, Option<String>>(6)?.map(|z| z.trim().to_string()).filter(|z| !z.is_empty()),
-                depth_unit,
-            })
-        },
-    )
-    .map_err(|e| e.to_string())
+    let mut header = conn
+        .query_row(
+            "SELECT well_name, field_name, td, kb, surface_x, surface_y, utm_zone FROM wells WHERE well_id = ?1",
+            params![well_id],
+            |row| {
+                Ok(WellHeader {
+                    name: row.get(0)?,
+                    field: row.get(1)?,
+                    td: row.get::<_, Option<f32>>(2)?,
+                    kb: row.get::<_, Option<f32>>(3)?,
+                    x: row.get(4)?,
+                    y: row.get(5)?,
+                    zone: row.get::<_, Option<String>>(6)?.map(|z| z.trim().to_string()).filter(|z| !z.is_empty()),
+                    company: None,
+                    project: None,
+                    author: None,
+                    depth_unit,
+                })
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    let doc = print_header_doc(conn);
+    let line = |text: String| Some(text.trim().to_string()).filter(|text| !text.is_empty());
+    header.company = line(doc.company);
+    header.project = line(doc.project);
+    header.author = line(doc.author);
+    Ok(header)
 }
 
 /// XML-escapes text for safe inclusion in SVG element bodies/attributes.
@@ -402,6 +489,9 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
         }
     }
 
+    // The project's logos, numbered after the plates: one numbering for every picture of a render.
+    let logos = header_logos(&print_header_doc(conn), &mut next_image_id);
+
     let (pw, ph) = spec.page_size.dims();
     // A named print scale is a ratio of ROCK to PAPER, so it depends on how long a stored depth
     // unit actually is. This used to be `1000.0 / scale` unconditionally and then added the
@@ -452,7 +542,7 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
         &legend_groups(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied()),
         pw - MARGIN_L - MARGIN_R - 6.0,
     );
-    let track_h_first = ph - MARGIN_T - MARGIN_B - HEADER_H_FIRST - legend_h - track_header_h;
+    let track_h_first = ph - MARGIN_T - MARGIN_B - well_block_h(&header, spec) - legend_h - track_header_h;
     let track_h_run = ph - MARGIN_T - MARGIN_B - HEADER_H_RUN - track_header_h;
     let units_per_page_first = track_h_first / mm_per_unit;
     let units_per_page_run = track_h_run / mm_per_unit;
@@ -486,7 +576,7 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
         let d1 = (d0 + span_this).min(bottom);
         let ops = build_page(
             spec, &header, &curve_frames, &tops, &zones, &completion, &perforations, &core, &aux,
-            &arrays, &images, pw, ph, mm_per_unit, first, d0 as f32, d1 as f32, idx, &shown_scales, &class_keys, &scale_units,
+            &arrays, &images, &logos, pw, ph, mm_per_unit, first, d0 as f32, d1 as f32, idx, &shown_scales, &class_keys, &scale_units,
         );
         pages.push(PageOps { ops, top: d0 as f32, bot: d1 as f32, idx });
         d0 = d1;
@@ -841,6 +931,7 @@ fn build_page(
     aux: &[crate::db::AuxRow],
     arrays: &HashMap<String, Vec<crate::db::ArrayRow>>,
     images: &HashMap<String, Vec<PrintEntry>>,
+    logos: &[std::sync::Arc<PrintImage>],
     pw: f64,
     ph: f64,
     // Paper millimetres per STORED depth unit — never per metre. See `render_pages`.
@@ -860,9 +951,9 @@ fn build_page(
     } else {
         Vec::new()
     };
-    let header_h = if first { HEADER_H_FIRST + legend_h(&legend, pw - MARGIN_L - MARGIN_R - 6.0) } else { HEADER_H_RUN };
+    let header_h = if first { well_block_h(header, spec) + legend_h(&legend, pw - MARGIN_L - MARGIN_R - 6.0) } else { HEADER_H_RUN };
     let header_bottom = MARGIN_T + header_h;
-    draw_header(&mut ops, header, spec, pw, first, page_top, page_bot, idx, &legend);
+    draw_header(&mut ops, header, spec, pw, first, page_top, page_bot, idx, &legend, logos);
 
     let area_x0 = MARGIN_L;
     let area_x1 = pw - MARGIN_R;
@@ -1184,38 +1275,53 @@ fn draw_header(
     page_bot: f32,
     idx: usize,
     legend: &[(String, Vec<HeaderRow>)],
+    logos: &[std::sync::Arc<PrintImage>],
 ) {
     let x0 = MARGIN_L;
     let y0 = MARGIN_T;
     let w = pw - MARGIN_L - MARGIN_R;
     if first {
+        let block_h = well_block_h(header, spec);
         let legend_h = legend_h(legend, w - 6.0);
         if legend_h > 0.0 {
-            ops.push(DrawOp::Line { x1: x0, y1: y0 + HEADER_H_FIRST, x2: x0 + w, y2: y0 + HEADER_H_FIRST, stroke: "#999999".into(), sw: 0.1 });
-            draw_legend(ops, legend, x0 + 3.0, y0 + HEADER_H_FIRST, w - 6.0);
+            ops.push(DrawOp::Line { x1: x0, y1: y0 + block_h, x2: x0 + w, y2: y0 + block_h, stroke: "#999999".into(), sw: 0.1 });
+            draw_legend(ops, legend, x0 + 3.0, y0 + block_h, w - 6.0);
         }
         ops.push(DrawOp::Rect {
             x: x0,
             y: y0,
             w,
-            h: HEADER_H_FIRST + legend_h,
+            h: block_h + legend_h,
             fill: None,
             stroke: Some("#333333".into()),
             sw: 0.3,
         });
+        // The project's logos stand at the left, side by side, as tall as the block's text and
+        // never wider than `LOGO_MAX_W` each; the name and the columns start after them. Each is
+        // placed by its own proportions - a logo is never stretched.
+        const LOGO_MAX_W: f64 = 45.0;
+        let logo_h = block_h - 4.0;
+        let mut left0 = x0 + 3.0;
+        for logo in logos {
+            let lw = (logo_h * logo.px_w as f64 / logo.px_h.max(1) as f64).min(LOGO_MAX_W);
+            let lh = lw * logo.px_h as f64 / logo.px_w.max(1) as f64;
+            ops.push(DrawOp::Image { x: left0, y: y0 + 2.0 + (logo_h - lh) / 2.0, w: lw, h: lh, img: logo.clone(), cover: false });
+            left0 += lw + 3.0;
+        }
+        let room = x0 + w - 3.0 - left0;
         // The well block: the well's name, then three short columns of "label: value" lines in
         // small type, the value in bold. A property the well does not hold is left out WITH its
         // label - a label beside a dash reads as a value that was looked for and not found. The
-        // block is as tall as its two lines need and no taller: the 14 mm it used to leave empty
+        // block is as tall as its lines need and no taller: the 14 mm it used to leave empty
         // came off the log on every first page.
-        ops.push(DrawOp::Text { x: x0 + 3.0, y: y0 + 6.4, size: 5.0, anchor: Anchor::Start, color: "#111111".into(), bold: true, s: header.name.clone() });
+        ops.push(DrawOp::Text { x: left0, y: y0 + 6.4, size: 5.0, anchor: Anchor::Start, color: "#111111".into(), bold: true, s: header.name.clone() });
         ops.push(DrawOp::Text { x: x0 + w - 3.0, y: y0 + 4.2, size: 2.2, anchor: Anchor::End, color: "#888888".into(), bold: false, s: "Made in SandiBumi".into() });
         for (column, lines) in well_block_lines(header, spec, page_top, page_bot).into_iter().enumerate() {
-            let left = x0 + 3.0 + (w - 6.0) * [0.0, 0.34, 0.62][column];
-            let right = x0 + 3.0 + (w - 6.0) * [0.34, 0.62, 1.0][column] - 2.0;
+            let left = left0 + room * [0.0, 0.34, 0.62][column];
+            let right = left0 + room * [0.34, 0.62, 1.0][column] - 2.0;
             for (row, line) in lines.into_iter().enumerate() {
                 const SIZE: f64 = 2.6;
-                let y = y0 + 10.8 + 3.8 * row as f64;
+                let y = y0 + 10.8 + WELL_BLOCK_ROW_H * row as f64;
                 let mut x = left;
                 for (label, value) in line {
                     let label = format!("{label}: ");
@@ -1251,16 +1357,33 @@ fn well_block_lines(header: &WellHeader, spec: &CompositeSpec, page_top: f32, pa
         lines.into_iter().map(|line| line.into_iter().flatten().collect::<Vec<_>>()).filter(|line| !line.is_empty()).collect()
     };
     [
-        lines(vec![vec![pair("Field".into(), header.field.clone())], vec![pair("Layout".into(), Some(spec.layout.name.clone()))]]),
+        lines(vec![
+            vec![pair("Field".into(), header.field.clone())],
+            vec![pair("Company".into(), header.company.clone())],
+            vec![pair("Project".into(), header.project.clone())],
+        ]),
         lines(vec![
             vec![pair(format!("KB elevation ({unit})"), header.kb.map(|v| format!("{v:.1}")))],
             vec![pair(format!("Total depth ({unit})"), header.td.map(|v| format!("{v:.1}")))],
+            vec![pair("Author".into(), header.author.clone())],
         ]),
         lines(vec![
             vec![pair("X / Y (m)".into(), header.x.zip(header.y).map(|(x, y)| format!("{x:.0} / {y:.0}"))), pair("Zone".into(), header.zone.clone())],
             vec![pair("Scale".into(), Some(format!("1:{}", spec.scale))), pair(format!("Interval ({unit})"), Some(format!("{page_top:.1}\u{2013}{page_bot:.1}")))],
+            vec![pair("Layout".into(), Some(spec.layout.name.clone()))],
         ]),
     ]
+}
+
+/// Pitch of the lines of the well block.
+const WELL_BLOCK_ROW_H: f64 = 3.8;
+
+/// The height of the well block: `HEADER_H_FIRST` for two lines, and one pitch more for each
+/// line the fullest column holds past two. Which lines there are does not depend on the page's
+/// interval, so the page arithmetic asks with none.
+fn well_block_h(header: &WellHeader, spec: &CompositeSpec) -> f64 {
+    let rows = well_block_lines(header, spec, 0.0, 0.0).iter().map(Vec::len).max().unwrap_or(0);
+    HEADER_H_FIRST + WELL_BLOCK_ROW_H * rows.saturating_sub(2) as f64
 }
 
 /// Well-diagram track (Track kind = well_diagram): schematic casing/tubing strings with shoe
@@ -7519,23 +7642,29 @@ mod tests {
         let labels = |header: &WellHeader| -> Vec<String> {
             well_block_lines(header, &spec, 1000.0, 1100.0).into_iter().flatten().flatten().map(|(label, _)| label).collect()
         };
-        let bare = WellHeader { name: "SANDI-A".into(), field: None, td: None, kb: Some(43.3), x: None, y: None, zone: None, depth_unit: "ft" };
-        assert_eq!(labels(&bare), ["Layout", "KB elevation (ft)", "Scale", "Interval (ft)"], "no field, no total depth, no position: none of their labels");
-        let whole = WellHeader { name: "SANDI-A".into(), field: Some("Sandi".into()), td: Some(5650.0), kb: Some(43.3), x: Some(351234.4), y: Some(9876543.2), zone: Some("48S".into()), depth_unit: "ft" };
-        assert_eq!(labels(&whole), ["Field", "Layout", "KB elevation (ft)", "Total depth (ft)", "X / Y (m)", "Zone", "Scale", "Interval (ft)"]);
+        let bare = WellHeader { name: "SANDI-A".into(), field: None, td: None, kb: Some(43.3), x: None, y: None, zone: None, company: None, project: None, author: None, depth_unit: "ft" };
+        assert_eq!(labels(&bare), ["KB elevation (ft)", "Scale", "Interval (ft)", "Layout"], "no field, no total depth, no position, no company: none of their labels");
+        let whole = WellHeader { name: "SANDI-A".into(), field: Some("Sandi".into()), td: Some(5650.0), kb: Some(43.3), x: Some(351234.4), y: Some(9876543.2), zone: Some("48S".into()), company: None, project: None, author: None, depth_unit: "ft" };
+        assert_eq!(labels(&whole), ["Field", "KB elevation (ft)", "Total depth (ft)", "X / Y (m)", "Zone", "Scale", "Interval (ft)", "Layout"]);
+        // The project's own three lines, where it holds them.
+        let signed = WellHeader { company: Some("Sandi Energy".into()), project: Some("Sandi study".into()), author: Some("A. Analyst".into()), ..WellHeader { name: "SANDI-A".into(), field: Some("Sandi".into()), td: None, kb: None, x: None, y: None, zone: None, company: None, project: None, author: None, depth_unit: "ft" } };
+        assert_eq!(labels(&signed), ["Field", "Company", "Project", "Author", "Scale", "Interval (ft)", "Layout"]);
         let position = well_block_lines(&whole, &spec, 1000.0, 1100.0)[2][0][0].1.clone();
         assert_eq!(position, "351234 / 9876543", "to the metre");
         // One coordinate alone is not a position.
+        let bare_h = well_block_h(&bare, &spec);
         let half = WellHeader { x: Some(1.0), y: None, ..bare };
         assert!(!labels(&half).iter().any(|label| label.starts_with("X / Y")));
 
-        // Drawn: every text inside the block, and the block 18 mm tall where it was 32.
-        assert_eq!(HEADER_H_FIRST, 18.0);
+        // Drawn: every text inside the block. Two lines make it 18 mm where it was 32, and each
+        // line past two adds one pitch.
+        assert_eq!(bare_h, 18.0);
+        assert_eq!(well_block_h(&whole, &spec), 18.0 + WELL_BLOCK_ROW_H, "a third line in the fullest column");
         let mut ops = Vec::new();
-        draw_header(&mut ops, &whole, &spec, 210.0, true, 1000.0, 1100.0, 0, &[]);
+        draw_header(&mut ops, &whole, &spec, 210.0, true, 1000.0, 1100.0, 0, &[], &[]);
         for op in &ops {
             if let DrawOp::Text { s, y, x, size, bold, anchor, .. } = op {
-                assert!(*y <= MARGIN_T + HEADER_H_FIRST - 1.0, "'{s}' at y {y} is inside the block");
+                assert!(*y <= MARGIN_T + well_block_h(&whole, &spec) - 1.0, "'{s}' at y {y} is inside the block");
                 let w = text_w(s, *size, *bold);
                 let right = if *anchor == Anchor::End { *x } else { *x + w };
                 assert!(right <= 210.0 - MARGIN_R + 1e-9, "'{s}' ends at {right:.1}, inside the block");
@@ -7543,6 +7672,77 @@ mod tests {
         }
         assert!(ops.iter().any(|op| matches!(op, DrawOp::Text { s, bold: true, size, .. } if s == "SANDI-A" && *size == 5.0)));
         assert!(ops.iter().any(|op| matches!(op, DrawOp::Text { s, .. } if s == "Made in SandiBumi")));
+    }
+
+    /// The well block carries the project's logos at its left, side by side and never stretched,
+    /// and the well's name and lines start after them; the company, project and author lines
+    /// come from the same project document. Asked for on a printed page, pointing at the head
+    /// of the layouts of the reference suite: the part with the well name and the company logos.
+    /// Pinned from both sides: a project with no such document prints the block it printed
+    /// without one, and a logo whose bytes cannot be read is left out and takes no place.
+    #[test]
+    fn the_well_block_carries_the_projects_logos_at_its_left_and_the_text_starts_after_them() {
+        let conn = Connection::open_in_memory().unwrap();
+        db::create_schema(&conn).unwrap();
+        let wid = Uuid::new_v4();
+        db::insert_well(&conn, wid, "SANDI-A", Some("Sandi"), None, Some(43.3)).unwrap();
+        // No document: no extra line and no logo.
+        let plain = fetch_header(&conn, &wid.to_string()).unwrap();
+        assert!(plain.company.is_none() && plain.project.is_none() && plain.author.is_none());
+        let mut next = 7usize;
+        assert!(header_logos(&print_header_doc(&conn), &mut next).is_empty() && next == 7);
+
+        // The document the pane writes: three lines, and four logos of which one cannot be read.
+        let jpeg = B64.encode([0xFFu8, 0xD8, 0xFF, 0xE0, 0, 16, b'J', b'F', b'I', b'F', 0]);
+        let doc = serde_json::json!({
+            "company": " Sandi Energy ", "project": "Sandi study", "author": "",
+            "logos": [
+                { "name": "wide.png", "mime": "image/jpeg", "width": 400, "height": 100, "data": jpeg },
+                { "name": "broken.png", "mime": "image/jpeg", "width": 100, "height": 100, "data": "not base64 !!" },
+                { "name": "square.png", "mime": "image/jpeg", "width": 100, "height": 100, "data": jpeg },
+                { "name": "third.png", "mime": "image/jpeg", "width": 100, "height": 100, "data": jpeg }
+            ]
+        });
+        db::save_document(&conn, PRINT_HEADER_DOC.0, PRINT_HEADER_DOC.1, &doc.to_string()).unwrap();
+        let header = fetch_header(&conn, &wid.to_string()).unwrap();
+        assert_eq!(header.company.as_deref(), Some("Sandi Energy"), "trimmed");
+        assert_eq!(header.project.as_deref(), Some("Sandi study"));
+        assert_eq!(header.author, None, "an empty line is no line");
+        let logos = header_logos(&print_header_doc(&conn), &mut next);
+        assert_eq!(
+            logos.iter().map(|logo| (logo.name.as_str(), logo.id)).collect::<Vec<_>>(),
+            [("wide.png", 7), ("square.png", 8)],
+            "the unreadable one takes no place, two is the most, and they are numbered on from the plates"
+        );
+        assert_eq!(next, 9);
+
+        // Drawn at the left, side by side, each in its own proportions, inside the block; the
+        // name starts after them.
+        let spec = full_spec(wid.to_string(), 500, PageSize::A4);
+        let draw = |logos: &[std::sync::Arc<PrintImage>]| {
+            let mut ops = Vec::new();
+            draw_header(&mut ops, &header, &spec, 210.0, true, 1000.0, 1100.0, 0, &[], logos);
+            ops
+        };
+        let name_x = |ops: &[DrawOp]| ops.iter().find_map(|op| match op { DrawOp::Text { s, x, .. } if s == "SANDI-A" => Some(*x), _ => None }).unwrap();
+        let with = draw(&logos);
+        let boxes: Vec<(f64, f64, f64, f64)> =
+            with.iter().filter_map(|op| match op { DrawOp::Image { x, y, w, h, cover: false, .. } => Some((*x, *y, *w, *h)), _ => None }).collect();
+        assert_eq!(boxes.len(), 2);
+        let block = well_block_h(&header, &spec);
+        assert_eq!(block, 18.0 + WELL_BLOCK_ROW_H, "Field, Company and Project make a third line");
+        assert!((boxes[0].2 / boxes[0].3 - 4.0).abs() < 1e-9 && (boxes[1].2 / boxes[1].3 - 1.0).abs() < 1e-9, "never stretched: {boxes:?}");
+        assert!(boxes.iter().all(|b| b.0 >= MARGIN_L && b.1 >= MARGIN_T && b.1 + b.3 <= MARGIN_T + block + 1e-9), "inside the block: {boxes:?}");
+        assert!(boxes[1].0 >= boxes[0].0 + boxes[0].2, "side by side");
+        assert!(name_x(&with) >= boxes[1].0 + boxes[1].2, "the name starts after the logos");
+        assert_eq!(name_x(&draw(&[])), MARGIN_L + 3.0, "and at the block's left edge where there is none");
+
+        // The pane writes the document under the same type and name, with the same keys.
+        let pane = include_str!("../../src/ui/compositeDialog.ts");
+        assert!(pane.contains(&format!("[\"{}\", \"{}\"]", PRINT_HEADER_DOC.0, PRINT_HEADER_DOC.1)), "the pane's document is the one read here");
+        for key in ["company", "project", "author", "logos", "mime", "width", "height", "data"] {
+            assert!(pane.contains(&format!("{key}:")), "the pane writes '{key}'");
+        }
     }
 
     /// A long list on one scale - the layers of a mineral column, the curves of a gas track -
@@ -7627,13 +7827,13 @@ mod tests {
         // And the first page's block is the well block and the legend, in one frame; the legend's
         // height comes off that page's log.
         let spec = CompositeSpec { layout: long, ..full_spec("w".into(), 500, PageSize::A4) };
-        let header = WellHeader { name: "SANDI-A".into(), field: None, td: None, kb: None, x: None, y: None, zone: None, depth_unit: "ft" };
+        let header = WellHeader { name: "SANDI-A".into(), field: None, td: None, kb: None, x: None, y: None, zone: None, company: None, project: None, author: None, depth_unit: "ft" };
         let mut ops = Vec::new();
-        draw_header(&mut ops, &header, &spec, 210.0, true, 1000.0, 1100.0, 0, &legend);
+        draw_header(&mut ops, &header, &spec, 210.0, true, 1000.0, 1100.0, 0, &legend, &[]);
         let frame = ops.iter().find_map(|op| match op { DrawOp::Rect { h, stroke: Some(_), fill: None, w, .. } if *w > 150.0 => Some(*h), _ => None }).unwrap();
         assert_eq!(frame, HEADER_H_FIRST + legend_h(&legend, 210.0 - MARGIN_L - MARGIN_R - 6.0));
         let production = crate::core_ancestry_tests::production_rust(include_str!("composite.rs"));
-        assert!(production.contains("- HEADER_H_FIRST - legend_h - track_header_h"), "the first page's log is shorter by the legend");
+        assert!(production.contains("- well_block_h(&header, spec) - legend_h - track_header_h"), "the first page's log is shorter by the legend");
     }
 
     /// A narrow track that lists nothing - a flag, a column of test labels - is titled UP its

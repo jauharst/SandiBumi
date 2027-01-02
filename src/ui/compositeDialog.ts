@@ -2,8 +2,10 @@ import { save } from "@tauri-apps/plugin-dialog";
 import {
   exportCompositePdf,
   exportCompositeSvg,
+  listDocuments,
   listLayouts,
   renderComposite,
+  saveDocument,
   type CompositeResult,
   type CompositeSpec,
   type Layout,
@@ -14,6 +16,62 @@ import { storedDepthLabel } from "../depthUnitPref";
 import { appState } from "../state";
 import { formRow } from "./modal";
 import { setFace } from "./icons";
+
+/** The project's print header, as `composite.rs` reads it (`PrintHeaderDoc`): three lines of
+ *  text and up to two logos for the well block of a printed page. ONE document for the project. */
+export interface PrintHeader {
+  company: string;
+  project: string;
+  author: string;
+  logos: { name: string; mime: string; width: number; height: number; data: string }[];
+}
+export const PRINT_HEADER_DOC = ["print_header", "default"] as const;
+export const MAX_LOGOS = 2;
+/** A stored logo is no taller than this: it prints about 15 mm tall, so more is only file size. */
+const LOGO_MAX_PX = 360;
+
+/** What a stored document says, with every missing part empty: a project that never set a
+ *  header, and a document that cannot be read, give the empty header. */
+export function readPrintHeader(json: string | null | undefined): PrintHeader {
+  const text = (v: unknown): string => (typeof v === "string" ? v : "");
+  try {
+    const j = (json ? JSON.parse(json) : {}) as Record<string, unknown>;
+    const logos = Array.isArray(j.logos) ? (j.logos as PrintHeader["logos"]) : [];
+    return {
+      company: text(j.company),
+      project: text(j.project),
+      author: text(j.author),
+      logos: logos.filter((l) => l && typeof l.data === "string" && l.data.length > 0 && l.width > 0 && l.height > 0).slice(0, MAX_LOGOS),
+    };
+  } catch {
+    return { company: "", project: "", author: "", logos: [] };
+  }
+}
+
+/** The size a picture is stored at: its own proportions, no taller than the cap, never enlarged. */
+export function logoSize(width: number, height: number): { width: number; height: number } {
+  const k = Math.min(1, LOGO_MAX_PX / Math.max(1, height));
+  return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) };
+}
+
+/** A chosen picture as the JPEG the print carries. On white, because a JPEG has no transparency
+ *  and a transparent logo would otherwise print on black; a JPEG, because it is the one format
+ *  the PDF writer can carry. */
+async function logoFromFile(file: File): Promise<PrintHeader["logos"][number]> {
+  const bitmap = await createImageBitmap(file);
+  const { width, height } = logoSize(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no drawing surface for the logo");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const url = canvas.toDataURL("image/jpeg", 0.92);
+  return { name: file.name, mime: "image/jpeg", width, height, data: url.slice(url.indexOf(",") + 1) };
+}
 
 /** Composite log deliverable: pick a layout, print scale, page size and depth
  *  window, preview the rendered vector pages, and export to SVG. The composite is
@@ -90,6 +148,86 @@ export async function buildCompositeContent(
   content.appendChild(
     formRow(`Depth top / bottom (${storedDepthLabel()})`, rangeWrap, "Blank = full logged interval"),
   );
+
+  // The page header: the project's own lines and logos for the well block. Kept with the
+  // project, not with this pane, so every well and every later print carries the same head.
+  const headerDocs = await listDocuments(PRINT_HEADER_DOC[0]).catch(() => []);
+  const printHeader = readPrintHeader(headerDocs.find((d) => d.name === PRINT_HEADER_DOC[1])?.json);
+  const headerBox = document.createElement("details");
+  headerBox.className = "composite-header";
+  const headerSummary = document.createElement("summary");
+  headerSummary.textContent = "Page header";
+  headerBox.appendChild(headerSummary);
+  const saveHeader = async (): Promise<void> => {
+    try {
+      await saveDocument(PRINT_HEADER_DOC[0], PRINT_HEADER_DOC[1], JSON.stringify(printHeader));
+      setStatus("Page header saved. Render again to see it.");
+    } catch (e) {
+      setStatus(`The page header was not saved: ${e}`);
+    }
+  };
+  for (const [label, key] of [["Company", "company"], ["Project", "project"], ["Author", "author"]] as const) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "form-control";
+    input.value = printHeader[key];
+    input.addEventListener("change", () => {
+      printHeader[key] = input.value.trim();
+      void saveHeader();
+    });
+    headerBox.appendChild(formRow(label, input));
+  }
+  const logoWrap = document.createElement("div");
+  logoWrap.className = "composite-logos";
+  const logoFile = document.createElement("input");
+  logoFile.type = "file";
+  logoFile.accept = "image/*";
+  logoFile.hidden = true;
+  const drawLogos = (): void => {
+    logoWrap.replaceChildren(logoFile);
+    printHeader.logos.forEach((logo, index) => {
+      const item = document.createElement("span");
+      item.className = "composite-logo";
+      const img = document.createElement("img");
+      img.src = `data:${logo.mime};base64,${logo.data}`;
+      img.alt = logo.name;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "lp-btn";
+      remove.textContent = "Remove";
+      remove.title = `Remove ${logo.name} from the page header`;
+      remove.addEventListener("click", () => {
+        printHeader.logos.splice(index, 1);
+        drawLogos();
+        void saveHeader();
+      });
+      item.append(img, remove);
+      logoWrap.appendChild(item);
+    });
+    if (printHeader.logos.length < MAX_LOGOS) {
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "lp-btn";
+      add.textContent = "Add logo…";
+      add.addEventListener("click", () => logoFile.click());
+      logoWrap.appendChild(add);
+    }
+  };
+  logoFile.addEventListener("change", async () => {
+    const file = logoFile.files?.[0];
+    logoFile.value = "";
+    if (!file) return;
+    try {
+      printHeader.logos.push(await logoFromFile(file));
+      drawLogos();
+      await saveHeader();
+    } catch (e) {
+      setStatus(`${file.name} could not be read as a picture: ${e}`);
+    }
+  });
+  drawLogos();
+  headerBox.appendChild(formRow("Logos", logoWrap));
+  content.appendChild(headerBox);
 
   const btnRow = document.createElement("div");
   btnRow.className = "pick-row";

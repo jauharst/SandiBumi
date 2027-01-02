@@ -4373,6 +4373,25 @@ test("a_classifiers_accuracy_is_read_against_the_constant_answer_and_says_when_i
   assert.equal(classifierReading({ accuracy_blind: 0.97 }, "blind", "the blind wells"), null);
 });
 
+test("the_page_header_document_is_read_with_every_missing_part_empty_and_a_logo_keeps_its_proportions", async () => {
+  // The Composite pane keeps the project's lines and logos for a printed page in one document.
+  // A project that never set one, and a document that cannot be read, give the empty header.
+  // Pinned from both sides: a logo with no bytes is left out, no more logos are kept than the
+  // well block carries, and a picture is stored in its own proportions and never enlarged.
+  const { readPrintHeader, logoSize, MAX_LOGOS } = await load("/src/ui/compositeDialog.ts");
+  const empty = { company: "", project: "", author: "", logos: [] };
+  assert.deepEqual(readPrintHeader(null), empty);
+  assert.deepEqual(readPrintHeader("not json"), empty);
+  const logo = { name: "a.png", mime: "image/jpeg", width: 10, height: 5, data: "AAAA" };
+  const read = readPrintHeader(JSON.stringify({ company: "Sandi Energy", author: 7, logos: [logo, { ...logo, data: "" }, logo, logo] }));
+  assert.equal(read.company, "Sandi Energy");
+  assert.equal(read.author, "", "a line that is not text is no line");
+  assert.equal(read.logos.length, MAX_LOGOS);
+  assert.ok(read.logos.every((l) => l.data === "AAAA"));
+  assert.deepEqual(logoSize(1200, 720), { width: 600, height: 360 });
+  assert.deepEqual(logoSize(200, 50), { width: 200, height: 50 });
+});
+
 test("a_shading_to_a_fixed_value_is_read_through_one_function_and_is_keyed_without_a_reference_curve", async () => {
   // A quality curve is shaded from 1, not from a track edge and not from another curve. The
   // screen asks whether a shading has a fixed value through one function, as the print does

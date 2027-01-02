@@ -775,7 +775,21 @@ small type, and a legend band under it. Six rules.
   short columns of "label: value" lines with the unit in the label and the value in bold. A
   property the well lacks is left out WITH its label; "TD: -" reads as a value that was looked
   for and not found. Position is printed only where both coordinates are held. The block is
-  18 mm (`HEADER_H_FIRST`), as tall as its two lines: the 14 mm it gave up goes to the log.
+  18 mm (`HEADER_H_FIRST`) for two lines and one pitch more for each line its fullest column
+  holds past two (`well_block_h`, which the page arithmetic asks): the 14 mm it gave up goes
+  to the log.
+- **The project's logos and its company, project and author lines are ONE project document**
+  (`print_header` / `default`, `PrintHeaderDoc`), written by the Composite pane's Page header
+  box and read by `fetch_header` and `header_logos`. *"Not this, but part where well name and
+  company logo exist"* (Jauhar, 2027-01-02, of the head of his own layouts). Up to two logos
+  stand at the block's left, side by side, as tall as the block's text, each in its own
+  proportions and never wider than 45 mm; the name and the columns start after them. **A logo
+  is stored as the JPEG the pane makes of the chosen picture, on white, no taller than 360 px**:
+  a JPEG is the one format the PDF writer carries, and a transparent logo flattened without a
+  ground prints on black. **A logo whose bytes cannot be read is left out and takes no place**,
+  never framed: the limit of two is counted after the unreadable ones are dropped. Logos are
+  numbered after the plates of the same render, so the PDF names every picture once. A project
+  with no such document prints the block without logos or extra lines.
 - **A long list on one scale is keyed in the page's LEGEND, not in its track header.**
   `LEGEND_FROM` (7) or more neighbours on one scale and axis - the layers of a mineral column,
   the curves of a gas track - stand under the well block, under their track's title
@@ -801,14 +815,17 @@ small type, and a legend band under it. Six rules.
 - **What this does NOT change:** the marks and the left-aligned names of a header's own lines
   (the 2026-12-31 rulings stand: he was asked, and said keep left); class keys; the running
   header of later pages; and the ON-SCREEN track header, which still lists every curve in its
-  track. Not done either: logos, print date and author in the well block (the project holds
-  none of the three), and the legend on pages after the first.
+  track. Not done either: a print date, a spud date and a well status in the well block (the
+  project holds none of the three, and a date taken from the clock would make two prints of
+  one page differ), and the legend on pages after the first.
 
 The entry "The printed track header lists every curve (2026-12-30)" below is amended by this
 one in ONE respect: a long list on one scale is listed in the legend. Pinned from both sides by
 `a_long_list_on_one_scale_is_keyed_in_the_pages_legend_and_not_in_its_track_header`,
-`a_narrow_track_that_lists_nothing_is_titled_up_its_header_and_any_other_across` and
-`the_well_block_lists_only_what_the_well_holds_and_is_as_tall_as_its_lines`.
+`a_narrow_track_that_lists_nothing_is_titled_up_its_header_and_any_other_across`,
+`the_well_block_lists_only_what_the_well_holds_and_is_as_tall_as_its_lines`,
+`the_well_block_carries_the_projects_logos_at_its_left_and_the_text_starts_after_them` and
+`the_page_header_document_is_read_with_every_missing_part_empty_and_a_logo_keeps_its_proportions`.
 
 Shading to a fixed value (2027-01-02) — Jauhar, on a printed quality track shaded from its
 left edge: *"In geolog baseline from 1 to log curve"*. `CurveStyle` gained `fill_base`, optional
