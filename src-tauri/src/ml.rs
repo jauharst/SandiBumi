@@ -5136,6 +5136,26 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
             }
             (units, blind, model_id, model_name)
             };
+            // The TRAINING inputs a written curve cites are the same for every well of the run, so
+            // their identities are read once. Read per well, as they were, a run on W wells
+            // looked each training curve up W times: with one computed curve among the inputs,
+            // on a project whose computed store holds a hundred million rows, each lookup takes
+            // about three seconds and a 48-well run spent 105 s on every well it wrote. The lock
+            // is taken per lookup, not across them, for the reason given above (SB-MLA-062).
+            let training_inputs: Vec<(String, String, String)> = {
+                let own = ml_fit_ancestry_inputs(req, "", &features, &[]).len();
+                ml_fit_ancestry_inputs(req, "", &features, &fitted).split_off(own)
+            };
+            if let Some(p) = progress {
+                p.set_current(Some("Reading where the training curves came from...".into()));
+            }
+            let training_resolved: Result<Vec<crate::ancestry::AncestryInput>, String> = training_inputs
+                .iter()
+                .map(|(well, argument, curve)| {
+                    let conn = db.lock().unwrap();
+                    crate::ancestry::resolve_ancestry_input(&conn, well, argument, curve, req.input_set.as_deref(), None)
+                })
+                .collect();
             let mut start = 0usize;
             // SB-MLA-017. The set ids this run actually wrote, and whether a cancel cut it short.
             let mut written_sets: Vec<String> = Vec::new();
@@ -5271,17 +5291,25 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                     {
                     target.extend(extra.clone());
                     }
-                    let inputs = ml_fit_ancestry_inputs(req, &aw.well_id, &features, &fitted);
+                    // This well's own inputs are resolved here; the training wells' were resolved
+                    // once, before the loop, and are the same list for every well.
+                    let apply_inputs = ml_fit_ancestry_inputs(req, &aw.well_id, &features, &[]);
+                    let mut resolved = apply_inputs
+                        .iter()
+                        .map(|(well, argument, curve)| crate::ancestry::resolve_ancestry_input(&conn, well, argument, curve, req.input_set.as_deref(), None))
+                        .collect::<Result<Vec<_>, String>>()?;
+                    resolved.extend(training_resolved.clone()?);
+                    let cited_curves: Vec<String> =
+                        apply_inputs.iter().chain(training_inputs.iter()).map(|(_, _, curve)| curve.clone()).collect();
                     let outputs = refs.iter().map(|(name, _)| (*name).to_string())
                         .collect::<Vec<_>>();
-                    let complete = crate::ancestry::complete_curve_run_spec(
-                        &conn,
+                    let complete = crate::ancestry::complete_curve_run_spec_resolved(
                         &aw.well_id,
                         &out_set,
                         &spec.module,
                         &req.custody,
-                        &inputs,
-                        req.input_set.as_deref(),
+                        resolved,
+                        &cited_curves,
                         parameters,
                         ml_zone_scope(req.interval, &req.custody),
                         &outputs,
@@ -7538,6 +7566,40 @@ mod tests {
             assert!(cited.iter().any(|(id, argument, _)| id == well && argument.starts_with("training feature")), "{well} is cited: {cited:?}");
         }
         assert!(ml_well_role("C", &train, &[], &[]).starts_with("trained and applied"));
+    }
+
+    /// The training inputs a written curve cites are read once per run, and the list each well
+    /// cites is what it always was.
+    ///
+    /// Pinned from both sides. Reading them again for every well written cost 105 s a well on a
+    /// field project once one input was a computed curve (36 training wells, three seconds a
+    /// lookup), so the loop must not ask for them. And the split must lose nothing: a well's own
+    /// inputs followed by the training inputs is, item for item and in order, the list the
+    /// one-call form gives, or the record of every curve would have changed with the speed.
+    #[test]
+    fn the_training_inputs_of_an_ml_run_are_read_once_and_each_well_cites_the_same_list() {
+        let ids = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<String>>();
+        let train = ids(&["A", "B", "C"]);
+        let fitted = fitted_wells(&train, &[], &ids(&["C"]));
+        let mut req = mk_req("regression", &["GR", "FORMATION"], Some("RHOB"), &train, &train);
+        req.mask_curve = Some("BADHOLE".into());
+        let features = ids(&["GR", "FORMATION"]);
+        for well in ["A", "C", "Z"] {
+            let whole = ml_fit_ancestry_inputs(&req, well, &features, &fitted);
+            let own = ml_fit_ancestry_inputs(&req, well, &features, &[]);
+            let training = ml_fit_ancestry_inputs(&req, "", &features, &fitted).split_off(ml_fit_ancestry_inputs(&req, "", &features, &[]).len());
+            assert!(own.iter().all(|(id, argument, _)| id == well && argument.starts_with("apply")), "{own:?}");
+            assert!(training.iter().all(|(id, argument, _)| id != well || argument.starts_with("training")), "{training:?}");
+            assert_eq!([own, training].concat(), whole, "well {well} cites what it always cited");
+        }
+
+        // In run_ml: resolved before the loop over the wells, and not asked for inside it.
+        let src = include_str!("ml.rs");
+        let body = &src[src.find("pub fn run_ml(").expect("run_ml")..src.find("/// A run that comes back with a whole-run error marks its job FAILED.").expect("the end of run_ml")];
+        let once = body.find("let training_resolved:").expect("the training inputs are resolved in run_ml");
+        let wells = body.find("for aw in &apply ").expect("the loop over the wells written");
+        assert!(once < wells, "before the loop");
+        assert!(!body[wells..].contains("&features, &fitted)"), "the loop must not ask for the training inputs again");
     }
 
     fn mk_req(task: &str, features: &[&str], target: Option<&str>, train: &[String], apply: &[String]) -> MlRequest {

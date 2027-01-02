@@ -3200,7 +3200,12 @@ depth below datum, sonic), checked against a reference product's own prediction 
 - **DONE: a fit that gave up and answers worse than the mean writes nothing**, and **Support
   Vector works at its defaults** (row cap 6,000, iteration bound 100,000, standardised target).
   See CLAUDE.md, the two 2027-01-02 entries under the ML fixes.
-- **OPEN, a decision: formation as an input.** Measured, and the largest gain found: with the
+- **DONE 2027-01-02: formation as an input** (module Formation Code, `formation.rs`; CLAUDE.md
+  has the rules). Through the pane, same 12 blind wells: XGBoost blind RMSE 0.0665 to 0.0598, KNN
+  0.0731 to 0.0652, the uplifted blind well 0.072 to 0.056. The order across wells is read from
+  the wells' own sequences and stored, so no ruling was needed; what is left open is a list in
+  the pane of which number is which formation, and one column per formation for straight-line
+  models. The measurement that led to it: with the
   formation each sample lies in (from the well's tops) as a fourth input, blind RMSE falls from
   0.066 to 0.060 g/cc on one split and from 0.061 to 0.057 on another; one model per formation
   group gains almost nothing (0.066 to 0.065). The reason is structural: depth stands in for

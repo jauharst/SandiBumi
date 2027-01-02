@@ -837,6 +837,25 @@ pub fn module_help(module: &str) -> Option<ModuleHelp> {
         // Citations copied from docs/ref_unconventional.md and the modules' own docs;
         // the two facies modules are standard algorithms with no primary citation
         // recorded, and their cards say so.
+        "formation_code" => Some(ModuleHelp {
+            summary: "Writes the formation each depth lies in as a class curve, \
+                      FORMATION. Each formation has one number for the whole project, \
+                      in one order from shallow to deep, so it carries the same number \
+                      in every well whatever depth it lies at there. A prediction can \
+                      then take the formation as an input instead of guessing it from \
+                      depth.",
+            equations: &[
+                "FORMATION(depth) = the place, in the project's formation order, of the zone the depth lies in",
+                "A comes before B when A is the shallower of the two in most of the wells that hold both",
+                "two formations no well holds together are placed by their average top depth",
+                "a formation first seen after the order was made is added after the last one",
+            ],
+            references: &[],
+            note: "SandiBumi's own method; no published source. A depth in no zone \
+                   has no value. REBUILD orders every formation again and may move \
+                   the numbers: run it on every well, and refit any model that read \
+                   FORMATION.",
+        }),
         "electrofacies" => Some(ModuleHelp {
             summary: "Unsupervised electrofacies by k-means: this well's samples are \
                       clustered in the space of the supplied curves (z-scored by \
@@ -1018,6 +1037,7 @@ mod tests {
         "depth_shift", "splice", "despike", "smooth", "clip", "fill_gaps", "flip",
         "normalize", "block", "bed_detect",
         "electrofacies", "gmm_facies", "toc_passey", "kerogen", "gip", "brittleness",
+        "formation_code",
     ];
 
     /// Pins the card's own rule from both sides: every registered id is a real module

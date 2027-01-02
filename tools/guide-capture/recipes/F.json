@@ -1,0 +1,68 @@
+[
+ {
+  "chapter": "formation_code",
+  "title": "Formation Code",
+  "well": "SANDI-01",
+  "scale": 500,
+  "layout": {
+   "name": "Guide Formation",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b6b4f",
+       "min": 0,
+       "max": 150
+      }
+     ]
+    },
+    {
+     "title": "FORMATION",
+     "width_weight": 0.6,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FORMATION",
+       "color": "#c67139",
+       "min": 0,
+       "max": 3,
+       "fill": "blocks"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_ORDER": "KEEP",
+   "REF": "GR",
+   "MASK": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "Refuse this well",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide demo: the formation of each depth"
+  },
+  "pictures": [
+   {
+    "file": "guide-formation-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-formation-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "3 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "MENTARI 0, LESTARI 1 and PURNAMA 2 in each of them"
+   ]
+  },
+  "needs": [
+   "zones built from the tops (Zones pane, From Tops) on the three wells"
+  ],
+  "notes": "New with the module, 2027-01-02. The example project has tops and no zones until From Tops is pressed."
+ }
+]

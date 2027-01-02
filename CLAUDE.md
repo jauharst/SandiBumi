@@ -1816,6 +1816,22 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   `a_classifiers_accuracy_is_stated_beside_the_constant_answer_and_what_each_class_found` (needs
   scikit-learn) and
   `a_classifiers_accuracy_is_read_against_the_constant_answer_and_says_when_it_is_not_above_it`.
+- **The training inputs an ML curve cites are read once per run (2027-01-02).** Every curve an
+  ML run writes records where each training well's inputs came from. That list is the same for
+  every well of the run and was resolved again for each well written. With imported curves it
+  did not show; with ONE computed curve among the inputs, on a project whose computed store
+  holds a hundred million rows, a lookup takes about three seconds, and a 48-well run with 36
+  training wells spent 105 s on every well it wrote (84 minutes for what had taken two). They
+  are resolved before the loop now, one short lock per lookup, and each well resolves only its
+  own inputs (`training_resolved`, `complete_curve_run_spec_resolved`). **The list a curve cites
+  did not change**: a well's own inputs followed by the training inputs is, item for item, what
+  the one-call form gave. The single lookup is still about three seconds for a computed curve;
+  that is one per well written, and is not cured here. Pinned from both sides by
+  `the_training_inputs_of_an_ml_run_are_read_once_and_each_well_cites_the_same_list`.
+- **The ML pane offers a curve written after it opened (2027-01-02).** Its curve list was read
+  once, when the pane was built, so a curve made for the purpose (a formation code to add as an
+  input) was not offered until the pane was closed and reopened. It now listens for new data and
+  ADDS the new names to every picker; nothing is rebuilt, so no choice already made is lost.
 
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 
@@ -2102,8 +2118,9 @@ the module manifests and were never stale.
   required field first (`perm_transform`, `perm_wyllie_rose`, `thin_bed_ts`; `perm_coates`
   was brought up to date with its retaken picture),
   and `tool_pickett` quotes counts its picture does not show. They are known and open.
-- **113 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 60
-  still show August's.** Retaken: the pane and result pictures of 44 module chapters (Prep,
+- **114 of the 174 pictures (`docs/guide/img/`) are on today's interface; the other 60 still
+  show August's.** (The 174th is the Formation Code chapter's, new with the module on
+  2027-01-02.) Retaken: the pane and result pictures of 44 module chapters (Prep,
   Condition, VSH, porosity, the three saturation equations, permeability, rock typing, facies,
   TOC, kerogen and brittleness), five refused-run pictures, the first-hour chapter's ten, and
   ten pictures of eight tool chapters (histogram, crossplot, Vega chart, field map, log view,
@@ -2220,6 +2237,57 @@ started; a standing note under every field buried the fields.
 Pinned from both sides by
 `a_pane_keeps_source_notes_off_its_face_until_sources_is_on_and_a_condition_the_wells_cannot_meet_stays`:
 a rule that hid every card would hide the warning too, and fails it.
+
+## Formation Code: one number per formation for the whole project (2027-01-02)
+
+`formation.rs`, module `formation_code` (Petrophysics, Data Prep). It writes FORMATION, a class
+curve: at each depth, the number of the formation (zone) the depth lies in. A prediction takes it
+as an ordinary input curve, the log view draws it as blocks, a crossplot colours by it. It exists
+because a model that predicts a log from depth uses depth for two things, compaction and which
+formation a sample is in, and the second reading fails in a well on an uplifted block. Measured
+on a 48-well field study, through the ML pane, with FORMATION as a fourth input and the same 12
+whole wells blind: XGBoost blind RMSE of a density prediction 0.0665 to 0.0598 g/cc (R2 0.899 to
+0.919), KNN 0.0731 to 0.0652, and the one blind well on an uplifted block 0.072 to 0.056.
+
+- **The order is read from the wells' own sequences, never from depths.** A formation comes before
+  another when it is the shallower of the two in most of the wells that hold both
+  (`precedence_order`). Ordered by average depth, which is the shorter rule, the deep formation
+  of an uplifted well is filed among the shallow ones: the very error the curve removes. Only
+  two names that no well holds together are placed by average depth, because for them there is
+  no sequence to read. A circle of disagreement still gives an order. Names are compared without
+  case or spacing (`norm`).
+- **A code, once given, does not change.** The order is stored with the project (`documents`,
+  type `formation_order`) on the first run. A name the list lacks is ADDED AT THE END, whatever
+  depth it lies at. Worked out afresh on every run, adding one well could move a tie between two
+  formations never seen together, and every curve already written in other wells, and every
+  model fitted on one, would mean something else with nothing to say so. `OPT_ORDER = REBUILD` is
+  the user's own decision to start again; after it every FORMATION curve and every model that
+  read one has to be made again, and the module's text says so.
+- **The order is made once per run, under the write lock, and a well's read never writes.**
+  `workflow::run_workflow_module_into` calls `formation::ensure_order` in the block that already
+  reads project-level facts once; the per-well read (`resolve_param_arrays_with_default_usage`, on
+  a pooled reader) only reads the stored list and hands the module `__FORMATION_CODE`, beside the
+  zone ordinal `__ZONE_INDEX`. The zone ordinal is a well's own count from its first zone and is
+  NOT a formation number: the same sand is 1 in one well and 0 in the next.
+- **A depth in no zone has no code, never 0**, and so does a depth in a zone the order does not
+  hold. A well with no zone over its logs is refused by name with the control that builds zones
+  (Zones pane, From Tops); nothing is written for it.
+- **FORMATION is a class** (`modules::class_outputs`): a re-frame takes the mode, never a mean.
+- **One ordered column, not one column per formation.** Measured on the field study, outside
+  the application: for XGBoost and KNN the ordered code does as well as or better than one
+  column per formation (blind RMSE 0.0605 against 0.0610; 0.0652 against 0.0657). A
+  straight-line model gains more from separate columns (0.074 against 0.098), and does not get
+  them here: that is a known limit, stated, not an oversight.
+- **What it does not do:** it does not follow the tops afterwards (move a top, rebuild the zones,
+  run it again), and the pane shows no list of which number is which formation; the stored list
+  is readable in the SQL Query pane (`select json from documents where doc_type =
+  'formation_order'`).
+
+Pinned from both sides by
+`a_formation_is_ordered_by_the_wells_own_sequences_and_not_by_its_depth`,
+`a_formation_code_once_given_does_not_change_until_the_order_is_rebuilt`,
+`a_depth_in_no_formation_has_no_code_and_is_never_the_first_formation` and, through the runner,
+`a_formation_has_one_number_in_every_well_and_a_well_with_no_zone_is_refused_by_name`.
 
 ## Refusing a click that needs a well (2026-07-31)
 

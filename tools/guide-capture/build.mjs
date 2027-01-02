@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const all = {};
-for (const b of "ABCDE") for (const r of JSON.parse(fs.readFileSync(path.join(HERE, "recipes", `${b}.json`), "utf8"))) all[r.chapter] = r;
+for (const b of "ABCDEF") for (const r of JSON.parse(fs.readFileSync(path.join(HERE, "recipes", `${b}.json`), "utf8"))) all[r.chapter] = r;
 const GENERIC = "Guide demo re-run, parameters unchanged";
 // Where the chapter's text and its old picture disagreed, the text is what the reader is told to
 // do, so the picture follows the text. Each entry says which chapter lines it rests on.

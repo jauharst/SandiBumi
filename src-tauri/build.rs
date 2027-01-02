@@ -16,6 +16,7 @@ fn emit_module_source_digests() {
         "lithology.rs",
         "rocktyping.rs",
         "facies.rs",
+        "formation.rs",
         "condition.rs",
         "frame.rs",
         "unconventional.rs",

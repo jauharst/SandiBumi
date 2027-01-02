@@ -72,6 +72,7 @@ One page per petrophysics module, generated from the same manifests the applicat
 | [`log_predict`](log_predict.md) | Synthetic Log (KNN Predict) | Facimage-style synthetic log: trains on the samples of THIS run where TARGET and every supplied predictor are present, then predicts TARGET everywhere the predictors exist by distance-weighted K-nearest-neighbour regression (predictors z-scored; training set decimated to ≤4000 points). |
 | [`depth_shift`](depth_shift.md) | Depth Shift | Shifts CURVE by SHIFT metres (+ = the feature moves DEEPER) and resamples it back onto the well's depth grid by linear interpolation. |
 | [`splice`](splice.md) | Splice Curves | SPLICED = TOP_CURVE above SPLICE_DEPTH, BOT_CURVE at and below it — the classic run-to-run splice. |
+| [`formation_code`](formation_code.md) | Formation Code | Writes FORMATION, a class curve: at each depth, the number of the formation the depth lies in, taken from the well's zones. |
 
 ## Rock Typing
 

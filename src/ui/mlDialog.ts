@@ -2575,10 +2575,39 @@ export async function buildMlContent(
     }
   });
 
+  // A curve written after this pane opened (a module run, an equation, another ML run) is offered
+  // without reopening the pane. The list used to be read once, when the pane was built, so a
+  // curve made for this very purpose - a formation code to add as an input - was not in it. New
+  // names are ADDED to every picker; nothing is rebuilt, so no choice already made is lost.
+  let firstDataCall = true;
+  const offData = appState.dataVersion.subscribe(() => {
+    if (firstDataCall) {
+      firstDataCall = false; // a subscription calls once as it is made; the list is fresh then
+      return;
+    }
+    void listCurveCatalog()
+      .then((cat) => {
+        const fresh = cat.map((c) => c.name).filter((n) => !curveNames.includes(n));
+        if (fresh.length === 0) return;
+        curveNames.push(...fresh);
+        for (const sel of [...slots.map((x) => x.sel), targetSel, maskSel, distMask]) {
+          for (const name of fresh) {
+            const o = document.createElement("option");
+            o.value = name;
+            o.textContent = name;
+            sel.appendChild(o);
+          }
+        }
+        refreshSlotOptions();
+      })
+      .catch(() => undefined);
+  });
+
   syncAlgo();
   return {
     el: content,
     dispose: () => {
+      offData();
       disposeMlPlots(content);
       scope.dispose();
       distScope.dispose();

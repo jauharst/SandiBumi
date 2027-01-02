@@ -29,6 +29,7 @@ mod facies_tie;
 #[cfg(test)]
 mod field_fixtures;
 mod fluidprops;
+mod formation;
 mod frame;
 mod geo;
 mod health;

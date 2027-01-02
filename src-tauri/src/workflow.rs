@@ -183,7 +183,7 @@ pub(crate) fn module_depth_unit_dependency(module: &str) -> Result<DepthUnitDepe
         | "perm_transform" | "thin_bed_ts" | "clip" | "flip" | "normalize" | "multimin"
         | "midplot" | "rocktyping" | "lucia_rfn" | "pittman_rx" | "rt_cutoff"
         | "electrofacies" | "gmm_facies" | "toc_passey" | "kerogen" | "gip"
-        | "brittleness" => Ok(DepthUnitDependency::Independent),
+        | "brittleness" | "formation_code" => Ok(DepthUnitDependency::Independent),
         other => Err(format!(
             "module '{other}' has no depth-unit dependency classification; classify it before it can run"
         )),
@@ -365,6 +365,14 @@ fn resolve_param_arrays_with_default_usage(
         }
     }
     out.insert(ZONE_INDEX_ARG.to_string(), zone_index);
+    // The PROJECT-wide code of the formation each sample lies in, for the one module that writes
+    // it. The zone ordinal above is a well's own count from its first zone; this is the formation's
+    // place in the project's stored order, so it is the same number in every well. Read only: the
+    // order is made once per run, under the write lock, before any well is read.
+    if spec.name == crate::formation::MODULE {
+        let order = crate::formation::stored_order(conn)?;
+        out.insert(crate::formation::CODE_ARG.to_string(), crate::formation::codes_for(&order, &zones, depth));
+    }
     Ok((out, defaulted_samples))
 }
 
@@ -2600,6 +2608,18 @@ pub fn run_workflow_module_into(
     // per WELL, because a facies curve exists on the wells that were clustered and not on others.
     let (depth_unit, class_by_well) = {
         let conn = db.lock().unwrap();
+        // The formation order is the project's, not a well's: made (or extended) once here, so
+        // every well of the run reads one list and no well's read has to write.
+        if req.module == crate::formation::MODULE {
+            let rebuild = opts.get("OPT_ORDER").map(String::as_str) == Some("REBUILD");
+            if let Err(error) = crate::formation::ensure_order(&conn, rebuild) {
+                return req
+                    .well_ids
+                    .iter()
+                    .map(|well_id| ModuleRunResult::failed(well_id.clone(), error.clone()))
+                    .collect();
+            }
+        }
         let unit = match resolve_module_depth_unit(&conn, &req.module) {
             Ok(unit) => unit,
             Err(error) => {
@@ -5452,6 +5472,75 @@ mod tests")
             "got: {}",
             comment("UNBOUND")
         );
+    }
+
+    /// Formation Code writes one number per formation for the whole project, as a class curve.
+    ///
+    /// Pinned from both sides, through the runner a user's run goes through. The second well is
+    /// on an uplifted block: its sand lies at 100, above every depth of the first well, and it
+    /// holds no shale. The sand must carry the SAME number in both wells - a well's own count from
+    /// its first zone, which the runner already hands modules, would call it 1 in one well and 0
+    /// in the other. And a well with no zone has no formation to write: refused by name with the
+    /// control that builds zones, never written as missing values under a run that reads clean.
+    #[test]
+    fn a_formation_has_one_number_in_every_well_and_a_well_with_no_zone_is_refused_by_name() {
+        let conn = duckdb::Connection::open_in_memory().unwrap();
+        db::create_schema(&conn).unwrap();
+        let n = 10usize;
+        let mut wells = HashMap::new();
+        for (name, top, zones) in [
+            ("DEEP", 1000.0_f32, vec![("Shale", 1000.0_f32, 1005.0_f32), ("Sand", 1005.0, 1010.0)]),
+            ("UPLIFTED", 100.0, vec![("sand", 100.0, 105.0), ("Basement", 105.0, 110.0)]),
+            ("NO_ZONES", 500.0, vec![]),
+        ] {
+            let id = uuid::Uuid::new_v4();
+            db::insert_well(&conn, id, name, Some("Synthetic"), None, None).unwrap();
+            let depth: Vec<f32> = (0..n).map(|i| top + i as f32).collect();
+            let nan = vec![f32::NAN; n];
+            db::insert_standard_curves_as_opened_project(
+                &conn, id, depth, vec![40.0; n], nan.clone(), nan.clone(), nan.clone(), nan.clone(), nan,
+            )
+            .unwrap();
+            let well = id.to_string();
+            for (zone, z_top, z_base) in zones {
+                conn.execute(
+                    "INSERT INTO zones (well_id, zone_name, top_depth, bottom_depth, depth_datum) VALUES (?1, ?2, ?3, ?4, 'MD')",
+                    duckdb::params![well, zone, z_top, z_base],
+                )
+                .unwrap();
+            }
+            wells.insert(name, well);
+        }
+        let dbm = Mutex::new(conn);
+        let req = RunModuleRequest {
+            module: "formation_code".into(),
+            well_ids: ["DEEP", "UPLIFTED", "NO_ZONES"].iter().map(|w| wells[*w].clone()).collect(),
+            log_inputs: HashMap::new(),
+            params: HashMap::new(),
+            opts: HashMap::new(),
+            output_set: None,
+            input_set: None,
+            custody: test_run_custody(),
+        };
+        let results = run_workflow_module_into(&dbm, &crate::reader_pool::ReaderPool::new(), &req, None, None, None);
+        let of = |name: &str| results.iter().find(|r| r.well_id == wells[name]).unwrap();
+        assert!(of("DEEP").error.is_none() && of("UPLIFTED").error.is_none(), "{:?} {:?}", of("DEEP").error, of("UPLIFTED").error);
+        let refusal = of("NO_ZONES").error.clone().expect("a well with no zone has no formation to write");
+        assert!(refusal.contains("no depth of this well lies in a zone") && refusal.contains("From Tops"), "{refusal}");
+
+        let conn = dbm.lock().unwrap();
+        let curve = |name: &str| -> Vec<f64> {
+            let mut stmt = conn
+                .prepare("SELECT cast(value AS DOUBLE) FROM computed_curves WHERE cast(well_id AS VARCHAR) = ?1 AND curve_name = 'FORMATION' ORDER BY depth")
+                .unwrap();
+            stmt.query_map([&wells[name]], |r| r.get::<_, f64>(0)).unwrap().map(|v| v.unwrap()).collect()
+        };
+        // Shale 0, Sand 1, Basement 2: the wells' own sequences, not their depths.
+        assert_eq!(curve("DEEP"), vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0]);
+        assert_eq!(curve("UPLIFTED"), vec![1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0, 2.0], "the sand is formation 1 here too");
+        assert!(curve("NO_ZONES").is_empty(), "a refused well leaves no curve behind");
+        assert!(db::class_curves_for_well(&conn, &wells["DEEP"]).unwrap().contains("FORMATION"), "a formation number is a class, not an amount");
+        assert_eq!(crate::formation::stored_order(&conn).unwrap(), vec!["SHALE", "SAND", "BASEMENT"], "and the project keeps the order");
     }
 
     /// SB-POR-003 (DEC-039 form). Source: `docs/PRD_v2/11_porosity.md` §7's PHIFLAG stream,
