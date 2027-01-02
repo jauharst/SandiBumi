@@ -23421,3 +23421,45 @@ quoted numbers.
 - [ ] No retaken picture shows a folder of the machine it was taken on.
 - [ ] Thin Beds, gas-in-place, the MID plot chapter, and every tool chapter still show the
   August pictures. That is known, and listed in `tools/guide-capture/README.md`.
+
+## ML: a fit that gave up writes nothing, and Support Vector works at its defaults (2027-01-02)
+
+Faults from a field test of the ML pane on 48 wells, and what a run does now.
+
+- A fit that stops at its iteration limit AND scores worse than answering the mean writes no
+  curve and saves no model. Every well of that run reads "not written" with the reason, and its
+  scores stay in the comparison so the attempt can be read. A fit short of its limit that still
+  scores above zero is written as before, with its "not converged" mark.
+- Support Vector reads at most 6,000 rows (a drawn share of a larger table, stated in the
+  result), may take 100,000 iterations, and fits a standardised target. Its epsilon is in
+  standard deviations of the target.
+- With xgboost installed, Gradient Boosting fits XGBoost itself and says so nowhere, because
+  nothing was substituted; without it the run still says which estimator stood in.
+- A clustering result names the curve its cluster numbers follow (the first input curve);
+  it used to name the alphabetically first one.
+- A classification whose target has one class on the usable rows is refused by name; it
+  used to write a constant curve under 100 % accuracy.
+- A run that fails before any well is written shows as failed in the Processing panel; it
+  used to show as completed and clean.
+
+- [ ] **Run Support Vector Regression at its defaults** on a project with more than 6,000 usable
+      rows. The Parameters row shows "rows fitted at most (0 = every row)" 6000 and "max
+      iterations" 100000. The result says "fitted on 6000 of N rows" and is not marked "not
+      converged"; its blind score is near the other models', not below zero.
+- [ ] **Set Neural Network max iterations to 1 and run it** with a blind share. The comparison
+      row reads "Neural Network (MLP) — not written", its scores are still shown, the line under
+      it says why and what to change, no curve of that name appears in the Wells pane, and the
+      Processing panel shows the job as failed, not clean.
+- [ ] **Run the same Neural Network at 500 iterations.** It is written as before.
+- [ ] **Predict a facies or flag curve with Support Vector (classification)** where one class is
+      rare. The result says how many rows were read, and the rare class is still answered in
+      the wells that have it.
+- [ ] **Prerequisites** (Project tab) lists xgboost with its version when it is installed.
+- [ ] **Run a clustering with the gamma ray as the first input curve** and two more curves
+      after it. The result says "numbered by ascending" and names the gamma ray curve, the
+      table's columns are in the order you chose, and the cluster means rise down that column.
+- [ ] **Predict a flag with a classifier from input curves that are blank wherever the flag is
+      set** (a coal flag from curves with coal taken out). The run is refused before it fits:
+      "the target holds one class (0) on the N rows this run can use", with what to check. No
+      curve is written, and the Processing panel shows the job as failed with the same words.
+- [ ] **Run the same flag from the raw curves.** It fits, and the result shows both classes.

@@ -2835,7 +2835,7 @@ async fn run_ml(
     let conn = db.0.clone();
     let reg = jobs_reg.inner().clone();
     jobs::run_job(reg, "Machine learning", req.algorithm.clone(), items, total, true, move |job| {
-        ml::run_ml(&conn, &req, Some(&job))
+        ml::job_result(ml::run_ml(&conn, &req, Some(&job)), &job)
     })
     .await
 }
@@ -2859,7 +2859,7 @@ async fn apply_ml_model(
     let conn = db.0.clone();
     let reg = jobs_reg.inner().clone();
     jobs::run_job(reg, "Machine learning", String::from("apply saved model"), items, total, true, move |job| {
-        ml::apply_ml_model(&conn, &req, Some(&job))
+        ml::job_result(ml::apply_ml_model(&conn, &req, Some(&job)), &job)
     })
     .await
 }

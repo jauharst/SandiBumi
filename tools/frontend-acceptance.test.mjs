@@ -4289,3 +4289,34 @@ test("a_pane_keeps_its_notes_and_record_lines_off_its_face_and_its_help_lists_th
   const scope = await read("ui/wellScope.ts");
   assert.match(scope, /if \(resolveIds\(\)\.length === 0\) \{\s*const hint = document\.createElement\("div"\);/, "the RUN ON sentence is shown only where no well is in scope");
 });
+
+test("a_cluster_table_names_the_curve_its_ids_are_numbered_by_and_lists_curves_in_the_runs_order", async () => {
+  // Cluster ids are numbered by the ascending mean of the run's FIRST input. Each row holds its
+  // curves as an object whose keys arrive in alphabetical order, so the table alone cannot say
+  // which curve was first: a run on GRN, DT_CLEAN, RHOB_CLEAN was captioned "ascending DT_CLEAN"
+  // over ids that ran from low gamma ray to high. The run now sends its own order.
+  const { renderClusterTable } = await load("/src/ui/mlDialog.ts");
+  const cell = (mean) => ({ mean, p10: mean - 1, p90: mean + 1 });
+  const stats = [
+    { cluster: 0, n: 70, curves: { DT_CLEAN: cell(135), GRN: cell(83), RHOB_CLEAN: cell(2.1) } },
+    { cluster: 1, n: 30, curves: { DT_CLEAN: cell(97), GRN: cell(150), RHOB_CLEAN: cell(2.48) } },
+  ];
+  // The table writes a cluster's number as a text node beside its colour swatch.
+  document.createTextNode = (text) => ({ textContent: String(text) });
+  const parts = (metrics) => {
+    const host = document.createElement("div");
+    renderClusterTable(host, stats, metrics);
+    const box = host.children[0];
+    const caption = box.children[0].textContent;
+    const table = box.children.find((c) => c.tagName === "TABLE");
+    const heads = table.children[0].children[0].children.map((th) => th.textContent);
+    return { caption, heads };
+  };
+  const told = parts({ cluster_curves: ["GRN", "DT_CLEAN", "RHOB_CLEAN"] });
+  assert.match(told.caption, /numbered by ascending GRN /);
+  assert.deepEqual(told.heads, ["Cluster", "Samples", "GRN", "DT_CLEAN", "RHOB_CLEAN"]);
+  // A result that does not say (an older one) names no curve rather than the wrong one.
+  const untold = parts({});
+  assert.match(untold.caption, /numbered by ascending the first input curve /);
+  assert.doesNotMatch(untold.caption, /ascending DT_CLEAN/);
+});

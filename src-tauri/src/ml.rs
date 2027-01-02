@@ -112,7 +112,88 @@ def P_used(key, value):
     if key in EFFECTIVE and EFFECTIVE[key].get("value") != value:
         EFFECTIVE[key]["used"] = value
 
-def build_model(task, algo, p, seed):
+def one_class_refusal(yf):
+    """A classifier's target must hold at least two classes on the rows it can be fitted on.
+
+    With one class there is nothing to tell apart. Three estimators fit it anyway, answer that class
+    at every depth and score 100 % on fitted, cross-validated and blind rows alike - a constant
+    curve under a perfect score - and two fail inside scikit-learn under its own words. The usual
+    cause is not the target: a row is used only where EVERY input has a value, and an input that is
+    blank exactly where the other class lies (a curve with coal or bad hole taken out, against a
+    coal or bad-hole flag) removes that class from the table.
+    """
+    classes = np.unique(yf)
+    if len(classes) < 2:
+        fail("the target holds one class (%s) on the %d rows this run can use, so there is nothing to "
+             "tell apart and a fit would answer that class at every depth. A row is used only where "
+             "every input curve has a value: check on the Data QC tab whether an input is blank "
+             "exactly where the other class lies, and take that curve out of Input curves or choose "
+             "another Target curve" % (", ".join(str(int(c)) for c in classes), int(len(yf))))
+
+def row_capped(est, p, n_rows, seed, classifier):
+    """A support-vector fit on at most `max_rows` rows, drawn without replacement.
+
+    The cost of a support-vector fit grows with about the SQUARE of the rows, so on a pooled field
+    table it is the row count, not the iteration limit, that decides whether the fit can finish.
+    The draw is a SHARE and not a count so that cross-validation, which fits on part of the rows,
+    draws the same share of each fold and never asks for more rows than a fold holds. For a
+    classifier the share is taken of EACH class, and a class keeps at least five rows (or all it
+    has): a facies with forty rows in a table of two hundred thousand would otherwise miss the draw,
+    and the model would never answer it.
+
+    The wrapper exists only while fitting. The runner takes the fitted estimator out of it (its
+    `fitted_`) before anything is predicted or saved, so a saved model is plain scikit-learn: a
+    class defined in a runner script cannot be found again by the runner that applies the model.
+    """
+    cap = int(P(p, "max_rows", SVM_DEFAULT_MAX_ROWS))
+    if cap <= 0 or not n_rows or int(n_rows) <= cap:
+        return est
+    from sklearn.base import BaseEstimator, clone
+
+    class RowCapped(BaseEstimator):
+        def __init__(self, estimator=None, share=1.0, seed=0, stratify=False):
+            self.estimator = estimator
+            self.share = share
+            self.seed = seed
+            self.stratify = stratify
+
+        def fit(self, X, y):
+            rng = np.random.RandomState(self.seed)
+            y = np.asarray(y)
+            if self.stratify:
+                parts = []
+                for c in np.unique(y):
+                    rows = np.flatnonzero(y == c)
+                    take = min(len(rows), max(5, int(round(self.share * len(rows)))))
+                    parts.append(rng.choice(rows, size=take, replace=False))
+                idx = np.sort(np.concatenate(parts))
+            else:
+                idx = np.sort(rng.choice(len(y), size=max(1, int(round(self.share * len(y)))), replace=False))
+            self.fitted_ = clone(self.estimator).fit(X[idx], y[idx])
+            self.n_rows_read_ = int(len(idx))
+            if hasattr(self.fitted_, "classes_"):
+                self.classes_ = self.fitted_.classes_
+            return self
+
+        def predict(self, X):
+            return self.fitted_.predict(X)
+
+        def predict_proba(self, X):
+            return self.fitted_.predict_proba(X)
+
+    return RowCapped(est, cap / float(n_rows), seed, classifier)
+
+def unwrap_row_cap(model, n_fit, metrics):
+    """After the fit: the plain fitted estimator, and what the draw read, said in the result."""
+    if not hasattr(model, "n_rows_read_"):
+        return model
+    said = ("fitted on %d of %d rows, drawn at random without replacement - a support-vector fit on "
+            "every row of a table this size does not finish. Raise 'rows fitted at most' to fit on "
+            "more (0 = every row)" % (model.n_rows_read_, int(n_fit)))
+    metrics["note"] = (metrics["note"] + "; " + said) if metrics.get("note") else said
+    return model.fitted_
+
+def build_model(task, algo, p, seed, n_rows=None):
     p = p or {}
     if task == "regression":
         if algo == "rf":
@@ -144,12 +225,20 @@ def build_model(task, algo, p, seed):
                     "xgboost not installed - used sklearn HistGradientBoosting (install xgboost to fit it; Prerequisites shows how)"
         if algo == "svr":
             from sklearn.svm import SVR
-            # `max_iter` is the ONLY bound on this fit, and it is DELIBERATELY LOW - see
-            # SVM_DEFAULT_MAX_ITER in ml.rs for why 500 truncates a normal fit on purpose. Hitting it
-            # raises ConvergenceWarning, which `fit_model` catches and reports by name, so a
-            # truncated fit is never quoted as a score.
-            return SVR(C=float(P(p, "C", 10.0)), epsilon=float(P(p, "epsilon", 0.1)),
-                       max_iter=int(P(p, "max_iter", SVM_DEFAULT_MAX_ITER))), None
+            from sklearn.compose import TransformedTargetRegressor
+            from sklearn.preprocessing import StandardScaler as _TargetScaler
+            # Two bounds, see SVM_DEFAULT_MAX_ROWS and SVM_DEFAULT_MAX_ITER in ml.rs: the ROWS the
+            # fit reads, and the iterations it may take on them. Hitting the second raises
+            # ConvergenceWarning, which `fit_model` catches and reports by name, so a truncated fit
+            # is never quoted as a score.
+            core = SVR(C=float(P(p, "C", 10.0)), epsilon=float(P(p, "epsilon", 0.1)),
+                       max_iter=int(P(p, "max_iter", SVM_DEFAULT_MAX_ITER)))
+            # The TARGET is standardised for the fit and the prediction is turned back. C and
+            # epsilon are amounts of the target: epsilon 0.1 on a density in g/cc is a tube wider
+            # than a good model's whole error, and on a permeability in mD it is nothing. Scaled,
+            # both mean the same on every target: epsilon is in standard deviations of it.
+            scaled = TransformedTargetRegressor(regressor=core, transformer=_TargetScaler())
+            return row_capped(scaled, p, n_rows, seed, False), None
         if algo == "knn":
             from sklearn.neighbors import KNeighborsRegressor
             # Here beside the ensembles rather than instead of them, because it answers a different
@@ -189,8 +278,9 @@ def build_model(task, algo, p, seed):
             # classification fit converges in far fewer iterations than a regression one (measured
             # ~960 on 3,000 samples against SVR's tens of thousands), so the shared default bites
             # this algorithm much more gently.
-            return SVC(C=float(P(p, "C", 10.0)), probability=True, random_state=seed,
-                       max_iter=int(P(p, "max_iter", SVM_DEFAULT_MAX_ITER))), None
+            core = SVC(C=float(P(p, "C", 10.0)), probability=True, random_state=seed,
+                       max_iter=int(P(p, "max_iter", SVM_DEFAULT_MAX_ITER)))
+            return row_capped(core, p, n_rows, seed, True), None
         if algo == "knn":
             from sklearn.neighbors import KNeighborsClassifier
             return KNeighborsClassifier(n_neighbors=int(P(p, "n_neighbors", 7))), None
@@ -749,7 +839,8 @@ fn ml_shared_constants_py() -> String {
          # The default bound on a support-vector fit. Emitted for the same reason as the k-means\n\
          # numbers: the dialog shows this default to the user before the run, so a copy written into\n\
          # the runner text could disagree with what was on screen.\n\
-         SVM_DEFAULT_MAX_ITER = {}\n",
+         SVM_DEFAULT_MAX_ITER = {}\n\
+         SVM_DEFAULT_MAX_ROWS = {}\n",
         crate::facies::KMEANS_RESTARTS,
         crate::facies::KMEANS_MAX_ITERS,
         crate::facies::KMEANS_TOL,
@@ -757,23 +848,34 @@ fn ml_shared_constants_py() -> String {
         CLUSTER_REJECT,
         SIM_SUFFIX,
         SVM_DEFAULT_MAX_ITER,
+        SVM_DEFAULT_MAX_ROWS,
     )
 }
 
-/// The default `max_iter` for SVR and SVC — Jauhar's number, 2026-08-08 ("iteration count max 500").
+/// The default `max_iter` for SVR and SVC: the most inner iterations a support-vector fit may take.
 ///
-/// **This is deliberately below what a normal fit needs, and that is the point.** libsvm's `max_iter`
-/// counts its own inner SMO iterations, not epochs: measured on this machine an SVR needs ~5,500 for
-/// 500 samples and ~61,000 for 8,000, so 500 truncates almost every real fit and the convergence
-/// warning fires. The alternative was scikit-learn's own `-1`, which is unbounded — and an unbounded
-/// support-vector fit on a pooled field-scale set is the one phase of a portfolio run that sits for
-/// an hour with no progress and no working Cancel, which is the behaviour that made the window look
-/// frozen. Bounded and loud beats unbounded and silent; the user raises the number when they want
-/// the fit rather than the answer in ten seconds, and `n_unconverged` tells them they need to.
+/// **It is a bound the fit is expected to finish INSIDE, since 2027-01-02.** It was 500 from
+/// 2026-08-08 ("iteration count max 500"), deliberately below what a fit needs, because the only
+/// alternative then was scikit-learn's own `-1`: an unbounded fit on a pooled field table sat for an
+/// hour with no progress and no working Cancel. At 500 the fit never finished on real data - measured
+/// on a 48-well density test it scored R2 -4.86 on blind wells - so the default was a model nobody
+/// could use. What bounds the TIME now is the row cap below; this number is the second bound, set
+/// above what a capped fit takes: libsvm counts its own inner iterations, and measured on that test
+/// a fit on 6,000 rows converged in about 26,000 of them (13 s) and one on 20,000 rows in 62,000.
 ///
-/// An ITERATION bound rather than a stopwatch, because a run must reproduce: 500 iterations gives the
-/// same model on every machine, ten minutes gives a different one on a faster laptop.
-pub const SVM_DEFAULT_MAX_ITER: i64 = 500;
+/// Still finite, and that is pinned: a fit that cannot converge must stop and say so. An ITERATION
+/// bound rather than a stopwatch, because a run must reproduce: the same count gives the same model
+/// on every machine, ten minutes gives a different one on a faster laptop.
+pub const SVM_DEFAULT_MAX_ITER: i64 = 100_000;
+
+/// The most rows a support-vector fit reads by default; a larger table is fitted on a drawn share.
+///
+/// The cost of the fit grows with about the square of the rows, so it is the rows that decide
+/// whether it finishes at all. 6,000 is the size a support-vector fit is run at in the field study
+/// this was measured on; there, the capped fit scored level with gradient boosting on blind wells
+/// (R2 0.898 against 0.900), and 20,000 rows took four times as long and scored no better. The draw
+/// is seeded, stated in the run's result, and recorded with the run's parameters. 0 means every row.
+pub const SVM_DEFAULT_MAX_ROWS: i64 = 6_000;
 
 /// SB-MLA-021 — the class code meaning "this sample was evaluated and belongs to no cluster".
 ///
@@ -1352,7 +1454,7 @@ def spectral_texture(pred, measured, gf, seed):
 
 outs = []
 if task == "regression":
-    model, build_note = build_model(task, algo, p, seed)
+    model, build_note = build_model(task, algo, p, seed, int(np.sum(fit_rows)) if fit_rows is not None else len(y))
     if model is None:
         fail("unknown regression algorithm '" + algo + "'")
     if build_note:
@@ -1368,6 +1470,7 @@ if task == "regression":
     # petrophysicist holds a well back. Refitting would make that curve in-sample and leave the
     # reported score describing a model that no longer exists.
     fit_model(model, Xf, yf)
+    model = unwrap_row_cap(model, len(yf), metrics)
     pred = model.predict(Xf)
     ss_res = float(np.sum((yf - pred) ** 2)); ss_tot = max(float(np.sum((yf - np.mean(yf)) ** 2)), 1e-12)
     metrics["r2_train"] = 1.0 - ss_res / ss_tot
@@ -1415,7 +1518,8 @@ if task == "regression":
 
 elif task == "classification":
     yi = y.astype(int)
-    model, build_note = build_model(task, algo, p, seed)
+    one_class_refusal(fit_xy(yi)[1])
+    model, build_note = build_model(task, algo, p, seed, int(np.sum(fit_rows)) if fit_rows is not None else len(y))
     if model is None:
         fail("unknown classification algorithm '" + algo + "'")
     if build_note:
@@ -1427,6 +1531,7 @@ elif task == "classification":
     cv_score(model, "accuracy", "accuracy_cv")
     Xf, yf = fit_xy(yi)
     fit_model(model, Xf, yf)
+    model = unwrap_row_cap(model, len(yf), metrics)
     metrics["accuracy_train"] = float(np.mean(model.predict(Xf) == yf))
     name_protocol("accuracy_train", "the rows the model was FITTED ON - in-sample, so it measures how "
                                     "much the model could memorise and not how it will behave on rock "
@@ -4774,6 +4879,13 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                      scikit-learn said: {detail}"
                 ));
             }
+            // A fit that gave up AND answers worse than the trivial answer writes nothing: no
+            // curve, no saved model. Its scores are kept in the result so the attempt can be read.
+            let refused = unconverged_write_refusal(&req.task, &metrics);
+            if let Some(why) = &refused {
+                notes.push(why.clone());
+                metrics["not_written"] = serde_json::json!(why);
+            }
             // Measured on the model's OWN output (the untransformed one), against the target rows it
             // was fitted on. Reported, never corrected: see `resolution_note`.
             if let Some(tgt) = target.as_deref() {
@@ -4848,7 +4960,7 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
             // case where the model is already named, recorded it, while the fit path - whose
             // configuration is by far the harder one to reconstruct - did not.
             let (mut model_id, mut model_name) = (None, None);
-            if let Some(name) = &save_name {
+            if let Some(name) = save_name.as_ref().filter(|_| refused.is_none()) {
                 if model_blob.is_empty() {
                     let why = metrics
                         .get("model_save_error")
@@ -4965,6 +5077,13 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                         p.finish_item(&aw.well_id, crate::jobs::ItemState::Failed, Some(e.clone()));
                     }
                     wells.push(MlWellResult { well_id: aw.well_id.clone(), rows_predicted: 0, error: Some(e.clone()) });
+                    continue;
+                }
+                if let Some(why) = &refused {
+                    if let Some(p) = progress {
+                        p.finish_item(&aw.well_id, crate::jobs::ItemState::Failed, Some(why.clone()));
+                    }
+                    wells.push(MlWellResult { well_id: aw.well_id.clone(), rows_predicted: 0, error: Some(why.clone()) });
                     continue;
                 }
                 let m = aw.idx.len();
@@ -5192,8 +5311,73 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                 metrics["output_step"] = serde_json::json!(step);
             }
 
-            MlResult { outputs: out_names, metrics, wells, notes, model_id, model_name, split, blind_plot, error: None }
+            let outputs = if refused.is_some() { Vec::new() } else { out_names };
+            MlResult { outputs, metrics, wells, notes, model_id, model_name, split, blind_plot, error: None }
         }
+    }
+}
+
+/// A run that comes back with a whole-run error marks its job FAILED.
+///
+/// An ML run reports a failure inside its result, not as an `Err`, so the job wrapper saw a worker
+/// that returned normally and closed the job as completed: a run refused before any well was
+/// touched read "completed, clean, 0 of 48" in the Processing panel while the pane said Failed.
+/// The first terminal state of a job wins, so the wrapper's own completion after this changes
+/// nothing. A run with no whole-run error is left alone: its wells carry their own states.
+pub(crate) fn job_result(out: MlResult, job: &crate::jobs::JobHandle) -> MlResult {
+    if let Some(e) = &out.error {
+        job.failed(e.clone());
+    }
+    out
+}
+
+/// Why a supervised run writes nothing, or `None` when it may write.
+///
+/// **A fit that did not converge AND answers worse than the trivial answer is refused.** Both halves
+/// are needed. A fit that stopped at its iteration limit and still scores well is a usable model
+/// with a caveat, and the caveat is already said; refusing it would throw away a neural network that
+/// was one epoch short. A fit that FINISHED and scores badly is a finding about the data, and the
+/// user is owed the curve to look at. It is the two together - the optimiser gave up, and what it
+/// left is worse than answering the mean - that is not a result at all, and on a field run it used
+/// to be written to every well under a job that read as clean.
+///
+/// The score is the most honest one the run has: blind rows, else cross-validation, else the fitted
+/// rows. "Trivial" is the mean of the target for a regression (R2 below zero) and the commonest class
+/// for a classifier (accuracy below that class's share of the fitted rows). A score that is not a
+/// number refuses nothing.
+pub(crate) fn unconverged_write_refusal(task: &str, metrics: &serde_json::Value) -> Option<String> {
+    metrics.get("not_converged")?;
+    let num = |k: &str| metrics.get(k).and_then(|v| v.as_f64()).filter(|v| v.is_finite());
+    let fix = "Raise max iterations in the Model section, turn Standardize inputs on if it is off, or take another algorithm. The scores are kept in this result so the attempt can be read";
+    match task {
+        "regression" => {
+            let (score, on) = num("r2_blind")
+                .map(|v| (v, "the blind rows"))
+                .or_else(|| num("r2_cv").map(|v| (v, "cross-validation")))
+                .or_else(|| num("r2_train").map(|v| (v, "the rows it was fitted on")))?;
+            (score < 0.0).then(|| format!(
+                "not written: this fit stopped at its iteration limit before converging, and on {on} it scores R2 {score:.2} - below zero, which is worse than answering the mean of the measured values at every depth. A curve from it would plot like a result and is not one, so no curve was written and no model was saved. {fix}"
+            ))
+        }
+        "classification" => {
+            let (score, on) = num("accuracy_blind")
+                .map(|v| (v, "the blind rows"))
+                .or_else(|| num("accuracy_cv").map(|v| (v, "cross-validation")))
+                .or_else(|| num("accuracy_train").map(|v| (v, "the rows it was fitted on")))?;
+            let counts: Vec<f64> = metrics.get("class_counts")?.as_object()?.values().filter_map(|v| v.as_f64()).collect();
+            let total: f64 = counts.iter().sum();
+            let commonest = counts.iter().cloned().fold(0.0_f64, f64::max);
+            if !(total > 0.0) {
+                return None;
+            }
+            let trivial = commonest / total;
+            (score < trivial).then(|| format!(
+                "not written: this fit stopped at its iteration limit before converging, and on {on} it is right at {:.0} % of the depths, where answering the commonest class everywhere is right at {:.0} %. A curve from it would plot like a result and is not one, so no curve was written and no model was saved. {fix}",
+                score * 100.0,
+                trivial * 100.0
+            ))
+        }
+        _ => None,
     }
 }
 
@@ -6053,6 +6237,11 @@ pub(crate) fn exec_ml_full(
             if !table.is_empty() {
                 if let Some(obj) = metrics.as_object_mut() {
                     obj.insert("cluster_stats".into(), serde_json::Value::Array(table));
+                    // The curves in the RUN'S order. Each row of the table holds its curves as a
+                    // JSON object, and an object's keys come back in alphabetical order, so a
+                    // reader of the table alone cannot tell which curve was first - the one the
+                    // cluster ids are numbered by.
+                    obj.insert("cluster_curves".into(), serde_json::json!(feature_names));
                 }
             }
         }
@@ -6121,7 +6310,7 @@ except ImportError:
 # The estimator a leaderboard row scores is built by the SAME build_model the training run calls,
 # from the SAME parameter map (SB-MLA-026). A row must describe the model the user will actually fit.
 def make_model(algo):
-    return build_model(task, algo, p if algo == params_for else {}, seed)[0]
+    return build_model(task, algo, p if algo == params_for else {}, seed, n)[0]
 
 ng = int(len(np.unique(groups)))
 use_group = ng >= 2
@@ -6154,6 +6343,8 @@ def fold_xy(k, fidx):
 
 clf = task == "classification"
 yt = y.astype(int) if clf else y
+if clf:
+    one_class_refusal(yt)
 labels = sorted(int(v) for v in np.unique(yt)) if clf else None
 scoring = "accuracy" if clf else "r2"
 
@@ -10678,6 +10869,205 @@ mod tests {
             2,
             "the dialog shows a different bound from the one the fit will use",
         );
+
+        // The row cap is the same kind of contract: a finite default the runner names and the
+        // dialog shows. Zero would mean every row, which on a field table is the fit that never ends.
+        assert!(SVM_DEFAULT_MAX_ROWS > 0, "the row cap went back to every row ({SVM_DEFAULT_MAX_ROWS})");
+        assert!(
+            ml_runner().contains(&format!("SVM_DEFAULT_MAX_ROWS = {SVM_DEFAULT_MAX_ROWS}")),
+            "the row cap has to reach the generated Python",
+        );
+        assert_eq!(
+            ts.matches(&format!(
+                "num(\"max_rows\", \"rows fitted at most (0 = every row)\", {SVM_DEFAULT_MAX_ROWS})"
+            ))
+            .count(),
+            2,
+            "the dialog shows a different row cap from the one the fit will use",
+        );
+    }
+
+    /// A support-vector fit on a large table reads a drawn share of it, says so, and fits a
+    /// standardised target.
+    ///
+    /// Pinned from both sides. The cap: a table over it is fitted on the stated share and the result
+    /// says how many rows; with the cap lifted nothing is said, so a note printed unconditionally
+    /// fails. The target: C and epsilon are amounts of the target, so an unscaled fit of a target in
+    /// the millions with C = 10 cannot leave its mean - the same rock in another unit must score the
+    /// same, and it does only when the target is standardised for the fit.
+    #[test]
+    fn a_support_vector_fit_reads_a_drawn_share_of_a_large_table_and_its_target_is_scaled() {
+        let Some(py) = python_with_sklearn() else {
+            eprintln!("skipping: no python+sklearn on this machine");
+            return;
+        };
+        let n = 1500usize;
+        let x: Vec<f32> = (0..n).map(|i| i as f32 * 6.0 / n as f32).collect();
+        let y: Vec<f32> = x.iter().map(|v| v.sin()).collect();
+        let run = |p: &[(&str, serde_json::Value)], y: &[f32]| {
+            exec_ml(&py, "regression", "svr", &params(p), 1, &x, Some(y), &x, n).expect("svr run failed")
+        };
+
+        let (capped, outs) = run(&[("max_rows", serde_json::json!(300))], &y);
+        let note = capped.get("note").and_then(|v| v.as_str()).unwrap_or("");
+        assert!(note.contains("fitted on 300 of 1500 rows"), "a capped fit must say what it read: {capped}");
+        assert_eq!(outs[0].1.len(), n, "every applied row still gets a prediction");
+        assert!(capped["r2_train"].as_f64().unwrap() > 0.9, "a fifth of a smooth curve is enough to fit it: {capped}");
+        // The capped fit is what cross-validation and the comparison score too: a wrapper they
+        // cannot fit would leave the score out (its error is caught) and nobody would be told.
+        assert!(capped.get("cv_error").is_none() && capped["r2_cv"].as_f64().unwrap() > 0.9, "cross-validation fits the capped model: {capped}");
+        let groups: Vec<f32> = (0..n).map(|i| (i % 3) as f32).collect();
+        let cmp = exec_ml_eval(&py, "regression", 1, n, &x, &y, &groups, &[("svr".to_string(), vec![0usize])], true, 42, 3, &params(&[("max_rows", serde_json::json!(300))]), Some("svr"))
+            .expect("comparison run failed");
+        let row = &cmp.rows[0];
+        assert!(row.error.is_none() && row.score.unwrap() > 0.9, "the comparison fits the capped model: {:?} {:?}", row.error, row.score);
+        assert_eq!(row.importances.len(), 1, "and measures its input's importance through the cap");
+
+        let (whole, _) = run(&[("max_rows", serde_json::json!(0))], &y);
+        assert!(
+            !whole.get("note").and_then(|v| v.as_str()).unwrap_or("").contains("fitted on"),
+            "with the cap lifted every row is read and nothing is said: {whole}",
+        );
+        let (default, _) = run(&[], &y);
+        assert!(default.get("note").is_none(), "a table under the default cap is fitted whole: {default}");
+
+        // The same curve as a quantity in the millions. Unscaled, C = 10 holds the fit at the mean.
+        let big: Vec<f32> = y.iter().map(|v| 1.0e6 * v + 3.0e6).collect();
+        let (scaled, _) = run(&[], &big);
+        let (a, b) = (default["r2_train"].as_f64().unwrap(), scaled["r2_train"].as_f64().unwrap());
+        assert!(a > 0.9 && (a - b).abs() < 0.01, "one rock in two units must score the same: {a} against {b}");
+        assert!(default.get("not_converged").is_none(), "the default bound lets a small fit finish: {default}");
+    }
+
+    /// A capped classifier draws its share from EACH class, and a rare class keeps at least five rows.
+    ///
+    /// Pinned from both sides by the row count the result states. Eight rows of one class in three
+    /// thousand, at a tenth: a plain draw of the table reads 300 rows and may hold none of the
+    /// eight; the draw by class reads 299 of the common class and five of the rare one. And the
+    /// model must then answer the rare class where it sits, which a draw without it never does.
+    #[test]
+    fn a_capped_classifier_keeps_a_rare_class_in_its_drawn_share() {
+        let Some(py) = python_with_sklearn() else {
+            eprintln!("skipping: no python+sklearn on this machine");
+            return;
+        };
+        let n = 3000usize;
+        // The rare class is the last eight rows, far from the rest on the one input.
+        let x: Vec<f32> = (0..n).map(|i| if i >= n - 8 { 50.0 + i as f32 * 0.001 } else { i as f32 * 0.001 }).collect();
+        let y: Vec<f32> = (0..n).map(|i| if i >= n - 8 { 1.0 } else { 0.0 }).collect();
+        let (m, outs) = exec_ml(&py, "classification", "svm", &params(&[("max_rows", serde_json::json!(300))]), 1, &x, Some(&y), &x, n)
+            .expect("svm run failed");
+        let note = m.get("note").and_then(|v| v.as_str()).unwrap_or("");
+        assert!(note.contains("fitted on 304 of 3000 rows"), "299 of the common class and five of the rare one: {m}");
+        let answered = outs[0].1[n - 8..].iter().filter(|v| **v == 1.0).count();
+        assert_eq!(answered, 8, "the rare class is answered where it sits: {:?}", &outs[0].1[n - 8..]);
+    }
+
+    /// A classifier's target must hold two classes on the rows the run can use, or it is refused.
+    ///
+    /// Pinned from both sides. With one class three estimators used to fit, answer it everywhere
+    /// and score 100 %, and two failed under scikit-learn's own words: the refusal has to come
+    /// first, in one wording, for the run and for the comparison. And a target with two classes
+    /// must still fit, or a refusal that fired on every classification would pass the first half.
+    #[test]
+    fn a_classification_whose_target_holds_one_class_is_refused_by_name() {
+        let Some(py) = python_with_sklearn() else {
+            eprintln!("skipping: no python+sklearn on this machine");
+            return;
+        };
+        let n = 200usize;
+        let x: Vec<f32> = (0..n).map(|i| i as f32 * 0.1).collect();
+        let one: Vec<f32> = vec![0.0; n];
+        let two: Vec<f32> = (0..n).map(|i| if i < n / 2 { 0.0 } else { 1.0 }).collect();
+        for algo in ["gnb", "rf", "logreg"] {
+            let refused = exec_ml(&py, "classification", algo, &Default::default(), 1, &x, Some(&one), &x, n)
+                .expect_err("one class is not a classification");
+            assert!(refused.contains("holds one class (0)") && refused.contains("Input curves"), "{algo}: {refused}");
+            let (m, _) = exec_ml(&py, "classification", algo, &Default::default(), 1, &x, Some(&two), &x, n)
+                .unwrap_or_else(|e| panic!("{algo} must still fit two classes: {e}"));
+            assert!(m["accuracy_train"].as_f64().unwrap() > 0.9, "{algo}: {m}");
+        }
+        let groups: Vec<f32> = (0..n).map(|i| (i % 3) as f32).collect();
+        let cmp = exec_ml_eval(&py, "classification", 1, n, &x, &one, &groups, &[("gnb".to_string(), vec![0usize])], true, 42, 3, &Default::default(), None);
+        assert!(cmp.err().is_some_and(|e| e.contains("holds one class (0)")), "the comparison refuses it in the same words");
+    }
+
+    /// A run that returns a whole-run error leaves its job FAILED, and a run that does not is left
+    /// to its wells. Without the second half a helper that failed every job would pass.
+    #[test]
+    fn an_ml_run_that_returns_an_error_leaves_its_job_failed_and_a_clean_one_does_not() {
+        let result = |error: Option<&str>| MlResult {
+            outputs: vec![],
+            metrics: serde_json::Value::Null,
+            wells: vec![],
+            notes: vec![],
+            model_id: None,
+            model_name: None,
+            split: None,
+            blind_plot: None,
+            error: error.map(str::to_string),
+        };
+        let reg = crate::jobs::new_registry();
+        let job = |label: &str| {
+            let h = crate::jobs::register(&reg, uuid::Uuid::new_v4(), "Machine learning", label, vec![("w1".into(), "W1".into())], std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)), true);
+            h.running(1);
+            h
+        };
+        let (bad, good) = (job("refused"), job("ran"));
+        job_result(result(Some("the target holds one class")), &bad);
+        job_result(result(None), &good);
+        good.complete();
+        bad.complete();
+        let views = crate::jobs::list(&reg);
+        let phase = |label: &str| views.iter().find(|v| v.label == label).map(|v| format!("{:?}", v.phase)).unwrap();
+        assert_eq!(phase("refused"), "Failed", "the later completion must not overwrite the failure");
+        assert_eq!(phase("ran"), "Completed");
+        assert_eq!(views.iter().find(|v| v.label == "refused").unwrap().error.as_deref(), Some("the target holds one class"));
+    }
+
+    /// A fit that gave up and answers worse than the mean is not written; every other fit is.
+    ///
+    /// Pinned from both sides, because each half alone is a wrong rule. Refusing every fit that did
+    /// not converge throws away a usable model that was one epoch short. Refusing every fit that
+    /// scores badly hides a finished model the user is owed a look at. And the rule has to be asked
+    /// BEFORE the model is saved and before a well is written, or it is a note beside a curve.
+    #[test]
+    fn a_fit_that_did_not_converge_and_answers_worse_than_the_mean_writes_nothing() {
+        let j = |s: &str| serde_json::from_str::<serde_json::Value>(s).unwrap();
+        let gave_up_bad = j(r#"{"not_converged": "stopped", "r2_train": -5.8, "r2_cv": -1.2, "r2_blind": -4.86}"#);
+        let why = unconverged_write_refusal("regression", &gave_up_bad).expect("worse than the mean and not converged");
+        assert!(why.starts_with("not written") && why.contains("the blind rows") && why.contains("-4.86"), "{why}");
+        assert!(why.contains("max iterations") && why.contains("Standardize inputs"), "a refusal names the fix: {why}");
+
+        let gave_up_usable = j(r#"{"not_converged": "stopped", "r2_train": 0.9, "r2_blind": 0.35}"#);
+        assert_eq!(unconverged_write_refusal("regression", &gave_up_usable), None, "short of its limit but usable: it writes");
+        let finished_bad = j(r#"{"r2_train": 0.1, "r2_blind": -0.4}"#);
+        assert_eq!(unconverged_write_refusal("regression", &finished_bad), None, "a finished model is the user's to read");
+
+        // The most honest score the run has decides: blind, else cross-validation, else fitted rows.
+        let no_blind = j(r#"{"not_converged": "stopped", "r2_train": 0.2, "r2_cv": -0.3}"#);
+        assert!(unconverged_write_refusal("regression", &no_blind).unwrap().contains("cross-validation"));
+        let fitted_only = j(r#"{"not_converged": "stopped", "r2_train": 0.2}"#);
+        assert_eq!(unconverged_write_refusal("regression", &fitted_only), None);
+
+        // A classifier's trivial answer is the commonest class.
+        let clf = |acc: f64| j(&format!(r#"{{"not_converged": "stopped", "accuracy_train": 0.9, "accuracy_blind": {acc}, "class_counts": {{"0": 700, "1": 300}}}}"#));
+        assert!(unconverged_write_refusal("classification", &clf(0.55)).unwrap().contains("70 %"));
+        assert_eq!(unconverged_write_refusal("classification", &clf(0.75)), None);
+        assert_eq!(unconverged_write_refusal("clustering", &gave_up_bad), None, "a clustering has no score to be worse than");
+
+        // Asked before the model is saved and before any well is written.
+        // Each needle is in the file twice: once where run_ml does it and once here, so a needle
+        // that only this test still holds is a failure and not a pass.
+        let src = include_str!("ml.rs");
+        let once_in_run_ml = |needle: &str| {
+            assert_eq!(src.matches(needle).count(), 2, "run_ml no longer holds: {needle}");
+            src.find(needle).unwrap()
+        };
+        let asked = once_in_run_ml("let refused = unconverged_write_refusal(&req.task, &metrics);");
+        let guarded_save = once_in_run_ml("save_name.as_ref().filter(|_| refused.is_none())");
+        let guarded_well = once_in_run_ml("rows_predicted: 0, error: Some(why.clone())");
+        assert!(asked < guarded_save && guarded_save < guarded_well, "asked first, then the save, then each well");
     }
 
     /// An optimiser that gave up looks exactly like a model that merely did badly — on real data an
@@ -10905,6 +11295,9 @@ mod tests {
             .and_then(|v| v.as_array())
             .expect("a clustering run must report its cluster table");
         assert_eq!(stats.len(), 2, "two separated groups, two clusters: {stats:?}");
+        // The curves in the run's order ride beside the table: a row's own keys are alphabetical,
+        // so they cannot say which curve the ids are numbered by.
+        assert_eq!(run.metrics["cluster_curves"], serde_json::json!(["GR", "RHOB"]), "the run's curve order");
 
         let gr = |i: usize, key: &str| {
             stats[i]["curves"]["GR"][key]
@@ -11372,11 +11765,19 @@ mod tests {
         // Side two: both composed runners actually carry the shared definitions and call them.
         for (who, src) in [("training", ml_runner()), ("leaderboard", ml_eval_runner())] {
             assert!(src.contains(ML_BUILD_MODEL), "the {who} runner does not embed build_model");
-            assert!(
-                src.contains("build_model(task, algo, p, seed)"),
-                "the {who} runner never calls build_model with the run's own parameter map"
-            );
         }
+        // The CALLS, in each runner's own body. Asked of the composed source, this was answered
+        // by the `def build_model(task, algo, p, seed)` line of the embedded definitions, so it
+        // passed whether or not either runner called it. Each call also hands over the rows the
+        // fit will read, which is what the support-vector row cap is worked out from.
+        assert!(
+            ML_RUNNER_BODY.matches("build_model(task, algo, p, seed, int(np.sum(fit_rows))").count() == 2,
+            "the training runner must build its regression and its classification model from the run's own parameter map"
+        );
+        assert!(
+            ML_EVAL_RUNNER_BODY.contains("build_model(task, algo, p if algo == params_for else {}, seed, n)"),
+            "the leaderboard runner never calls build_model with the run's own parameter map"
+        );
 
         // And the leaderboard reads a parameter map at all — without it every candidate is ranked
         // at its defaults however the run is configured.

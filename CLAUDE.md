@@ -1719,6 +1719,69 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   `the_blind_picture_agrees_with_the_blind_score_and_is_stored_nowhere` (needs scikit-learn),
   `the_blind_picture_names_its_rows_by_well_and_sends_no_runner_index` and
   `a_run_with_a_blind_share_draws_its_picture_once_and_lists_the_blind_wells_worst_first`.
+- **A fit that gave up AND answers worse than the mean writes nothing (2027-01-02).** A supervised
+  run whose optimiser stopped at its iteration limit, and which scores below the trivial answer,
+  writes no curve and saves no model; every well of the run is refused with the reason, and the
+  scores stay in the result so the attempt can be read (`ml::unconverged_write_refusal`,
+  `metrics["not_written"]`). It used to write its curve to every well under a job that read as
+  clean: on a field run, a density curve at R2 -4.86 in 48 wells. **Both halves are needed, and each
+  alone is a wrong rule.** A fit short of its limit that still scores well is a usable model with
+  a caveat already said; a fit that FINISHED and scores badly is a finding the user is owed a look
+  at. The score is the most honest one the run has: blind rows, else cross-validation, else the
+  fitted rows. Trivial is the target's mean for a regression (R2 below zero) and the commonest
+  class for a classifier. The rule is asked BEFORE the model is saved and before any well is
+  written. A clustering has no score and is not refused. Pinned from both sides by
+  `a_fit_that_did_not_converge_and_answers_worse_than_the_mean_writes_nothing`.
+- **A support-vector fit has two bounds, and its target is standardised (2027-01-02).** It reads at
+  most `SVM_DEFAULT_MAX_ROWS` (6,000) rows, a seeded draw the result states ("fitted on 6000 of
+  191586 rows"), and may take `SVM_DEFAULT_MAX_ITER` (100,000) inner iterations. The 500 of
+  2026-08-08 is superseded: it bounded the time by stopping every real fit short, so the default
+  was a model nobody could use. The row cap bounds the time now (the cost grows with about the
+  square of the rows), and the iteration bound is set above what a capped fit takes; it is still
+  finite, and that is still pinned. Measured on a 48-well density test: 6,000 rows converged in
+  about 26,000 iterations and 13 s and scored level with gradient boosting on blind wells.
+  **For a classifier the share is drawn from EACH class and a class keeps at least five rows**: a
+  facies with forty rows in two hundred thousand would otherwise miss the draw and never be
+  answered. **The wrapper that draws the rows exists only while fitting** (`row_capped`,
+  `unwrap_row_cap`): a saved model is plain scikit-learn, because a class defined in a runner
+  script cannot be found by the runner that applies the model. Do not cap the rows with
+  scikit-learn's bagging wrapper: with a class missing from its draw it fails in `predict_proba`.
+  **SVR fits a standardised target** (`TransformedTargetRegressor`): C and epsilon are amounts of
+  the target, so unscaled they mean one thing for a density in g/cc and another for a permeability
+  in mD; epsilon is now in standard deviations of the target and the pane says so. Both defaults
+  are shown in the pane and emitted to the runner from the one constant. Pinned from both sides by
+  `a_support_vector_fit_is_bounded_by_default_and_both_sides_agree`,
+  `a_support_vector_fit_reads_a_drawn_share_of_a_large_table_and_its_target_is_scaled` and
+  `a_capped_classifier_keeps_a_rare_class_in_its_drawn_share` (the last two need scikit-learn).
+- **A cluster table is told the run's curve order (2027-01-02).** Cluster ids are numbered by the
+  ascending mean of the run's FIRST input. Each row of the table holds its curves as a JSON object,
+  and an object's keys arrive in alphabetical order, so the table alone cannot say which curve was
+  first: a run on GRN, DT_CLEAN, RHOB_CLEAN was captioned "numbered by ascending DT_CLEAN" over ids
+  that ran from low gamma ray to high, and its columns were in alphabetical order. The run sends
+  `metrics["cluster_curves"]`, the curves in its own order, and the caption and the columns read
+  that; a result that does not carry it names no curve. **The order of a set of named things is
+  never read off the keys of a JSON object** - `serde_json` sorts them. The curve itself was
+  always right: on a 48-well run every complete row was labelled, none where an input was
+  missing, and an independent k-means agreed (adjusted Rand index 0.98). Pinned from both sides by
+  `a_cluster_table_names_the_curve_its_ids_are_numbered_by_and_lists_curves_in_the_runs_order`.
+- **A classifier's target must hold two classes on the rows the run can use (2027-01-02).** With
+  one class there is nothing to tell apart. Three estimators fitted it anyway, answered that class
+  at every depth and scored 100 % on fitted, cross-validated and blind rows alike - a constant
+  curve in 48 wells under a perfect score - and two failed inside scikit-learn under its own
+  words. The run and the comparison now refuse it first, in one wording
+  (`one_class_refusal`, in the text both runners share). **The usual cause is an input, not the
+  target**, and the refusal says so: a row is used only where EVERY input has a value, so an input
+  that is blank exactly where the other class lies removes that class from the table. It was
+  found predicting a coal flag from a sonic and a density that had coal taken out of them. Pinned
+  from both sides by `a_classification_whose_target_holds_one_class_is_refused_by_name`.
+- **An ML run that returns a whole-run error leaves its job FAILED (2027-01-02).** An ML run
+  reports a failure inside its result and not as an `Err`, so the job wrapper saw a worker that
+  returned normally: a run refused before any well was touched read "completed, clean, 0 of 48"
+  in the Processing panel while the pane said Failed. `ml::job_result` marks the job failed with
+  the run's own words; the first terminal state of a job wins, so the wrapper's completion after
+  it changes nothing. **A new command that runs an ML result through `jobs::run_job` passes it
+  through `ml::job_result`.** Pinned from both sides by
+  `an_ml_run_that_returns_an_error_leaves_its_job_failed_and_a_clean_one_does_not`.
 
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 
@@ -2675,7 +2738,10 @@ no Tauri backend needed. In vite-only preview every `invoke` error
 2. `npm install` in the repo root. DuckDB is the `bundled` Cargo feature (compiles from
    source — the first `cargo build` is long; no system DuckDB needed).
 3. **Python 3.10+ with `numpy`** for the equation engine (subprocess — see rule 7);
-   `pip install dlisio` for DLIS import, `scikit-learn` for the ML suite. If discovery
+   `pip install dlisio` for DLIS import, `scikit-learn` for the ML suite, and optionally
+   `xgboost`: with it the Gradient Boosting entry fits XGBoost itself, without it scikit-learn's
+   histogram gradient boosting stands in and the run says so (measured on one field test the two
+   score the same to the third decimal, so it is a choice of estimator, not of accuracy). If discovery
    fails, set `SANDIBUMI_PYTHON` to the interpreter path.
 4. Try plain `npm run tauri dev` first — the vcvars 14.29 pin below is a
    reference-machine-specific workaround, only needed if the default MSVC toolset is

@@ -240,13 +240,13 @@ const TASKS: TaskSpec[] = [
         params: [num("n_estimators", "trees", 300), num("learning_rate", "learning rate", 0.1), num("max_depth", "max depth", 4)] },
       { id: "svr", label: "Support Vector Regression", family: "svec", familyLabel: "Support Vector",
         desc: "Margin-of-tolerance hyperplane — performs well on smaller, localized datasets.",
-        // max_iter is the only bound on this fit, and 500 is deliberately below what a normal SVR
-        // needs — it is libsvm's own inner iteration count, not epochs, so most fits stop short and
-        // say so rather than sitting uncancellable for an hour. Keep in step with
-        // ml.rs::SVM_DEFAULT_MAX_ITER; a_support_vector_fit_is_bounded_by_default_and_both_sides_agree
-        // fails if these drift.
-        params: [num("C", "C", 10), num("epsilon", "epsilon", 0.1),
-                 num("max_iter", "max iterations (-1 = no limit)", 500)] },
+        // Two bounds: the rows the fit reads (a larger table is fitted on a drawn share) and the
+        // iterations it may take on them. Keep both in step with ml.rs::SVM_DEFAULT_MAX_ROWS and
+        // SVM_DEFAULT_MAX_ITER; a_support_vector_fit_is_bounded_by_default_and_both_sides_agree
+        // fails if they drift. epsilon is an amount of the STANDARDISED target.
+        params: [num("C", "C", 10), num("epsilon", "epsilon (standard deviations of the target)", 0.1),
+                 num("max_rows", "rows fitted at most (0 = every row)", 6000),
+                 num("max_iter", "max iterations (-1 = no limit)", 100000)] },
       { id: "knn", label: "K-Nearest Neighbors",
         // The propagation algorithm. Unlike the ensembles it returns a blend of MEASURED target
         // values from similar rock rather than a fitted surface, so it does not regress toward the
@@ -272,9 +272,9 @@ const TASKS: TaskSpec[] = [
       { id: "svm", label: "Support Vector Machine", family: "svec",
         desc: "Non-linear separator for distinct rock types via high-dimensional mapping.",
         // As SVR, and slower still: probability outputs add an internal cross-validation on top.
-        // Same bound, and it bites far less here — a classification fit converges in hundreds of
-        // iterations where a regression one takes tens of thousands.
-        params: [num("C", "C", 10), num("max_iter", "max iterations (-1 = no limit)", 500)] },
+        // The same two bounds.
+        params: [num("C", "C", 10), num("max_rows", "rows fitted at most (0 = every row)", 6000),
+                 num("max_iter", "max iterations (-1 = no limit)", 100000)] },
       { id: "knn", label: "K-Nearest Neighbors",
         desc: "Labels each sample by the most common class among its nearest neighbours.",
         params: [num("n_neighbors", "neighbours", 7)] },
@@ -2509,7 +2509,9 @@ export async function buildMlContent(
       const res = runs[0].res;
       const ms = Math.round(performance.now() - t0);
       if (multi) {
-        const okRuns = runs.filter((r) => !r.res.error);
+        // A fit refused for not converging comes back with its scores and no curve: it is shown in
+        // the comparison, and it is not one of the models that were written.
+        const okRuns = runs.filter((r) => !r.res.error && r.res.outputs.length > 0);
         const wrote = okRuns.flatMap((r) => r.res.outputs).join(", ");
         statusLine.textContent =
           `Done in ${ms} ms → ${okRuns.length}/${runs.length} model(s)` + (wrote ? ` → ${wrote}` : "");
@@ -2531,8 +2533,12 @@ export async function buildMlContent(
         if (okRuns.length > 0) showSection("results");
         return;
       }
+      const notWritten = (res.metrics as Record<string, unknown> | null)?.["not_written"];
       if (res.error) {
         statusLine.textContent = `Failed: ${res.error}`;
+      } else if (typeof notWritten === "string") {
+        statusLine.textContent = `${algo.label}: ${notWritten}`;
+        setStatus(`${algo.label}: not written - the fit did not converge`);
       } else {
         // Count what actually landed. `applyIds.length` is the SCOPE, not the outcome: a well
         // with no usable feature curves comes back carrying an error and gets no curve, and one
@@ -3109,13 +3115,14 @@ export function renderMultiResults(
     const s = scoreOf(res);
     const ok = res.wells.filter((w) => !w.error).length;
     const stopped = (res.metrics as Record<string, unknown> | null)?.["not_converged"];
+    const refused = (res.metrics as Record<string, unknown> | null)?.["not_written"];
     const cells = res.error
       ? [algo.label, ...heads.slice(1).map(() => "—")]
       : [
           // A fit that ran out of iterations still returns numbers that plot. Said in the row, so
           // its scores are never read as a finished model's.
-          stopped ? `${algo.label} — not converged` : algo.label,
-          res.outputs.join(", ") || "—",
+          refused ? `${algo.label} — not written` : stopped ? `${algo.label} — not converged` : algo.label,
+          res.outputs.join(", ") || (refused ? "not written" : "—"),
           `${ok}/${res.wells.length}`,
           f(metric(res, `${k}_train`), (x) => x.toFixed(4)),
           f(metric(res, `${k}_cv`), (x) => x.toFixed(4)),
@@ -3128,7 +3135,7 @@ export function renderMultiResults(
       td.textContent = c;
       if (i === 0 && stopped && !res.error) {
         td.classList.add("ml-not-converged");
-        td.title = typeof stopped === "string" ? stopped : "The optimiser stopped at its iteration limit";
+        td.title = typeof refused === "string" ? refused : typeof stopped === "string" ? stopped : "The optimiser stopped at its iteration limit";
       }
       if (i === blindCol && s != null && best != null && s === best) {
         td.classList.add("ml-diag");
@@ -3137,12 +3144,12 @@ export function renderMultiResults(
       tr.appendChild(td);
     }
     table.appendChild(tr);
-    if (res.error) {
+    if (res.error || typeof refused === "string") {
       const why = document.createElement("tr");
       const td = document.createElement("td");
       td.colSpan = heads.length;
       td.className = "ml-seg-why";
-      td.textContent = res.error;
+      td.textContent = res.error ?? String(refused);
       why.appendChild(td);
       table.appendChild(why);
     }
@@ -3241,7 +3248,16 @@ export function renderClusterTable(
   metrics: Record<string, unknown>,
 ): void {
   if (!stats.length) return;
-  const curveNames = [...new Set(stats.flatMap((s) => Object.keys(s.curves)))];
+  // The run's own curve order, which is what numbers the clusters (ascending mean of the FIRST
+  // input). The keys of a row's `curves` come back in alphabetical order, so they cannot say which
+  // curve was first: read off them, a run on GRN, DT, RHOB was captioned "ascending DT" over ids
+  // that run from low gamma ray to high.
+  const present = new Set(stats.flatMap((s) => Object.keys(s.curves)));
+  const listed = Array.isArray(metrics["cluster_curves"])
+    ? (metrics["cluster_curves"] as unknown[]).filter((c): c is string => typeof c === "string")
+    : [];
+  const curveNames = [...listed.filter((c) => present.has(c)), ...[...present].filter((c) => !listed.includes(c))];
+  const orderedBy = listed[0] ?? "the first input curve";
   const total = stats.reduce((a, s) => a + s.n, 0);
   const rejected = typeof metrics["n_rejected"] === "number" ? (metrics["n_rejected"] as number) : 0;
 
@@ -3252,7 +3268,7 @@ export function renderClusterTable(
   cap.className = "ml-seg-cap";
   cap.textContent =
     `${stats.length} cluster${stats.length === 1 ? "" : "s"} over ${total.toLocaleString()} samples, ` +
-    `numbered by ascending ${curveNames[0] ?? "first curve"} — so the ids run from one end of that curve to the other. ` +
+    `numbered by ascending ${orderedBy} — so the ids run from one end of that curve to the other. ` +
     `Each cell is the cluster's mean with its P10–P90 beneath. Two clusters with the same mean and no overlap are two rocks; ` +
     `two with the same mean and overlapping ranges are one rock split in half.` +
     (rejected
