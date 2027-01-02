@@ -1,0 +1,82 @@
+[
+ {
+  "chapter": "rhob_hole_corr",
+  "title": "Density Hole-Size Correction",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide RhobHole field",
+   "tracks": [
+    {
+     "title": "RHOB / RHOB_EC",
+     "width_weight": 1.85,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOB",
+       "color": "#b0a294",
+       "min": 1.95,
+       "max": 2.95
+      },
+      {
+       "curve_name": "RHOB_EC",
+       "color": "#c8702a",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "CALI / BS",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "CALI",
+       "color": "#8a6a34",
+       "min": 6,
+       "max": 16
+      },
+      {
+       "curve_name": "BS",
+       "color": "#555555",
+       "min": 6,
+       "max": 16,
+       "line_dash": "dash"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "K_RHO": "0.004",
+   "HD_REF": "10",
+   "RHOB": "RHOB",
+   "CALI": "CALI",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Shipped coefficient and reference hole diameter"
+  },
+  "pictures": [
+   {
+    "file": "guide-rhobhole-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-rhobhole-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "40021 of 57089 samples corrected, 21935 of them within half an inch of bit size"
+ }
+]

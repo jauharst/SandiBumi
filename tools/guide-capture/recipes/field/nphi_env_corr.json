@@ -1,0 +1,84 @@
+[
+ {
+  "chapter": "nphi_env_corr",
+  "title": "Neutron Environmental Correction",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide NphiEnv field",
+   "tracks": [
+    {
+     "title": "NPHI / NPHI_EC / NPHIC",
+     "width_weight": 1.85,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "NPHI",
+       "color": "#9aaac8",
+       "min": 0.45,
+       "max": -0.15
+      },
+      {
+       "curve_name": "NPHI_EC",
+       "color": "#1f5fb0",
+       "min": 0.45,
+       "max": -0.15
+      },
+      {
+       "curve_name": "NPHIC",
+       "color": "#444444",
+       "min": 0.45,
+       "max": -0.15,
+       "line_dash": "dash"
+      }
+     ]
+    },
+    {
+     "title": "FTEMP_PC",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FTEMP_PC",
+       "color": "#c8702a",
+       "min": 40,
+       "max": 140
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "K_TEMP": "0.0001",
+   "T_REF": "21.1",
+   "K_SAL": "-0.002",
+   "SALW": "0",
+   "NPHI": "NPHI",
+   "FTEMP": "FTEMP_PC",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Shipped coefficients on the temperature of the Pre-Calculation chapter; no salinity term (SALW 0)"
+  },
+  "pictures": [
+   {
+    "file": "guide-nphienv-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-nphienv-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "all 54282 samples corrected in full, +0.002 to +0.012 v/v"
+ }
+]

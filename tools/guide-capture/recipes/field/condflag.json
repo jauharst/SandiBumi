@@ -1,0 +1,166 @@
+[
+ {
+  "chapter": "condflag",
+  "title": "Data Conditioning Flags",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Condflag field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "NPHI / RHOB",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "NPHI",
+       "color": "#1f5fb0",
+       "min": 0.45,
+       "max": -0.15,
+       "fill": "curve",
+       "fill_to": "RHOB",
+       "fill_color": "#f2cf5b",
+       "fill_color2": "#a9c0dd"
+      },
+      {
+       "curve_name": "RHOB",
+       "color": "#c8702a",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "COAL_FLAG",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "COAL_FLAG",
+       "color": "#222222",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#222222"
+      }
+     ]
+    },
+    {
+     "title": "COAL",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "COAL",
+       "color": "#777777",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#777777"
+      }
+     ]
+    },
+    {
+     "title": "XOVER_FLAG",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "XOVER_FLAG",
+       "color": "#d9a400",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#d9a400"
+      }
+     ]
+    },
+    {
+     "title": "TIGHT_FLAG",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "TIGHT_FLAG",
+       "color": "#3d7fa6",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#3d7fa6"
+      }
+     ]
+    },
+    {
+     "title": "COND_FLAG",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "COND_FLAG",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#a8432f"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "RHO_MA": "2.65",
+   "RHO_FL": "1",
+   "COAL_RHOB": "1.9",
+   "COAL_NPHI": "0.35",
+   "COAL_DT": "100",
+   "TIGHT_PHI": "0.05",
+   "XOVER_MIN": "0.04",
+   "MIN_THICK": "1",
+   "SHOULDER": "1.5",
+   "OPT_XCOND": "NO",
+   "RHOB": "RHOB",
+   "NPHI": "NPHI",
+   "DT": "DT",
+   "BADHOLE": "BH_FLAG",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Shipped limits; the 0.25 m and 0.5 m thicknesses restated as 1 ft and 1.5 ft; the bad-hole flag of the Bad-Hole chapter"
+  },
+  "pictures": [
+   {
+    "file": "guide-condflag-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-condflag-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "COND_FLAG 33426 of 57552; coal 39, tight 764, crossover 343, shoulder 5512"
+ }
+]

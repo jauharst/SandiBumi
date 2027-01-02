@@ -49,7 +49,7 @@ for (const r of recipes) {
   console.log(`== ${r.chapter} (${r.title})`);
   // the well, the layout, the pane
   const opened = await js(PAGE + `
-    const rows = [...document.querySelectorAll('.tree-well')]; const want = rows.find((x) => x.textContent.includes(${JSON.stringify(r.well || "SANDI-01")})); if (want && !want.classList.contains('tree-selected')) want.click();
+    const rows = [...document.querySelectorAll('.tree-well')]; const want = rows.find((x) => x.textContent.replace(/^[^A-Za-z0-9]+/, '').startsWith(${JSON.stringify((r.well || "SANDI-01") + " ")})) || rows.find((x) => x.textContent.includes(${JSON.stringify(r.well || "SANDI-01")})); if (want && !want.classList.contains('tree-selected')) want.click();
     await new Promise((x) => setTimeout(x, 900));
     const sel = document.querySelector('#layout-select');
     const listed = [...sel.options].some((o) => o.value === ${JSON.stringify(r.layout.name)});

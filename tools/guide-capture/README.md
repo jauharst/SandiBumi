@@ -228,7 +228,13 @@ wells in the Wells pane.
 Redone: `tool_log_view`, `tool_histogram`, `tool_crossplot`, `tool_vega`, `tool_pickett`,
 `tool_correlation`, `tool_sandimin`, `tool_statistics`, `tool_zones`, `tool_data_sets`,
 `tool_inspector`, `tool_versions`, `tool_db_inspector`, `tool_sql_query`,
-`tool_processing_history`, `tool_hfu`, `tool_lorenz`.
+`tool_processing_history`, `tool_hfu`, `tool_lorenz`; and of the Prep book `ftemp_grad`,
+`precalc`, `badhole`, `gr_hole_corr`, `rhob_hole_corr`, `nphi_env_corr`, `condflag` (well D,
+from the Upper TAF top; run in that order, because the neutron correction reads the
+temperature of Pre-Calculation and the conditioning flags read the bad-hole flag).
+
+Before a run list: no well pinned, no tool pane open in the log view's window, the
+application restarted. A recipe's `well` is matched by the start of the well's row.
 
 ## Still to do
 

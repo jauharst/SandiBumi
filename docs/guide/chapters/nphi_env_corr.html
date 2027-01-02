@@ -1,6 +1,5 @@
-<!-- Authored walkthrough for the nphi_env_corr guidebook chapter. Numbers
-     captured live from the sandboxed app on the SANDI-* example wells
-     (2026-08-26), second pass: the inert salinity term demonstrated. -->
+<!-- Authored walkthrough for the nphi_env_corr guidebook chapter. Numbers captured
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -16,35 +15,42 @@ that behaviour.</p>
 <p>The tool's porosity charts are drawn for fresh water at a reference
 temperature (T_REF, 21.1&nbsp;degC, the vendor chart's 70&nbsp;degF). Hotter
 formation water is less dense, so it carries less hydrogen per volume and the
-tool under-reads porosity; dissolved salt displaces hydrogen and does the
-same. The module applies both as linearised terms:
+tool under-reads porosity. Dissolved salt does two opposite things to a thermal
+neutron tool: it displaces hydrogen, which lowers the reading, and its chlorine
+captures thermal neutrons, which raises it. The shipped salinity coefficient is
+negative: it takes the capture effect as the larger of the two, so the correction
+lowers the reading in salt water. An epithermal tool has little chlorine effect and
+needs its own coefficient. The module applies both as linearised terms:
 NPHI_EC = NPHI + K_TEMP × (FTEMP − T_REF) + K_SAL × (SALW / 100000). The
 coefficients are the local slopes of the vendor's environmental-correction
 chart, which is where you read them for the tool in hand.</p>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE; wells A, B and C are
+vertical, well D is deviated (its deepest sample is 1000 ft shallower in true vertical depth
+than in measured depth) and well E by 192 ft.</p>
 
 <ul>
-  <li><b>K_TEMP 0.0001&nbsp;v/v per degC</b> (shipped starting value): at this
-    dataset's roughly 99&nbsp;degC formation temperature the term contributes
-    0.0001 × (99 − 21.1) ≈ +0.008&nbsp;v/v, and the live run's median shift is
-    exactly <b>+0.0078&nbsp;v/v</b>. The arithmetic is transparent enough to
-    check on paper, which is a QC habit worth keeping.</li>
+  <li><b>K_TEMP 0.0001&nbsp;v/v per degC</b> (shipped starting value): at 90&nbsp;degC
+    the term contributes 0.0001 &times; (90 &minus; 21.1) &asymp; +0.007&nbsp;v/v. The
+    arithmetic is transparent enough to check on paper, which is a QC habit worth
+    keeping.</li>
   <li><b>SALW 0&nbsp;ppm</b> (shipped): the chart reference condition itself,
     so the salinity term ships inert. This is deliberate: the study, not the
-    module, declares a formation salinity. Run live: declaring
-    SALW&nbsp;100000&nbsp;ppm engages the term and the median shift drops to
-    <b>+0.0058&nbsp;v/v</b>, the salt subtracting 0.002&nbsp;v/v of apparent
-    porosity at that concentration.</li>
+    module, declares a formation salinity, and these wells' water differs by formation.</li>
   <li><b>T_REF 21.1&nbsp;degC</b>: the chart's reference temperature. Change
     it only if your tool's chart states a different one.</li>
+  <li><b>FTEMP</b>, the temperature input, is given <b>FTEMP_PC</b>, the curve the
+    Pre-Calculation chapter wrote. It must be a temperature this application computed:
+    see the result below for what happens otherwise.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Run Formation Temperature (or Pre-Calculation) first: the temperature
-    term reads FTEMP and without it only the salinity term applies.</li>
+  <li>Run Pre-Calculation (or Formation Temperature) first: the temperature
+    term reads its output and without it only the salinity term applies.</li>
   <li>Open <b>Petrophysics ▸ Data Prep ▸ Neutron Environmental
     Correction</b>.</li>
   <li>Enter the chart coefficients for your tool, and the formation salinity
@@ -55,38 +61,62 @@ chart, which is where you read them for the tool in hand.</p>
 
 <figure>
   <img src="../img/guide-nphienv-pane.png"
-       alt="The Neutron Environmental Correction pane with the shipped coefficients" />
-  <figcaption>SALW ships at zero on purpose: the salinity term stays inert
-    until the study declares its water.</figcaption>
+       alt="The Neutron Environmental Correction pane with the shipped coefficients and the computed temperature" />
+  <figcaption>SALW ships at zero on purpose: the salinity term stays inert until the study declares its water.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>, with a median shift of <b>+0.0078&nbsp;v/v</b>, entirely
-from the temperature term. Small, and correctly so at these conditions. Check
-the shift distribution in the SQL Query pane:</p>
+<p><b>5 clean</b>. All 54282 samples are corrected in full, by +0.002 to +0.012&nbsp;v/v,
+entirely from the temperature term:</p>
 
-<pre class="equations">SELECT median(g.value - s.nphi)
-FROM computed_curves g
-JOIN standard_curves s ON g.well_id = s.well_id AND g.depth = s.depth
-WHERE g.curve_name = 'NPHI_EC'</pre>
+<pre class="equations">well    samples   smallest   median    largest shift (v/v)
+A         5467     0.0032    0.0056    0.0079
+B         8320     0.0023    0.0059    0.0097
+C         8562     0.0023    0.0060    0.0098
+D        12379     0.0030    0.0069    0.0123
+E        19554     0.0030    0.0073    0.0112</pre>
+
+<p>The run was first made with the delivered temperature log named as the input, and it is
+worth knowing what that does. It also ends "5 clean". It changes no sample at all, and
+sets NPHI_EC_PARTIAL at every one, with the branch recorded as "salinity only
+(temperature step skipped, FTEMP missing)". The module accepts a temperature only from
+Pre-Calculation or Formation Temperature, because a delivered temperature in degF read as
+degC would be applied without a word. So a clean outcome line is not the check here; the
+four extent flags are. After the run with FTEMP_PC, NPHI_EC_FULL is 1 at all 54282
+samples and the other three are 0.</p>
 
 <figure>
   <img src="../img/guide-nphienv-result.png"
-       alt="The Neutron Environmental Correction run reporting three clean wells" />
-  <figcaption>A +0.008 v/v shift at 99 degC and fresh water: the size the
-    hand arithmetic predicts.</figcaption>
+       alt="The Neutron Environmental Correction run on well D: raw, corrected and delivered neutron" />
+  <figcaption>Well D below the Upper TAF top: NPHI and NPHI_EC less than a porosity unit apart, and the delivered NPHIC (dashed) well to the right of both.</figcaption>
 </figure>
+
+<p>The delivered corrected neutron (NPHIC) is a different thing again. It sits 0.049 to
+0.062&nbsp;v/v <i>below</i> the raw log at the median in wells A and D, 0.37 below in well
+B, and equals it in well C. Shifts of that size are not an environmental correction of
+the kind this module makes, and the sign is opposite to this run's.
+The two curves answer different questions and must not be overlaid as two versions of
+one.</p>
+
+<p>Check the shift and the flags in the SQL Query pane:</p>
+
+<pre class="equations">SELECT curve_name, COUNT(*) FILTER (WHERE value = 1) AS ones, COUNT(value) AS samples
+FROM computed_curves
+WHERE curve_name IN ('NPHI_EC_FULL','NPHI_EC_PARTIAL','NPHI_EC_NONE','NPHI_EC_REFUSED')
+GROUP BY curve_name</pre>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
+  <li><b>Read the extent flags, not the outcome line.</b> A run that corrected nothing for
+    temperature is still clean; PARTIAL at every sample is how it says so.</li>
   <li>These are starting coefficients, not the chart. Where the vendor chart
     for the actual tool is available, read the slopes from it; the pane's
     source notes (shown with Sources on) say the same.</li>
   <li>Do not stack this with a chart-based crossplot correction of the same
     effects: the correction would be applied twice.</li>
-  <li>The whole correction here is under 0.01&nbsp;v/v. If the neutron looks
+  <li>The whole correction here is about 0.01&nbsp;v/v. If the neutron looks
     wrong by 0.04, the problem is the matrix convention (the Neutron Matrix
     Conversion chapter), not the environment.</li>
 </ul>

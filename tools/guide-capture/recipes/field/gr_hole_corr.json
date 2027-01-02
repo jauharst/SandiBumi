@@ -1,0 +1,90 @@
+[
+ {
+  "chapter": "gr_hole_corr",
+  "title": "GR Hole-Size Correction",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide GrHole field",
+   "tracks": [
+    {
+     "title": "GR / GR_EC / GRC",
+     "width_weight": 1.85,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#97a58f",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_EC",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GRC",
+       "color": "#444444",
+       "min": 0,
+       "max": 300,
+       "line_dash": "dash"
+      }
+     ]
+    },
+    {
+     "title": "CALI / BS",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "CALI",
+       "color": "#8a6a34",
+       "min": 6,
+       "max": 16
+      },
+      {
+       "curve_name": "BS",
+       "color": "#555555",
+       "min": 6,
+       "max": 16,
+       "line_dash": "dash"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "K_GR": "0.0075",
+   "BS_DEF": "8.5",
+   "GR": "GR",
+   "CALI": "CALI",
+   "BS": "BS",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Shipped coefficient; 8.5 in stands in only where the bit-size log is missing (the smaller of the wells' two hole sections)"
+  },
+  "pictures": [
+   {
+    "file": "guide-grhole-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-grhole-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "42246 of 58586 samples raised, average +1.2 gAPI, largest +28.4"
+ }
+]

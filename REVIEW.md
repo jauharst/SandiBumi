@@ -23657,6 +23657,30 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: the first seven Prep chapters are on the field wells (2027-01-03)
+
+- [ ] **Open the Formation Temperature chapter.** The study's line (79.4 degF, 0.03133
+      degF/ft) reproduces the delivered temperature to 0.007 degC in the vertical wells and
+      is 17 degC too hot in the deviated well D, because the module works on measured depth.
+- [ ] **Open the Pre-Calculation chapter.** Given true vertical depth it reproduces the
+      delivered temperature and pressure of wells A to D exactly. Its filtrate resistivity
+      is the 0.1 ohm.m at 62 degF of the saved parameter sets; say whether a per-well value
+      should be used instead.
+- [ ] **Open the Bad-Hole chapter.** The shipped limits flag 27342 of 57525 samples (48 %);
+      the study's own flag agrees at 63 to 80 % and is far smaller in well D (731 against
+      5059). The chapter says the limit is what to question. Say which limits you use.
+- [ ] **Open the GR and density hole-size chapters.** The shipped gamma-ray correction moves
+      the median sample by 0.1 to 0.4 %, while the delivered GRC is 15 to 20 % above the raw
+      log in three wells. The shipped density reference of 10 in corrects every in-gauge
+      sample of the 12.25 in section by 0.009 g/cc (21935 samples).
+- [ ] **Open the Neutron Environmental Correction chapter.** Given the delivered temperature
+      log the run corrects nothing and sets PARTIAL at every sample; given the temperature
+      of Pre-Calculation it corrects all 54282 samples by 0.002 to 0.012 v/v. The physics
+      paragraph now says what salt does to a thermal neutron tool.
+- [ ] **Open the Data Conditioning Flags chapter.** COND_FLAG excludes 58 % of the samples,
+      mostly through the bad-hole flag it is given; the coal, crossover and tight flags are
+      set beside the study's own.
+
 ## Guidebook: ten more tool chapters, and a fifth well E (2027-01-03)
 
 - [ ] **Open the guide project's Wells pane**: five wells now, A to E. Well E is the well the

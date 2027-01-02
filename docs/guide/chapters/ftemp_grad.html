@@ -1,6 +1,5 @@
 <!-- Authored walkthrough for the ftemp_grad guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: clean-workspace captures, per-control sensitivity. -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -28,77 +27,95 @@ module offers the two ways a study usually knows the trend:</p>
 </ul>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE; wells A, B and C are
+vertical, well D is deviated (its deepest sample is 1000 ft shallower in true vertical depth
+than in measured depth) and well E by 192 ft.</p>
 
 <p><b>OPT_FT</b> selects the mode. Everything else is a number feeding the line:</p>
 
 <ul>
-  <li><b>TSURF 26.7&nbsp;degC</b> and <b>TGRAD 0.0474&nbsp;degC/m</b> are the
-    shipped starting values, a practitioner starting point (0.026&nbsp;degF/ft
-    restated per metre, DEC-085) that you refit per basin. They are the picks
-    for this walkthrough.</li>
+  <li><b>TSURF 26.33&nbsp;degC</b> and <b>TGRAD 0.0571&nbsp;degC/m</b> are the study's own
+    temperature line, 79.4&nbsp;degF at surface and 0.03133&nbsp;degF/ft, restated in this pane's
+    units (0.03133 &times; 5/9 / 0.3048 = 0.0571). The line is not taken on trust: the
+    delivered temperature logs of wells A to D fit it exactly against true vertical depth.</li>
   <li><b>BHT</b> and <b>TD_BHT</b> are used only in BHT mode: the measured
     temperature and the depth it belongs to.</li>
+  <li><b>Formation temperature</b>, in the Output curves box, is named FTEMP_GRAD here.
+    The delivered log set already holds a curve called FTEMP, and a computed curve under the
+    same name would be the one a later run does not read.</li>
 </ul>
 
 <p>What changes when you change them: TSURF shifts the whole curve up or down
 by the same amount at every depth; TGRAD tilts it, so the disagreement grows
-with depth. On these wells (roughly 1495 to 1570&nbsp;m) the arithmetic is easy
-to check by hand: 26.7 + 0.0474 × 1495 = 97.6&nbsp;degC at the top of the logged
-interval and 26.7 + 0.0474 × 1570 = 101.1&nbsp;degC at TD, and the run reproduces
-exactly that.</p>
+with depth.</p>
 
 <h2>Step by step</h2>
 
 <ol>
   <li>Open <b>Petrophysics ▸ Data Prep ▸ Formation Temperature</b>. The pane
     docks beside the log view.</li>
-  <li>Leave OPT_FT on GRADIENT and the shipped TSURF and TGRAD in place, or
-    enter your basin's refit values.</li>
+  <li>Leave OPT_FT on GRADIENT and enter the study's TSURF and TGRAD; set the input log set
+    to LQC and the output log set to GUIDE.</li>
   <li>Fill the custody line (operator and the source of your picks) and press
     <b>Run Formation Temperature</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-ftemp-pane.png"
-       alt="The Formation Temperature pane in GRADIENT mode with the shipped starting values" />
-  <figcaption>GRADIENT mode: two numbers and a line. The BHT fields stay inert
-    until OPT_FT selects them.</figcaption>
+       alt="The Formation Temperature pane in GRADIENT mode with the study's line" />
+  <figcaption>GRADIENT mode: two numbers and a line. The BHT fields stay inert until OPT_FT selects them.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p>The run reports <b>3 clean</b> wells. FTEMP spans <b>97.563 to
-101.120&nbsp;degC</b> across the 1185 samples of the three wells, exactly the
-hand arithmetic above. Verify it yourself in the read-only
-SQL Query pane:</p>
+<p>The run reports <b>5 clean</b> wells. FTEMP_GRAD spans <b>27.8 to 162.9&nbsp;degC</b>
+over 68035 samples. The check that matters is against the temperature log the study
+delivered, depth by depth:</p>
 
-<pre class="equations">SELECT MIN(value), MAX(value) FROM computed_curves
-WHERE curve_name = 'FTEMP' AND NOT isnan(value)</pre>
+<pre class="equations">well    samples   largest difference (degC)   median difference (degC)
+A       11181       0.007                       -0.006
+B       10524       0.006                       -0.005
+C       10833       0.006                       -0.004
+D       15472      17.393                      +14.459</pre>
+
+<p>In the three vertical wells the module reproduces the delivered log to a hundredth of a
+degree. In well D it reads up to 17&nbsp;degC too hot, and the reason is in the equation:
+this module multiplies the gradient by <i>measured</i> depth, and the study's line is in
+true vertical depth. At well D's deepest sample, 7845&nbsp;ft along hole, the module
+gives 162.9&nbsp;degC where the delivered log gives 145.5. Nothing failed and nothing
+was flagged: the curve is smooth, plausible and wrong by the length of the deviation.</p>
 
 <figure>
   <img src="../img/guide-ftemp-result.png"
-       alt="The Formation Temperature run reporting three clean wells" />
-  <figcaption>Three clean wells. FTEMP now exists for every module downstream
-    that asks for a temperature.</figcaption>
+       alt="The Formation Temperature run on well D: the computed line to the right of the delivered one" />
+  <figcaption>Well D below the Upper TAF top: FTEMP_GRAD (solid) against the delivered FTEMP (dashed). The gap is the deviation, not the gradient. The track reads in the display unit chosen with the degree button of the log view.</figcaption>
 </figure>
 
-<p>Sensitivity, run live on these wells: switching to <b>BHT mode with
-120&nbsp;degC at 1570&nbsp;m</b> steepens the line from the same surface
-temperature, and FTEMP becomes 115.5 to 120.0&nbsp;degC over the same interval,
-about 19&nbsp;degC hotter at TD than the shipped gradient predicts. That is the
-size of decision the mode carries: a BHT anchor is well-specific evidence and
-beats a regional gradient where you trust the measurement.</p>
+<p>Well E tells the same story in a smaller well: against the study line on true vertical
+depth it differs by up to 3.3&nbsp;degC. For a deviated well use Pre-Calculation, the next
+chapter, which takes a true-vertical-depth curve as its depth.</p>
+
+<p>Verify the comparison in the read-only SQL Query pane:</p>
+
+<pre class="equations">SELECT w.well_name, MAX(ABS(c.value - s.value)) AS largest
+FROM computed_curves c JOIN wells w ON w.well_id = c.well_id
+JOIN curve_meta k ON k.well_id = c.well_id AND k.set_name = 'LQC' AND k.mnemonic = 'FTEMP'
+JOIN curve_samples s ON s.curve_id = k.curve_id AND s.depth = c.depth
+WHERE c.curve_name = 'FTEMP_GRAD' GROUP BY w.well_name ORDER BY w.well_name</pre>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
+  <li><b>Measured depth is not vertical depth.</b> In a deviated well a gradient on measured
+    depth overheats the deep section: 14&nbsp;degC at the median in well D. Rmf, gas density
+    and every saturation downstream shift with it.</li>
   <li>An unstabilized header BHT reads cool. If a Horner-corrected temperature
     exists, anchor on that.</li>
-  <li>The shipped gradient is a starting value, not a basin fact. A wrong
-    gradient does not fail anything visibly: Rmf, gas density and Sw all shift
-    smoothly with it, which is why the pick deserves a citation in the custody
-    line.</li>
-  <li>Re-running with new picks overwrites FTEMP for the run's wells and the
+  <li>A gradient is a study's pick, not a basin fact. A wrong one does not fail anything
+    visibly, which is why it deserves a citation in the custody line and a check against
+    any temperature the well delivered.</li>
+  <li>Re-running with new picks overwrites the curve for the run's wells and the
     change flows into every later module the next time those are re-run. Runs
     are re-runnable rather than undoable.</li>
 </ul>

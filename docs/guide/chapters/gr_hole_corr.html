@@ -1,6 +1,5 @@
-<!-- Authored walkthrough for the gr_hole_corr guidebook chapter. Numbers
-     captured live from the sandboxed app on the SANDI-* example wells
-     (2026-08-26), second pass: the linearity of the correction demonstrated. -->
+<!-- Authored walkthrough for the gr_hole_corr guidebook chapter. Numbers captured
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -22,17 +21,20 @@ slope of that chart linearised around your hole size. That makes K_GR a
 per-tool, per-mud number to read from the chart, not a constant of nature.</p>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE; wells A, B and C are
+vertical, well D is deviated (its deepest sample is 1000 ft shallower in true vertical depth
+than in measured depth) and well E by 192 ft.</p>
 
 <ul>
-  <li><b>K_GR 0.0075 per inch</b> (shipped): a practitioner starting slope.
-    The correction is exactly linear in it, and the live run proves that:
-    doubling K_GR to 0.015 doubles the average restoration from
-    <b>+0.799 to +1.599&nbsp;gAPI</b>, ratio 2.0000, and the maximum from
-    +1.796 to +3.592&nbsp;gAPI. The coefficient is not a tuning knob to nudge
-    until the log looks right; it IS the answer, and it comes from the tool
-    chart.</li>
-  <li><b>BS_DEF 8.5&nbsp;in</b>: the bit size used where no BS curve exists,
-    the same declaration the Bad-Hole chapter made for this delivery.</li>
+  <li><b>K_GR 0.0075 per inch</b> (shipped): a practitioner starting slope. The correction
+    is exactly linear in it, so doubling the coefficient doubles every restoration. It is
+    not a tuning knob to nudge until the log looks right; it is the answer, and it comes
+    from the tool chart.</li>
+  <li><b>BS_DEF 8.5&nbsp;in</b>: the bit size used where no BS curve exists. The pane
+    requires it. These wells carry a BS log (12.25&nbsp;in above, 8.5&nbsp;in below), so the
+    typed value acts only where that log has a hole; 8.5 is the smaller of the two
+    sections.</li>
 </ul>
 
 <h2>Step by step</h2>
@@ -46,32 +48,45 @@ per-tool, per-mud number to read from the chart, not a constant of nature.</p>
 
 <figure>
   <img src="../img/guide-grhole-pane.png"
-       alt="The GR Hole-Size Correction pane with the default coefficient" />
-  <figcaption>Two numbers: the chart slope and the bit size. The caliper does
-    the rest.</figcaption>
+       alt="The GR Hole-Size Correction pane with the shipped coefficient" />
+  <figcaption>Two numbers: the chart slope and the bit size. The caliper does the rest.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. <b>1155 of 1185 samples</b> received a positive correction
-(the rest sit at or under gauge), averaging <b>+0.80&nbsp;gAPI</b> with a
-maximum of <b>+1.80&nbsp;gAPI</b> in the deepest washouts. Small numbers, and
-that is worth reading correctly: on an 8.6&nbsp;in hole over an 8.5&nbsp;in
-bit almost nothing changes, and only the 2.5&nbsp;in washouts earn a visible
-shift. A correction that moves quiet hole is a miscalibrated one. Compare
-before and after in the SQL Query pane:</p>
+<p><b>5 clean</b>. 42246 of 58586 samples received a positive correction, averaging
++1.2&nbsp;gAPI with a maximum of +28.4&nbsp;gAPI in the largest washout. The median
+sample moves by 0.1 to 0.4%:</p>
 
-<pre class="equations">SELECT AVG(g.value - s.gr), MAX(g.value - s.gr)
-FROM computed_curves g
-JOIN standard_curves s ON g.well_id = s.well_id AND g.depth = s.depth
-WHERE g.curve_name = 'GR_EC' AND g.value - s.gr > 1e-6</pre>
+<pre class="equations">well    samples   raised   median GR_EC / GR   largest GR_EC / GR
+A         8232     7282        1.0033              1.068
+B         8227     6897        1.0033              1.080
+C         9617     7795        1.0031              1.102
+D        12785     7349        1.0010              1.022
+E        19725    12923        1.0037              1.077</pre>
+
+<p>Four of the wells also carry the corrected gamma ray the study delivered (GRC), and the
+two corrections are not the same size. At the median the delivered curve is 19.6%, 15.3%
+and 15.0% above the raw log in wells A, B and D and 1.6% in well E, and this run's curve
+sits 5 to 16&nbsp;gAPI below it. The two agree in shape (correlation 0.99 and better) and
+disagree in level. A hole-size term of this size does not raise a log by 15% in gauge hole,
+so the delivered curve was corrected by another rule than this module's. Which of the two a
+shale volume should read is the interpreter's decision, and this chapter's run is the
+small one.</p>
 
 <figure>
   <img src="../img/guide-grhole-result.png"
-       alt="The GR Hole-Size Correction run reporting three clean wells" />
-  <figcaption>An average restoration under one gAPI: the hole here is mostly
-    in gauge, and the correction says so.</figcaption>
+       alt="The GR Hole-Size Correction run on well D: raw, corrected and delivered gamma ray with the caliper" />
+  <figcaption>Well D below the Upper TAF top: the raw gamma ray, GR_EC almost on top of it, and the delivered GRC (dashed) above both. The caliper track shows how little of this stretch is out of gauge.</figcaption>
 </figure>
+
+<p>Compare before and after in the SQL Query pane:</p>
+
+<pre class="equations">SELECT w.well_name, MEDIAN(c.value / s.value) AS median_ratio, MAX(c.value / s.value) AS largest
+FROM computed_curves c JOIN wells w ON w.well_id = c.well_id
+JOIN curve_meta k ON k.well_id = c.well_id AND k.set_name = 'LQC' AND k.mnemonic = 'GR'
+JOIN curve_samples s ON s.curve_id = k.curve_id AND s.depth = c.depth
+WHERE c.curve_name = 'GR_EC' AND s.value > 0 GROUP BY 1 ORDER BY 1</pre>
 
 <h2>QC and pitfalls</h2>
 
@@ -79,10 +94,12 @@ WHERE g.curve_name = 'GR_EC' AND g.value - s.gr > 1e-6</pre>
   <li>Overlay GR and GR_EC: the two should separate only where the caliper
     does. Separation in gauge hole means the bit size declaration is
     wrong.</li>
+  <li>Where a delivered corrected curve exists, compare before choosing. A difference in
+    level between two corrections moves every gamma-ray endpoint picked afterwards.</li>
   <li>Because the correction is linear in K_GR, any error in the coefficient
     scales every washout's correction by the same factor. Read it from the
     chart for the actual tool; do not inherit it from a previous study with a
     different string.</li>
-  <li>Downstream shale-volume runs should take GR_EC where washouts are real;
-    feed the corrected curve by name rather than re-pointing the GR alias.</li>
+  <li>Downstream shale-volume runs should take the corrected curve by name rather than
+    re-pointing the GR alias.</li>
 </ul>
