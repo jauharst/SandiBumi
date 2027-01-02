@@ -162,6 +162,13 @@ recipe under `recipes/field/` can only be run by someone who holds that project.
 - A field the pane ships blank is typed with a fallback whose source the chapter states.
   After a run list, compare each chapter's outputs by hash with the study's own curves of the
   same step.
+- No recipe reads an input called PHIE, PHIT, SWE or SWT: well A's delivered set holds
+  curves under those names and a run that names the set as its input would read them. Each
+  chapter names its limited outputs after its method (the labels of the Output curves box
+  are recipe fields like any other).
+- A top that is already chosen is released before it is chosen again; a click on a chosen
+  top un-chooses it and the log stays where the new layout put it.
+- After a run list, make one strip of the log-view top of every picture and look at it.
 - The order matters as it does on the example wells: the density-neutron VSH writes the
   limited VSH too, so the gamma-ray VSH is run again after it (no picture), and density
   porosity is run last so that it is the standing PHIE and PHIT.
@@ -169,7 +176,8 @@ recipe under `recipes/field/` can only be run by someone who holds that project.
   own job, and acknowledge the project's saved-equations notice once.
 - Before any picture: every text column of the project is searched for the study's names.
 
-Redone: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`.
+Redone: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `sspw`, `sw_arch`,
+`sw_indo`, `sw_sim`.
 
 ## Still to do
 

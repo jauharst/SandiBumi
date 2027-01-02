@@ -509,10 +509,10 @@ simandoux_modified_slb: 1/RT = PHIE^M·SWE^N/(A·Rw·(1−VSH)) + VSH^C·SWE/RT_
 <h2>References</h2>
 <ul><li>Simandoux, P. (1963), Revue de l'IFP (SPWLA Shaly Sand Reprint Volume 1982 translation)</li>
 <li>Bardon, C. &amp; Pied, B. (1969), SPWLA 10th Annual Logging Symposium, Paper Z</li></ul>
-<!-- Authored walkthrough for the sw_sim guidebook chapter. Numbers re-measured
-     live on the SANDI-* example wells (2026-08-27, guide_measure harness,
-     gamma-ray VSH standing), second pass: the two typed equations measured
-     against each other. -->
+<!-- Authored walkthrough for the sw_sim guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE, parameters per formation
+     from the Zones pane. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -539,11 +539,10 @@ the other equation in other software.</p>
 <h2>The picks and why</h2>
 
 <ul>
-  <li><b>Same picks as the Indonesia chapter</b>: a 1, m 2, n 2; Rw 0.058
-    (the effective-system wet-sand Rwa); RT_SH 2.5 from this dataset's
-    shale population; SWE_IRR 0.16. Holding the picks constant is
-    deliberate, so every difference below is the equations, not the
-    inputs.</li>
+  <li><b>Same picks as the Indonesia chapter</b> on the four field wells:
+    a, m, n, Rw and RT_SH per formation, the fallback RT_SH 2.48, SWE_IRR 0.
+    Holding the picks constant is deliberate, so every difference below is
+    the equations, not the inputs.</li>
   <li><b>C 1</b>: the cited default for the modified form's VSH exponent,
     active only in that variant.</li>
 </ul>
@@ -553,42 +552,47 @@ the other equation in other software.</p>
 <ol>
   <li>Run VSH and porosity as before, using the gamma-ray VSH as in the
     Indonesia chapter.</li>
-  <li>Open the typed Simandoux pane from <b>Petrophysics ▸ Saturation</b>,
-    confirm which typed id the study means, and press Run.</li>
+  <li>Open the typed Simandoux pane from <b>Petrophysics ▸ Saturation</b>.
+    Choose RT, FTEMP_DET, PHIE_DEN_LIM and VSH, LQC as the input log set,
+    GUIDE as the output log set and DET_OUT as the mask; confirm which typed
+    id the study means, name the limited output SWE_SIM_LIM, and press
+    Run.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-swsim-pane.png"
-       alt="The typed Simandoux pane with the equation identity selected" />
+       alt="The typed Simandoux pane on well A with the equation identity, the inputs by name and the log sets chosen" />
   <figcaption>The equation picker holds typed ids with citations, not an
     adjective.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>0 clean · 3 degraded</b> (94 to 97 samples per well clamped at the
-0.16 floor, as the other resistivity methods). Median SWE_SIM
-<b>0.7008</b>; gas sand <b>0.0881</b>, wet sand <b>0.8078</b>. Paired
-against Indonesia on identical picks the Bardon-Pied form reads
-<b>+0.0228</b> (median, sample-paired): two saturation units wetter,
-because its plain parallel term hands the shale slightly less of the
-measured conductivity than Indonesia's cross term does.</p>
+<p><b>0 clean · 4 degraded</b> (20187 of 36571 samples computing above 1
+and limited, as the other resistivity methods). <b>7904</b> samples read
+below 1 on the Bardon-Pied form, against Indonesia's 10003. Paired against
+Indonesia on identical picks, over the samples where either reads below 1,
+the Bardon-Pied form reads <b>+0.005</b> (median): a little wetter, because
+its plain parallel term hands the shale slightly less of the measured
+conductivity than Indonesia's cross term does. The tests say the same: in
+the table of the Indonesia chapter the two equations are within 0.04 of
+each other on every tested interval.</p>
 
 <pre class="equations">SELECT round(median(a.value - b.value), 4)
 FROM computed_curves a JOIN computed_curves b
-  ON a.well_id = b.well_id AND a.depth = b.depth AND b.curve_name = 'SWE_INDO'
-WHERE a.curve_name = 'SWE_SIM' AND NOT isnan(a.value) AND NOT isnan(b.value)</pre>
+  ON a.well_id = b.well_id AND a.depth = b.depth AND b.curve_name = 'SWE_INDO_LIM'
+WHERE a.curve_name = 'SWE_SIM_LIM' AND (a.value &lt; 1 OR b.value &lt; 1)</pre>
 
-<p>And the identity dial: switching to simandoux_modified_slb on the same
-picks drops the median from 0.7008 to <b>0.6276</b>. Seven saturation
-units between two equations that are both called Simandoux somewhere:
-that is the whole argument for typed ids, measured. Restored to the
-Bardon-Pied form, every number returns exactly.</p>
+<p>And the identity dial, measured on the study's run of the other typed
+form: simandoux_modified_slb on the same picks leaves <b>9620</b> samples
+below 1 against 7904. Seventeen hundred samples change sides between two
+equations that are both called Simandoux somewhere: that is the whole
+argument for typed ids, measured.</p>
 
 <figure>
   <img src="../img/guide-swsim-result.png"
-       alt="The typed Simandoux run reporting three degraded wells" />
-  <figcaption>Three degraded wells, the same clamped-and-counted verdict
+       alt="The typed Simandoux run reporting four degraded wells" />
+  <figcaption>Four degraded wells, the same clamped-and-counted verdict
     as the rest of the saturation book.</figcaption>
 </figure>
 
@@ -598,10 +602,9 @@ Bardon-Pied form, every number returns exactly.</p>
   <li>When reproducing a legacy study, identify the legacy software's
     equation before picking the typed id; the adjective in its manual is
     not enough, the equation form is.</li>
-  <li>The wet-sand check reads 0.81 here, the same order as Indonesia's
-    0.76; both say the shale term is slightly over-reaching in the
-    cleanest rock with these picks, and both would be refined by the same
-    Rw and RT_SH review.</li>
+  <li>The test check reads as Indonesia's does: the same two gas tests
+    stay at 0.80 or more under both equations, and both would be reviewed
+    through the same Rw and RT_SH.</li>
   <li>C is active only in the modified form; changing it while the
     Bardon-Pied id is selected changes nothing, by design.</li>
 </ul>

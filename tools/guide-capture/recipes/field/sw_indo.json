@@ -1,0 +1,98 @@
+[
+ {
+  "chapter": "sw_indo",
+  "title": "SW — Indonesia (Poupon-Leveaux)",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide SwIndo field",
+   "tracks": [
+    {
+     "title": "RT",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "RT",
+       "color": "#a8432f",
+       "min": 0.2,
+       "max": 2000
+      }
+     ]
+    },
+    {
+     "title": "VSH",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VSH",
+       "color": "#8a6a60",
+       "min": 0,
+       "max": 1
+      }
+     ]
+    },
+    {
+     "title": "SWE_INDO",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "SWE_INDO",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "right",
+       "fill_color": "#d6e6fa"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_INDO": "FULL",
+   "A": "1",
+   "M": "1.8",
+   "N": "1.8",
+   "OPT_RW": "MEASURED",
+   "FTEMP": "FTEMP_DET",
+   "RT": "RT",
+   "MASK": "DET_OUT",
+   "RT_SH": "2.48",
+   "SWE_IRR": "0",
+   "PHIE": "PHIE_DEN_LIM",
+   "VSH": "VSH",
+   "Limited effective water saturation": "SWE_INDO_LIM",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide example: parameters per formation from the Zones pane, the pane's values elsewhere"
+  },
+  "pictures": [
+   {
+    "file": "guide-swindo-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-swindo-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 4 degraded · 0 failed",
+   "quoted": [
+    "18088 of 36571 samples compute above 1; 10003 read below 1",
+    "the gas test of well C at 4265 ft reads 0.62 where Archie reads 0.96",
+    "SIMPLE leaves 7526 samples below 1 and TAR_SAND 13390"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE, zone parameters, the flag curves DET_OUT and DET_NOSON)",
+   "the study's other forms of the step, from the 26-step workflow, for the comparisons the chapter quotes"
+  ],
+  "notes": ""
+ }
+]

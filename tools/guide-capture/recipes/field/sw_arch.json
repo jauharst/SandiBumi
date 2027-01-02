@@ -1,0 +1,100 @@
+[
+ {
+  "chapter": "sw_arch",
+  "title": "SW — Archie",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide SwArch field",
+   "tracks": [
+    {
+     "title": "RT",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "RT",
+       "color": "#a8432f",
+       "min": 0.2,
+       "max": 2000
+      }
+     ]
+    },
+    {
+     "title": "PHIE_DEN_LIM",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE_DEN_LIM",
+       "color": "#4d9df0",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#dde7f3"
+      }
+     ]
+    },
+    {
+     "title": "SWE_ARCH",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "SWE_ARCH",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "right",
+       "fill_color": "#d6e6fa"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_EQN": "archie_total",
+   "A": "1",
+   "M": "1.8",
+   "N": "1.8",
+   "OPT_RW": "MEASURED",
+   "FTEMP": "FTEMP_DET",
+   "RT": "RT",
+   "MASK": "DET_OUT",
+   "SWT_IRR": "0",
+   "PHIT": "PHIT_DEN_LIM",
+   "PHIE": "PHIE_DEN_LIM",
+   "Limited total water saturation": "SWT_ARCH_LIM",
+   "Limited effective water saturation": "SWE_ARCH_LIM",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide example: parameters per formation from the Zones pane, the pane's values elsewhere"
+  },
+  "pictures": [
+   {
+    "file": "guide-swarch-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-swarch-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 4 degraded · 0 failed",
+   "quoted": [
+    "32511 of 36570 samples compute a saturation above 1 and only 2606 read below 1",
+    "the table of eleven tested intervals",
+    "on archie_effective 1583 samples read below 1; the gas test at 4560 ft reads 0.26 against 0.13"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE, zone parameters, the flag curves DET_OUT and DET_NOSON)",
+   "the study's other forms of the step, from the 26-step workflow, for the comparisons the chapter quotes"
+  ],
+  "notes": ""
+ }
+]

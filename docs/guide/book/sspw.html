@@ -507,10 +507,10 @@
 <pre class="equations">PHIE = PHIT − CBW  (clay-bound water only)
 PHIFF = PHIT − CBW − CAPBW
 Gas conditioning corrects the density leg only (same c parameter as SSC)</pre>
-<!-- Authored walkthrough for the sspw guidebook chapter. Numbers re-measured
-     live on the SANDI-* example wells (2026-08-27, guide_measure harness,
-     gamma-ray VSH standing), second pass: the bound-water split demonstrated
-     by moving VOL_CBW_SH while SWIRR stands still. -->
+<!-- Authored walkthrough for the sspw guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE, parameters per formation
+     from the Zones pane. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -545,14 +545,21 @@ capillary-bound. Per sample:</p>
 
 <h2>The picks and why</h2>
 
+<p>The example is the four field wells A to D. The inputs are the edited density and neutron (RHOB_ED, NPHI_ED) of the log set LQC and the gamma-ray VSH. A formation's own
+values, set in the Zones pane, always win; the values in the pane are the
+whole-well fallback.</p>
+
 <ul>
-  <li><b>RHOB_SH 2.45 / NPHI_SH 0.42 (sandstone units)</b>: medians of
-    SANDI-01's shale population (GR ≥ 112), read on the converted neutron
-    because the whole model is entered in sandstone units.</li>
-  <li><b>RHOB_DSH 2.71, VOL_CBW_SH 0.1, NPHI_MAT 0, SWIRR_MIN 0</b>: the
-    spec values the method note records for this workflow.</li>
-  <li><b>NPHI input on NPHI_SS</b>: the sandstone-units conversion from the
-    Prep book, matching NPHI_MAT 0.</li>
+  <li><b>The shale points, the dry-shale density and the split are set per
+    formation</b>: RHOB_DSH from 2.492 to 2.73 g/cc (median 2.682), and
+    VOL_CBW_SH from 0.035 to 0.394 (median 0.191).</li>
+  <li><b>Fallbacks typed in the pane</b>: the shale point 2.47 / 0.29 of the
+    porosity chapters (the median of the samples where VSH is 0.95 or
+    more), and for RHOB_DSH and VOL_CBW_SH the medians of the formations'
+    own values, 2.682 and 0.19.</li>
+  <li><b>NPHI_MAT &minus;0.02, SWIRR_MIN 0</b>: the quartz neutron point of
+    every formation, in the units the edited neutron is delivered in, and
+    no floor on the irreducible saturation.</li>
 </ul>
 
 <h2>Step by step</h2>
@@ -560,47 +567,49 @@ capillary-bound. Per sample:</p>
 <ol>
   <li>Run a VSH module first (the split multiplies it, and the numbers below
     multiply the Gamma Ray chapter's VSH, so re-run that one if the
-    density-neutron VSH is standing), and Neutron Matrix Conversion so
-    NPHI_SS exists.</li>
-  <li>Open <b>Advance ▸ SSPW</b>, point NPHI at NPHI_SS, enter the shale
-    points and the split with their sources in the custody line.</li>
+    density-neutron VSH is standing).</li>
+  <li>Open <b>Advance ▸ SSPW</b>. Choose RHOB_ED, NPHI_ED and VSH, LQC as
+    the input log set, GUIDE as the output log set and DET_OUT as the mask,
+    and enter the fallbacks with their sources in the custody line.</li>
   <li>Press <b>Run SSPW</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-sspw-pane.png"
-       alt="The SSPW pane with the shale points and bound-water split entered" />
+       alt="The SSPW pane on well A with the edited logs, the fallback shale points and split, and the log sets chosen" />
   <figcaption>Two measured shale points, one dry-shale density, and one
     declared split: the whole model.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Whole-section medians: PHIT_SSPW <b>0.1702</b>, PHIE_SSPW
-<b>0.1169</b>, PHIFF_SSPW <b>0.0846</b>, SWIRR_SSPW <b>0.4678</b>, with the
-bound water split as CBW <b>0.0541</b> and CAPBW <b>0.0282</b>. In the
-sands (GR &lt; 60) PHIE and PHIFF nearly coincide, <b>0.1959</b> against
-<b>0.1938</b>, and SWIRR drops to <b>0.0547</b>: clean rock carries almost
-no bound water, which is the model behaving.</p>
+<p><b>4 clean</b>. Whole-section medians: PHIT_SSPW <b>0.2321</b>, PHIE_SSPW
+<b>0.0953</b>, PHIFF_SSPW <b>0.0953</b>, SWIRR_SSPW <b>0.5232</b>, with the
+bound water as CBW <b>0.0937</b> and CAPBW <b>0</b>. PHIE and PHIFF have the
+same median because the capillary-bound term is zero in most of the
+section: CAPBW is above zero in only 4101 of 36619 samples.</p>
 
 <pre class="equations">SELECT round(median(value), 4) FROM computed_curves
 WHERE curve_name = 'PHIFF_SSPW' AND NOT isnan(value)</pre>
 
-<p>The instructive measurement is what the split parameter does and does
-not move. VOL_CBW_SH raised from 0.10 to 0.15 drops the PHIE_SSPW median
-from 0.1169 to <b>0.0856</b> and collapses CAPBW to <b>0.0002</b>, while
-SWIRR_SSPW stays exactly <b>0.4678</b>. The parameter reallocates water
-between the clay-bound and capillary-bound bins without changing their sum,
-so the porosity that is defined against CBW alone moves and the saturation
-that is defined against the sum does not. That is the model's key
-convention, demonstrated in two numbers. Restored to 0.10, every value
-returns exactly.</p>
+<p>That is the split parameter at work, and it is worth reading before the
+porosity is used. Where a formation's VOL_CBW_SH is as large as its shale's
+whole porosity, all of the shale's water is declared clay-bound, nothing is left
+for the capillary bin, and the free-fluid porosity is simply the effective
+porosity. The parameter reallocates water between the two bins without
+changing their sum, so SWIRR, which is defined against the sum, does not
+depend on it, while PHIE, which is defined against CBW alone, does. Count
+the samples with a capillary term before quoting PHIFF as a separate
+result:</p>
+
+<pre class="equations">SELECT COUNT(*) FILTER (WHERE value &gt; 0), COUNT(*)
+FROM computed_curves WHERE curve_name = 'CAPBW_SSPW' AND NOT isnan(value)</pre>
 
 <figure>
   <img src="../img/guide-sspw-result.png"
-       alt="The SSPW run reporting three clean wells" />
-  <figcaption>Three clean wells; PHIE and PHIFF bracket the capillary-bound
-    water between them.</figcaption>
+       alt="The SSPW run reporting four clean wells" />
+  <figcaption>Four clean wells. Where the split declares all of the shale's
+    water clay-bound, PHIE and PHIFF are one curve.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
@@ -613,9 +622,10 @@ returns exactly.</p>
     capillary pressure data exists, check VOL_CBW_SH against it; where it
     does not, say so in the custody line and treat PHIFF with matching
     caution.</li>
-  <li>The sandstone-units rule is absolute, exactly as in the crossplot
-    chapters: a limestone-units neutron fed in raw shifts the shale point
-    and every split after it.</li>
+  <li>The units rule is absolute, exactly as in the crossplot chapters: the
+    neutron matrix point and the shale point are entered in the units of
+    the neutron curve the run reads, or every split after them is
+    shifted.</li>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>

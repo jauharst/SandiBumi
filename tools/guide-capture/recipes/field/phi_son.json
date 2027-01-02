@@ -57,6 +57,8 @@
    "DT": "DT_ED",
    "VSH": "VSH",
    "MASK": "DET_NOSON",
+   "Limited effective porosity": "PHIE_SON_LIM",
+   "Limited total porosity": "PHIT_SON_LIM",
    "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
    "INPUT LOG SET": "LQC",
    "OUTPUT LOG SET": "GUIDE",

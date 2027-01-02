@@ -67,6 +67,8 @@
    "NPHI": "NPHI_ED",
    "VSH": "VSH",
    "MASK": "DET_OUT",
+   "Limited effective porosity": "PHIE_DN_LIM",
+   "Limited total porosity": "PHIT_DN_LIM",
    "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
    "INPUT LOG SET": "LQC",
    "OUTPUT LOG SET": "GUIDE",
