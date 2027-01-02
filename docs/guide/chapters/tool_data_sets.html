@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Data Sets tool chapter. Numbers captured live
-     from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -16,11 +16,11 @@ you need to know, or decide, which one the project is actually using.</p>
 
 <figure>
   <img src="../img/guide-datasets.png"
-       alt="The Data Sets dialog listing core, SCAL, survey and point-data deliveries" />
-  <figcaption>SANDI-01's register: two core deliveries with only one active,
-    the SCAL delivery, the three-station vertical survey TVD is computed
-    from, and the point-data deliveries including one pasted through
-    Intake.</figcaption>
+       alt="The Data Sets dialog of well E listing core, survey and point-data deliveries" />
+  <figcaption>Well E's register: two core deliveries with only one in use, no SCAL
+    delivery, the 24-station survey TVD is computed from (datum 37), and six point datasets
+    (CORE, DST, E_ZONES, PERFORATION, PTFA and SCAL_PC). The capillary-pressure points of
+    this well arrived as point data, which is why the SCAL section is empty.</figcaption>
 </figure>
 
 <ul>
@@ -29,10 +29,10 @@ you need to know, or decide, which one the project is actually using.</p>
     two such deliveries measure the same plugs or samples, so exactly one
     core set, one SCAL set, one survey and one set per point dataset is
     active, and every reader in the app follows that choice.</li>
-  <li><b>Nothing is overwritten by arrival order.</b> The example well holds
-    RCAL_1 (active, 15 plugs, from the single-well file) beside RCAL
-    (10 plugs, from the multi-well file): the second delivery auto-suffixed
-    instead of replacing the first, and <b>Use</b> is how you switch.</li>
+  <li><b>Nothing is overwritten by arrival order.</b> Well E holds
+    CORE_DS (in use, 727 plugs) beside CORE (727 plugs): two deliveries of the same plugs
+    under two names, both kept. A delivery whose name is already taken is suffixed instead
+    of replacing the first, and <b>Use</b> is how you switch.</li>
   <li><b>No survey means vertical, and the dialog says so</b>: "No deviation
     survey imported — the well is treated as vertical (TVD = MD)" (shown
     here as the dialog prints it).</li>

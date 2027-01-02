@@ -2527,14 +2527,46 @@ under these rules.
   the scale and the datum and a clean status line. The fault is the application's and is
   reported, not hidden: do not write the status line from a script.
 - **Not redone yet, tool chapters:** `tool_field_map` (wells A and B hold no position in the
-  project, so the map shows two wells of four) and the other 37 tool chapters.
+  project, so the map shows three wells of five) and the other 27 tool chapters.
+- **A fifth well, E, joined the project on 2027-01-03** (Jauhar, relayed: it was "not yet
+  included for guidebook"). It holds what the first four lack in one well: a tested gas sand
+  with core, capillary-pressure points, six saved SandiMin parameter sets of its own, and a
+  full deterministic run. Five rules. **It was added to the project, never cut again**: the
+  chapters already redone keep their numbers, and computed history cannot be taken out of a
+  project to make room for a recut. **The addition is checked as the cut was**: 278 imported
+  curves (5,179,972 samples) hash the same as the source and the hard-data tables hold the
+  same rows, checked before anything was renamed; after its steps were rerun, 152 of 152
+  computed curves hash the same. **Its steps are rerun in the order its own history holds**:
+  the gamma-ray alias and the temperature equation, SandiMin with the reconstruction curves,
+  then the two mask equations (they read SandiMin's outputs, so run before it they are a
+  different mask), then the deterministic chain with the input names its own run record holds.
+  The saved workflow document names edited curves this well does not carry; a chain started
+  from the document is refused by name. **Its SandiMin model is a worked proposal, not the
+  study's final picks**: the well had no delivered parameter set, and four questions about it
+  are open with Jauhar. A chapter that shows it says so, and shows the measured effect of a
+  choice where the proposal measured one. **A picture taken before it joined shows four wells
+  in the Wells pane and is not retaken for that.** Its formation names are spelled out (Upper
+  Talang Akar where the other wells say Upper TAF); a chapter that compares formations across
+  wells says which name it means.
+- **A tool chapter keeps a finding its plot makes, and never picks an interval that hides
+  it.** The Lorenz plot of well D's Upper TAF gives a 2.5 ft bed 28.5 % of the flow; the bed
+  is coal by the study's own flag. The chapter shows that plot, says what the bed is, and
+  gives the numbers again from below it. A cleaner interval would have been a worse chapter.
+- **A picture of the Processing History starts below any line that names a well by its
+  internal id.** Two SandiMin lines do (an application fault, reported); `history.js` scrolls
+  the record to a named entry.
+- **A chapter on the field wells adds no zone parameter.** The Zones chapter reads the
+  precedence rule off the study's own rows (a well-wide M beside a formation's own M) and
+  does not press Set.
 
 Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `sspw`,
 `sw_arch`, `sw_indo`, `sw_sim`, `perm_wyllie_rose`, `perm_coates`, `perm_transform`,
 `rocktyping`, `lucia_rfn`, `pittman_rx`, `despike`, `smooth`, `clip`, `fill_gaps`, `flip`,
 `block`, `bed_detect`, `electrofacies`, `gmm_facies`, and the tool chapters `tool_log_view`,
 `tool_histogram`, `tool_crossplot`, `tool_vega`, `tool_pickett`, `tool_correlation`,
-`tool_sandimin`.
+`tool_sandimin`, `tool_statistics`, `tool_zones`, `tool_data_sets`, `tool_inspector`,
+`tool_versions`, `tool_db_inspector`, `tool_sql_query`, `tool_processing_history`, `tool_hfu`,
+`tool_lorenz`.
 
 ## A pane shows fields, not notes (2026-12-31)
 

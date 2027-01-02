@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the SQL Query tool chapter. Numbers captured live
-     from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -14,9 +14,9 @@ mnemonic arrive in", and no panel happens to ask it for you.</p>
 <figure>
   <img src="../img/guide-sql-select.png"
        alt="A SELECT with a join counting computed-curve rows per well" />
-  <figcaption>A join over computed curves and wells: SANDI-01 carries
-    87,295 rows across 221 distinct curve names, its neighbours 86,110
-    across 218, counted by the query itself.</figcaption>
+  <figcaption>A join over computed curves and wells: well A carries
+    2,654,232 rows across 238 distinct curve names, well D 3,584,066 across 232 and well E
+    3,058,470 across 153, counted by the query itself.</figcaption>
 </figure>
 
 <p>Queries are ordinary SQL (DuckDB dialect): joins, GROUP BY, CTEs. The
@@ -57,7 +57,7 @@ of that contract by refusing anything but a query.</p>
     does not apply the RAW-priority resolution or the active-set filters
     the application's own readers use. For "what would a module see", ask
     the Curve Catalog; for "what is physically stored", ask here.</li>
-  <li><b>Counted claims beat browsed ones.</b> "SANDI-01 has 87,295
+  <li><b>Counted claims beat browsed ones.</b> "Well A has 2,654,232
     computed rows" is worth stating because a query counted it; the same
     claim from scrolling a grid is a guess.</li>
   <li><b>Aggregates over versioned tables need care.</b> Averaging a curve

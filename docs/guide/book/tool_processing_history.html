@@ -504,7 +504,7 @@
 <p class="crumb"><a href="index.html">Guidebook</a> · <a href="index.html#b19">19 — Workspace &amp; Project</a></p>
 <div class="titlerow"><h1>Processing History</h1><span class="chip">19.5 · pane</span></div>
 <div class="page"><!-- Authored walkthrough for the Processing History tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -524,26 +524,24 @@ yesterday.</p>
 <figure>
   <img src="../img/guide-history.png"
        alt="The Processing History pane filling the workspace, showing kind-tagged, timestamped entries" />
-  <figcaption>The example project's record, 465 entries by the time of this
-    chapter, reading like a lab notebook. The stretch shown here is a
-    saturation-model session: a MODULE line for every run across the three
-    wells, a FIT and a PARAMETERS line where an RtC calibration was fitted on
-    52 samples and applied to a well, and a PROJECT line recording the memory
-    cap the application chose at open. Every line carries its kind and its
-    timestamp.</figcaption>
+  <figcaption>The field project's record, 78 entries by the time of this
+    chapter, reading like a lab notebook. The stretch shown here is this book's own work on
+    the wells: a MODULE line for every chapter's run across the four wells, and PROJECT lines
+    recording the memory and scratch-space limits the application chose at each open. Every
+    line carries its kind and its timestamp.</figcaption>
 </figure>
 
 <ul>
-  <li><b>Every entry is kind-tagged.</b> The example page alone shows
-    SESSION, EQUATION, ZONE, TOPS, PROJECT, QC and EDIT entries, so the
+  <li><b>Every entry is kind-tagged.</b> This record holds MODULE, PROJECT, ROCKTYPE and STATISTICS
+    entries, and a project worked by hand adds ZONE, TOPS, EDIT and SESSION entries, so the
     record filters by eye: all the zone work, all the QC passes, all
     the imports.</li>
-  <li><b>Boot events land here too.</b> "DuckDB memory capped at 512MB"
-    is the PROJECT entry in the figure. One-time events from startup
+  <li><b>Boot events land here too.</b> "DuckDB memory capped at 4096MiB"
+    and "DuckDB scratch space on disk capped at 16384MiB" are the PROJECT entries in the figure. One-time events from startup
     (migrations, memory caps, recoveries) are recorded where they can be
     found later, not printed to a console a built app does not have.</li>
   <li><b>Export&hellip; and Clear activity</b> sit at the top; the header
-    counts the record ("465 records &middot; 0 durable curve edits").</li>
+    counts the record ("78 records &middot; 0 durable curve edits").</li>
 </ul>
 
 <h2>Step by step</h2>
@@ -561,12 +559,12 @@ yesterday.</p>
 
 <h2>Reading the result</h2>
 
-<p>The figure's page tells the session's whole story without the person
-who drove it: tops were imported and autocorrelated ("Autocorrelated 6
-marker(s) across 2 well(s)"), zones were built from them on all three
-wells, one zone parameter was set ("Set M = 2 on zone LESTARI"), an
-equation ran twice (once on one well, then field-wide), and a session was
-saved and reopened. That is what this pane is for. The project carries
+<p>The figure's page tells the work's story without the person
+who drove it. Each chapter of this book is there as its run, in order: "Ran VSH from Gamma
+Ray on 4 wells", the porosity and saturation runs, the permeability and rock-typing runs,
+then Despike, Smooth, Clip, Fill Gaps, Flip Polarity, Bed Detect, Block and the two facies
+runs. A run that appears twice is a chapter that ran a variant first and its own values
+last. That is what this pane is for. The project carries
 its own narrative, so "how did this project get to this state"
 is a scroll, not an interview. Entries are recorded by the operations
 themselves as they commit, which is why the record and the project never

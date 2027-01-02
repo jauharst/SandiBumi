@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Statistics tool chapter. Numbers captured live
-     from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -14,9 +14,9 @@ inventory. The plots answer "what does it look like"; this pane answers
 
 <figure>
   <img src="../img/guide-statistics.png"
-       alt="The Statistics pane with a five-curve summary table across three wells" />
-  <figcaption>Curve Summary over GR, NPHI, RHOB, PHIE and SWE on all three
-    wells: 15 rows, each accounting its own n and Missing before any
+       alt="The Statistics pane with a five-curve summary table across five wells" />
+  <figcaption>Curve Summary over GR, NPHI, RHOB, PHIE_DEN_LIM and SWE_INDS_LIM on all
+    five wells: 25 rows, each accounting its own n and Missing before any
     statistic.</figcaption>
 </figure>
 
@@ -47,20 +47,22 @@ inventory. The plots answer "what does it look like"; this pane answers
 <h2>Reading the result</h2>
 
 <p>Each row carries n, Missing, Min, Max, Mean, Geom, Harm, Std and the
-declared percentiles. On the example wells the accounting is the story: GR
-has 395 samples with 0 missing, NPHI 388 with 7 (the washout), and SWE
-carries the same 7, because a saturation computed from a masked input is
-masked with it. Two cells are deliberately empty: SWE's geometric and harmonic
-means, because the curve contains zeros and a geometric or harmonic mean of
-data containing zero is undefined. The pane leaves the cell blank rather
-than inventing a number, the same blank-is-not-zero rule the workbook export
-follows.</p>
+declared percentiles. On the field wells the accounting is the story: well A's GR
+has 7758 samples with 0 missing, its NPHI 5466 with 2292 missing (the neutron log stops
+above the deepest formations), and its SWE_INDS_LIM 7034 with 724, because a saturation
+computed from a missing or masked input is missing with it. The geometric and harmonic
+means are printed wherever they are defined. A curve that holds a zero has neither, and
+the pane leaves those cells blank rather than inventing a number, the same
+blank-is-not-zero rule the workbook export follows. The porosity row shows what the
+three means are for: well A's PHIE_DEN_LIM has an arithmetic mean of 0.174 and a harmonic
+mean of 0.005, because the samples at the 0.001 porosity floor dominate a harmonic
+mean.</p>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li><b>Quote n with every statistic.</b> SWE's mean of 0.273 is a
-    388-sample statement that excludes the washout, not a whole-well
+  <li><b>Quote n with every statistic.</b> Well A's SWE_INDS_LIM mean of 0.989 is a
+    7034-sample statement that leaves out 724 depths, not a whole-well
     average; the Missing column is what makes that visible.</li>
   <li><b>Pick the mean for the physics.</b> Arithmetic, geometric and
     harmonic means answer different questions (harmonic for series flow,

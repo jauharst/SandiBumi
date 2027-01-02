@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Inspector (Curve Catalog) tool chapter. Numbers
-     captured live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     captured live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -14,11 +14,10 @@ compute, and whenever two similarly named curves need telling apart.</p>
 
 <figure>
   <img src="../img/guide-inspector-catalog.png"
-       alt="The Curve Catalog with per-curve set, version, source and statistics" />
-  <figcaption>The catalog on the example well: computed curves carry the
-    INTERP set with the version that wrote them (v374 badhole, v303 gip),
-    while CALI shows RAW v1 from the LAS import with 395 of 395 samples
-    valid.</figcaption>
+       alt="The Curve Catalog of well A with per-curve set, version, source and statistics" />
+  <figcaption>The catalog on well A, 427 curves: computed curves carry the
+    GUIDE set with the version that wrote them (v77 bed_detect), while BADHOLE shows
+    LQC v1 from the LAS import with 8757 of 11181 samples valid.</figcaption>
 </figure>
 
 <ul>
@@ -26,7 +25,7 @@ compute, and whenever two similarly named curves need telling apart.</p>
     "everything the sspw run wrote" or "everything from yesterday" is one
     query.</li>
   <li><b>Valid / Total</b> is a finite-value scan, not a row count: a curve
-    that exists at 395 depths but answers at 191 shows both numbers.</li>
+    that exists at 11181 depths but answers at 8170 shows both numbers.</li>
   <li><b>Ancestry</b> on a computed curve's row opens the curve's custody record: which
     run wrote it, from which inputs, under whose declared identity.</li>
   <li>Imported curves carry <b>Mark Final</b>, <b>Promote</b> and <b>Delete</b>; the Log sets list under the table offers <b>Ancestry</b> and <b>Restore</b> on each version.</li>
@@ -47,9 +46,9 @@ compute, and whenever two similarly named curves need telling apart.</p>
 
 <h2>Reading the result</h2>
 
-<p>The version column is the bridge to the Versions pane: BG showing
-INTERP v303 means the current values of that curve came from run 303, even
-though the history has moved on since. That is normal, a curve keeps its
+<p>The version column is the bridge to the Versions pane: BED_DETECT_PRECONDITION_FLAG showing
+GUIDE v77 means the current values of that curve came from run 77, even
+though the history has moved on to v85 since. That is normal, a curve keeps its
 last writer, and it is also the fastest way to notice a curve everyone
 assumed was recent is actually months old.</p>
 

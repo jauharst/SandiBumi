@@ -504,7 +504,7 @@
 <p class="crumb"><a href="index.html">Guidebook</a> · <a href="index.html#b19">19 — Workspace &amp; Project</a></p>
 <div class="titlerow"><h1>Zones</h1><span class="chip">19.1 · pane</span></div>
 <div class="page"><!-- Authored walkthrough for the Zones tool chapter. Numbers captured live
-     from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -519,20 +519,19 @@ parameter should stop being one number for the whole well.</p>
 
 <figure>
   <img src="../img/guide-zones.png"
-       alt="The Zones pane with three zones built from tops and the per-zone parameter override table, beside the log view" />
-  <figcaption>The example well after <b>From Tops</b>: three zones spanning
-    top-to-next-top, the accepted calibration constants sitting as
-    well-wide ('*') overrides, and one per-zone row (M on the middle
-    zone) added through the form below the table.</figcaption>
+       alt="The Zones pane with twelve zones built from tops and the parameter table of a finished study" />
+  <figcaption>Well A after <b>From Tops</b>: twelve zones spanning
+    top-to-next-top, and under them the parameter table of a finished study, 298 rows:
+    25 well-wide ('*') rows and 273 that belong to one formation each.</figcaption>
 </figure>
 
 <ul>
   <li><b>From Tops is one click per well.</b> Each interval runs from a
-    top down to the next; the last runs to TD. On the example well that
-    made MENTARI 1512.0&ndash;1528.0, LESTARI 1528.0&ndash;1544.0 and
-    PURNAMA 1544.0&ndash;1560.0, and the same click on the other two wells
-    built their zones on their own autocorrelated tops, with the same
-    names on each well's own depths.</li>
+    top down to the next; the last runs to TD. On well A that
+    made twelve zones, from Air Benakat 1 (1519.7&ndash;1867.8 ft) down to Weathered
+    Basement (5407.1&ndash;5647.7 ft). The marker at the base of the logs ends the last
+    zone and starts none of its own. The same click on the other wells builds their zones
+    from their own tops, with the formation names each well's tops carry.</li>
   <li><b>The override table is the precedence rule made visible.</b> The pane's Help states it in one sentence:</li>
 </ul>
 
@@ -540,11 +539,11 @@ parameter should stop being one number for the whole well.</p>
 applies well-wide. Overrides beat the value typed in a module dialog.</pre>
 
 <ul>
-  <li><b>Calibrations land here too.</b> The four well-wide rows in the
-    figure (A_CAP, B_QV, C0, RSF) were not typed in this pane. They are
-    what the resistivity-conductivity calibration wrote when its fit was
-    accepted, arriving as one batch. The Zones pane is where every
-    such acceptance becomes inspectable.</li>
+  <li><b>A study's picks live here.</b> Nothing in the figure was typed for this
+    chapter: the rows are the study's own, one set per formation. An accepted calibration
+    (the resistivity-conductivity fit, the S-factor fit) writes its constants into the same
+    table, as one batch, so the Zones pane is where every such acceptance becomes
+    inspectable.</li>
 </ul>
 
 <h2>Step by step</h2>
@@ -563,13 +562,13 @@ applies well-wide. Overrides beat the value typed in a module dialog.</pre>
 
 <h2>Reading the result</h2>
 
-<p>The demonstration row sets M&nbsp;=&nbsp;2 on the middle zone,
-deliberately the same value the Archie pane already defaults to, so the
-mechanism is visible without smuggling in a physics claim. What matters is
-the plumbing it proves: on the next saturation run, samples inside
-LESTARI read their M from this table, samples outside it read the module pane, and the Processing History records the change as its own entry
-("Set M = 2 on zone LESTARI"). A real
-study puts a fitted or referenced value here, and cites it.</p>
+<p>No demonstration row is added on the field wells: the parameters in this project are
+the study's, and a guide run must not leave one of its own behind. The table shows the
+mechanism without one. Well A's well-wide M is 1.8, and its Upper TAF carries an M of 1.84
+and an N of 1.87 of its own. A saturation run therefore reads 1.84 inside the Upper TAF,
+1.8 in a formation with no M row, and the value in the module pane only where the table
+holds neither. A row added with <b>Set</b> is recorded in the Processing History as its
+own entry, and a real study puts a fitted or referenced value there, and cites it.</p>
 
 <h2>QC and pitfalls</h2>
 
