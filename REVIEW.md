@@ -23656,3 +23656,24 @@ were on the apply path beside that, and one on every class prediction.
       clear one and it is gone from the print with its label.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
+
+## Log view: the track header shares scale lines and sits over its tracks (2027-01-02)
+
+- [ ] **Open a log view on a layout with a mineral column** (a stack of several layers). The
+      header lists every layer once and states the scale ONCE, under the last of them; no
+      layer carries a line that says "stacked".
+- [ ] **Look at a track of several curves on one scale** (mud gas components, two resistivity
+      curves). Their names stand together over one scale line. A curve on another scale, or
+      on another axis, has its own line under its own name.
+- [ ] **Click an end of a shared scale line and type a value.** Every curve above that line
+      moves to the new scale together. Undo puts them back.
+- [ ] **Compare each header with the track under it**, in a layout of fifteen tracks or more:
+      the header's edges are the track's edges, in the middle of the pane as at its sides.
+- [ ] **Look at a narrow flag track.** Its title is written up the header, whole; under it is
+      the flag's colour mark, which still hides the flag when clicked and names it on hover.
+      Widen the track: the title goes back across, with the name and the word "flag".
+- [ ] **Look at the cell over the depth numbers**: it reads "MD (ft)" or "MD (m)", upwards,
+      and follows the depth unit button.
+- [ ] **Look at a core point series in a header**: its mark is a small diamond, as the plugs
+      are drawn in the track.
+- [ ] **Press the track-header button** (full, compact, titles only): each mode still works.

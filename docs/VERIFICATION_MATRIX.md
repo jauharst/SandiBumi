@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **196** of 847,
+Review sections counted toward no capability: **196** of 848,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -48,7 +48,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `field-dashboard` | Field Dashboard | Not exercised | 0 / 30 | — | 8 |
 | `cutoffs-pay` | Cutoffs, net flags and pay summaries | Not exercised | 0 / 86 | — | 21 |
 | `well-scope` | Well scope, groups and multi-selection | Partially exercised | 4 / 13 | 2026-08-13 | 5 |
-| `log-view` | Interactive log views and tracks | Partially exercised | 5 / 168 | 2026-07-19 | 31 |
+| `log-view` | Interactive log views and tracks | Partially exercised | 5 / 176 | 2026-07-19 | 32 |
 | `histogram` | Histogram | Partially exercised | 5 / 48 | 2026-07-20 | 11 |
 | `crossplot` | Crossplot | Partially exercised | 6 / 56 | 2026-07-20 | 15 |
 | `pickett` | Pickett plot | Not exercised | 0 / 30 | — | 8 |
@@ -66,7 +66,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
 | `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 119 | 2026-07-19 | 26 |
-| `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 137 | — | 25 |
+| `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 145 | — | 26 |
 | `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 335 | 2026-08-13 | 86 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 255 | 2026-08-13 | 66 |
 | `installation-deployment` | Installation, offline runtime and recovery on a clean machine | Not exercised | 0 / 15 | — | 4 |
