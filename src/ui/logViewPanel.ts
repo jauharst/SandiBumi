@@ -1,6 +1,7 @@
 import { LogCanvasRenderer } from "../LogCanvasRenderer";
 import {
   getArrayLog,
+  getClassLabels,
   getCoreData,
   getTrackData,
   getWellImage,
@@ -36,6 +37,7 @@ import type { CurveSuggestion } from "./layoutPropsDialog";
 import { trackCurveKey, type TrackCurveRequest } from "../trackCurveRequest";
 import { formRow, openModal } from "./modal";
 import { canvasFont, curveIsLog, fillColourBy, isClassDisplay, pointDisplayIn, readTheme, scaleHasPositions, trackDrawsPoints, valueFrac } from "./plotCanvas";
+import { classKey, type ClassKey } from "./classLabels";
 import { coreOverlayItem, loadCurveUnits } from "./plotCommon";
 import { HighlightsOverlay } from "./highlightsOverlay";
 import { TopsEditor } from "./topsEditor";
@@ -179,6 +181,10 @@ export class LogViewPanel {
   /** A reference converted to the display unit, kept until the unit or the well changes. */
   private depthRefShown = new Map<string, { factor: number; series: { depth: ArrayLike<number>; value: ArrayLike<number> } }>();
   private curveLabels = new Map<string, string>();
+  /** For each class curve whose numbers have names: the key of this well (header) and the whole
+   *  list of names (cursor readout). Made from the first load, which is the whole well. */
+  private classKeys = new Map<string, ClassKey>();
+  private classNames = new Map<string, string[]>();
   private curveInventory: GenericCurveInventoryEntry[] = [];
   private series: TrackCurveSeries[] = [];
   private trackWeights = new Map<string, number>();
@@ -458,7 +464,7 @@ export class LogViewPanel {
         const names = new Set(track.curves.map(trackCurveKey));
         shown = samples.filter((s) => names.has(s.curveName));
       }
-      renderReadout(this.readoutEl, depth, shown, undefined, this.curveUnits, this.curveLabels);
+      renderReadout(this.readoutEl, depth, shown, undefined, this.curveUnits, this.curveLabels, this.classNames);
       this.highlightTrack(trackTitle);
       // Broadcast so every other open log view draws a synchronized crosshair.
       appState.hoverDepth.set(depth);
@@ -800,17 +806,33 @@ export class LogViewPanel {
       const reference = depthReference(track);
       return reference ? [{ curve_name: reference.curve_name, set_name: reference.set_name, class_curve: true }] : [];
     });
+    // The class curves drawn as blocks: a curve of the well's own (not one read from a named
+    // imported set) may have names for its numbers.
+    const blockCurves = this.layout.tracks
+      .flatMap((track) => track.curves)
+      .filter((style) => style.fill === "blocks" && !style.set_name);
     try {
-      const [series, units, inventory, referenceUnits] = await Promise.all([
+      const [series, units, inventory, referenceUnits, blockLabels] = await Promise.all([
         getTrackData(well.well_id, curveRequests, this.canvas.clientHeight || 400),
         loadCurveUnits().catch(() => new Map<string, string>()),
         listGenericCurveInventory(well.well_id).catch(() => [] as GenericCurveInventoryEntry[]),
         referenceRequests.length > 0
           ? resolveTrackCurveUnits(well.well_id, referenceRequests).catch(() => [] as (string | null)[])
           : Promise.resolve([] as (string | null)[]),
+        Promise.all(blockCurves.map((style) => getClassLabels(well.well_id, style.curve_name).catch(() => null))),
       ]);
       if (gen !== this.loadGen || !this.renderer) return; // superseded or disposed
       this.series = series;
+      this.classKeys = new Map();
+      this.classNames = new Map();
+      blockCurves.forEach((style, i) => {
+        const labels = blockLabels[i];
+        const whole = series.find((s) => s.curve_name === trackCurveKey(style));
+        const key = whole ? classKey(whole.value, labels) : null;
+        if (!labels || !key) return;
+        this.classKeys.set(trackCurveKey(style), key);
+        this.classNames.set(trackCurveKey(style), labels.labels);
+      });
       this.curveInventory = inventory;
       // This first load is the whole well: keep each depth scale's reference from it, with the
       // unit the well stores it in.
@@ -2033,7 +2055,7 @@ export class LogViewPanel {
           redo: () => this.applyLayoutEdit(structuredClone(after)),
         });
       },
-    }, this.curveUnits, this.depthRefUnits);
+    }, this.curveUnits, this.depthRefUnits, this.classKeys);
     this.applyTrackSelection();
     this.applySeriesToRenderer(preserveDepthRange);
   }

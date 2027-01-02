@@ -7017,3 +7017,18 @@ export interface CurveImportResult {
 export function intakeCommitCurves(req: CurveCommitRequest): Promise<CurveImportResult[]> {
   return invoke<CurveImportResult[]>("intake_commit_curves", { req });
 }
+
+// --- Class labels -----------------------------------------------------------
+
+/** The names of a class curve's numbers: `labels[i]` names class `i`. `stale` says the names may
+ *  not fit this well's curve, because the order was rebuilt after the curve was written. */
+export interface ClassLabels {
+  labels: string[];
+  stale: boolean;
+}
+
+/** The names of a class curve's numbers, or null for a curve that has none (a facies, a flag).
+ *  A curve written by Formation Code has them, under whatever name it was written. */
+export function getClassLabels(wellId: string, curveName: string): Promise<ClassLabels | null> {
+  return invoke<ClassLabels | null>("get_class_labels", { wellId, curveName });
+}

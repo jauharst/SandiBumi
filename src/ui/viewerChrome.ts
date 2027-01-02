@@ -1,7 +1,8 @@
 import type { CurveStyle, Layout, PointStyle, Track, WellSummary } from "../ipc";
 import { trackCurveKey } from "../trackCurveRequest";
 import { depthReference, depthReferenceUnit } from "../depthScale";
-import { FACIES_PALETTE, curveIsLog, fillColourBy, lineWidthFactor, paletteHex } from "./plotCanvas";
+import { FACIES_PALETTE, curveIsLog, faciesColor, fillColourBy, lineWidthFactor, paletteHex } from "./plotCanvas";
+import { classText, type ClassKey } from "./classLabels";
 import { formatValue } from "./plotCommon";
 import { headerHatch } from "../fillPatterns";
 import { appState } from "../state";
@@ -33,6 +34,7 @@ export function renderTrackHeaders(
   callbacks: TrackChromeCallbacks,
   units?: Map<string, string>,
   depthUnits?: Map<string, string>,
+  classKeys?: Map<string, ClassKey>,
 ): void {
   container.innerHTML = "";
 
@@ -61,7 +63,7 @@ export function renderTrackHeaders(
       legend.appendChild(buildDepthScaleRow(track, depthUnits));
     } else {
       for (const c of track.curves) {
-        legend.appendChild(buildCurveRow(c, track, hiddenCurves, callbacks, units?.get(c.curve_name)));
+        legend.appendChild(buildCurveRow(c, track, hiddenCurves, callbacks, units?.get(c.curve_name), classKeys?.get(trackCurveKey(c))));
       }
     }
     // Point series have a scale of their own, so the header says what the marks are and what
@@ -84,6 +86,7 @@ function buildCurveRow(
   hiddenCurves: Set<string>,
   callbacks: TrackChromeCallbacks,
   unit?: string,
+  key?: ClassKey,
 ): HTMLElement {
   const wrapper = document.createElement("div");
   wrapper.className = "curve-entry";
@@ -223,7 +226,38 @@ function buildCurveRow(
   }
   wrapper.appendChild(scaleLine);
 
+  // A class curve whose numbers have names (a formation curve) shows them: the classes this
+  // well holds, each in the colour of its blocks. Past six classes no palette separates every
+  // pair and the colours repeat, so the name is what tells two blocks apart.
+  if (isBlocks && key) wrapper.appendChild(buildClassKey(key));
+
   return wrapper;
+}
+
+/** The key under a class curve: one row per class present, swatch then name. */
+export function buildClassKey(key: ClassKey): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "class-key";
+  if (key.stale) {
+    const note = document.createElement("div");
+    note.className = "class-key-stale";
+    note.textContent = "Written before the formation order was rebuilt. Run Formation Code on this well again.";
+    box.appendChild(note);
+  }
+  for (const row of key.rows) {
+    const line = document.createElement("div");
+    line.className = "class-key-row";
+    line.title = `Class ${row.code}`;
+    const swatch = document.createElement("span");
+    swatch.className = "class-key-swatch";
+    swatch.style.background = faciesColor(row.code);
+    const name = document.createElement("span");
+    name.className = "class-key-name";
+    name.textContent = row.label;
+    line.append(swatch, name);
+    box.appendChild(line);
+  }
+  return box;
 }
 
 /** Header line of a depth-scale track: the reference it counts in, and the depth unit on
@@ -425,6 +459,7 @@ export function renderReadout(
   emphasize?: Set<string>,
   units?: Map<string, string>,
   labels?: Map<string, string>,
+  classNames?: Map<string, string[]>,
 ): void {
   if (depth === null) {
     container.hidden = true;
@@ -440,7 +475,9 @@ export function renderReadout(
     const item = document.createElement("span");
     item.className = "readout-item" + (emphasize?.has(s.curveName) ? " em" : "");
     const shown = shownValue(s.value, units?.get(s.curveName));
-    item.textContent = `${labels?.get(s.curveName) ?? s.curveName}: ${formatValue(shown.value, { unit: shown.unit })}`;
+    // A class with a name reads as its number and its name; every other value as it always did.
+    const named = classText(s.value, classNames?.get(s.curveName));
+    item.textContent = `${labels?.get(s.curveName) ?? s.curveName}: ${named ?? formatValue(shown.value, { unit: shown.unit })}`;
     container.appendChild(item);
   }
 }

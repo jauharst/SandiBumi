@@ -133,6 +133,10 @@ pub(crate) fn stored_order(conn: &Connection) -> Result<Vec<String>, String> {
         .unwrap_or_default())
 }
 
+/// What a formation curve is declared as once the order has been rebuilt under it: still a class
+/// curve, and its numbers may be the old order's until Formation Code runs on its well again.
+const BEFORE_REBUILD: &str = "formation_code:before-rebuild";
+
 /// Makes the stored order hold every formation the project's zones name, and returns it with the
 /// names this call added.
 ///
@@ -149,12 +153,20 @@ pub(crate) fn stored_order(conn: &Connection) -> Result<Vec<String>, String> {
 pub(crate) fn ensure_order(conn: &Connection, rebuild: bool) -> Result<(Vec<String>, Vec<String>), String> {
     let wells = project_zones(conn)?;
     let current = precedence_order(&wells);
-    let mut order = if rebuild { Vec::new() } else { stored_order(conn)? };
+    let before = stored_order(conn)?;
+    let mut order = if rebuild { Vec::new() } else { before.clone() };
     let added: Vec<String> = current.into_iter().filter(|n| !order.contains(n)).collect();
     if !added.is_empty() || (rebuild && order.is_empty()) {
         order.extend(added.iter().cloned());
         let json = serde_json::json!({ "version": 1, "names": order }).to_string();
         db::save_document(conn, DOC_TYPE, DOC_NAME, &json).map_err(|e| e.to_string())?;
+    }
+    // A rebuild that moved a code leaves every curve written so far holding the old numbers.
+    // They are marked here, where the codes change, and a well's next run declares its curve
+    // afresh - so the mark needs no clock and covers a curve a workflow wrote as well as one a
+    // single run wrote. A rebuild that only added names at the end moved nothing and marks none.
+    if rebuild && !order.starts_with(&before) {
+        conn.execute("UPDATE curve_class SET source = ?1 WHERE source = ?2", duckdb::params![BEFORE_REBUILD, MODULE]).map_err(|e| e.to_string())?;
     }
     Ok((order, added))
 }
@@ -176,6 +188,58 @@ pub(crate) fn codes_for(order: &[String], zones: &[db::ZoneEntry], depth: &[f32]
                 .unwrap_or(f64::NAN)
         })
         .collect()
+}
+
+/// The names of a class curve's numbers, for a curve that has any.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ClassLabels {
+    /// `labels[i]` is the name of class `i`.
+    pub labels: Vec<String>,
+    /// The order was rebuilt after the curve was written, so its numbers may not be the ones
+    /// these names go with. The names are still given; the reader says so.
+    pub stale: bool,
+}
+
+/// The formation names of a curve written by Formation Code; `None` for every other curve.
+///
+/// **A formation curve is known by what wrote it, not by its name.** The run declares each class
+/// curve it writes with the module that made it (`curve_class.source`), under the name actually
+/// written, so a prefixed or renamed FORMATION is still one, and a curve somebody else happened
+/// to call FORMATION is not. A facies curve, a flag and a predicted class have no names here: a
+/// number labelled with the wrong list is worse than a number.
+///
+/// Each name is spelled as the zones most often spell it. The order is kept in one compared form
+/// ("UPPER TAF"), which is not how anyone wrote the top.
+///
+/// `stale` is the one way these names can be wrong for a curve: the order was rebuilt under it
+/// (`ensure_order` marks it) and Formation Code has not run on its well since.
+pub(crate) fn class_labels(conn: &Connection, well_id: &str, curve_name: &str) -> Result<Option<ClassLabels>, String> {
+    let source: Option<String> = conn
+        .prepare("SELECT source FROM curve_class WHERE well_id = ?1 AND upper(curve_name) = upper(?2)")
+        .and_then(|mut stmt| stmt.query_map(duckdb::params![well_id, curve_name.trim()], |r| r.get::<_, Option<String>>(0))?.next().transpose())
+        .map_err(|e| e.to_string())?
+        .flatten();
+    let stale = match source.as_deref() {
+        Some(MODULE) => false,
+        Some(BEFORE_REBUILD) => true,
+        _ => return Ok(None),
+    };
+    let order = stored_order(conn)?;
+    if order.is_empty() {
+        return Ok(None);
+    }
+    let mut spelled: HashMap<String, String> = HashMap::new();
+    {
+        let mut stmt = conn
+            .prepare("SELECT zone_name FROM zones GROUP BY zone_name ORDER BY count(*) DESC, zone_name")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(|e| e.to_string())?;
+        for name in rows {
+            let name = name.map_err(|e| e.to_string())?;
+            spelled.entry(norm(&name)).or_insert_with(|| name.trim().to_string());
+        }
+    }
+    Ok(Some(ClassLabels { labels: order.iter().map(|n| spelled.get(n).cloned().unwrap_or_else(|| n.clone())).collect(), stale }))
 }
 
 pub(crate) fn formation_code_spec() -> ModuleSpec {
@@ -307,6 +371,43 @@ mod tests {
         let (rebuilt, _) = ensure_order(&conn, true).unwrap();
         assert_eq!(rebuilt, vec!["SAND", "SHALE", "BASEMENT"], "a rebuild reads the sequence again");
         assert_eq!(stored_order(&conn).unwrap(), rebuilt);
+    }
+
+    /// A formation curve's numbers are named, a renamed copy of it too, and no other class curve is.
+    ///
+    /// Pinned from both sides. The names go to a curve by what wrote it: FACIES is a class curve
+    /// as well and must get none, or a facies 1 would be read as the second formation. And the
+    /// names must say when they may not fit: after a rebuild that moved a code, a curve no run
+    /// has rewritten still holds the old numbers, and is marked until a run declares it again.
+    #[test]
+    fn a_formation_curve_is_named_by_what_wrote_it_and_says_when_the_order_was_rebuilt_since() {
+        let conn = project(&[(W1, "Upper Sand", 100.0, 200.0), (W1, "Basement", 200.0, 300.0), (W2, "UPPER SAND", 50.0, 90.0), (W2, "Upper  sand ", 90.0, 95.0), ("00000000-0000-0000-0000-000000000003", "Upper Sand", 10.0, 20.0)]);
+        ensure_order(&conn, false).unwrap();
+        db::declare_class_curves(&conn, W1, &["FORMATION".to_string(), "T_FORMATION".to_string()], MODULE).unwrap();
+        db::declare_class_curves(&conn, W1, &["FACIES".to_string()], "electrofacies").unwrap();
+
+        let named = class_labels(&conn, W1, "formation").unwrap().expect("a curve Formation Code wrote");
+        assert_eq!(named.labels, vec!["Upper Sand", "Basement"], "spelled as the zones most often spell it (two of four), in the order of the numbers");
+        assert!(!named.stale);
+        assert_eq!(class_labels(&conn, W1, "T_FORMATION").unwrap().map(|l| l.labels), Some(named.labels.clone()), "a prefixed copy is still a formation curve");
+        assert_eq!(class_labels(&conn, W1, "FACIES").unwrap(), None, "another class curve has no formation names");
+        assert_eq!(class_labels(&conn, W2, "FORMATION").unwrap(), None, "a curve no run declared on this well");
+
+        // A rebuild that moves no code marks nothing; one that moves a code marks every formation
+        // curve written so far, and only those; a well's next run declares its curve afresh.
+        ensure_order(&conn, true).unwrap();
+        assert!(!class_labels(&conn, W1, "FORMATION").unwrap().unwrap().stale, "rebuilt to the same order: every number means what it did");
+        conn.execute("UPDATE zones SET top_depth = 400.0, bottom_depth = 500.0 WHERE zone_name ILIKE 'upper%sand%'", []).unwrap();
+        let (rebuilt, _) = ensure_order(&conn, true).unwrap();
+        assert_eq!(rebuilt, vec!["BASEMENT", "UPPER SAND"], "the fixture's order really moved");
+        let old = class_labels(&conn, W1, "FORMATION").unwrap().unwrap();
+        assert!(old.stale, "rebuilt under the curve: its numbers are the old order's");
+        assert_eq!(old.labels, vec!["Basement", "Upper Sand"], "the names are the new order's, which is why the mark is needed");
+        assert_eq!(class_labels(&conn, W1, "FACIES").unwrap(), None, "a rebuild touches no other class curve");
+        assert!(db::class_curves_for_well(&conn, W1).unwrap().contains("FORMATION"), "a marked curve is still a class curve");
+        db::declare_class_curves(&conn, W1, &["FORMATION".to_string()], MODULE).unwrap();
+        assert!(!class_labels(&conn, W1, "FORMATION").unwrap().unwrap().stale, "run again after the rebuild");
+        assert!(class_labels(&conn, W1, "T_FORMATION").unwrap().unwrap().stale, "the copy that run did not write stays marked");
     }
 
     /// A depth in no zone, or in a zone the order does not hold, has no code: never code 0.
