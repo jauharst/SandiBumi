@@ -2813,6 +2813,18 @@ async fn run_monte_carlo(
     .await
 }
 
+/// The names of a class curve's numbers, where it has any (a formation curve has; a facies curve
+/// has not). Read by the log view's key and readout and by a plot coloured by the curve.
+#[tauri::command]
+fn get_class_labels(
+    db: tauri::State<DbState>,
+    well_id: String,
+    curve_name: String,
+) -> Result<Option<formation::ClassLabels>, String> {
+    let conn = db.0.lock().unwrap();
+    formation::class_labels(&conn, &well_id, &curve_name)
+}
+
 /// Phase 10-4: machine-learning bridge — supervised regression/classification and unsupervised
 /// clustering/dimensionality reduction via scikit-learn subprocess. Async + off-thread; the
 /// Processing panel shows the training phase then the per-well writeback.
@@ -4950,6 +4962,7 @@ pub fn run() {
             python_status,
             installation_support,
             run_ml,
+            get_class_labels,
             apply_ml_model,
             list_ml_models,
             ml_model_warnings,

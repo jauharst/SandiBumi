@@ -586,10 +586,14 @@ with nothing to say so.</p>
 <h2>Reading the result</h2>
 
 <p>FORMATION is a class curve. In the log view, set its fill to <b>Facies
-blocks</b> in Layout properties and it draws one coloured block per formation;
-the blocks change at your tops, so the tops beside it say which block is
-which. On a crossplot, choose it under <b>Color</b> and each formation takes
-its own colour.</p>
+blocks</b> in Layout properties and it draws one coloured block per formation.
+The track header lists the formations the well holds, each beside the colour
+of its blocks, and the readout at the cursor gives the number with its name
+("1 &middot; LESTARI"). On a crossplot, choose it under <b>Color</b>: each
+formation takes its own colour and the legend names them.</p>
+
+<p>Twelve colours are all the blocks have, so a project of more than twelve
+formations uses a colour twice. Read the name, not the colour alone.</p>
 
 <p>The three example wells hold the same three zones, so the run gives
 MENTARI 0, LESTARI 1 and PURNAMA 2 in each of them. Of the 1185 depths of the
@@ -599,7 +603,8 @@ carry none.</p>
 <figure>
   <img src="../img/guide-formation-result.png"
        alt="Formation Code run on the example wells, with the FORMATION curve drawn as blocks beside the gamma ray" />
-  <figcaption>SANDI-01 after the run. The blocks change at the three tops,
+  <figcaption>SANDI-01 after the run. The track header names the three
+    formations beside their colours, the blocks change at the three tops,
     and the depths above MENTARI are left empty.</figcaption>
 </figure>
 
@@ -614,6 +619,12 @@ carry none.</p>
     build the zones again, and run Formation Code again.</li>
   <li><b>The number is an order, not an amount.</b> Never average it, and do
     not read the distance between two numbers as a thickness or an age.</li>
+  <li><b>The printed log has no key for the blocks.</b> On a composite the
+    blocks are drawn and the names are not listed; print the tops beside
+    them.</li>
+  <li><b>After a rebuild of the order, an old curve says so.</b> Its key
+    carries a line asking for Formation Code to be run on that well again,
+    because its numbers may be the old ones.</li>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>

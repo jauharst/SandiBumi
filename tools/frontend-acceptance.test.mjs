@@ -4372,3 +4372,37 @@ test("a_classifiers_accuracy_is_read_against_the_constant_answer_and_says_when_i
   // A run that does not state the constant answer (an older result) gets no reading at all.
   assert.equal(classifierReading({ accuracy_blind: 0.97 }, "blind", "the blind wells"), null);
 });
+
+test("a_class_with_a_name_is_shown_by_its_name_and_a_class_without_one_by_its_number", async () => {
+  // A formation curve holds a number per depth, and the project holds a name for each number.
+  // The log view's key and readout and the crossplot's legend show the name. Pinned from both
+  // sides: a class curve with no names (a facies) gets no key and reads as its number, and a
+  // number the list does not name is never given a neighbour's name.
+  const { classKey, classText, classesPresent } = await load("/src/ui/classLabels.ts");
+  const labels = { labels: ["MENTARI", "LESTARI", "PURNAMA"], stale: false };
+  const values = new Float32Array([2, 2, NaN, 0, 2]);
+  assert.deepEqual(classesPresent(values), [0, 2], "a missing sample is not a class");
+  assert.deepEqual(classKey(values, labels), { rows: [{ code: 0, label: "MENTARI" }, { code: 2, label: "PURNAMA" }], stale: false },
+    "only the classes this well holds are keyed");
+  assert.equal(classKey(values, null), null, "a class curve with no names has no key");
+  assert.equal(classKey(new Float32Array([7, 9]), labels), null, "classes the list does not name give no key");
+  assert.equal(classText(2, labels.labels), "2 · PURNAMA");
+  assert.equal(classText(7, labels.labels), null, "no name for 7, so it reads as a number");
+  assert.equal(classText(1.5, labels.labels), null, "a value between two classes is neither");
+  assert.equal(classText(2, null), null);
+
+  const { buildClassKey, renderReadout } = await load("/src/ui/viewerChrome.ts");
+  const key = buildClassKey({ rows: [{ code: 0, label: "MENTARI" }, { code: 2, label: "PURNAMA" }], stale: true });
+  assert.equal(key.children[0].className, "class-key-stale", "names that may not fit say so first");
+  assert.match(key.children[0].textContent, /Run Formation Code on this well again/);
+  assert.deepEqual(key.children.slice(1).map((row) => row.children[1].textContent), ["MENTARI", "PURNAMA"]);
+  assert.notEqual(key.children[1].children[0].style.background, key.children[2].children[0].style.background, "each class in its own colour");
+  assert.equal(buildClassKey({ rows: [{ code: 0, label: "MENTARI" }], stale: false }).children.length, 1, "no note when the names fit");
+
+  const host = document.createElement("div");
+  renderReadout(host, 1500, [{ curveName: "FORMATION", value: 2 }, { curveName: "GR", value: 2 }], undefined, undefined, undefined,
+    new Map([["FORMATION", labels.labels]]));
+  const items = host.children.slice(1).map((item) => item.textContent);
+  assert.equal(items[0], "FORMATION: 2 · PURNAMA");
+  assert.doesNotMatch(items[1], /PURNAMA/, "a curve that is not a class curve reads as it always did");
+});

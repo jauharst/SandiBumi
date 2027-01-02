@@ -23559,6 +23559,15 @@ same 12 wells blind: blind RMSE 0.0665 to 0.0598 g/cc with XGBoost, 0.0731 to 0.
       one; every other number is what it was.
 - [ ] **With the ML Models pane already open, run Formation Code, then look at Input curves.**
       FORMATION is offered without reopening the pane.
+- [ ] **Put FORMATION in a log view as Facies blocks.** The track header lists the formations
+      the well holds, each beside the colour of its blocks, in columns where the track is wide.
+      Move the cursor over the track: the readout gives the number with its name. A facies
+      track in the same layout shows no such list.
+- [ ] **Colour a crossplot by FORMATION.** The legend names the formations that have points on
+      the plot, not F0, F1. A formation with no point on the plot is not listed.
+- [ ] **Rebuild the order (OPT_ORDER = REBUILD) on one well only, then open another well's
+      FORMATION track.** Its key carries a line asking for Formation Code to be run on that
+      well again; after that run the line is gone.
 - [ ] **Predict a log with and without FORMATION as an input**, with a blind share. Compare the
       blind RMSE of the two runs.
 - [ ] **A prediction that has a computed curve among its inputs writes its wells at the usual

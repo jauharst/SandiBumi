@@ -2279,9 +2279,34 @@ whole wells blind: XGBoost blind RMSE of a density prediction 0.0665 to 0.0598 g
   straight-line model gains more from separate columns (0.074 against 0.098), and does not get
   them here: that is a known limit, stated, not an oversight.
 - **What it does not do:** it does not follow the tops afterwards (move a top, rebuild the zones,
-  run it again), and the pane shows no list of which number is which formation; the stored list
-  is readable in the SQL Query pane (`select json from documents where doc_type =
-  'formation_order'`).
+  run it again). The stored list is readable in the SQL Query pane (`select json from documents
+  where doc_type = 'formation_order'`).
+- **A formation curve's numbers are shown with their names (2027-01-02).** The log view's track
+  header lists the formations the well holds, each beside the colour of its blocks; the cursor
+  readout reads "1 · LESTARI"; a crossplot coloured by the curve names its classes. All three ask
+  ONE command, `get_class_labels` (`formation::class_labels`), and share the pure pieces in
+  `src/ui/classLabels.ts`. Five rules. **A formation curve is known by what wrote it, never by
+  its name**: the run declares each class curve it writes with its module (`curve_class.source`)
+  under the name actually written, so a prefixed FORMATION is one and a curve somebody called
+  FORMATION is not. Every other class curve (a facies, a flag, a predicted class) gets no names:
+  a number under the wrong list is worse than a number. **A name is spelled as the zones most
+  often spell it**; the stored order holds one compared form in capitals. **The key lists only
+  the classes the well holds**, read from the first load, which is the whole well. **The names
+  say when they may not fit**: a rebuild that moves a code re-declares every formation curve
+  written so far as written before it (`ensure_order`, `BEFORE_REBUILD`), and a well's next run
+  declares its curve afresh. So the mark is set where the codes change, needs no clock, and
+  covers a curve a workflow wrote as well as one a single run wrote; comparing the rebuild's
+  time with the well's last Formation Code log set was tried first and missed a workflow's
+  curve, whose log set carries the workflow's name. A rebuild that only adds names at the end
+  marks nothing. A marked curve is still a class curve. The log view says so above the key,
+  and the crossplot falls back to numbers, because a legend has no room to say it. **The key is laid in columns
+  filled downwards** (`.class-key`), so it keeps the order of the rock and twelve names cost
+  three header lines in a wide track. Colours repeat past twelve formations
+  (`FACIES_PALETTE`), which is why the key is names. **Not done: the printed header.** The
+  print's rule that a class display is not listed stands; changing it changes the band height
+  of every layout with a class track and is a decision of its own. Pinned from both sides by
+  `a_formation_curve_is_named_by_what_wrote_it_and_says_when_the_order_was_rebuilt_since` and
+  `a_class_with_a_name_is_shown_by_its_name_and_a_class_without_one_by_its_number`.
 
 Pinned from both sides by
 `a_formation_is_ordered_by_the_wells_own_sequences_and_not_by_its_depth`,

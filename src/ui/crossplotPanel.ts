@@ -1,4 +1,5 @@
-import { getCoreData, getCurveData, plotBindingSnapshot, plotBindingSnapshotForChannels, runNetFlag, type NetFlagSpec, type PlotAncestryScope, type PlotChannelBinding, type ResolvedPlotCurve, type TrackCurveSeries, type WellSummary } from "../ipc";
+import { getClassLabels, getCoreData, getCurveData, plotBindingSnapshot, plotBindingSnapshotForChannels, runNetFlag, type NetFlagSpec, type PlotAncestryScope, type PlotChannelBinding, type ResolvedPlotCurve, type TrackCurveSeries, type WellSummary } from "../ipc";
+import { classText } from "./classLabels";
 import {
   HISTOGRAM_BINS_DEFAULT,
   HISTOGRAM_BINS_MAX,
@@ -1094,6 +1095,7 @@ export function drawCrossplot(
   typedAxes: { x: ResolvedPlotCurve | null; y: ResolvedPlotCurve | null } | null = null,
   axisBindings: { x: PlotChannelBinding | null; y: PlotChannelBinding | null } | null = null,
   onAxisRanges?: (ranges: PlotAxisRangeExport[]) => void,
+  classNames: readonly string[] | null = null,
 ): PlotCanvas | null {
   fitCanvasBackingStore(canvas);
   const xValidity = opts.xValidMin !== null && opts.xValidMax !== null
@@ -1280,10 +1282,16 @@ export function drawCrossplot(
     const { ctx } = plot;
     const r = plot.plotRect;
     const classes = distinctValues(plotZs);
+    // A class with a name (a formation) is keyed by its name; any other by its number.
+    const nameOf = (c: number): string => {
+      const i = Math.round(c);
+      return classNames && i >= 0 && i < classNames.length ? classNames[i] : faciesLabel(c);
+    };
     ctx.save();
     ctx.font = canvasFont(plot.theme, 10);
     const rowH = 15;
-    const boxW = 78;
+    // As wide as the longest name, so a formation name is not drawn over the plot's edge.
+    const boxW = Math.max(78, 16 + Math.ceil(Math.max(ctx.measureText(zName).width, ...classes.map((c) => ctx.measureText(nameOf(c)).width))) + 4);
     const boxX = r.x0 + r.w - boxW - 8;
     let boxY = r.y0 + 8;
     ctx.fillStyle = plot.theme.text;
@@ -1297,7 +1305,7 @@ export function drawCrossplot(
       ctx.lineWidth = 0.5;
       ctx.strokeRect(boxX, boxY, 11, 11);
       ctx.fillStyle = plot.theme.text;
-      ctx.fillText(faciesLabel(c), boxX + 16, boxY + 9);
+      ctx.fillText(nameOf(c), boxX + 16, boxY + 9);
       boxY += rowH;
     }
     ctx.restore();
@@ -1743,6 +1751,8 @@ export async function buildCrossplotContent(
   let xs = new Float32Array(0);
   let ys = new Float32Array(0);
   let zs = new Float32Array(0);
+  /** The names of the colour curve's classes, where it has any (a formation curve). */
+  let zNames: string[] | null = null;
   let depths = new Float32Array(0);
   let typedAxes: { x: ResolvedPlotCurve | null; y: ResolvedPlotCurve | null } = { x: null, y: null };
   let coreByName = new Map<string, TrackCurveSeries>();
@@ -1927,6 +1937,7 @@ export async function buildCrossplotContent(
       (ranges) => {
         axisRanges = ranges;
       },
+      zNames,
     );
     if (!p) return null;
     if (opts.showCore) {
@@ -2319,8 +2330,13 @@ export async function buildCrossplotContent(
     const wanted = [xSel.value, ySel.value, ...(zSel.value ? [zSel.value] : [])];
     activeDepthHandoff.clear();
     try {
-      const series = await getCurveData(well.well_id, wanted, zone.depthMin, zone.depthMax);
+      const [series, zLabels] = await Promise.all([
+        getCurveData(well.well_id, wanted, zone.depthMin, zone.depthMax),
+        zSel.value ? getClassLabels(well.well_id, zSel.value).catch(() => null) : Promise.resolve(null),
+      ]);
       if (!isPlotAsyncGenerationCurrent(token, reloadGen)) return;
+      // A stale list is not used here: a legend has no room to say the names may not fit.
+      zNames = zLabels && !zLabels.stale ? zLabels.labels : null;
       const byName = new Map(series.map((s) => [s.curve_name, s]));
       const required = wanted.map((name) => byName.get(name.toUpperCase()));
       if (required.some((item) => !item)) throw new Error("one or more required plot curves are absent");
@@ -3014,7 +3030,7 @@ export async function buildCrossplotContent(
     if (best < depths.length && Number.isFinite(depths[best])) lines.push(`${depths[best].toFixed(1)} m`);
     lines.push(`${xSel.value}  ${fmtValue(xs[best])}`);
     lines.push(`${ySel.value}  ${fmtValue(ys[best])}`);
-    if (zSel.value && best < zs.length && Number.isFinite(zs[best])) lines.push(`${zSel.value}  ${fmtValue(zs[best])}`);
+    if (zSel.value && best < zs.length && Number.isFinite(zs[best])) lines.push(`${zSel.value}  ${classText(zs[best], zNames) ?? fmtValue(zs[best])}`);
     return lines;
   });
 

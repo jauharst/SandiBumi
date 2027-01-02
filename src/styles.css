@@ -1742,6 +1742,47 @@ textarea {
 }
 
 /* Discrete block curves (facies) show a striped palette swatch instead of a line color. */
+/* The key of a class curve whose numbers have names: one row per class present, in the colour
+   of its blocks. Dense on purpose: it is data, and a well can hold twenty formations. */
+/* Columns, filled downwards: a wide track lists a long key in two or three short columns
+   and a narrow one in a single column, so the key keeps the order of the rock (shallow at the
+   top) and a well of twenty formations does not push its log off the pane. */
+.class-key {
+  column-width: 96px;
+  column-gap: 8px;
+  padding: 2px 0;
+}
+.class-key-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  break-inside: avoid;
+  padding-bottom: 2px;
+  font-size: var(--fs-sm);
+  line-height: 12px;
+}
+.class-key-stale {
+  column-span: all;
+}
+.class-key-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--border-strong);
+}
+.class-key-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.class-key-stale {
+  font-size: var(--fs-sm);
+  color: var(--warn);
+  white-space: normal;
+}
 .legend-dot.blocks {
   border-top: none;
   height: 8px;
