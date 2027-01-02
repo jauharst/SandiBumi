@@ -802,9 +802,26 @@ small type. Six rules.
 - **The page's own depth column has a header cell** (`draw_depth_column_header`): the frame
   a track header has, and up the middle of it what the column counts in, its unit and the
   print scale ("MD (ft)  1:500"). It had no frame and no words, and stood as a blank at the
-  left of every page (*"dashed zone still blank"*). In the middle, because the page's first
-  depth number stands on the cell's lower edge; the scale is left out before the depth is
-  cut. It is on every page, not the first alone.
+  left of every page (*"dashed zone still blank"*). **It is written in the middle of the
+  part ABOVE the page's first depth number**: that number stands on the cell's lower edge,
+  and `DEPTH_NUMBER_ROOM` (4.2 mm: its size, its lift above the tick and clear space) is
+  left to it. The first form started the text at the lower edge and printed it over the
+  number (*"Overlap"*). The scale is left out before the depth is cut. It is on every page,
+  not the first alone.
+- **A colour mark is drawn as what its entry is** (`Mark`, `push_mark`): *"Differ legend in
+  header by its own type such curve, fill, points etc"* (Jauhar, 2027-01-02). A curve read
+  by its line is a stroke of that line across the mark's box, in its colour, thickness and
+  dash; a point series drawn as points is the diamond its samples are printed as; an entry
+  read by its area (a stack layer, a class, a box plot, a histogram) is the filled box.
+  One box for all three said what colour an entry was and not what to look for in the
+  track. **The stroke and the diamond are stated once** (`line_stroke`, `POINT_R`): the
+  track and its header draw from the same statement, so a thick or dashed curve looks in
+  the header as it does in the track. **The rule of 2026-12-31 that a layout's marks are
+  one size is about the BOX, and it stands**: a stroke is as long as the box is wide and a
+  diamond sits in its middle, so the names still start in one column. A hatched shading of
+  a curve read by its line is still keyed in a second box beside the stroke, and a ramp
+  still stands where the mark would. A shading with no hatch is still not keyed; keying
+  it is a change to a pinned rule and needs his word.
 - **A narrow track that lists nothing is titled UP its header** (`title_is_upright`: under
   `UPRIGHT_BELOW` = 9 mm, no entry and no class key, never a depth scale). Across, a flag
   track's title wrapped onto two or three lines above a note ("flag") that said less than the
@@ -814,8 +831,9 @@ small type. Six rules.
 - **The title has a cell**: a rule under its last line where the header lists several entries
   or a class key, and the lines start `HEADER_TITLE_H` (6 mm) below the top. A track with one
   curve prints the header it always did, with no rule.
-- **What this does NOT change:** the marks and the left-aligned names of a header's own lines
-  (the 2026-12-31 rulings stand: he was asked, and said keep left); class keys; the running
+- **What this does NOT change:** the left-aligned names of a header's own lines and the one
+  size of a layout's marks (the 2026-12-31 rulings stand: he was asked, and said keep left);
+  class keys; the running
   header of later pages; and the ON-SCREEN track header, which still lists every curve in its
   track. Not done either: a print date, a spud date and a well status in the well block (the
   project holds none of the three, and a date taken from the clock would make two prints of
@@ -824,6 +842,7 @@ small type. Six rules.
 The entry "The printed track header lists every curve (2026-12-30)" below stands as written.
 Pinned from both sides by
 `the_depth_column_has_a_header_cell_that_says_what_it_counts_in`,
+`a_header_mark_is_a_line_for_a_curve_a_diamond_for_points_and_a_box_for_an_area`,
 `a_narrow_track_that_lists_nothing_is_titled_up_its_header_and_any_other_across`,
 `the_well_block_lists_only_what_the_well_holds_and_is_as_tall_as_its_lines`,
 `the_well_block_carries_the_projects_logos_at_its_left_and_the_text_starts_after_them` and

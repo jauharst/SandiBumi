@@ -1699,11 +1699,17 @@ fn draw_curve(
     // Curve line: contiguous runs, breaking at NaN and carried to the page edge at a page break.
     // Rounded to a tenth of a micron so the file reads 1.05, not 1.0499999999999998; the
     // standard line stays exactly the number it always was.
-    let sw = (CURVE_LINE_MM * cs.line_width_factor() * 1e4).round() / 1e4;
-    let dash = cs.dash_px().map(|(on, off)| (on * crate::layout::MM_PER_CSS_PX, off * crate::layout::MM_PER_CSS_PX));
+    let (sw, dash) = line_stroke(cs);
     for run in page_clipped_runs(vals, depth, &x_at, step, page_top, page_bot, y_of) {
         ops.push(DrawOp::Poly { pts: run, stroke: cs.color.clone(), sw, dash });
     }
+}
+
+/// The thickness of a curve's line in millimetres and its dash, drawn and gap. Stated once: the
+/// track draws the line with it and the track header draws the line's mark with it.
+fn line_stroke(cs: &crate::layout::CurveStyle) -> (f64, Option<(f64, f64)>) {
+    let sw = (CURVE_LINE_MM * cs.line_width_factor() * 1e4).round() / 1e4;
+    (sw, cs.dash_px().map(|(on, off)| (on * crate::layout::MM_PER_CSS_PX, off * crate::layout::MM_PER_CSS_PX)))
 }
 
 /// `fill = "curve"`: shading between this curve and a reference curve in the same track —
@@ -2784,7 +2790,7 @@ fn draw_point_series(
                 let y = y_of(d);
                 // A small diamond, matching the viewer's glyph.
                 ops.push(DrawOp::Fill {
-                    pts: vec![(x, y - 0.7), (x + 0.7, y), (x, y + 0.7), (x - 0.7, y)],
+                    pts: vec![(x, y - POINT_R), (x + POINT_R, y), (x, y + POINT_R), (x - POINT_R, y)],
                     fill: ps.color.clone(),
                     opacity: 1.0,
                 });
@@ -3069,11 +3075,28 @@ fn draw_class_blocks(
     }
 }
 
+/// Half the height of the diamond a point sample is printed as, in the track and in its header.
+const POINT_R: f64 = 0.7;
+
+/// What the colour mark of a header entry is drawn as: the thing the reader will look for in
+/// the track. A header that marks a line, an area and a sample alike with one box says what
+/// colour an entry is and not what it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Mark {
+    /// A curve read by its line: a stroke of that line's thickness and dash.
+    Line { sw: f64, dash: Option<(f64, f64)> },
+    /// An entry read by its area - a stack layer, a class, a box plot, a histogram: a filled box.
+    Area,
+    /// A point series drawn as points: the diamond its samples are printed as.
+    Point,
+}
+
 /// One entry of a printed track header: a curve that has a value axis, or a point series drawn
 /// by value.
 #[derive(Clone)]
 struct HeaderRow {
     name: String,
+    mark: Mark,
     /// The colour the reader sees it in: the line's, or for a stack layer the fill's at the
     /// strength the layer is printed.
     color: String,
@@ -3112,6 +3135,12 @@ fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f3
             let on = &track.curves[axis];
             rows.push(HeaderRow {
                 name: c.curve_name.trim().to_string(),
+                mark: if stacked {
+                    Mark::Area
+                } else {
+                    let (sw, dash) = line_stroke(c);
+                    Mark::Line { sw, dash }
+                },
                 color: if stacked {
                     let (r, g, b) = blend_white(hex_rgb(c.fill_color.as_deref().unwrap_or(&c.color)), c.fill_opacity.unwrap_or(STACK_OPACITY) as f64);
                     format!("#{:02x}{:02x}{:02x}", (r * 255.0).round() as u8, (g * 255.0).round() as u8, (b * 255.0).round() as u8)
@@ -3144,6 +3173,7 @@ fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f3
         for p in track.points.iter().filter(|p| point_display_in(track.kind, p.display.as_deref()) != "text") {
             rows.push(HeaderRow {
                 name: p.item.trim().to_string(),
+                mark: if point_display_in(track.kind, p.display.as_deref()) == "points" { Mark::Point } else { Mark::Area },
                 color: p.color.clone(),
                 scale: (p.min, p.max),
                 log: track.scale_type == ScaleType::Log,
@@ -3215,6 +3245,7 @@ fn class_keys(
                 let (r, g, b) = blend_white(hex_rgb(facies_color(class)), opacity);
                 rows.push(HeaderRow {
                     name: name.clone(),
+                    mark: Mark::Area,
                     color: format!("#{:02x}{:02x}{:02x}", (r * 255.0).round() as u8, (g * 255.0).round() as u8, (b * 255.0).round() as u8),
                     scale: (0.0, 0.0),
                     log: false,
@@ -3339,20 +3370,27 @@ fn scale_runs(rows: &[HeaderRow]) -> Vec<std::ops::Range<usize>> {
     runs
 }
 
+/// The part of the depth column's header cell left to the page's first depth number: the number
+/// is printed 0.6 mm above its tick at a size of 2.6 mm, and the tick of a page that starts on a
+/// round depth is the cell's lower edge. The rest is clear space.
+const DEPTH_NUMBER_ROOM: f64 = 4.2;
+
 /// The header cell of the page's own depth column: the same frame a track header has, and up
 /// it what the column counts in, its unit and the print scale ("MD (ft)  1:500"). The column
 /// is too narrow for that across, so it is written up the cell, as a narrow track's title is,
-/// and in the MIDDLE of it: the first depth number of the page stands on the cell's lower edge.
-/// The scale is left out before the depth is cut.
+/// and in the middle of the part ABOVE the page's first depth number, which stands on the cell's
+/// lower edge (`DEPTH_NUMBER_ROOM`): written over that number neither can be read. The scale is
+/// left out before the depth is cut.
 fn draw_depth_column_header(ops: &mut Vec<DrawOp>, header: &WellHeader, spec: &CompositeSpec, x0: f64, top: f64, bot: f64) {
     ops.push(DrawOp::Rect { x: x0, y: top, w: DEPTH_TRACK_W, h: bot - top, fill: Some("#fafafa".into()), stroke: Some("#333333".into()), sw: 0.2 });
     const SIZE: f64 = 3.0;
-    let room = (bot - top) - 6.0;
+    let (lo, hi) = (top + 1.0, bot - DEPTH_NUMBER_ROOM);
+    let room = hi - lo;
     let depth = if header.depth_unit.is_empty() { "MD".to_string() } else { format!("MD ({})", header.depth_unit) };
     let whole = format!("{depth}  1:{}", spec.scale);
     let text = if text_w(&whole, SIZE, true) <= room { whole } else { depth };
     if let Some((text, size)) = fit_text(&text, SIZE, room, 1.5, true) {
-        let y = (top + bot) / 2.0 + text_w(&text, size, true) / 2.0;
+        let y = (lo + hi) / 2.0 + text_w(&text, size, true) / 2.0;
         ops.push(DrawOp::TextUp { x: x0 + DEPTH_TRACK_W / 2.0 + size * 0.35, y, size, color: "#111111".into(), bold: true, s: text });
     }
 }
@@ -3654,6 +3692,10 @@ fn draw_track_header(
     // where a hatch box is drawn only if the WHOLE name still fits beside it. A layout with no
     // hatch keeps the small marks everywhere. A name beside a box is made smaller before it is
     // cut, like any other.
+    //
+    // One size is the size of the mark's BOX. What is drawn in it is by the entry's kind
+    // (`push_mark`): a stroke for a curve read by its line, a diamond for points, the filled box
+    // for an entry read by its area.
     const HATCH_H: f64 = 2.4;
     const NAME_FLOOR: f64 = 1.5; // the smallest size a name is printed before it is cut
     const RAMP_STEP_W: f64 = 0.9;
@@ -3720,7 +3762,7 @@ fn draw_track_header(
                         }
                         None if lead_w > 0.0 => {
                             let (w, h, top) = if lead_w > SWATCH_W { (HATCH_W, HATCH_H, y - 0.1 - HATCH_H) } else { (SWATCH_W, 1.5, y - 1.6) };
-                            ops.push(DrawOp::Rect { x: x0, y: top, w, h, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 });
+                            push_mark(ops, row, x0, top, w, h);
                         }
                         None => {}
                     }
@@ -3738,6 +3780,22 @@ fn draw_track_header(
                 HeaderLine::More(left_out) => dim(ops, y, format!("+{left_out} more")),
             }
         }
+    }
+}
+
+/// The colour mark of a header entry, in the box every mark of its track has. A curve read by
+/// its line is a stroke of that line across the box - its colour, thickness and dash; a point
+/// series is the diamond its samples are printed as; an entry read by its area is the filled
+/// box. The box is the same for all three, so the names beside them still start in one column.
+fn push_mark(ops: &mut Vec<DrawOp>, row: &HeaderRow, x: f64, top: f64, w: f64, h: f64) {
+    let mid = top + h / 2.0;
+    match row.mark {
+        Mark::Line { sw, dash } => ops.push(DrawOp::Poly { pts: vec![(x, mid), (x + w, mid)], stroke: row.color.clone(), sw: sw.min(h), dash }),
+        Mark::Point => {
+            let (cx, r) = (x + w / 2.0, POINT_R.min(h / 2.0));
+            ops.push(DrawOp::Fill { pts: vec![(cx, mid - r), (cx + r, mid), (cx, mid + r), (cx - r, mid)], fill: row.color.clone(), opacity: 1.0 });
+        }
+        Mark::Area => ops.push(DrawOp::Rect { x, y: top, w, h, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 }),
     }
 }
 
@@ -5952,7 +6010,7 @@ mod tests {
 
         // Past the limit the last line counts what is left out, as any other header does.
         let long: Vec<HeaderRow> = (0..20)
-            .map(|i| HeaderRow { name: format!("F{i}"), color: "#000000".into(), scale: (0.0, 0.0), log: false, ramp: None, hatch: None, layer: false })
+            .map(|i| HeaderRow { name: format!("F{i}"), mark: Mark::Area, color: "#000000".into(), scale: (0.0, 0.0), log: false, ramp: None, hatch: None, layer: false })
             .collect();
         let narrow = class_key_columns(&long, 0.0, 6.0, false);
         assert_eq!(narrow.len(), 1, "a track with room for one name across is one column");
@@ -5974,6 +6032,19 @@ mod tests {
         conn.execute("UPDATE zones SET top_depth = 500.0, bottom_depth = 600.0 WHERE zone_name = 'Upper Sand'", []).unwrap();
         crate::formation::ensure_order(&conn, true).unwrap();
         assert!(class_keys(&conn, WELL, &layout, &frames, 100.0, 400.0).is_empty(), "names that may not fit are not printed");
+    }
+
+    /// The box a header mark stands in, and its colour, whatever the mark is drawn as: a filled
+    /// box, a line's stroke across the box, or a sample's diamond in its middle. Where a mark is
+    /// and how large its box is are one question for all three. For a header drawn from x = 0.
+    fn mark_box(op: &DrawOp) -> Option<(String, f64, f64, f64, f64)> {
+        let sized = |w: f64| [(SWATCH_W, 1.5), (HATCH_W, 2.4)].into_iter().find(|(width, _)| (w - width).abs() < 1e-9);
+        match op {
+            DrawOp::Rect { x, y, w, h, fill: Some(fill), .. } => sized(*w).filter(|(_, height)| height == h).map(|(w, h)| (fill.clone(), *x, *y, w, h)),
+            DrawOp::Poly { pts, stroke, .. } if pts.len() == 2 && pts[0].1 == pts[1].1 => sized(pts[1].0 - pts[0].0).map(|(w, h)| (stroke.clone(), pts[0].0, pts[0].1 - h / 2.0, w, h)),
+            DrawOp::Fill { pts, fill, .. } if pts.len() == 4 && pts[0].0 == pts[2].0 => sized(2.0 * (pts[0].0 - 0.8)).map(|(w, h)| (fill.clone(), 0.8, pts[1].1 - h / 2.0, w, h)),
+            _ => None,
+        }
     }
 
     /// A shading that carries a hatch is told from its neighbours by the hatch as much as by the
@@ -6001,7 +6072,7 @@ mod tests {
             ops.iter().filter_map(|op| match op { DrawOp::Hatch { pts, pattern } => Some((*pattern, pts.clone())), _ => None }).collect()
         };
         let plain = |ops: &[DrawOp]| -> Vec<String> {
-            ops.iter().skip(1).filter_map(|op| match op { DrawOp::Rect { fill: Some(fill), h, .. } if *h == 1.5 => Some(fill.clone()), _ => None }).collect()
+            ops.iter().skip(1).filter_map(mark_box).filter(|mark| mark.4 == 1.5).map(|mark| mark.0).collect()
         };
         let column = |patterns: [Option<&str>; 2], edge: Option<&str>| {
             track(serde_json::json!({
@@ -6042,8 +6113,9 @@ mod tests {
         // line, and no small swatch is left.
         assert!(plain(&ops).is_empty(), "no small swatch beside the boxes: {:?}", plain(&ops));
         let box_of = |ops: &[DrawOp], colour: &str| -> Vec<(f64, f64, f64, f64)> {
-            ops.iter().filter_map(|op| match op { DrawOp::Rect { x, y, w, h, fill: Some(fill), .. } if fill == colour => Some((*x, *y, *w, *h)), _ => None }).collect()
+            ops.iter().skip(1).filter_map(mark_box).filter(|mark| mark.0 == colour).map(|mark| (mark.1, mark.2, mark.3, mark.4)).collect()
         };
+        assert!(ops.iter().any(|op| matches!(op, DrawOp::Poly { stroke, .. } if stroke == "#008000")), "the curve read by its line is marked with a stroke");
         for (name, colour) in [("VOL_CALCITE", "#26ffff"), ("GR", "#008000")] {
             let boxes = box_of(&ops, colour);
             let pitch = line_of(&ops, name) - line;
@@ -6303,7 +6375,7 @@ mod tests {
         let (ops, _) = header(&mixed("CALI"), 40.0);
         let column = 0.8 + 4.4 + 0.6 + 4.4 + 0.6;
         assert!((name_x(&ops, "GR") - column).abs() < 1e-9 && (name_x(&ops, "CALI") - column).abs() < 1e-9, "GR at {}, CALI at {}", name_x(&ops, "GR"), name_x(&ops, "CALI"));
-        let swatch_x: Vec<f64> = ops.iter().skip(1).filter_map(|op| match op { DrawOp::Rect { fill: Some(_), x, h, .. } if *h == 2.4 => Some(*x), _ => None }).collect();
+        let swatch_x: Vec<f64> = ops.iter().skip(1).filter_map(mark_box).filter(|mark| mark.4 == 2.4).map(|mark| mark.1).collect();
         assert_eq!(swatch_x, vec![0.8, 0.8], "both marks start at the left edge");
         // Two plain curves: the column is one swatch wide.
         let (ops, _) = header(&titled("Porosity"), 30.0);
@@ -6332,8 +6404,10 @@ mod tests {
         let texts = |ops: &[DrawOp]| -> Vec<String> {
             ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect()
         };
+        // The colour marks in the order they are drawn: a filled box, a step of a ramp, or the
+        // stroke of a curve read by its line.
         let swatches = |ops: &[DrawOp]| -> Vec<String> {
-            ops.iter().skip(1).filter_map(|op| match op { DrawOp::Rect { fill: Some(fill), .. } => Some(fill.clone()), _ => None }).collect()
+            ops.iter().skip(1).filter_map(|op| match op { DrawOp::Rect { fill: Some(fill), .. } => Some(fill.clone()), DrawOp::Poly { stroke, .. } => Some(stroke.clone()), _ => None }).collect()
         };
         let header_with = |t: &crate::layout::Track, width: f64, height: f64, shown: &dyn Fn(usize) -> Option<(f32, f32)>| {
             let mut ops = Vec::new();
@@ -6395,7 +6469,7 @@ mod tests {
         assert!(ops.iter().all(|op| !matches!(op, DrawOp::Text { s, color, .. } if s == "NPHI" && color != "#111111")), "a name is printed in ink, not in the curve's colour");
         assert_fits(&ops, 24.0);
         // Each swatch sits on the line of its own name.
-        let swatch_line = |colour: &str| ops.iter().find_map(|op| match op { DrawOp::Rect { fill: Some(fill), y, .. } if fill == colour => Some(*y + 1.6), _ => None }).unwrap();
+        let swatch_line = |colour: &str| ops.iter().filter_map(mark_box).find(|mark| mark.0 == colour).map(|mark| mark.2 + 1.6).unwrap();
         assert!((swatch_line("#0000ff") - line_of("NPHI")).abs() < 1e-9 && (swatch_line("#ff0000") - line_of("RT")).abs() < 1e-9);
         // Each scale line prints its own curve's converted scale, by its place in the track.
         let converted = header_with(&pair, 24.0, band, &|index| (index == 2).then_some((32.0, 212.0)));
@@ -6467,6 +6541,9 @@ mod tests {
             for pair in ops.windows(2) {
                 if let (DrawOp::Rect { x, w, h, .. }, DrawOp::Text { x: name_x, s, .. }) = (&pair[0], &pair[1]) {
                     assert!(*h != 1.5 || *name_x >= x + w - 1e-9, "'{s}' starts at {name_x:.2}, inside the swatch that ends at {:.2}", x + w);
+                }
+                if let (DrawOp::Poly { pts, .. }, DrawOp::Text { x: name_x, s, .. }) = (&pair[0], &pair[1]) {
+                    assert!(*name_x >= pts[1].0 - 1e-9, "'{s}' starts at {name_x:.2}, inside the stroke that ends at {:.2}", pts[1].0);
                 }
             }
         }
@@ -7679,14 +7756,102 @@ mod tests {
         assert_eq!(texts.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["MD (ft)  1:500"]);
         let long = text_w("MD (ft)  1:500", 3.0, true);
         assert!(texts[0].1 > 15.0 && texts[0].1 < 15.0 + DEPTH_TRACK_W, "inside the column");
-        assert!((texts[0].2 - long / 2.0 - 62.5).abs() < 1e-9 && texts[0].2 - long > 40.0 && texts[0].2 < 85.0 - 3.0, "written up the middle of the cell, clear of the first depth number on its lower edge");
-        // A short band: the scale goes, the depth and its unit stay whole.
-        assert_eq!(drawn("ft", 40.0, 62.0).1.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["MD (ft)"]);
+        // The text is in the middle of the part above the first depth number's strip, and never
+        // reaches into that strip: the number stands on the cell's lower edge.
+        let (lo, hi) = (40.0 + 1.0, 85.0 - DEPTH_NUMBER_ROOM);
+        assert!((texts[0].2 - long / 2.0 - (lo + hi) / 2.0).abs() < 1e-9 && texts[0].2 - long >= lo, "written up the middle of the room above the number");
+        assert!(DEPTH_NUMBER_ROOM >= 0.6 + 2.6 + 0.5, "the strip holds the number, its lift above the tick and clear space");
+        // A short band: the scale goes, the depth and its unit stay whole - and still clear.
+        for (top, bot) in [(40.0, 85.0), (40.0, 60.0), (40.0, 52.0)] {
+            for (text, _, start) in drawn("ft", top, bot).1 {
+                assert!(start <= bot - DEPTH_NUMBER_ROOM + 1e-9, "'{text}' in a cell of {} mm reaches into the first depth number's strip", bot - top);
+            }
+        }
+        assert_eq!(drawn("ft", 40.0, 60.0).1.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["MD (ft)"]);
         // No unit held: none is stated.
         assert_eq!(drawn("", 40.0, 85.0).1.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["MD  1:500"]);
         // And the page draws it: the cell is part of every page, not of the first alone.
         let production = crate::core_ancestry_tests::production_rust(include_str!("composite.rs"));
         assert!(production.contains("draw_depth_column_header(&mut ops, header, spec, area_x0, track_top, grid_top);"));
+    }
+
+    /// The colour mark of a header entry is drawn as what the entry is: a stroke of the line for a
+    /// curve read by its line, with that line's thickness and dash; the diamond of a sample for a
+    /// point series drawn as points; a filled box for anything read by its area. One box for all
+    /// three said what colour an entry was and not what to look for in the track. Pinned from
+    /// both sides: each kind gets its own shape and no other, the stroke is the one the track
+    /// draws the line with, and all three keep the one footprint, so the names still start in
+    /// one column.
+    #[test]
+    fn a_header_mark_is_a_line_for_a_curve_a_diamond_for_points_and_a_box_for_an_area() {
+        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
+        let lines = track(serde_json::json!({
+            "title": "Porosity", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [
+                { "curve_name": "PHIT", "color": "#0000ff", "min": 0.0, "max": 0.5, "line_width": 2.0, "line_dash": "dash" },
+                { "curve_name": "PHIE", "color": "#111111", "min": 0.0, "max": 0.6 }
+            ],
+            "points": [{ "source": "core", "item": "CPOR", "color": "#008000", "min": 0.0, "max": 0.7 }]
+        }));
+        let stack = track(serde_json::json!({
+            "title": "Lithology", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [
+                { "curve_name": "VOL_QUARTZ", "color": "#ffff00", "min": 0.0, "max": 1.0, "fill": "stack" },
+                { "curve_name": "VOL_CLAY", "color": "#808080", "min": 0.0, "max": 1.0, "fill": "stack" }
+            ]
+        }));
+        let boxes = track(serde_json::json!({
+            "title": "Core", "kind": "point_data", "width_weight": 1.0, "scale_type": "linear", "curves": [],
+            "points": [
+                { "source": "core", "item": "CPERM", "color": "#aa0000", "min": 0.0, "max": 1.0, "display": "box" },
+                { "source": "core", "item": "CGD", "color": "#00aa00", "min": 2.0, "max": 3.0 }
+            ]
+        }));
+        let kinds = |t: &crate::layout::Track| header_rows(t, &|_| None).iter().map(|row| row.mark).collect::<Vec<_>>();
+        let (thick, dash) = line_stroke(&lines.curves[0]);
+        assert_eq!((thick, line_stroke(&lines.curves[1])), (CURVE_LINE_MM * 2.0, (CURVE_LINE_MM, None)));
+        assert!(dash.is_some(), "a dashed line has a dashed mark");
+        assert_eq!(kinds(&lines), [Mark::Line { sw: thick, dash }, Mark::Line { sw: CURVE_LINE_MM, dash: None }, Mark::Point], "a curve is a line and core plugs over it are points");
+        assert_eq!(kinds(&stack), [Mark::Area, Mark::Area], "a layer is read by its area");
+        assert_eq!(kinds(&boxes), [Mark::Area, Mark::Point], "a box plot is an area; samples are points");
+
+        // Drawn: each kind as its own shape, in the one footprint of the track's marks.
+        let draw = |t: &crate::layout::Track, boxed: bool| {
+            let mut ops = Vec::new();
+            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 40.0, &|_| None, None, boxed, &[]);
+            ops
+        };
+        for (boxed, width) in [(false, SWATCH_W), (true, HATCH_W)] {
+            let ops = draw(&lines, boxed);
+            let strokes: Vec<_> = ops.iter().filter_map(|op| match op { DrawOp::Poly { pts, stroke, sw, dash } => Some((pts.clone(), stroke.clone(), *sw, *dash)), _ => None }).collect();
+            assert_eq!(strokes.len(), 2, "one stroke for each curve");
+            assert_eq!((strokes[0].1.as_str(), strokes[0].2, strokes[0].3), ("#0000ff", thick, dash), "the line's own colour, thickness and dash");
+            assert_eq!((strokes[1].1.as_str(), strokes[1].2, strokes[1].3), ("#111111", CURVE_LINE_MM, None));
+            for (pts, ..) in &strokes {
+                assert!(pts.len() == 2 && pts[0].1 == pts[1].1 && (pts[1].0 - pts[0].0 - width).abs() < 1e-9 && (pts[0].0 - 0.8).abs() < 1e-9, "a level stroke across the mark's box: {pts:?}");
+            }
+            let diamonds: Vec<_> = ops.iter().filter_map(|op| match op { DrawOp::Fill { pts, fill, .. } => Some((pts.clone(), fill.clone())), _ => None }).collect();
+            assert_eq!(diamonds.len(), 1, "one diamond for the point series");
+            let (pts, fill) = &diamonds[0];
+            assert_eq!(fill, "#008000");
+            assert!(pts.len() == 4 && (pts[1].0 - pts[3].0 - 2.0 * POINT_R).abs() < 1e-9 && (pts[0].0 - (0.8 + width / 2.0)).abs() < 1e-9, "the sample's own diamond, in the middle of the box: {pts:?}");
+            // No curve and no point series is marked with a filled box any more.
+            assert!(!ops.iter().any(|op| matches!(op, DrawOp::Rect { fill: Some(fill), .. } if fill != "#fafafa")), "no filled box in a header of lines and points");
+            // The names start in one column after the marks, as they did.
+            let names: Vec<f64> = ops.iter().filter_map(|op| match op { DrawOp::Text { s, x, anchor: Anchor::Start, .. } if ["PHIT", "PHIE", "CPOR"].contains(&s.as_str()) => Some(*x), _ => None }).collect();
+            assert!(names.len() == 3 && names.iter().all(|x| (*x - (0.8 + width + SWATCH_GAP)).abs() < 1e-9), "names after the marks, in one column: {names:?}");
+        }
+        // A layer keeps the filled box, and so does a box plot; a header of areas draws no stroke.
+        let ops = draw(&stack, false);
+        assert_eq!(ops.iter().filter(|op| matches!(op, DrawOp::Rect { fill: Some(fill), w, .. } if fill != "#fafafa" && *w == SWATCH_W)).count(), 2);
+        assert!(!ops.iter().any(|op| matches!(op, DrawOp::Poly { .. })));
+        let ops = draw(&boxes, false);
+        assert_eq!(ops.iter().filter(|op| matches!(op, DrawOp::Rect { fill: Some(fill), .. } if fill == "#aa0000")).count(), 1);
+        assert_eq!(ops.iter().filter(|op| matches!(op, DrawOp::Fill { fill, .. } if fill == "#00aa00")).count(), 1);
+        // The track draws its line with the same stroke, and its samples with the same diamond.
+        let production = crate::core_ancestry_tests::production_rust(include_str!("composite.rs"));
+        assert!(production.contains("let (sw, dash) = line_stroke(cs);"), "the track's line and its mark share one stroke");
+        assert!(production.contains("pts: vec![(x, y - POINT_R), (x + POINT_R, y), (x, y + POINT_R), (x - POINT_R, y)],"), "the sample and its mark share one size");
     }
 
     /// A narrow track that lists nothing - a flag, a column of test labels - is titled UP its
