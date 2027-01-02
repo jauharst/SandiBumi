@@ -152,6 +152,11 @@ fn complete_chain_sets(
         .collect();
     let modules: Vec<&str> = steps.iter().map(|step| step.module.as_str()).collect();
     let module_identity = format!("workflow: {}", modules.join(" -> "));
+    // The chain's own log set is created under `set_name` before any step reads. Where that is
+    // also the input set's name, every step finds a computed set of the name and is never handed
+    // to the imported set's frame, so nothing an earlier step wrote is read from a delivery.
+    let output_takes_input_name =
+        input_set.is_some_and(|name| name.trim().eq_ignore_ascii_case(set_name.trim()));
     let mut complete = Vec::with_capacity(well_ids.len());
 
     for well_id in well_ids {
@@ -263,7 +268,15 @@ fn complete_chain_sets(
                     .iter()
                     .find(|arg| arg.name == arg_name)
                     .filter(|arg| !arg.accepted_shale_clay_quantities.is_empty());
-                if produced.contains(&curve) {
+                // A name an earlier step writes is the chain's own curve, unless the imported
+                // input set holds it: the reader then takes the set's curve, whatever an earlier
+                // step wrote, and the general arm below records that one. This record is planned
+                // before any step runs, so the question is asked of the set here, through the
+                // function the general resolver asks it through.
+                let chain_own = produced.contains(&curve)
+                    && (output_takes_input_name
+                        || crate::ancestry::imported_set_input(conn, well_id, &argument, &curve, input_set)?.is_none());
+                if chain_own {
                     let input = crate::ancestry::AncestryInput {
                         well_id: well_id.to_string(),
                         argument,
@@ -1454,6 +1467,147 @@ mod tests {
             }
             other => panic!("a zone of no thickness was recorded: {other:?}"),
         }
+    }
+
+    /// **A chain step's input record names the curve the step read, also where an earlier step
+    /// of the chain wrote a curve of that name.**
+    ///
+    /// A chain run on an imported log set reads a curve that set holds from the set, by exact
+    /// mnemonic, whatever else carries the name - an earlier step's output included. The chain
+    /// plans its record before any step runs, and it used to mark every input an earlier step
+    /// produces as the chain's own without asking the set: the value came from the delivery and
+    /// the record named the chain's curve.
+    ///
+    /// Both sides, on two wells with the same logs and the same two steps. In the first the
+    /// delivery holds a VSH, so step 2 reads it and the record names it. In the second the
+    /// delivery holds no VSH, so step 2 reads step 1's and the record names the chain's own. A
+    /// record that always named the chain's curve fails the first well; one that named the
+    /// delivery whenever a set is given fails the second.
+    ///
+    /// And a third case, because the record is planned before the chain's own log set exists
+    /// and the reader runs after: where the output set carries the input set's name, the reader
+    /// is never on the imported frame, so the first well's record names the chain's own too.
+    #[test]
+    fn a_chain_step_on_an_imported_set_records_the_sets_curve_where_the_set_holds_the_name_and_the_chains_own_where_it_does_not() {
+        let conn = Connection::open_in_memory().unwrap();
+        db::create_schema(&conn).unwrap();
+        let depth: Vec<f32> = (0..200).map(|i| 1000.0 + i as f32 * 0.5).collect();
+        let deliver = |well: &str, mnemonic: &str, family: Option<&str>, value: f32| -> String {
+            let id = db::upsert_curve_meta(&conn, well, "DELIVERED", mnemonic, Some("V/V"), family, Some("fixture"), None).unwrap();
+            db::insert_curve_samples(&conn, &id, &depth, &vec![value; depth.len()]).unwrap();
+            id
+        };
+        let verified = |well: &str| {
+            conn.execute(
+                "INSERT INTO import_sets (well_id, set_name, declared_sampling_style, effective_sampling_style, sampling_verified) VALUES (?1, 'DELIVERED', 'CONTINUOUS_REGULAR', 'CONTINUOUS_REGULAR', true)",
+                params![well],
+            )
+            .unwrap();
+        };
+        let held = seed_well(&conn);
+        let delivered_vsh = deliver(&held, "VSH", Some("VSH"), 0.9);
+        verified(&held);
+        let not_held = seed_well(&conn);
+        deliver(&not_held, "KLOG", None, 5.0);
+        verified(&not_held);
+
+        let db = Mutex::new(conn);
+        let reg = new_registry();
+        let job = U::new_v4();
+        let cancel = register(&reg, job);
+        let wells = [held.clone(), not_held.clone()];
+        run_chain(&db, &crate::reader_pool::ReaderPool::new(), &reg, job, &cancel, &[step("vsh_gr"), step("phi_dn")], &wells, None, Some("DELIVERED"), &test_custody(), None);
+        match status(&reg, job).unwrap() {
+            ChainStatus::Completed { steps_run, errors, .. } => {
+                assert_eq!(steps_run, 2);
+                assert!(errors.is_empty(), "unexpected errors: {errors:?}");
+            }
+            other => panic!("expected Completed, got {other:?}"),
+        }
+
+        let conn = db.lock().unwrap();
+        let written = |well: &str, curve: &str| -> Vec<f32> {
+            let mut statement = conn
+                .prepare("SELECT value FROM computed_curves WHERE well_id = ?1 AND curve_name = ?2 ORDER BY depth")
+                .unwrap();
+            let rows = statement.query_map(params![well, curve], |row| row.get::<_, f32>(0)).unwrap();
+            rows.collect::<duckdb::Result<_>>().unwrap()
+        };
+        let chain_set = |well: &str, set: &str| -> (String, crate::ancestry::CurveAncestry) {
+            let (set_id, params_json): (String, String) = conn
+                .query_row(
+                    "SELECT CAST(set_id AS VARCHAR), params_json FROM log_sets WHERE well_id = ?1 AND set_name = ?2 AND module LIKE 'workflow:%' ORDER BY version DESC LIMIT 1",
+                    params![well, set],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            (set_id, crate::ancestry::parse_curve_ancestry(&params_json).unwrap())
+        };
+        let step_two_vsh = |ancestry: &crate::ancestry::CurveAncestry| {
+            ancestry.inputs.iter().find(|input| input.argument == "step[2].VSH").cloned().expect("step 2 records its VSH input")
+        };
+        let quantity = |ancestry: &crate::ancestry::CurveAncestry| {
+            ancestry.parameters.iter().find(|parameter| parameter.name == "step[2].INPUT_QUANTITY.VSH").and_then(|parameter| parameter.value.as_str().map(str::to_string))
+        };
+
+        // Step 1 wrote the same VSH in both wells: the logs are the same.
+        let own_vsh = written(&held, "VSH");
+        assert_eq!(own_vsh.len(), depth.len());
+        assert_eq!(own_vsh, written(&not_held, "VSH"));
+        assert!(own_vsh.iter().all(|value| (value - 0.9).abs() > 0.05), "the fixture must tell the two VSH apart");
+
+        // What step 2 read, asked of the reader with the step's own arguments.
+        let (held_set, held_record) = chain_set(&held, "INTERP");
+        let (not_held_set, not_held_record) = chain_set(&not_held, "INTERP");
+        let read = |well: &str, own: &str| -> Vec<f32> {
+            crate::equations::fetch_curve_frame_from_set(&conn, well, &["VSH".to_string()], Some("DELIVERED"), Some(own)).unwrap().1["VSH"].clone()
+        };
+        assert_eq!(read(&held, &held_set), vec![0.9; depth.len()], "the set holds VSH, so the step read the delivery's");
+        assert_eq!(read(&not_held, &not_held_set), own_vsh, "the set holds no VSH, so the step read step 1's");
+        // And it shows in what step 2 wrote: same logs, same steps, another VSH.
+        assert_ne!(written(&held, "PHIE_DN_LIM"), written(&not_held, "PHIE_DN_LIM"));
+
+        // The record names the curve that was read.
+        let from_set = step_two_vsh(&held_record);
+        assert_eq!(
+            (from_set.log_set.as_str(), from_set.chosen_curve_id.as_deref()),
+            ("DELIVERED", Some(delivered_vsh.as_str())),
+            "the value came from the delivery and the record must say so"
+        );
+        let from_chain = step_two_vsh(&not_held_record);
+        assert_eq!(from_chain.set_id, not_held_set, "a name only the earlier step holds is the chain's own");
+        assert_eq!(from_chain.chosen_curve_id, Some(format!("computed:{not_held_set}:VSH")));
+        assert_eq!(from_chain.log_set, "INTERP");
+        // The quantity recorded for the input is that of the curve that was read, in both.
+        assert_eq!(quantity(&held_record).as_deref(), Some("VSH"));
+        assert_eq!(quantity(&not_held_record).as_deref(), Some("VSH"));
+
+        // The chain's output set carrying the input set's own name. The chain's log set exists
+        // before any step reads, so every step finds a computed set of that name and is not
+        // handed to the imported frame: step 2 reads step 1's VSH, and the record names the
+        // chain's own - in the well whose delivery holds a VSH too.
+        drop(conn);
+        let job = U::new_v4();
+        let cancel = register(&reg, job);
+        run_chain(&db, &crate::reader_pool::ReaderPool::new(), &reg, job, &cancel, &[step("vsh_gr"), step("phi_dn")], &[held.clone()], Some("DELIVERED"), Some("DELIVERED"), &test_custody(), None);
+        assert!(matches!(status(&reg, job).unwrap(), ChainStatus::Completed { ref errors, .. } if errors.is_empty()), "{:?}", status(&reg, job));
+        let conn = db.lock().unwrap();
+        let (same_name_set, same_name_record): (String, String) = conn
+            .query_row(
+                "SELECT CAST(set_id AS VARCHAR), params_json FROM log_sets WHERE well_id = ?1 AND set_name = 'DELIVERED' AND module LIKE 'workflow:%' ORDER BY version DESC LIMIT 1",
+                params![held],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        let (_, columns) = crate::equations::fetch_curve_frame_from_set(&conn, &held, &["VSH".to_string()], Some("DELIVERED"), Some(&same_name_set)).unwrap();
+        assert_eq!(columns["VSH"], own_vsh, "with a computed set of the name, the step read step 1's");
+        let same_name_input = crate::ancestry::parse_curve_ancestry(&same_name_record)
+            .unwrap()
+            .inputs
+            .into_iter()
+            .find(|input| input.argument == "step[2].VSH")
+            .expect("step 2 records its VSH input");
+        assert_eq!(same_name_input.chosen_curve_id, Some(format!("computed:{same_name_set}:VSH")));
     }
 
     #[test]

@@ -23750,3 +23750,20 @@ nothing on screen said so. Now it is said, before the run and after it.
       "Done" there.
 - [ ] **Run a workflow whose step takes such an input.** The Processing panel says the same for
       that well. The Workflow Builder pane itself shows no warning before the run: not done here.
+
+## Workflow: a step's history names the delivered curve where the step read it (2027-01-02)
+
+Workflow Builder, with an imported log set chosen as the input set. Where an earlier step of the
+workflow writes a curve and the imported set also holds a curve of that name, the later step
+reads the imported set's curve. That is the rule for any run on an imported set, and it did not
+change. The fault was in the history: the workflow recorded the earlier step's curve as the
+input. Measured on a test well: step 2 read a delivered VSH of 0.9, and the history named step
+1's VSH. The computed values were right; only the record was wrong. Records already written are
+not changed.
+
+- [ ] **Run a two-step workflow (VSH from Gamma Ray, then a porosity that reads VSH) with an
+      imported set that holds its own VSH as the input set.** In the Curve Catalog, open the
+      history of the porosity: its VSH input is listed under the imported set.
+- [ ] **Run the same workflow with an imported set that holds no VSH.** The VSH input is listed
+      under the workflow's own output set, as before.
+- [ ] **Run the same workflow with no input set.** Same result and same history as before.
