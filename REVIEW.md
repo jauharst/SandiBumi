@@ -23723,3 +23723,32 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Look at a core point series in a header**: its mark is a small diamond, as the plugs
       are drawn in the track.
 - [ ] **Press the track-header button** (full, compact, titles only): each mode still works.
+
+## Composite and log view: the track titles share one cell, as tall as the longest title (2027-01-02)
+
+You asked, on a printed composite: "for log headers, make lower outline equalized follow most
+bottom / most long sentence". The rule under a track's title was drawn under that track's own
+last title line, so it stepped up under every one-line title. It is now at one height for the
+whole layout, under the last line of the longest title. Nothing is set by hand: it follows
+from the titles and the track widths.
+
+- [ ] **Print a composite with a layout that mixes one-line and two-line titles** (any SandiMin
+      layout with "GR / Wet clay / SP" or "Density / Neutron / Sonic" beside "Lithology").
+      The line under the titles is at one height across the page. A one-line title still
+      starts on the first line, with room under it down to the line.
+- [ ] **Look at the mineral column's header on that print.** Its names start under the line,
+      not higher than in the tracks beside it, and none is printed over the line.
+- [ ] **Look at a track with one curve** (caliper, quality). It has no line under its title,
+      as before: the title, then the two ends of its scale at the bottom.
+- [ ] **Look at a narrow flag track.** Its title is still written up the header and is not
+      counted: a long flag title does not make the title row taller.
+- [ ] **Print a layout whose titles are all one line** (the built-in Standard layout). The
+      header is what it was before this change.
+- [ ] **Check the page count of a long print.** Where the longest title is over a short list
+      and the longest list is under a one-line title, the header band is taller than before
+      by 3.2 mm a page for each line the longest title takes past the first. That is the room
+      the shared line needs.
+- [ ] **Open the same layout in a log view.** Under every title the curve names start at one
+      height. Drag a track narrower until its title wraps: the other tracks' names move down
+      with it. Widen it again: they move back up.
+- [ ] **Make the pane wider and narrower.** The names stay level as titles wrap and unwrap.

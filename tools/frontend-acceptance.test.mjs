@@ -4562,3 +4562,51 @@ test("neighbours_on_one_scale_share_one_scale_line_in_the_track_header_and_a_hea
   assert.ok(/transform:\s*rotate\(45deg\);/.test(rule(".legend-dot.points")), "a point series is marked by a diamond");
   assert.ok(/display:\s*contents;/.test(rule(".track-headers.compact .curve-entry")), "in compact mode each name is a chip of its own");
 });
+
+// The title cells of the log view's track headers are ONE height, the tallest title's, as the
+// rule under the titles is at one height in print (`composite.rs::header_band`): under a
+// one-line title the names started higher than under the two-line title beside it. Pinned from
+// both sides: titles left at their own heights fail the first check, and a cell that kept an
+// earlier measurement fails the second, where the wrapped title has gone back to one line.
+test("the_rule_under_the_track_titles_is_at_one_height_set_by_the_longest_title_of_the_layout", async () => {
+  const { equalizeTitleCells } = await load("/src/ui/viewerChrome.ts");
+  // A title is as tall as its own lines, or as its minimum height where that is more - what a
+  // browser reports for it.
+  const title = (lines, upright = false) => ({
+    lines, upright, style: { minHeight: "" },
+    get offsetHeight() { return Math.max(this.lines * 13 + 2, parseInt(this.style.minHeight) || 0); },
+  });
+  const across = (t) => !t.upright;
+  const heights = (row) => row.map((t) => t.style.minHeight);
+
+  // One-line titles beside a two-line one: every cell is the two-line title's height. A title
+  // written up its header takes no line across: it is not measured and not changed.
+  const mixed = [title(1), title(2), title(1), title(7, true)];
+  equalizeTitleCells(mixed, across);
+  assert.deepEqual(heights(mixed), ["28px", "28px", "28px", ""]);
+  assert.ok(mixed.slice(0, 3).every((t) => t.offsetHeight === 28), "the names under every title start at one height");
+
+  // The pane is made wider and the long title fits on one line again: the cells follow it down.
+  mixed[1].lines = 1;
+  equalizeTitleCells(mixed, across);
+  assert.deepEqual(heights(mixed), ["15px", "15px", "15px", ""], "an earlier measurement is not kept");
+
+  // Every title on one line: each cell is the height its title already had, so nothing moves.
+  const plain = [title(1), title(1)];
+  equalizeTitleCells(plain, across);
+  assert.ok(plain.every((t) => t.offsetHeight === 15));
+  // A pane that is not in the page has nothing to measure and is left alone.
+  const detached = [{ style: { minHeight: "" }, offsetHeight: 0 }, { style: { minHeight: "" }, offsetHeight: 0 }];
+  equalizeTitleCells(detached, across);
+  assert.deepEqual(heights(detached), ["", ""]);
+
+  // It is measured when the headers are built and again when the pane changes size, because a
+  // title wraps by its track's width.
+  const read = async (rel) => (await readFile(new URL(rel, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const chrome = await read("../src/ui/viewerChrome.ts");
+  const built = chrome.slice(chrome.indexOf("export function renderTrackHeaders("), chrome.indexOf("export function equalizeTitleCells("));
+  assert.ok(built.includes('equalizeTitleCells(container.querySelectorAll<HTMLElement>(".track-header-title"));'));
+  const panel = await read("../src/ui/logViewPanel.ts");
+  const resized = panel.slice(panel.indexOf("this.resizeObserver = new ResizeObserver(() => {"), panel.indexOf("this.resizeObserver.observe(body);"));
+  assert.ok(resized.includes('equalizeTitleCells(this.headersEl.querySelectorAll<HTMLElement>(".track-header-title"));'));
+});

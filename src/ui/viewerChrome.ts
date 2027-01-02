@@ -109,6 +109,25 @@ export function renderTrackHeaders(
 
     container.appendChild(header);
   });
+  equalizeTitleCells(container.querySelectorAll<HTMLElement>(".track-header-title"));
+}
+
+/** The title cells of a header strip are ONE height, the tallest title's, so the names under a
+ *  one-line title start where they start under a two-line one - as the rule under the titles is
+ *  at one height in print (`composite.rs::header_band`). A title wraps by its track's width, so
+ *  this is measured, and measured again whenever the strip changes size. A title written up its
+ *  header takes no line across and is left alone. `across` says which titles are written
+ *  across. */
+export function equalizeTitleCells(
+  titles: Iterable<HTMLElement>,
+  across: (title: HTMLElement) => boolean = (title) => getComputedStyle(title).writingMode.startsWith("horizontal"),
+): void {
+  const all = [...titles];
+  for (const title of all) title.style.minHeight = "";
+  const row = all.filter(across);
+  const tallest = Math.max(0, ...row.map((title) => title.offsetHeight));
+  // Nothing to measure while the pane is not in the page: leave the titles as they are.
+  if (tallest > 0) for (const title of row) title.style.minHeight = `${tallest}px`;
 }
 
 /** What closes a run of header entries: the scale the entries above it share, or a note where

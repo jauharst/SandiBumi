@@ -41,7 +41,7 @@ import { classKey, type ClassKey } from "./classLabels";
 import { coreOverlayItem, loadCurveUnits } from "./plotCommon";
 import { HighlightsOverlay } from "./highlightsOverlay";
 import { TopsEditor } from "./topsEditor";
-import { renderDepthAxis, renderReadout, renderReportHeader, renderTrackHeaders } from "./viewerChrome";
+import { equalizeTitleCells, renderDepthAxis, renderReadout, renderReportHeader, renderTrackHeaders } from "./viewerChrome";
 import {
   applyPlotChannelPolicy,
   type PlotChannelPolicyReport,
@@ -492,6 +492,8 @@ export class LogViewPanel {
     }
 
     this.resizeObserver = new ResizeObserver(() => {
+      // A title wraps by its track's width, so the shared title cell is measured again.
+      equalizeTitleCells(this.headersEl.querySelectorAll<HTMLElement>(".track-header-title"));
       this.renderer?.resize();
       this.refreshDepthAxis();
       this.drawCoreOverlay();

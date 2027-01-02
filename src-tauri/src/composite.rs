@@ -945,7 +945,8 @@ fn build_page(
     let area_x1 = pw - MARGIN_R;
     let tracks_x0 = area_x0 + DEPTH_TRACK_W;
     let track_top = header_bottom;
-    let grid_top = track_top + track_header_h(&spec.layout, area_x1 - tracks_x0, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied(), class_keys);
+    let (band, title_cell) = header_band(&spec.layout, area_x1 - tracks_x0, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied(), class_keys);
+    let grid_top = track_top + band;
     let grid_bot = ph - MARGIN_B;
 
     let y_of = |d: f32| grid_top + (d - page_top) as f64 * mm_per_unit;
@@ -1211,6 +1212,7 @@ fn build_page(
             scale_units.get(&track.title).map(String::as_str),
             header_boxed,
             class_keys.get(&ti).map_or(&[][..], Vec::as_slice),
+            title_cell,
         );
     }
 
@@ -3400,34 +3402,43 @@ fn draw_depth_column_header(ops: &mut Vec<DrawOp>, header: &WellHeader, spec: &C
 /// One height for the whole layout, so every track's grid starts at the same place. `shown` is
 /// the converted scale of a curve by the position of its track and its own - the SAME scales
 /// the headers are then drawn with, because which names share a scale line depends on them.
-/// `avail` is the width all the tracks share: a title wraps by its track's width, and every
-/// line it takes past the first is added to what that track needs.
+/// `avail` is the width all the tracks share: a title wraps by its track's width.
 fn track_header_h(layout: &crate::layout::Layout, avail: f64, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>, keys: &ClassKeys) -> f64 {
+    header_band(layout, avail, shown, keys).0
+}
+
+/// The height of the track-header band and the number of lines its TITLE CELL has. The title
+/// cell is one height for the layout too: as many lines as the longest title written across
+/// takes at the width its track will have, so the rule under the titles is at one height in
+/// every track and does not step up under each one-line title. The band is the fullest list
+/// under that cell - the lines of a header stand on the band's lower edge, so a long list under
+/// a one-line title needs the room of its neighbour's second title line as well. A layout whose
+/// titles all take the same number of lines has the band it always had. ONE statement, for the
+/// page arithmetic and for the drawing.
+fn header_band(layout: &crate::layout::Layout, avail: f64, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>, keys: &ClassKeys) -> (f64, usize) {
     let spans = track_spans(layout, 0.0, avail);
     let boxed = layout_keys_a_hatch(layout);
-    layout
-        .tracks
-        .iter()
-        .enumerate()
-        .map(|(track_index, track)| {
-            let rows = header_rows(track, &|curve_index| shown(track_index, curve_index));
-            // A class key takes a line for each class, and the band is still ONE height for the
-            // layout: a track with a key of twelve makes every track's band that tall.
-            let (x0, x1) = spans[track_index];
-            let lines = match keys.get(&track_index) {
-                Some(key) => class_key_shape(key, x1 - x0, boxed).0,
-                None if rows.len() < 2 => 0,
-                None => header_lines(&rows).len(),
-            };
-            let listed = if lines == 0 { TRACK_HEADER_H } else { (HEADER_TITLE_H + HEADER_LINE_H * lines as f64).max(TRACK_HEADER_H) };
-            // A title written up its header takes no line across it.
-            let keyed = keys.get(&track_index).is_some_and(|key| !key.is_empty());
-            if title_is_upright(track, x1 - x0, rows.is_empty() && !keyed) {
-                return listed;
-            }
-            listed + TITLE_LINE_H * title_lines(&track.title, (x1 - x0) - 0.6).len().saturating_sub(1) as f64
-        })
-        .fold(TRACK_HEADER_H, f64::max)
+    let (mut fullest, mut title_cell) = (TRACK_HEADER_H, 0usize);
+    for (track_index, track) in layout.tracks.iter().enumerate() {
+        let rows = header_rows(track, &|curve_index| shown(track_index, curve_index));
+        // A class key takes a line for each class, and the band is still ONE height for the
+        // layout: a track with a key of twelve makes every track's band that tall.
+        let (x0, x1) = spans[track_index];
+        let lines = match keys.get(&track_index) {
+            Some(key) => class_key_shape(key, x1 - x0, boxed).0,
+            None if rows.len() < 2 => 0,
+            None => header_lines(&rows).len(),
+        };
+        if lines > 0 {
+            fullest = fullest.max(HEADER_TITLE_H + HEADER_LINE_H * lines as f64);
+        }
+        // A title written up its header takes no line across it.
+        let keyed = keys.get(&track_index).is_some_and(|key| !key.is_empty());
+        if !title_is_upright(track, x1 - x0, rows.is_empty() && !keyed) {
+            title_cell = title_cell.max(title_lines(&track.title, (x1 - x0) - 0.6).len());
+        }
+    }
+    (fullest + TITLE_LINE_H * title_cell.saturating_sub(1) as f64, title_cell)
 }
 
 /// Whether a track's title is written UP its header and not across it: a narrow track that
@@ -3594,6 +3605,7 @@ fn draw_track_header(
     scale_unit: Option<&str>,
     boxed: bool,
     key: &[HeaderRow],
+    title_cell: usize,
 ) {
     ops.push(DrawOp::Rect {
         x: tx0,
@@ -3617,9 +3629,12 @@ fn draw_track_header(
         return;
     }
     let titled = title_lines(&track.title, (tx1 - tx0) - 0.6);
-    // The title has a cell of its own: a rule under its last line, so a header that lists
-    // several entries reads as a title over a list and not as one more name above them.
-    let rule = top + 5.0 + TITLE_LINE_H * titled.len().saturating_sub(1) as f64;
+    // The title has a cell of its own: a rule under it, so a header that lists several entries
+    // reads as a title over a list and not as one more name above them. The cell is as many
+    // lines as the longest title of the LAYOUT (`header_band`), so the rule is at one height in
+    // every track; a title of fewer lines starts on the first line, where it always printed.
+    // The rule is never above the track's own last line, so a header drawn alone may pass 0.
+    let rule = top + 5.0 + TITLE_LINE_H * title_cell.max(titled.len()).saturating_sub(1) as f64;
     for (index, (title, size)) in titled.into_iter().enumerate() {
         ops.push(DrawOp::Text {
             x: (tx0 + tx1) / 2.0,
@@ -4969,7 +4984,7 @@ mod tests {
         };
         let header = |t: &crate::layout::Track| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, &|_| None, None, false, &[]);
+            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, &|_| None, None, false, &[], 0);
             ops.iter()
                 .filter_map(|o| match o {
                     DrawOp::Text { s, .. } => Some(s.clone()),
@@ -5989,7 +6004,7 @@ mod tests {
         let header = |index: usize, keys: &ClassKeys| {
             let band = track_header_h(&layout, 90.0, &|_, _| None, keys);
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, &layout.tracks[index], 0.0, 30.0, 0.0, band, &|_| None, None, false, keys.get(&index).map_or(&[][..], Vec::as_slice));
+            draw_track_header(&mut ops, &layout.tracks[index], 0.0, 30.0, 0.0, band, &|_| None, None, false, keys.get(&index).map_or(&[][..], Vec::as_slice), 0);
             (ops, band)
         };
         let texts = |ops: &[DrawOp]| ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect::<Vec<_>>();
@@ -6063,7 +6078,7 @@ mod tests {
             let layout = crate::layout::Layout { name: "t".into(), tracks: vec![t.clone()] };
             let band = track_header_h(&layout, width, &|_, _| None, &ClassKeys::new());
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout), &[]);
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout), &[], 0);
             (ops, band)
         };
         let line_of = |ops: &[DrawOp], name: &str| ops.iter().find_map(|op| match op { DrawOp::Text { s, y, .. } if s == name => Some(*y), _ => None }).unwrap();
@@ -6166,7 +6181,7 @@ mod tests {
         let beside = |other: crate::layout::Track| {
             let layout = crate::layout::Layout { name: "t".into(), tracks: vec![other, points.clone()] };
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, &points, 0.0, 14.0, 0.0, 20.0, &|_| None, None, layout_keys_a_hatch(&layout), &[]);
+            draw_track_header(&mut ops, &points, 0.0, 14.0, 0.0, 20.0, &|_| None, None, layout_keys_a_hatch(&layout), &[], 0);
             ops
         };
         let ops = beside(column([Some("dots"), None], None));
@@ -6301,7 +6316,7 @@ mod tests {
         let header = |t: &crate::layout::Track, width: f64| {
             let band = track_header_h(&layout(vec![t.clone()]), width, &|_, _| None, &ClassKeys::new());
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout(vec![t.clone()])), &[]);
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout(vec![t.clone()])), &[], 0);
             (ops, band)
         };
         let bold = |ops: &[DrawOp]| -> Vec<(String, f64, f64)> {
@@ -6411,7 +6426,7 @@ mod tests {
         };
         let header_with = |t: &crate::layout::Track, width: f64, height: f64, shown: &dyn Fn(usize) -> Option<(f32, f32)>| {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, height, shown, None, false, &[]);
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, height, shown, None, false, &[], 0);
             ops
         };
         let header = |t: &crate::layout::Track, width: f64, height: f64| header_with(t, width, height, &|_| None);
@@ -6771,7 +6786,7 @@ mod tests {
         // Its header names what it counts in and prints no value scale.
         let header = |track: &crate::layout::Track, unit: Option<&str>| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, track, 0.0, 10.0, 0.0, 12.0, &|_| None, unit, false, &[]);
+            draw_track_header(&mut ops, track, 0.0, 10.0, 0.0, 12.0, &|_| None, unit, false, &[], 0);
             ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect()
         };
         assert_eq!(header(&tvdss, None), vec!["TVDSS".to_string(), "TVDSS".to_string()]);
@@ -6847,7 +6862,7 @@ mod tests {
         }))
         .unwrap();
         let mut ops = Vec::new();
-        draw_track_header(&mut ops, &track, 0.0, 30.0, 0.0, 8.0, &|_| None, None, false, &[]);
+        draw_track_header(&mut ops, &track, 0.0, 30.0, 0.0, 8.0, &|_| None, None, false, &[], 0);
         assert!(
             ops.iter().any(|o| matches!(o, DrawOp::Text { s, .. } if s.ends_with(" (log)"))),
             "a log curve quoted in a linear track's header is marked log"
@@ -7818,7 +7833,7 @@ mod tests {
         // Drawn: each kind as its own shape, in the one footprint of the track's marks.
         let draw = |t: &crate::layout::Track, boxed: bool| {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 40.0, &|_| None, None, boxed, &[]);
+            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 40.0, &|_| None, None, boxed, &[], 0);
             ops
         };
         for (boxed, width) in [(false, SWATCH_W), (true, HATCH_W)] {
@@ -7869,7 +7884,7 @@ mod tests {
         }));
         let draw = |t: &crate::layout::Track, width: f64, band: f64| {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, false, &[]);
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, false, &[], 0);
             ops
         };
         let texts = |ops: &[DrawOp]| -> Vec<String> { ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect() };
@@ -7918,5 +7933,86 @@ mod tests {
         let svg = svg_page(&narrow, 10.0, 30.0);
         assert!(svg.contains("transform=\"rotate(-90 "), "the SVG turns the title: {svg}");
         assert!(pdf_content(&narrow, 10.0, 30.0).contains("0 1 -1 0 "), "the PDF writes it with a turned text matrix");
+    }
+
+    /// The rule under the track titles is at ONE height for a layout: under the last line of
+    /// the longest title written across, at the width that track has. Drawn under each track's
+    /// own last line, the rules stepped up and down across the page. Pinned from both sides: a
+    /// rule under each title's own last line fails the first check, and a band with no room for
+    /// the longest title above the fullest list prints the rule through the list and fails the
+    /// clearance check; a layout whose titles are all one line prints the header it always
+    /// printed, and so does a track with one curve or with its title written up its header.
+    #[test]
+    fn the_rule_under_the_track_titles_is_at_one_height_set_by_the_longest_title_of_the_layout() {
+        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
+        let layout = |tracks: Vec<crate::layout::Track>| crate::layout::Layout { name: "t".into(), tracks };
+        let listing = |title: &str, names: &[&str]| {
+            let curves: Vec<serde_json::Value> = names.iter().map(|name| serde_json::json!({ "curve_name": name, "color": "#0000ff", "min": 0.0, "max": 1.0 })).collect();
+            track(serde_json::json!({ "title": title, "width_weight": 1.0, "scale_type": "linear", "curves": curves }))
+        };
+        let wraps = listing("Density / Neutron / Sonic", &["NPHI", "RHOB"]);
+        let short = listing("Porosity", &["PHIT", "PHIE"]);
+        let column = listing("Lithology", &["VOL_A", "VOL_B", "VOL_C", "VOL_D", "VOL_E", "VOL_F"]);
+        let single = listing("Caliper", &["CALI"]);
+        let flag = track(serde_json::json!({
+            "title": "Reservoir flag", "width_weight": 0.3, "scale_type": "linear",
+            "curves": [{ "curve_name": "RES_FLAG", "color": "#008000", "min": 0.0, "max": 1.0, "fill": "flag" }]
+        }));
+        // Every header of a layout, drawn as a page draws it: the band and the title cell from
+        // the one statement of them, each track at the width its weight gives it.
+        let print = |l: &crate::layout::Layout, avail: f64, own_cell: bool| {
+            let (band, cell) = header_band(l, avail, &|_, _| None, &ClassKeys::new());
+            let headers: Vec<Vec<DrawOp>> = l.tracks.iter().zip(track_spans(l, 0.0, avail)).map(|(t, (x0, x1))| {
+                let mut ops = Vec::new();
+                draw_track_header(&mut ops, t, x0, x1, 0.0, band, &|_| None, None, layout_keys_a_hatch(l), &[], if own_cell { 0 } else { cell });
+                ops
+            }).collect();
+            (band, cell, headers)
+        };
+        let rules = |ops: &[DrawOp]| -> Vec<f64> { ops.iter().filter_map(|op| match op { DrawOp::Line { y1, .. } => Some(*y1), _ => None }).collect() };
+        let titles = |ops: &[DrawOp]| -> Vec<f64> { ops.iter().filter_map(|op| match op { DrawOp::Text { y, bold: true, .. } => Some(*y), _ => None }).collect() };
+        let listed = |t: &crate::layout::Track| HEADER_TITLE_H + HEADER_LINE_H * header_lines(&header_rows(t, &|_| None)).len() as f64;
+
+        // Titles of one line beside a title that wraps, every listing track 20 mm wide.
+        let mixed = layout(vec![wraps.clone(), short.clone(), column.clone(), single.clone(), flag.clone()]);
+        let (band, cell, headers) = print(&mixed, 86.0, false);
+        let longest = title_lines(&wraps.title, 20.0 - 0.6).len();
+        assert!(longest > 1, "the fixture is a title that wraps");
+        assert_eq!(cell, longest, "the title cell has the lines of the longest title");
+        let rule = 5.0 + TITLE_LINE_H * (longest - 1) as f64;
+        for (index, name) in [(0, "the title that wraps"), (1, "a one-line title"), (2, "a one-line title over a long list")] {
+            assert_eq!(rules(&headers[index]), vec![rule], "{name}: the rule is under the longest title's last line");
+        }
+        assert_eq!(titles(&headers[1]), vec![4.0], "a one-line title starts on the first line, where it always printed");
+        // The band has room for the longest title above the fullest list, and is still one height.
+        assert_eq!(band, listed(&column) + TITLE_LINE_H * (longest - 1) as f64);
+        assert!(band > listed(&column).max(listed(&wraps) + TITLE_LINE_H * (longest - 1) as f64), "more than either track needed for itself");
+        for ops in &headers[..3] {
+            assert!(ops.iter().all(|op| !matches!(op, DrawOp::Text { bold: false, size, y, .. } if *y - *size < rule)), "every line of a list is under the rule");
+        }
+        // A track with one curve has no rule and prints what it prints with a cell of its own;
+        // a title written up its header has no rule and no text across.
+        let (_, _, own) = print(&mixed, 86.0, true);
+        assert!(rules(&headers[3]).is_empty());
+        assert_eq!(svg_page(&headers[3], 100.0, 60.0), svg_page(&own[3], 100.0, 60.0), "one curve prints the header it always did");
+        assert!(rules(&headers[4]).is_empty() && titles(&headers[4]).is_empty());
+        assert!(headers[4].iter().any(|op| matches!(op, DrawOp::TextUp { .. })));
+
+        // Every title on one line: the band, the rule and the file are what they always were.
+        let plain = layout(vec![short.clone(), column.clone(), single.clone()]);
+        let (band, cell, headers) = print(&plain, 60.0, false);
+        let (_, _, own) = print(&plain, 60.0, true);
+        assert_eq!(cell, 1);
+        assert_eq!(band, listed(&column));
+        assert_eq!(rules(&headers[0]), vec![5.0]);
+        for (with_cell, with_own) in headers.iter().zip(&own) {
+            assert_eq!(svg_page(with_cell, 100.0, 60.0), svg_page(with_own, 100.0, 60.0), "a layout of one-line titles prints as it did");
+            assert_eq!(pdf_content(with_cell, 100.0, 60.0), pdf_content(with_own, 100.0, 60.0));
+        }
+
+        // A title written up its header takes no line across, so it does not make the cell taller.
+        let beside_flag = layout(vec![flag.clone(), short.clone()]);
+        assert!(title_lines(&flag.title, 6.0 - 0.6).len() > 1, "across, the flag's title would wrap");
+        assert_eq!(header_band(&beside_flag, 26.0, &|_, _| None, &ClassKeys::new()), (listed(&short), 1));
     }
 }
