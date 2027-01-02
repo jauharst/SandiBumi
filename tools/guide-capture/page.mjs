@@ -3,7 +3,7 @@
 // a picture is a short script (see first_hour/).
 // usage: GUIDE_SANDBOX=<folder> SB_CDP_PORT=<port> node page.mjs <script.js | -e "body"> [options]
 //   the script is the BODY of an async function; what it returns is printed as JSON. It may use
-//   the helpers below (front, closeTab, paneOf, ribbonTab, byText, setVal, inv, tabs, status)
+//   the helpers below (front, closeTab, paneOf, ribbonTab, byText, setVal, inv, openRight, tabs, status)
 //   and two constants: EXAMPLES (the example data folder) and SANDBOX (the sandbox folder),
 //   both ending in a separator.
 //   --size   sets the guide's window (1440 x 900 at twice the density), Sources off, no animation.
@@ -40,6 +40,7 @@ const HELP = `
   const byText = (sel, text, root = document) => [...root.querySelectorAll(sel)].find((e) => e.textContent.trim() === text) || [...root.querySelectorAll(sel)].find((e) => e.textContent.trim().startsWith(text));
   const setVal = (el, value) => { if (el.tagName === 'SELECT') { const o = [...el.options].find((o) => o.value === value) || [...el.options].find((o) => o.textContent.trim() === value) || [...el.options].find((o) => o.textContent.trim().startsWith(value)); if (!o) return 'no option ' + value + ' in [' + [...el.options].map((o) => o.textContent.trim()).join(' | ') + ']'; el.value = o.value; el.dispatchEvent(new Event('change', { bubbles: true })); return 'ok'; } if (el.type === 'checkbox') { if (el.checked !== !!value) el.click(); return 'ok'; } const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, String(value)); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return 'ok'; };
   const inv = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args || {});
+  const openRight = async (open, wait = 3000) => { for (const g of [...document.querySelectorAll('.dv-groupview')].filter((x) => x.querySelectorAll('.dv-tab').length === 0)) { const c = [...g.querySelectorAll('[title]')].find((b) => (b.title || '').startsWith('Close this window')); if (c) c.click(); await sleep(400); } if (!tabEl('Inspector')) { ribbonTab('Data'); [...document.querySelectorAll('#ribbon-panel-data button')].find((x) => x.textContent.trim() === 'Curve Catalog').click(); await sleep(2500); } front('Processing'); front('Inspector'); await sleep(300); await open(); await sleep(wait); closeTab('Inspector'); await sleep(600); };
   const tabs = () => [...document.querySelectorAll('.dv-tab')].map((t) => t.textContent.trim());
   const status = () => (document.querySelector('#status-bar')?.textContent || '').trim().slice(0, 200);
 `;

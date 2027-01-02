@@ -2005,12 +2005,14 @@ the module manifests and were never stale.
   required field first (`perm_transform`, `perm_wyllie_rose`, `thin_bed_ts`; `perm_coates`
   was brought up to date with its retaken picture),
   and `tool_pickett` quotes counts its picture does not show. They are known and open.
-- **103 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 70
+- **113 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 60
   still show August's.** Retaken: the pane and result pictures of 44 module chapters (Prep,
   Condition, VSH, porosity, the three saturation equations, permeability, rock typing, facies,
-  TOC, kerogen and brittleness), five refused-run pictures, and the first-hour chapter's ten.
-  Not yet: Thin Beds, gas-in-place, the calibration chapters, the crossplot pictures, and
-  every tool picture. An old picture shows source notes and paragraphs on the panes, record lines under
+  TOC, kerogen and brittleness), five refused-run pictures, the first-hour chapter's ten, and
+  ten pictures of eight tool chapters (histogram, crossplot, Vega chart, field map, log view,
+  composite, flow units, equation editor). Not yet: Thin Beds, gas-in-place, the calibration
+  chapters, the two module crossplot pictures, and the other 37 tool chapters, seven of which
+  need plate or core photographs that are not in the example folder. An old picture shows source notes and paragraphs on the panes, record lines under
   the plots and no sample box; its chapter's text is right.
 - **A picture is retaken through the pane, by `tools/guide-capture`, and is kept only where the
   run gives its chapter's own outcome line and quoted numbers.** The README there holds the
