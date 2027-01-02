@@ -1140,9 +1140,10 @@ pub struct SandiminRequest {
     /// to keep the curve set lean.
     #[serde(default)]
     pub recon_qc: bool,
-    /// Also write the normalised volumes (`VOL_<COMPONENT>_NORM`), the normalised clay
-    /// (`<prefix>_VSH_NORM`) and the grain density (`<prefix>_RHOG`) - docs/multimin_ref_spec.md
-    /// section K3. Off by default, so a run writes the curves it always wrote.
+    /// Also write the normalised volumes (`VOL_<COMPONENT>_NORM`) and the normalised clay
+    /// (`<prefix>_VSH_NORM`) - docs/multimin_ref_spec.md section K3. Off by default. The grain
+    /// density (`<prefix>_RHOG`) is NOT behind this: every run whose model can state one writes
+    /// it (Jauhar, 2027-01-02).
     #[serde(default)]
     pub normalized: bool,
     /// Saturation model for the conductivity tools. Default `linear_dw` = the current in-inversion
@@ -2990,11 +2991,10 @@ pub fn run_sandimin(
     });
     let recon_qc = req.recon_qc;
     // No grain density is a fact about the MODEL, so it is said once for the run, not per well.
-    let grain_density_note = if req.normalized {
-        solid_part(&req.components).grain.err().map(|why| format!("Grain density was not written: {why}. The normalised volumes were written."))
-    } else {
-        None
-    };
+    let grain_density_note = solid_part(&req.components).grain.err().map(|why| {
+        let shares = if req.normalized { " The normalised volumes were written." } else { "" };
+        format!("Grain density was not written: {why}.{shares}")
+    });
 
     let comp_tokens: Vec<String> = req.components.iter().map(|c| curve_token(&c.name)).collect();
     let vol_names: Vec<String> = comp_tokens.iter().map(|t| format!("VOL_{t}")).collect();
@@ -3006,15 +3006,21 @@ pub fn run_sandimin(
     // A share is named after its component's volume, so it must not land on a name another
     // output already has: a component called "Quartz Norm" beside Quartz, or a prefix of VOL.
     // Both curves would be stored and a reader would get whichever came last.
-    if req.normalized {
+    {
         let part = solid_part(&req.components);
         let mut taken: Vec<String> = vol_names.clone();
-        let mut wanted: Vec<String> = part.solids.iter().map(|&c| format!("{}_NORM", vol_names[c])).collect();
-        wanted.push(format!("{prefix}_VSH_NORM"));
-        wanted.push(format!("{prefix}_RHOG"));
+        let mut wanted: Vec<String> = Vec::new();
+        if req.normalized {
+            wanted.extend(part.solids.iter().map(|&c| format!("{}_NORM", vol_names[c])));
+            wanted.push(format!("{prefix}_VSH_NORM"));
+        }
+        if part.grain.is_ok() {
+            wanted.push(format!("{prefix}_RHOG"));
+        }
         for name in wanted {
             if taken.iter().any(|other| other.eq_ignore_ascii_case(&name)) {
-                return fail(&format!("normalised volumes cannot be written: two outputs would both be named {name} - a share is named after its component, so no component or prefix may produce that name already. Rename the component or change Prefix"));
+                let what = if name.ends_with("_RHOG") { "the grain density" } else { "normalised volumes" };
+                return fail(&format!("{what} cannot be written: two outputs would both be named {name} - a share is named after its component and the grain density after the prefix, so no component or prefix may produce that name already. Rename the component or change Prefix"));
             }
             taken.push(name);
         }
@@ -3934,15 +3940,18 @@ pub fn run_sandimin(
             let vsh = make(&|i| sum_over(&zs.clays, i) + sum_over(&zs.u_bw, i));
             curves.push((format!("{prefix}_VSH"), vsh));
         }
-        // Normalised volumes, normalised clay and grain density (section K3), when asked for.
-        if req.normalized {
+        // The grain density (section K3) in every run whose model can state one; the normalised
+        // volumes and the normalised clay when asked for.
+        if req.normalized || solid.grain.is_ok() {
             let shares: Vec<Option<(Vec<f64>, f64, Option<f64>)>> =
                 (0..ns).map(|i| if vol[0][i].is_finite() { normalise_solids(&solid, &|c| vol[c][i] as f64) } else { None }).collect();
-            for (k, &c) in solid.solids.iter().enumerate() {
-                curves.push((format!("{}_NORM", vol_names[c]), shares.iter().map(|s| s.as_ref().map_or(f32::NAN, |s| s.0[k] as f32)).collect()));
-            }
-            if !solid.clays.is_empty() {
-                curves.push((format!("{prefix}_VSH_NORM"), shares.iter().map(|s| s.as_ref().map_or(f32::NAN, |s| s.1 as f32)).collect()));
+            if req.normalized {
+                for (k, &c) in solid.solids.iter().enumerate() {
+                    curves.push((format!("{}_NORM", vol_names[c]), shares.iter().map(|s| s.as_ref().map_or(f32::NAN, |s| s.0[k] as f32)).collect()));
+                }
+                if !solid.clays.is_empty() {
+                    curves.push((format!("{prefix}_VSH_NORM"), shares.iter().map(|s| s.as_ref().map_or(f32::NAN, |s| s.1 as f32)).collect()));
+                }
             }
             if solid.grain.is_ok() {
                 curves.push((format!("{prefix}_RHOG"), shares.iter().map(|s| s.as_ref().and_then(|s| s.2).map_or(f32::NAN, |g| g as f32)).collect()));
@@ -4074,6 +4083,7 @@ pub fn run_sandimin(
             "ftemp_curve": req.ftemp_curve.clone().unwrap_or_else(|| "ABSENT".into()),
             "recon_qc": req.recon_qc,
             "normalized": req.normalized,
+            "grain_density": solid.grain.is_ok(),
                 "sw_model": req.sw_model,
             "porosity_source": req.porosity_source,
             "enforce_porosity": req.enforce_porosity,
@@ -4225,7 +4235,9 @@ pub(crate) fn output_units(run: &crate::ancestry::CurveAncestry, unit_read: &mut
     const TWINS: [&str; 3] = ["SWE_", "SWT_", "SXOT_"];
     let parameter = |name: &str| run.parameters.iter().find(|parameter| parameter.name == name).map(|parameter| &parameter.value);
     let prefix = parameter("output_prefix").and_then(|value| value.as_str()).map(|text| text.trim().to_uppercase()).unwrap_or_default();
-    let writes_grain_density = parameter("normalized").and_then(|value| value.as_bool()).unwrap_or(false);
+    // A run says whether it wrote a grain density. A record from before every run wrote one
+    // does not, and there the tick that then governed it is the answer.
+    let writes_grain_density = parameter("grain_density").or_else(|| parameter("normalized")).and_then(|value| value.as_bool()).unwrap_or(false);
     let tools: Vec<(String, Option<String>)> =
         run.inputs.iter().map(|input| (curve_token(&input.argument), unit_read(input))).collect();
     let read_in = |tag: &str| tools.iter().find(|(tool, _)| tool == tag).map(|(_, unit)| unit.clone().unwrap_or_default());
@@ -8976,17 +8988,18 @@ mod tests {
         let why = wet_run.wells[0].core_gd_note.clone().unwrap_or_default();
         assert!(wet_run.wells[0].core_gd.is_none() && why.starts_with("Core grain density was not compared") && why.contains("Shale"), "{why}");
 
-        // With the box unticked the run writes the curves it always wrote, and clears the shares
-        // an earlier run left: they would no longer match its volumes.
+        // With the box unticked the run writes no share, and clears the shares an earlier run
+        // left: they would no longer match its volumes. The grain density is not behind the box
+        // (it has a test of its own): this dry-clay model writes it.
         let plain = run(&db, &well, &illite, false, "MM");
         ran(&plain);
-        assert!(!plain.outputs.iter().any(|name| name.ends_with("_NORM") || name.ends_with("_RHOG")), "{:?}", plain.outputs);
+        assert!(!plain.outputs.iter().any(|name| name.ends_with("_NORM")) && plain.outputs.iter().any(|name| name == "MM_RHOG"), "{:?}", plain.outputs);
         assert_eq!((mean(&db, &well, "VOL_SHALE_NORM"), mean(&db, &well, "MM_VSH_NORM")), (None, None));
         assert!(plain.grain_density_note.is_none() && mean(&db, &well, "VOL_QUARTZ").is_some());
-        // On a fresh well, unticked, nothing of the kind exists at all.
+        // On a fresh well, unticked, no share exists at all.
         let (fresh, fresh_well) = project();
         ran(&run(&fresh, &fresh_well, &illite, false, "MM"));
-        let stored: i64 = fresh.lock().unwrap().query_row("SELECT count(*) FROM computed_curves WHERE curve_name LIKE '%\\_NORM' ESCAPE '\\' OR curve_name LIKE '%\\_RHOG' ESCAPE '\\'", [], |row| row.get(0)).unwrap();
+        let stored: i64 = fresh.lock().unwrap().query_row("SELECT count(*) FROM computed_curves WHERE curve_name LIKE '%\\_NORM' ESCAPE '\\'", [], |row| row.get(0)).unwrap();
         assert_eq!(stored, 0);
 
         // Two outputs never share a name: with the prefix VOL, a clay named VSH would make its
@@ -8999,6 +9012,101 @@ mod tests {
         // The comparison with core grain density reads the same rule.
         let production = crate::core_ancestry_tests::production_rust(include_str!("sandimin.rs"));
         assert!(production.contains("if !gd_plugs.is_empty() && solid.grain.is_ok()"), "a wet-clay model is compared with core grain density again");
+    }
+
+    /// Every run whose model can state a grain density writes it, with the normalised volumes
+    /// asked for or not: it is a standard output (Jauhar, 2027-01-02). A model with a wet
+    /// clay/shale still writes none, clears the one an earlier run left, and says why. Pinned
+    /// from both sides: behind the tick again the first half fails, and written for a wet clay
+    /// the second does. The unit rule reads what the run's record says it wrote; a record from
+    /// before this does not say, and is read by the tick that then governed it.
+    #[test]
+    fn every_run_writes_the_grain_density_its_model_can_state_and_a_wet_clay_run_writes_none() {
+        let (quartz, illite) = (lib_get("Quartz"), lib_get("Illite"));
+        let mut water = lib_get("Water Sxo");
+        water.name = "Water".into();
+        water.zone = String::new();
+        let mut shale = illite.clone();
+        shale.name = "Shale".into();
+        shale.wet = true;
+        shale.wet_clay_porosity = 0.3;
+        let truth = [0.6, 0.2, 0.2];
+        let comps = [quartz.clone(), illite.clone(), water.clone()];
+        let log = |key: &str| comps.iter().zip(truth).map(|(c, v)| c.endpoints[key] * v).sum::<f64>() as f32;
+        let n = 6usize;
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let wid = uuid::Uuid::new_v4();
+        crate::db::insert_well(&conn, wid, "SANDI-RHOG", None, None, None).unwrap();
+        crate::db::insert_standard_curves_as_opened_project(&conn, wid, (0..n).map(|i| 2000.0 + i as f32 * 0.5).collect(), vec![log("GR"); n], vec![10.0; n], vec![log("NPHI"); n], vec![log("RHOB"); n], vec![80.0; n], vec![f32::NAN; n]).unwrap();
+        let (db, well) = (Mutex::new(conn), wid.to_string());
+        let run = |clay: &Component| -> SandiminResult {
+            let res = run_sandimin(
+                &db,
+                &SandiminRequest {
+                    input_set: None,
+                    output_set: None,
+                    custody: crate::workflow::test_run_custody(),
+                    components: vec![quartz.clone(), clay.clone(), water.clone()],
+                    tools: [("RHOB", 0.0264), ("NPHI", 0.014), ("GR", 6.0)].iter().map(|(key, sigma)| ToolSpec { key: key.to_string(), curve: key.to_string(), sigma: *sigma }).collect(),
+                    apply_well_ids: vec![well.clone()],
+                    output_prefix: "SM".into(),
+                    unity: true,
+                    fluid: None,
+                    ftemp_curve: None,
+                    recon_qc: false,
+                    normalized: false,
+                    sw_model: SwModel::default(),
+                    porosity_source: PorositySource::default(),
+                    enforce_porosity: true,
+                    enforce_bndwat: true,
+                    enforce_water_mud: true,
+                    sigma_constraint: 0.01,
+                    zone: None,
+                    fluid_responses: None,
+                    neutron_excavation: false,
+                },
+                None,
+            );
+            assert!(res.error.is_none() && res.wells[0].error.is_none(), "the run failed: {:?} {:?}", res.error, res.wells.first().and_then(|w| w.error.clone()));
+            res
+        };
+        let mean = |name: &str| -> Option<f64> {
+            let conn = db.lock().unwrap();
+            let values: Vec<f32> = fetch_curve_frame(&conn, &well, &[name.to_string()]).unwrap().1[name].iter().copied().filter(|x| x.is_finite()).collect();
+            (!values.is_empty()).then(|| values.iter().sum::<f32>() as f64 / values.len() as f64)
+        };
+
+        // Not ticked, a dry clay: the grain density of the dry solids is written, and no share.
+        let dry = run(&illite);
+        let grain = (0.6 * quartz.endpoints["RHOB"] + 0.2 * illite.endpoints["RHOB"]) / 0.8;
+        assert!(dry.outputs.iter().any(|name| name == "SM_RHOG") && !dry.outputs.iter().any(|name| name.ends_with("_NORM")), "{:?}", dry.outputs);
+        assert!((mean("SM_RHOG").expect("a grain density is stored") - grain).abs() < 2e-3, "{:?} against {grain}", mean("SM_RHOG"));
+        assert!(dry.grain_density_note.is_none());
+
+        // The unit rule reads the run's own record: this run says it wrote a grain density.
+        let record: String = db.lock().unwrap().query_row("SELECT params_json FROM log_sets WHERE module = 'sandimin' ORDER BY version DESC LIMIT 1", [], |row| row.get(0)).unwrap();
+        let mut run_record = crate::ancestry::parse_curve_ancestry(&record).unwrap();
+        let stated = |record: &crate::ancestry::CurveAncestry| output_units(record, &mut |_| Some("g/cc".to_string())).into_iter().find(|(name, _)| name == "SM_RHOG").map(|(_, unit)| unit);
+        assert_eq!(stated(&run_record).as_deref(), Some("g/cc"));
+        // A record from before every run wrote one does not say. Its tick was off, so that run
+        // only held the curve, and the rule states no unit for it ...
+        run_record.parameters.retain(|parameter| parameter.name != "grain_density");
+        assert_eq!(stated(&run_record), None, "an older record with the tick off is not read as having written a grain density");
+        // ... and with its tick on it wrote one.
+        for parameter in run_record.parameters.iter_mut().filter(|parameter| parameter.name == "normalized") {
+            parameter.value = serde_json::json!(true);
+        }
+        assert_eq!(stated(&run_record).as_deref(), Some("g/cc"));
+
+        // The same well with a wet shale, still not ticked: no grain density is written, the
+        // earlier one is cleared, and the run says why - without a word about shares it was
+        // not asked for.
+        let wet = run(&shale);
+        assert!(!wet.outputs.iter().any(|name| name == "SM_RHOG"), "{:?}", wet.outputs);
+        assert_eq!(mean("SM_RHOG"), None, "the grain density of the earlier model stayed beside the new volumes");
+        let note = wet.grain_density_note.clone().unwrap_or_default();
+        assert!(note.starts_with("Grain density was not written") && note.contains("Shale") && !note.contains("normalised"), "{note}");
     }
 
     /// A rock of quartz, water and gas run through the whole solver on a density and a neutron
@@ -9928,7 +10036,7 @@ mod tests {
             crate::db::upsert_md_zone(&conn, &well, "Sand A", 2001.0, 2002.0).unwrap();
             (Mutex::new(conn), well)
         };
-        // The per-tool rebuilt logs are on; the normalised volumes (and so the grain density) as asked.
+        // The per-tool rebuilt logs are on; the normalised volumes as asked.
         let run = |db: &Mutex<Connection>, well: &str, tools: &[(&str, f64)], prefix: &str, normalized: bool, zone: Option<&str>| -> SandiminResult {
             let res = run_sandimin(
                 db,
@@ -10041,9 +10149,9 @@ mod tests {
         }
         assert_eq!(unit(&db, &well, "SM_PHIE"), None);
 
-        // A zone run whose model reads no gamma ray and writes no grain density. It rewrites
-        // the whole-well run's gamma-ray curves and grain density to clear them inside the zone,
-        // so they are now held under ITS name - and it must not take their units with it.
+        // A zone run whose model reads no gamma ray. It rewrites the whole-well run's gamma-ray
+        // curves to clear them inside the zone, so they are now held under ITS name - and it
+        // must not take their units with it. The grain density it writes itself.
         let (zoned, zoned_well) = project(Some("g/cc"));
         run(&zoned, &zoned_well, &ALL, "SM", true, None);
         let second = run(&zoned, &zoned_well, &ALL[..2], "SM", false, Some("Sand A"));
@@ -10054,7 +10162,7 @@ mod tests {
         let after_zone_run = |what: &str| {
             assert_eq!(unit(&zoned, &zoned_well, "SM_GR_REC"), gamma, "{what}: the cleared rebuilt gamma ray keeps the gamma ray's unit");
             assert_eq!(unit(&zoned, &zoned_well, "SM_GR_DIF").as_deref(), Some("-"), "{what}: its residual keeps none");
-            assert_eq!(unit(&zoned, &zoned_well, "SM_RHOG").as_deref(), Some("g/cc"), "{what}: the grain density the zone run does not write keeps its unit");
+            assert_eq!(unit(&zoned, &zoned_well, "SM_RHOG").as_deref(), Some("g/cc"), "{what}: the grain density is in the density log's unit");
             assert_eq!(unit(&zoned, &zoned_well, "SM_RHOB_REC").as_deref(), Some("g/cc"), "{what}");
             assert_eq!(unit(&zoned, &zoned_well, "SM_PHIE").as_deref(), Some("v/v"), "{what}");
         };
