@@ -240,6 +240,17 @@ PHIE_DEN, well D at 1:1000) and `brittleness` (a refused mineral entry, then the
 route; pictures on well E, the only well with a shear sonic; the elastic entry sets the clay
 input back to (none)).
 
+Five more tool chapters (2027-01-03), each one script run after `open.js`:
+`tool_thomeer_fit` (`thomeer.js`: RUN ON All, 19 plugs of wells A to D), `tool_equation_editor`
+(`eq.js` with `INPUT_SET = "LQC"`: saves GR_INDEX, runs it on well A and then on all wells,
+answering the custody prompt), `tool_composite` (`composite.js` with `SCALE`: the Standard
+layout of well A; the picture is the 1:1000 render), `tool_sessions_layouts` (`sessions.js`
+with `NAME`: saves a session with the Inspector open and leaves the Open Session dialog up for
+the picture; close it afterwards) and `tool_diagnostics` (`diagnostics.js` with `HOW`: false
+for the picture; true builds well A's curve history, 49 million characters, so build the
+short report again before going on). `reframe.js` is kept for the Reframe chapter, which is
+not retaken: on these wells the sampling check fails for a delivered set.
+
 Before a run list: no well pinned, no tool pane open in the log view's window, the
 application restarted. A recipe's `well` is matched by the start of the well's row.
 
@@ -247,7 +258,7 @@ application restarted. A recipe's `well` is matched by the start of the well's r
 
 One refused-run picture (`gip!`, with its chapter), the crossplot pictures, `midplot` (its text says dolomite 2.85 and
 its old picture 2.87; not retaken until that is settled), the calibration chapters (`sw_rtc`,
-`sw_imts`, `sw_height`), `thin_bed_ts`, `gip`, and the other 37 tool chapters. Seven of those
+`sw_imts`, `sw_height`), `thin_bed_ts`, `gip`, and the tool chapters not listed above. Seven of those
 (plates, core photographs, pore area, mineral classifier, photo log, plug QC, plate details)
 need picture deliveries that are not in the example folder. (`brittleness` fits any
 state: its run is refused for inputs the delivery does not carry.)

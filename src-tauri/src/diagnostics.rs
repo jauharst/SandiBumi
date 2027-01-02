@@ -329,9 +329,6 @@ impl Redactor {
         out
     }
 
-    pub fn well_count(&self) -> usize {
-        self.pairs.iter().filter(|(_, r)| r.starts_with("WELL-")).count()
-    }
 }
 
 fn count(conn: &Connection, sql: &str) -> i64 {
@@ -416,7 +413,9 @@ pub fn build_report(conn: &Connection, app_version: &str, spec: &ReportSpec) -> 
     out.push_str("== PROJECT SHAPE ==\n");
     out.push_str("Counts only. This is the denominator for 'it was slow' - the same 60 seconds\n");
     out.push_str("means something different over 5 wells and over 2000.\n\n");
-    out.push_str(&field("wells", &redactor.well_count().to_string()));
+    // Counted from the project, never from the names that were masked: a well named in one or
+    // two characters is deliberately not masked, and is still a well.
+    out.push_str(&field("wells", &count(conn, "SELECT COUNT(*) FROM wells").to_string()));
     for (label, sql) in [
         ("standard samples", "SELECT COUNT(*) FROM standard_curves"),
         ("computed samples", "SELECT COUNT(*) FROM computed_curves"),
@@ -675,6 +674,42 @@ mod tests {
             report.contains("CONTAINS PARAMETER VALUES"),
             "a report carrying fitted parameters must say so before anyone sends it"
         );
+    }
+
+    /// The report counts the wells the project holds, and a well whose name is too short to mask
+    /// is still counted.
+    ///
+    /// The count used to be the number of names the redactor had masked. Names of one or two
+    /// characters are left alone on purpose, so a project whose wells are called A to E reported
+    /// zero wells, and "it was slow over how many wells?" is the first thing the report is for.
+    /// Both sides: the short names are counted, and they are still not masked.
+    #[test]
+    fn the_report_counts_the_projects_wells_and_a_name_too_short_to_mask_is_still_a_well() {
+        let conn = Connection::open_in_memory().expect("in-memory project");
+        crate::db::create_schema(&conn).expect("schema");
+        for (id, name) in [
+            ("aaaaaaaa-1111-1111-1111-111111111111", "A"),
+            ("bbbbbbbb-2222-2222-2222-222222222222", "B"),
+            ("cccccccc-3333-3333-3333-333333333333", "SANDI-3"),
+        ] {
+            conn.execute(
+                "INSERT INTO wells (well_id, well_name, field_name, td, kb) VALUES (?1, ?2, 'Sandi North', NULL, NULL)",
+                duckdb::params![id, name],
+            )
+            .expect("insert well");
+        }
+        let report = {
+            let _caches = crate::installation::tests::PACKAGE_CACHE_TEST_LOCK
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            build_report(&conn, "test", &ReportSpec { provenance_well_id: None })
+        };
+        assert!(
+            report.lines().any(|line| line.starts_with("wells") && line.trim_end().ends_with('3')),
+            "three wells, two of them with names too short to mask:\n{report}"
+        );
+        let redactor = Redactor::new(&conn);
+        assert_eq!(redactor.apply("ran on A and on SANDI-3"), "ran on A and on WELL-1", "a short name is left as it is");
     }
 
     /// The longest name is replaced first, pinned on its own because it is the failure that would
