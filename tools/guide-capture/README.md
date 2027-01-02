@@ -155,14 +155,21 @@ recipe under `recipes/field/` can only be run by someone who holds that project.
   where the study used one, the mask.
 - A formation's parameters are its own zone parameters. The values a recipe types are the
   pane's whole-well fallback; check after a run whether the fallback reached any result.
-- The wells are in feet and do not start at the depth the example wells start at. `top` in a
-  field recipe is in the driver's own units: 1499.5 + (depth wanted in ft - first log depth in
-  ft) x 0.3048.
+- A field recipe names the top its pictures start at (`goto_top`): the driver chooses it in
+  the Tops pane, which scrolls the log there. `top` (a wheel scroll in the example wells'
+  units) is still read where a recipe gives no `goto_top`; it did not land on the same depth
+  twice on these wells.
+- A field the pane ships blank is typed with a fallback whose source the chapter states.
+  After a run list, compare each chapter's outputs by hash with the study's own curves of the
+  same step.
+- The order matters as it does on the example wells: the density-neutron VSH writes the
+  limited VSH too, so the gamma-ray VSH is run again after it (no picture), and density
+  porosity is run last so that it is the standing PHIE and PHIT.
 - Restart the application before a run list, so the Processing panel holds only the chapter's
   own job, and acknowledge the project's saved-equations notice once.
 - Before any picture: every text column of the project is searched for the study's names.
 
-Redone: `vsh_gr`.
+Redone: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`.
 
 ## Still to do
 

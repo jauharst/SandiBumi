@@ -508,9 +508,10 @@
 GAS_RMS: PHIX = √((PHID² + PHIN²)/2)
 PHIE = PHIX·(1 − VSH)
 PHIT = PHIE + VSH·PHIT_SH</pre>
-<!-- Authored walkthrough for the phi_dn guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the GAS_RMS effect measured where it lives, in the gas zones. -->
+<!-- Authored walkthrough for the phi_dn guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE, parameters per formation
+     from the Zones pane. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -534,44 +535,50 @@ the logs disagree.</p>
 
 <h2>The picks and why</h2>
 
+<p>The example is the four field wells A to D of the gamma-ray chapter.
+The inputs are the edited density and neutron (RHOB_ED, NPHI_ED) of the log set LQC. A formation's own values, set in the Zones pane, always win; the
+values in the pane are the whole-well fallback.</p>
+
 <ul>
-  <li><b>RHO_SH 2.45, NPHI_SH 0.38</b> (limestone units): medians of
-    SANDI-01's shale population (GR ≥ 112), this dataset's own shale
-    point.</li>
+  <li><b>The shale point is set per formation</b> (in well A, Upper TAF
+    takes 2.4711 g/cc and 0.2720 v/v). The fallback 2.47 / 0.29 is the
+    median of the samples where VSH is 0.95 or more.</li>
   <li><b>AVERAGE</b> (shipped): the honest default outside proven gas.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Run VSH, and run Data Conditioning Flags (Prep book) if you want the
-    gas-crossover flag available for reading the result.</li>
-  <li>Open <b>Petrophysics ▸ Porosity ▸ Porosity from Density-Neutron</b>,
-    enter the shale point, keep AVERAGE.</li>
+  <li>Run VSH first.</li>
+  <li>Open <b>Petrophysics ▸ Porosity ▸ Porosity from Density-Neutron</b>.
+    Choose RHOB_ED, NPHI_ED and VSH, LQC as the input log set, GUIDE as the
+    output log set and DET_OUT as the mask; enter the fallback shale point,
+    keep AVERAGE.</li>
   <li>Fill the custody line and press <b>Run Porosity from
     Density-Neutron</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-phidn-pane.png"
-       alt="The Porosity from Density-Neutron pane" />
+       alt="The Porosity from Density-Neutron pane on well A with the edited logs, the log sets and the mask chosen" />
   <figcaption>One shale point and one combination choice; the pane's Help calls the method a quick-look comparison.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>0 clean &middot; 3 degraded</b> (the shale-reduced clamps again, at
-scattered high-VSH samples), median PHIE_DN <b>0.034</b>. The instructive
-measurement is the combination switch, read in the right place. Switching
-to GAS_RMS moves the whole-section median only from <b>0.034</b> to
-<b>0.035</b>, barely, because most of the section's density and neutron
-agree, and there the RMS is the average. Restricted to the gas-crossover
-samples the conditioning flags marked (XOVER_FLAG = 1), the median moves
-from <b>0.1963</b> to <b>0.2057</b>:</p>
+<p><b>0 clean &middot; 4 degraded</b> (the shale-reduced clamps again),
+median PHIE_DN <b>0.1031</b>. The instructive measurement is the combination
+switch, read in the right place. On GAS_RMS the whole-section median moves
+only from <b>0.1031</b> to <b>0.1077</b>, because most of the section's
+density and neutron agree, and there the RMS is the average. Restricted to
+the 86 samples the delivered crossover flag marks (CROSSOVER = 1 in the log
+set LQC), the median moves from <b>0.2177</b> to <b>0.2332</b>:</p>
 
 <pre class="equations">SELECT round(median(c.value), 4) FROM computed_curves c
-JOIN computed_curves f ON c.well_id = f.well_id AND c.depth = f.depth
- AND f.curve_name = 'XOVER_FLAG' AND f.value = 1
+JOIN curve_meta m ON m.well_id = c.well_id AND m.set_name = 'LQC'
+ AND upper(m.mnemonic) = 'CROSSOVER'
+JOIN curve_samples f ON f.curve_id = m.curve_id AND f.depth = c.depth
+ AND f.value = 1
 WHERE c.curve_name = 'PHIE_DN' AND NOT isnan(c.value)</pre>
 
 <p>A whole-well median that never moves can hide a real effect confined to
@@ -579,7 +586,7 @@ the zone that matters: measure a gas option in the gas zones.</p>
 
 <figure>
   <img src="../img/guide-phidn-result.png"
-       alt="The Porosity from Density-Neutron run reporting three degraded wells" />
+       alt="The Porosity from Density-Neutron run reporting four degraded wells" />
   <figcaption>The combination choice barely moves the section-wide
     statistics and is real in the crossover intervals.</figcaption>
 </figure>

@@ -1,0 +1,91 @@
+[
+ {
+  "chapter": "phi_son",
+  "title": "Porosity from Sonic",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide PhiSon field",
+   "tracks": [
+    {
+     "title": "DT_ED",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DT_ED",
+       "color": "#3a78a8",
+       "min": 140,
+       "max": 40
+      }
+     ]
+    },
+    {
+     "title": "PHIT_SON / PHIE_SON",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_SON",
+       "color": "#5aa0f0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_SON",
+       "color": "#1f5fb4",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#b8cbe6"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_SON": "WYLLIE",
+   "OPT_CP": "OFF",
+   "DT_MA": "55.5",
+   "DT_SH": "103",
+   "BADHOLE": "(none)",
+   "GAS_FLAG": "(none)",
+   "COAL_FLAG": "(none)",
+   "TIGHT_FLAG": "(none)",
+   "COND_FLAG": "(none)",
+   "DT": "DT_ED",
+   "VSH": "VSH",
+   "MASK": "DET_NOSON",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide example: parameters per formation from the Zones pane, the pane's values elsewhere"
+  },
+  "pictures": [
+   {
+    "file": "guide-phison-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-phison-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 4 degraded · 0 failed",
+   "quoted": [
+    "median PHIT_SON 0.4557, median PHIE_SON 0.1654",
+    "0.4559 against 0.2206 density PHIT on the same samples",
+    "compaction ON reads 0.3735 / 0.1414; RHG80 reads 0.3795 / 0.1483",
+    "36 formations carry a shale transit time, 70.1 to 149.3, 30 of them above 100"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE, zone parameters, the flag curves DET_OUT and DET_NOSON)",
+   "the study's other forms of the step, from the 26-step workflow, for the comparisons the chapter quotes"
+  ],
+  "notes": ""
+ }
+]

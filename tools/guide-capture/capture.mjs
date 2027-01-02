@@ -68,7 +68,10 @@ for (const r of recipes) {
     const sc = document.querySelector('.lv-scale'); if (sc) { sc.value = ${JSON.stringify(String(r.scale || 500))}; sc.dispatchEvent(new Event('change', { bubbles: true })); }
     await new Promise((x) => setTimeout(x, 400));
     // a picture at a larger scale than 1:500 starts at the reservoir, as the guide's pictures do
-    const topWanted = ${JSON.stringify(r.top ?? ((r.scale || 500) < 500 ? 1511 : null))};
+    // a field recipe names the top the picture starts at: choosing it in the Tops pane scrolls the log there
+    const gotoTop = ${JSON.stringify(r.goto_top || "")};
+    if (gotoTop) { const row = [...document.querySelectorAll('.top-node')].find((n) => n.querySelector('.top-name')?.textContent.trim() === gotoTop); if (row) row.click(); await new Promise((x) => setTimeout(x, 900)); }
+    const topWanted = gotoTop ? null : ${JSON.stringify(r.top ?? ((r.scale || 500) < 500 ? 1511 : null))};
     if (topWanted !== null && sc) { const g = sc.closest('.dv-groupview'); const dy = (topWanted - 1499.5) * (3779.53 / ${JSON.stringify(r.scale || 500)}); for (const c of g.querySelectorAll('canvas')) c.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true })); }
     await new Promise((x) => setTimeout(x, 800));
     const done = {};
