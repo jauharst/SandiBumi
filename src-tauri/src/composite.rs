@@ -24,10 +24,15 @@ const MARGIN_L: f64 = 12.0;
 const MARGIN_R: f64 = 10.0;
 const MARGIN_T: f64 = 10.0;
 const MARGIN_B: f64 = 10.0;
-const HEADER_H_FIRST: f64 = 32.0; // full metadata block on page 1
+const HEADER_H_FIRST: f64 = 18.0; // the well block of page 1
 const HEADER_H_RUN: f64 = 8.0; // running header on later pages
 const TRACK_HEADER_H: f64 = 12.0; // per-page track title + scale strip, for one scale line
 const HEADER_LINE_H: f64 = 3.0; // pitch of the lines a track header lists under its title
+const HEADER_TITLE_H: f64 = 6.0; // the title cell of a header that lists lines, down to its rule
+const UPRIGHT_BELOW: f64 = 9.0; // a track narrower than this that lists nothing is titled up its header
+const LEGEND_FROM: usize = 7; // this many names on one scale are listed in the page's legend, not in the track header
+const LEGEND_ROW_H: f64 = 3.3; // pitch of the legend's rows
+const LEGEND_SIZE: f64 = 2.3; // type size of the legend
 const TITLE_LINE_H: f64 = 3.2; // pitch of the lines of a track title that wraps
 const TITLE_MAX_LINES: usize = 3; // the most lines a title wraps onto; what is left is then cut
 const HEADER_MAX_LINES: usize = 14; // the most lines one header lists; the last then counts the rest
@@ -102,6 +107,10 @@ pub(crate) struct WellHeader {
     pub(crate) field: Option<String>,
     pub(crate) td: Option<f32>,
     pub(crate) kb: Option<f32>,
+    /// Surface position and the zone of its grid, as the Field Map holds them.
+    pub(crate) x: Option<f64>,
+    pub(crate) y: Option<f64>,
+    pub(crate) zone: Option<String>,
     /// Label of the unit the project stores its depths in. TD, KB and the page interval are
     /// stored depths, so the header prints them with this label - it used to print "m" on every
     /// project, which on a foot project put metres beside foot numbers.
@@ -167,6 +176,9 @@ pub(crate) enum DrawOp {
     /// fill, so a shading with no hatch writes exactly what it always wrote.
     Hatch { pts: Vec<(f64, f64)>, pattern: &'static str },
     Text { x: f64, y: f64, size: f64, anchor: Anchor, color: String, bold: bool, s: String },
+    /// A text turned a quarter turn, read from the bottom of the page upwards: the title of a
+    /// track too narrow to carry it across. `x` is its baseline and `y` where it starts.
+    TextUp { x: f64, y: f64, size: f64, color: String, bold: bool, s: String },
 }
 
 pub(crate) struct PageOps {
@@ -179,7 +191,7 @@ pub(crate) struct PageOps {
 pub(crate) fn fetch_header(conn: &Connection, well_id: &str) -> Result<WellHeader, String> {
     let depth_unit = crate::units::project_depth_unit(conn).map_err(|e| e.to_string())?.unwrap_or_default().label();
     conn.query_row(
-        "SELECT well_name, field_name, td, kb FROM wells WHERE well_id = ?1",
+        "SELECT well_name, field_name, td, kb, surface_x, surface_y, utm_zone FROM wells WHERE well_id = ?1",
         params![well_id],
         |row| {
             Ok(WellHeader {
@@ -187,6 +199,9 @@ pub(crate) fn fetch_header(conn: &Connection, well_id: &str) -> Result<WellHeade
                 field: row.get(1)?,
                 td: row.get::<_, Option<f32>>(2)?,
                 kb: row.get::<_, Option<f32>>(3)?,
+                x: row.get(4)?,
+                y: row.get(5)?,
+                zone: row.get::<_, Option<String>>(6)?.map(|z| z.trim().to_string()).filter(|z| !z.is_empty()),
                 depth_unit,
             })
         },
@@ -431,7 +446,13 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
     // After the converted scales, because the header band is measured with them: two curves on
     // one stored scale share a scale line until one of them is shown in another unit.
     let track_header_h = track_header_h(&spec.layout, pw - MARGIN_L - MARGIN_R - DEPTH_TRACK_W, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied(), &class_keys);
-    let track_h_first = ph - MARGIN_T - MARGIN_B - HEADER_H_FIRST - track_header_h;
+    // The legend of the layout's long lists stands under the well block, on the first page only:
+    // its height comes off that page's log, so it is measured here with the band.
+    let legend_h = legend_h(
+        &legend_groups(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied()),
+        pw - MARGIN_L - MARGIN_R - 6.0,
+    );
+    let track_h_first = ph - MARGIN_T - MARGIN_B - HEADER_H_FIRST - legend_h - track_header_h;
     let track_h_run = ph - MARGIN_T - MARGIN_B - HEADER_H_RUN - track_header_h;
     let units_per_page_first = track_h_first / mm_per_unit;
     let units_per_page_run = track_h_run / mm_per_unit;
@@ -834,9 +855,14 @@ fn build_page(
 ) -> Vec<DrawOp> {
     let mut ops: Vec<DrawOp> = Vec::new();
 
-    let header_h = if first { HEADER_H_FIRST } else { HEADER_H_RUN };
+    let legend = if first {
+        legend_groups(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied())
+    } else {
+        Vec::new()
+    };
+    let header_h = if first { HEADER_H_FIRST + legend_h(&legend, pw - MARGIN_L - MARGIN_R - 6.0) } else { HEADER_H_RUN };
     let header_bottom = MARGIN_T + header_h;
-    draw_header(&mut ops, header, spec, pw, first, page_top, page_bot, idx);
+    draw_header(&mut ops, header, spec, pw, first, page_top, page_bot, idx, &legend);
 
     let area_x0 = MARGIN_L;
     let area_x1 = pw - MARGIN_R;
@@ -1157,38 +1183,51 @@ fn draw_header(
     page_top: f32,
     page_bot: f32,
     idx: usize,
+    legend: &[(String, Vec<HeaderRow>)],
 ) {
     let x0 = MARGIN_L;
     let y0 = MARGIN_T;
     let w = pw - MARGIN_L - MARGIN_R;
     if first {
+        let legend_h = legend_h(legend, w - 6.0);
+        if legend_h > 0.0 {
+            ops.push(DrawOp::Line { x1: x0, y1: y0 + HEADER_H_FIRST, x2: x0 + w, y2: y0 + HEADER_H_FIRST, stroke: "#999999".into(), sw: 0.1 });
+            draw_legend(ops, legend, x0 + 3.0, y0 + HEADER_H_FIRST, w - 6.0);
+        }
         ops.push(DrawOp::Rect {
             x: x0,
             y: y0,
             w,
-            h: HEADER_H_FIRST,
+            h: HEADER_H_FIRST + legend_h,
             fill: None,
             stroke: Some("#333333".into()),
             sw: 0.3,
         });
-        let text = |ops: &mut Vec<DrawOp>, dy: f64, size: f64, bold: bool, color: &str, s: String| {
-            ops.push(DrawOp::Text { x: x0 + 3.0, y: y0 + dy, size, anchor: Anchor::Start, color: color.into(), bold, s });
-        };
-        text(ops, 7.0, 5.5, true, "#111111", header.name.clone());
-        let field = header.field.clone().unwrap_or_else(|| "—".into());
-        let unit = header.depth_unit;
-        let td = header.td.map(|v| format!("{v:.1} {unit}")).unwrap_or_else(|| "—".into());
-        let kb = header.kb.map(|v| format!("{v:.1} {unit}")).unwrap_or_else(|| "—".into());
-        text(ops, 13.5, 3.0, false, "#333333", format!("Field: {field}    TD: {td}    KB: {kb}"));
-        text(
-            ops,
-            19.0,
-            3.0,
-            false,
-            "#333333",
-            format!("Layout: {}    Scale 1:{}    Interval {:.1}\u{2013}{:.1} {unit}", spec.layout.name, spec.scale, page_top, page_bot),
-        );
-        text(ops, HEADER_H_FIRST - 2.5, 2.6, false, "#888888", "Made in SandiBumi \u{2014} composite log".into());
+        // The well block: the well's name, then three short columns of "label: value" lines in
+        // small type, the value in bold. A property the well does not hold is left out WITH its
+        // label - a label beside a dash reads as a value that was looked for and not found. The
+        // block is as tall as its two lines need and no taller: the 14 mm it used to leave empty
+        // came off the log on every first page.
+        ops.push(DrawOp::Text { x: x0 + 3.0, y: y0 + 6.4, size: 5.0, anchor: Anchor::Start, color: "#111111".into(), bold: true, s: header.name.clone() });
+        ops.push(DrawOp::Text { x: x0 + w - 3.0, y: y0 + 4.2, size: 2.2, anchor: Anchor::End, color: "#888888".into(), bold: false, s: "Made in SandiBumi".into() });
+        for (column, lines) in well_block_lines(header, spec, page_top, page_bot).into_iter().enumerate() {
+            let left = x0 + 3.0 + (w - 6.0) * [0.0, 0.34, 0.62][column];
+            let right = x0 + 3.0 + (w - 6.0) * [0.34, 0.62, 1.0][column] - 2.0;
+            for (row, line) in lines.into_iter().enumerate() {
+                const SIZE: f64 = 2.6;
+                let y = y0 + 10.8 + 3.8 * row as f64;
+                let mut x = left;
+                for (label, value) in line {
+                    let label = format!("{label}: ");
+                    let Some((value, size)) = fit_text(&value, SIZE, right - x - text_w(&label, SIZE, false), 1.6, true) else { break;
+                    };
+                    ops.push(DrawOp::Text { x, y, size: SIZE, anchor: Anchor::Start, color: "#555555".into(), bold: false, s: label.clone() });
+                    x += text_w(&label, SIZE, false);
+                    ops.push(DrawOp::Text { x, y, size, anchor: Anchor::Start, color: "#111111".into(), bold: true, s: value.clone() });
+                    x += text_w(&value, size, true) + 3.0;
+                }
+            }
+        }
     } else {
         ops.push(DrawOp::Text {
             x: x0,
@@ -1200,6 +1239,28 @@ fn draw_header(
             s: format!("{}  \u{2014}  1:{}  (p.{})", header.name, spec.scale, idx + 1),
         });
     }
+}
+
+/// The lines of the well block, column by column: each line one or more (label, value) pairs.
+/// Only what the well holds: a pair whose value is missing is not a pair, and a line left with
+/// no pair is not a line.
+fn well_block_lines(header: &WellHeader, spec: &CompositeSpec, page_top: f32, page_bot: f32) -> [Vec<Vec<(String, String)>>; 3] {
+    let unit = header.depth_unit;
+    let pair = |label: String, value: Option<String>| value.map(|value| (label, value));
+    let lines = |lines: Vec<Vec<Option<(String, String)>>>| -> Vec<Vec<(String, String)>> {
+        lines.into_iter().map(|line| line.into_iter().flatten().collect::<Vec<_>>()).filter(|line| !line.is_empty()).collect()
+    };
+    [
+        lines(vec![vec![pair("Field".into(), header.field.clone())], vec![pair("Layout".into(), Some(spec.layout.name.clone()))]]),
+        lines(vec![
+            vec![pair(format!("KB elevation ({unit})"), header.kb.map(|v| format!("{v:.1}")))],
+            vec![pair(format!("Total depth ({unit})"), header.td.map(|v| format!("{v:.1}")))],
+        ]),
+        lines(vec![
+            vec![pair("X / Y (m)".into(), header.x.zip(header.y).map(|(x, y)| format!("{x:.0} / {y:.0}"))), pair("Zone".into(), header.zone.clone())],
+            vec![pair("Scale".into(), Some(format!("1:{}", spec.scale))), pair(format!("Interval ({unit})"), Some(format!("{page_top:.1}\u{2013}{page_bot:.1}")))],
+        ]),
+    ]
 }
 
 /// Well-diagram track (Track kind = well_diagram): schematic casing/tubing strings with shoe
@@ -2903,6 +2964,7 @@ fn draw_class_blocks(
 
 /// One entry of a printed track header: a curve that has a value axis, or a point series drawn
 /// by value.
+#[derive(Clone)]
 struct HeaderRow {
     name: String,
     /// The colour the reader sees it in: the line's, or for a stack layer the fill's at the
@@ -3126,21 +3188,28 @@ enum HeaderLine<'a> {
 /// curves on one scale take a line each and one more, not two each. The scale has its own line
 /// because beside the name an ordinary track has no room left for the name. Past the limit the
 /// last line counts the entries left out, and a name is never listed without its scale.
+///
+/// A LONG list on one scale - the thirteen layers of a mineral column, nine gas curves - is not
+/// listed here at all: its names are in the page's legend (`legend_groups`), under the track's
+/// title, and the header keeps the one line of their scale. Listed here, such a list made the
+/// header band of the WHOLE layout as tall as itself on every page, and every other track
+/// carried that height as empty space.
 fn header_lines(rows: &[HeaderRow]) -> Vec<HeaderLine<'_>> {
-    let same_scale = |a: &HeaderRow, b: &HeaderRow| a.scale.0.to_bits() == b.scale.0.to_bits() && a.scale.1.to_bits() == b.scale.1.to_bits() && a.log == b.log;
-    let mut groups: Vec<&[HeaderRow]> = Vec::new();
-    let mut start = 0;
-    for index in 1..=rows.len() {
-        if index == rows.len() || !same_scale(&rows[index], &rows[start]) {
-            groups.push(&rows[start..index]);
-            start = index;
-        }
-    }
-    let total: usize = groups.iter().map(|group| group.len() + 1).sum();
+    let groups: Vec<&[HeaderRow]> = scale_runs(rows).into_iter().map(|run| &rows[run]).collect();
+    let in_legend = |group: &[HeaderRow]| group.len() >= LEGEND_FROM;
+    let total: usize = groups.iter().map(|group| if in_legend(group) { 1 } else { group.len() + 1 }).sum();
     let limit = if total > HEADER_MAX_LINES { HEADER_MAX_LINES - 1 } else { total };
     let mut lines = Vec::new();
     let mut listed = 0;
     for group in groups {
+        if in_legend(group) {
+            if lines.len() >= limit {
+                break;
+            }
+            lines.push(HeaderLine::Scale(&group[0]));
+            listed += group.len();
+            continue;
+        }
         // Room for this group's names, less the one line its scale needs.
         let names = group.len().min((limit - lines.len()).saturating_sub(1));
         if names == 0 {
@@ -3157,6 +3226,99 @@ fn header_lines(rows: &[HeaderRow]) -> Vec<HeaderLine<'_>> {
         lines.push(HeaderLine::More(rows.len() - listed));
     }
     lines
+}
+
+/// The runs of neighbours drawn on one scale and axis, as ranges of `rows`. ONE statement of
+/// it, for the header that gives each run one scale line and for the legend that takes the
+/// long runs.
+fn scale_runs(rows: &[HeaderRow]) -> Vec<std::ops::Range<usize>> {
+    let same_scale = |a: &HeaderRow, b: &HeaderRow| a.scale.0.to_bits() == b.scale.0.to_bits() && a.scale.1.to_bits() == b.scale.1.to_bits() && a.log == b.log;
+    let mut runs = Vec::new();
+    let mut start = 0;
+    for index in 1..=rows.len() {
+        if index == rows.len() || !same_scale(&rows[index], &rows[start]) {
+            runs.push(start..index);
+            start = index;
+        }
+    }
+    runs
+}
+
+/// The legend of a layout: each long list on one scale, under the title of its track. These
+/// are the names the track headers leave out (`header_lines`).
+fn legend_groups(layout: &crate::layout::Layout, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>) -> Vec<(String, Vec<HeaderRow>)> {
+    let mut groups = Vec::new();
+    for (track_index, track) in layout.tracks.iter().enumerate() {
+        let rows = header_rows(track, &|curve_index| shown(track_index, curve_index));
+        for run in scale_runs(&rows) {
+            if run.len() >= LEGEND_FROM {
+                groups.push((track.title.trim().to_string(), rows[run].to_vec()));
+            }
+        }
+    }
+    groups
+}
+
+/// Where every entry of the legend stands in a block `width` wide: for each group, the row of
+/// its title and the (x, row) of each entry, and the number of rows in all. The entries of a
+/// group run across the page and on to further rows; each group starts a row; every entry
+/// starts in the column after the widest title, so the titles read as one column.
+fn legend_places(groups: &[(String, Vec<HeaderRow>)], width: f64) -> (usize, Vec<(usize, Vec<(f64, usize)>)>) {
+    let indent = groups.iter().map(|(title, _)| text_w(title, LEGEND_SIZE, true)).fold(0.0, f64::max) + 4.0;
+    let mut row = 0;
+    let mut placed = Vec::new();
+    for (_, entries) in groups {
+        let first = row;
+        let mut x = indent;
+        let mut places = Vec::new();
+        for entry in entries {
+            let w = HATCH_W + SWATCH_GAP + text_w(&entry.name, LEGEND_SIZE, false) + 3.0;
+            if x > indent && x + w > width {
+                row += 1;
+                x = indent;
+            }
+            places.push((x, row));
+            x += w;
+        }
+        placed.push((first, places));
+        row += 1;
+    }
+    (row, placed)
+}
+
+/// The height the legend adds to the first page's header: nothing where the layout has no long
+/// list.
+fn legend_h(groups: &[(String, Vec<HeaderRow>)], width: f64) -> f64 {
+    match legend_places(groups, width).0 {
+        0 => 0.0,
+        rows => rows as f64 * LEGEND_ROW_H + 1.6,
+    }
+}
+
+/// Draws the legend from `top` down, `x0` to `x0 + width`: the track's title in bold, then each
+/// entry's mark and name. A layer's mark is its shading, hatch and all, drawn by the routine
+/// that draws the shading; a curve read by its line shows a stroke of that line.
+fn draw_legend(ops: &mut Vec<DrawOp>, groups: &[(String, Vec<HeaderRow>)], x0: f64, top: f64, width: f64) {
+    let (_, placed) = legend_places(groups, width);
+    for ((title, entries), (first, places)) in groups.iter().zip(placed) {
+        let y_of = |row: usize| top + 2.9 + LEGEND_ROW_H * row as f64;
+        ops.push(DrawOp::Text { x: x0, y: y_of(first), size: LEGEND_SIZE, anchor: Anchor::Start, color: "#111111".into(), bold: true, s: title.clone() });
+        for (entry, (x, row)) in entries.iter().zip(places) {
+            let (bx, y) = (x0 + x, y_of(row));
+            let by = y - 2.2;
+            if entry.layer {
+                let pts = vec![(bx, by), (bx + HATCH_W, by), (bx + HATCH_W, by + 2.4), (bx, by + 2.4)];
+                match &entry.hatch {
+                    Some((fill, opacity, pattern)) => push_shading(ops, pts, fill.clone(), *opacity, Some(*pattern)),
+                    None => ops.push(DrawOp::Fill { pts, fill: entry.color.clone(), opacity: 1.0 }),
+                }
+                ops.push(DrawOp::Rect { x: bx, y: by, w: HATCH_W, h: 2.4, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
+            } else {
+                ops.push(DrawOp::Line { x1: bx, y1: y - 0.9, x2: bx + HATCH_W, y2: y - 0.9, stroke: entry.color.clone(), sw: 0.6 });
+            }
+            ops.push(DrawOp::Text { x: bx + HATCH_W + SWATCH_GAP, y, size: LEGEND_SIZE, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: entry.name.clone() });
+        }
+    }
 }
 
 /// The height of the track-header band of a layout: the standard band while every track lists
@@ -3183,10 +3345,23 @@ fn track_header_h(layout: &crate::layout::Layout, avail: f64, shown: &dyn Fn(usi
                 None if rows.len() < 2 => 0,
                 None => header_lines(&rows).len(),
             };
-            let listed = if lines == 0 { TRACK_HEADER_H } else { (5.4 + HEADER_LINE_H * lines as f64).max(TRACK_HEADER_H) };
+            let listed = if lines == 0 { TRACK_HEADER_H } else { (HEADER_TITLE_H + HEADER_LINE_H * lines as f64).max(TRACK_HEADER_H) };
+            // A title written up its header takes no line across it.
+            let keyed = keys.get(&track_index).is_some_and(|key| !key.is_empty());
+            if title_is_upright(track, x1 - x0, rows.is_empty() && !keyed) {
+                return listed;
+            }
             listed + TITLE_LINE_H * title_lines(&track.title, (x1 - x0) - 0.6).len().saturating_sub(1) as f64
         })
         .fold(TRACK_HEADER_H, f64::max)
+}
+
+/// Whether a track's title is written UP its header and not across it: a narrow track that
+/// lists nothing - a flag, a block of classes with no names, a column of test labels. Across,
+/// such a title wrapped onto two or three lines or was cut, under a note ("flag") that said
+/// less than the title. A depth scale keeps its own header.
+fn title_is_upright(track: &crate::layout::Track, width: f64, lists_nothing: bool) -> bool {
+    width < UPRIGHT_BELOW && lists_nothing && track.kind != crate::layout::TrackKind::Depth
 }
 
 /// The left and right edge of every track, from the width weights: the tracks share `avail`
@@ -3358,7 +3533,20 @@ fn draw_track_header(
     // Every text of a header is fitted to its track. Run past the edge it prints over the next
     // track's and neither can be read. The title wraps onto further lines first; any other
     // text is made smaller and then cut.
-    for (index, (title, size)) in title_lines(&track.title, (tx1 - tx0) - 0.6).into_iter().enumerate() {
+    let rows = header_rows(track, shown);
+    let keyed = rows.is_empty() && !key.is_empty();
+    if title_is_upright(track, tx1 - tx0, rows.is_empty() && !keyed) {
+        const SIZE: f64 = 2.6;
+        if let Some((title, size)) = fit_text(&track.title, SIZE, (bot - top) - 2.4, 1.5, true) {
+            ops.push(DrawOp::TextUp { x: (tx0 + tx1) / 2.0 + size * 0.35, y: bot - 1.2, size, color: "#111111".into(), bold: true, s: title });
+        }
+        return;
+    }
+    let titled = title_lines(&track.title, (tx1 - tx0) - 0.6);
+    // The title has a cell of its own: a rule under its last line, so a header that lists
+    // several entries reads as a title over a list and not as one more name above them.
+    let rule = top + 5.0 + TITLE_LINE_H * titled.len().saturating_sub(1) as f64;
+    for (index, (title, size)) in titled.into_iter().enumerate() {
         ops.push(DrawOp::Text {
             x: (tx0 + tx1) / 2.0,
             y: top + 4.0 + TITLE_LINE_H * index as f64,
@@ -3368,6 +3556,9 @@ fn draw_track_header(
             bold: true,
             s: title,
         });
+    }
+    if rows.len() > 1 || keyed {
+        ops.push(DrawOp::Line { x1: tx0, y1: rule, x2: tx1, y2: rule, stroke: "#333333".into(), sw: 0.15 });
     }
     let dim = |ops: &mut Vec<DrawOp>, y: f64, s: String| {
         if let Some((s, size)) = fit_text(&s, 2.4, (tx1 - tx0) - 0.6, 1.4, false) {
@@ -3388,13 +3579,11 @@ fn draw_track_header(
         }
         return;
     }
-    let rows = header_rows(track, shown);
     // A class-blocks curve has no value axis - the blocks always span the track - so it must
     // neither print one nor stand in for a real curve's scale: the display is named only when
     // nothing in the track has a scale.
     // A class track whose numbers have names lists them instead: the key is the track's own
     // lines below, drawn by the routine that draws every other name and colour mark.
-    let keyed = rows.is_empty() && !key.is_empty();
     if rows.is_empty() && !keyed {
         if track.kind == crate::layout::TrackKind::Curves && !track.curves.is_empty() {
             let s = if track.curves.iter().all(|c| c.fill.as_deref() == Some("flag")) { "flag" } else { "class blocks" };
@@ -3436,7 +3625,11 @@ fn draw_track_header(
     // The lines are drawn in columns: one, the whole track, for value entries; a class key in as
     // many as it is laid in. Every column starts at the same line, so a shorter last column
     // ends early and does not hang from the bottom edge.
-    let columns = if keyed { class_key_columns(key, tx0, tx1, boxed) } else { vec![(tx0, tx1, header_lines(&rows))] };
+    let columns: Vec<(f64, f64, Vec<(usize, HeaderLine<'_>)>)> = if keyed {
+        class_key_columns(key, tx0, tx1, boxed).into_iter().map(|(x0, x1, lines)| (x0, x1, lines.into_iter().enumerate().collect())).collect()
+    } else {
+        vec![(tx0, tx1, header_lines(&rows).into_iter().enumerate().collect())]
+    };
     let count = columns.iter().map(|(_, _, lines)| lines.len()).max().unwrap_or(0);
     // The marks of a name: its ramp, its hatch, the width of the mark before the hatch and of
     // all its marks together. `big` says the plain mark of this track is a box of the hatch
@@ -3469,8 +3662,8 @@ fn draw_track_header(
         // name too long for that column starts after its own marks instead, so lining the names up
         // never cuts one that fitted.
         let big = boxed && room - HATCH_W - SWATCH_GAP >= HATCH_W;
-        let column = lines.iter().filter_map(|line| if let HeaderLine::Name(row) = line { Some(marks(row, room, big).3) } else { None }).fold(0.0, f64::max);
-        for (index, line) in lines.into_iter().enumerate() {
+        let column = lines.iter().filter_map(|(_, line)| if let HeaderLine::Name(row) = line { Some(marks(row, room, big).3) } else { None }).fold(0.0, f64::max);
+        for (index, line) in lines {
             let y = bot - 1.2 - HEADER_LINE_H * (count - 1 - index) as f64;
             match line {
                 HeaderLine::Name(row) => {
@@ -3669,6 +3862,15 @@ pub(crate) fn svg_page(ops: &[DrawOp], pw: f64, ph: f64) -> String {
                 let _ = write!(
                     s,
                     r##"<text x="{x:.2}" y="{y:.2}" font-size="{size}" text-anchor="{anc}"{weight} fill="{}">{}</text>"##,
+                    esc(color),
+                    esc(txt),
+                );
+            }
+            DrawOp::TextUp { x, y, size, color, bold, s: txt } => {
+                let weight = if *bold { r##" font-weight="bold""## } else { "" };
+                let _ = write!(
+                    s,
+                    r##"<text x="{x:.2}" y="{y:.2}" font-size="{size}" transform="rotate(-90 {x:.2} {y:.2})"{weight} fill="{}">{}</text>"##,
                     esc(color),
                     esc(txt),
                 );
@@ -3884,6 +4086,20 @@ pub(crate) fn pdf_content(ops: &[DrawOp], _pw: f64, ph: f64) -> String {
                 let _ = write!(
                     s,
                     "BT {font} {size_pt:.2} Tf\n{r:.3} {g:.3} {b:.3} rg\n{x_pt:.2} {:.2} Td\n({}) Tj\nET\n",
+                    ty(*y),
+                    pdf_escape(txt),
+                );
+            }
+            DrawOp::TextUp { x, y, size, color, bold, s: txt } => {
+                // The same quarter turn as the SVG's: a text matrix that sends the writing
+                // direction up the page, placed where the text starts.
+                let (r, g, b) = hex_rgb(color);
+                let size_pt = size * PT_PER_MM;
+                let font = if *bold { "/F2" } else { "/F1" };
+                let _ = write!(
+                    s,
+                    "BT {font} {size_pt:.2} Tf\n{r:.3} {g:.3} {b:.3} rg\n0 1 -1 0 {:.2} {:.2} Tm\n({}) Tj\nET\n",
+                    tx(*x),
                     ty(*y),
                     pdf_escape(txt),
                 );
@@ -5687,7 +5903,7 @@ mod tests {
 
         let (keyed, band) = header(0, &keys);
         assert_eq!(texts(&keyed), vec!["FORMATION", "Upper Sand", "Middle Shale", "Basement"], "the title, then a line for each formation, shallow first");
-        assert_eq!(band, 5.4 + HEADER_LINE_H * 3.0, "the band has room for the title and the three lines");
+        assert_eq!(band, HEADER_TITLE_H + HEADER_LINE_H * 3.0, "the band has room for the title and the three lines");
         for row in &keys[&0] {
             assert!(fills(&keyed).contains(&row.color), "each name has a mark in its blocks' colour");
         }
@@ -5993,7 +6209,7 @@ mod tests {
                 ]
             }))
         };
-        let two_lines = 5.4 + HEADER_LINE_H * 4.0;
+        let two_lines = HEADER_TITLE_H + HEADER_LINE_H * 4.0;
 
         // A title that fits: the one line it always was, and nothing added to the band.
         let (ops, band) = header(&titled("Porosity"), 30.0);
@@ -6132,7 +6348,7 @@ mod tests {
             ]
         }));
         let band = track_header_h(&layout(vec![single.clone(), pair.clone()]), 200.0, &|_, _| None, &ClassKeys::new());
-        assert_eq!(band, 5.4 + HEADER_LINE_H * 4.0, "room for the title and four lines, for the whole layout");
+        assert_eq!(band, HEADER_TITLE_H + HEADER_LINE_H * 4.0, "room for the title and four lines, for the whole layout");
         let ops = header(&pair, 24.0, band);
         assert_eq!(texts(&ops), vec!["Porosity", "NPHI", "0.45", "-0.15", "RT", "0.20", "2000 (log)"]);
         assert_eq!(swatches(&ops), vec!["#0000ff", "#ff0000"]);
@@ -6164,7 +6380,7 @@ mod tests {
         let ops = header(&stack, 40.0, band_of(&stack));
         assert_eq!(texts(&ops), vec!["Volumes", "VOL_QUARTZ", "VOL_CALCITE", "PHIE", "0", "1", "SW", "0", "1 (log)"], "the same ends on another axis are another scale");
         assert_eq!(swatches(&ops), vec!["#ffff26", "#26ffff", "#0000ff", "#00aa00"], "a layer's swatch is its fill at the strength the layer is printed");
-        assert_eq!(band_of(&stack), 5.4 + HEADER_LINE_H * 6.0);
+        assert_eq!(band_of(&stack), HEADER_TITLE_H + HEADER_LINE_H * 6.0);
         // A converted scale reaches every layer through the first one, and a later layer's own
         // is not a scale of anything.
         let through_first = texts(&header_with(&stack, 40.0, band_of(&stack), &|index| (index == 0).then_some((0.0, 100.0))));
@@ -6182,9 +6398,9 @@ mod tests {
             ]
         }));
         let in_fahrenheit = |track_index: usize, curve_index: usize| (track_index == 0 && curve_index == 0).then_some((32.0f32, 302.0f32));
-        assert_eq!(band_of(&warm), 5.4 + HEADER_LINE_H * 3.0);
+        assert_eq!(band_of(&warm), HEADER_TITLE_H + HEADER_LINE_H * 3.0);
         let band = track_header_h(&layout(vec![warm.clone()]), 200.0, &in_fahrenheit, &ClassKeys::new());
-        assert_eq!(band, 5.4 + HEADER_LINE_H * 4.0);
+        assert_eq!(band, HEADER_TITLE_H + HEADER_LINE_H * 4.0);
         let ops = header_with(&warm, 40.0, band, &|curve_index| in_fahrenheit(0, curve_index));
         assert_eq!(texts(&ops), vec!["T", "TEMP", "32", "302", "GR", "0", "150"]);
         assert!(ops.iter().all(|op| !matches!(op, DrawOp::Text { s, y, .. } if s != "T" && *y < 4.0 + 2.9)), "every line is clear of the title");
@@ -6238,19 +6454,18 @@ mod tests {
         );
 
         // Past the limit the last line counts what is left out, and a name is never listed
-        // without its scale. Twenty curves on one scale: twelve names, their scale, the count.
-        // Twenty on twenty scales: six names each with its scale, and the count.
+        // without its scale. Twenty on twenty scales: six names each with its scale, and the
+        // count. Twenty on ONE scale are a long list: their names stand in the page's legend
+        // and the header keeps the one line of their scale (the legend has its own test).
         let twenty = |max_of: &dyn Fn(usize) -> f64| track(serde_json::json!({
             "title": "Many", "width_weight": 1.0, "scale_type": "linear",
             "curves": (0..20).map(|i| serde_json::json!({ "curve_name": format!("C{i}"), "color": "#000000", "min": 0.0, "max": max_of(i) })).collect::<Vec<_>>()
         }));
         let alike = twenty(&|_| 1.0);
-        assert_eq!(band_of(&alike), 5.4 + HEADER_LINE_H * HEADER_MAX_LINES as f64);
-        let listed = texts(&header(&alike, 40.0, band_of(&alike)));
-        assert_eq!(listed.iter().filter(|s| s.starts_with('C')).count(), 12);
-        assert_eq!(listed[listed.len() - 3..], ["0".to_string(), "1".to_string(), "+8 more".to_string()]);
+        assert_eq!(band_of(&alike), TRACK_HEADER_H);
+        assert_eq!(texts(&header(&alike, 40.0, band_of(&alike))), vec!["Many", "0", "1"]);
         let apart = twenty(&|i| 10.0 + i as f64);
-        assert_eq!(band_of(&apart), 5.4 + HEADER_LINE_H * (HEADER_MAX_LINES - 1) as f64);
+        assert_eq!(band_of(&apart), HEADER_TITLE_H + HEADER_LINE_H * (HEADER_MAX_LINES - 1) as f64);
         let listed = texts(&header(&apart, 40.0, band_of(&apart)));
         assert_eq!(listed.iter().filter(|s| s.starts_with('C')).count(), 6);
         assert_eq!(listed[listed.len() - 4..], ["C5".to_string(), "0".to_string(), "15".to_string(), "+14 more".to_string()]);
@@ -7262,7 +7477,7 @@ mod tests {
     /// checked: a header that always said "ft" would pass the foot half alone.
     #[test]
     fn the_print_header_labels_depths_in_the_unit_the_project_stores() {
-        let header_lines = |feet: bool| -> Vec<String> {
+        let header_texts = |feet: bool| -> Vec<String> {
             let conn = Connection::open_in_memory().unwrap();
             db::create_schema(&conn).unwrap();
             if feet {
@@ -7278,21 +7493,212 @@ mod tests {
             )
             .unwrap();
             let (pages, _pw, _ph, _name) = render_pages(&conn, &full_spec(wid.to_string(), 500, PageSize::A4)).unwrap();
-            pages[0]
-                .ops
-                .iter()
-                .filter_map(|op| match op {
-                    DrawOp::Text { s, .. } if s.contains("TD:") || s.contains("Interval") => Some(s.clone()),
-                    _ => None,
-                })
-                .collect()
+            pages[0].ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect()
         };
-        let feet = header_lines(true);
-        let metres = header_lines(false);
-        assert_eq!(feet.len(), 2, "the header carries a TD/KB line and an interval line: {feet:?}");
-        assert!(feet[0].contains("TD: 5200.0 ft") && feet[0].contains("KB: 62.5 ft"), "foot project: {}", feet[0]);
-        assert!(feet[1].ends_with(" ft"), "foot project interval: {}", feet[1]);
-        assert!(metres[0].contains("TD: 5200.0 m") && metres[0].contains("KB: 62.5 m"), "metre project: {}", metres[0]);
-        assert!(metres[1].ends_with(" m"), "metre project interval: {}", metres[1]);
+        // A label is printed with its unit and its value follows it, in bold.
+        let value_of = |texts: &[String], label: &str| texts.iter().position(|s| s == label).map(|i| texts[i + 1].clone());
+        let feet = header_texts(true);
+        let metres = header_texts(false);
+        assert_eq!(value_of(&feet, "Total depth (ft): ").as_deref(), Some("5200.0"), "foot project: {feet:?}");
+        assert_eq!(value_of(&feet, "KB elevation (ft): ").as_deref(), Some("62.5"));
+        assert!(value_of(&feet, "Interval (ft): ").is_some(), "the page interval is labelled in feet too");
+        assert_eq!(value_of(&metres, "Total depth (m): ").as_deref(), Some("5200.0"), "metre project: {metres:?}");
+        assert_eq!(value_of(&metres, "KB elevation (m): ").as_deref(), Some("62.5"));
+        assert!(value_of(&metres, "Interval (m): ").is_some());
+        assert!(!metres.iter().any(|s| s.contains("(ft)")) && !feet.iter().any(|s| s.contains("(m): ") && !s.starts_with("X / Y")));
+    }
+
+    /// The well block of the first page lists only what the well holds. Jauhar, 2027-01-02, on a
+    /// printed page: the block printed "TD: -" for a well with no total depth and kept 14 mm
+    /// empty under two lines of text. A property the well lacks is left out WITH its label, and
+    /// the block is as tall as its two lines. Pinned from both sides: a well that holds
+    /// everything prints every pair.
+    #[test]
+    fn the_well_block_lists_only_what_the_well_holds_and_is_as_tall_as_its_lines() {
+        let spec = full_spec("w".into(), 500, PageSize::A4);
+        let labels = |header: &WellHeader| -> Vec<String> {
+            well_block_lines(header, &spec, 1000.0, 1100.0).into_iter().flatten().flatten().map(|(label, _)| label).collect()
+        };
+        let bare = WellHeader { name: "SANDI-A".into(), field: None, td: None, kb: Some(43.3), x: None, y: None, zone: None, depth_unit: "ft" };
+        assert_eq!(labels(&bare), ["Layout", "KB elevation (ft)", "Scale", "Interval (ft)"], "no field, no total depth, no position: none of their labels");
+        let whole = WellHeader { name: "SANDI-A".into(), field: Some("Sandi".into()), td: Some(5650.0), kb: Some(43.3), x: Some(351234.4), y: Some(9876543.2), zone: Some("48S".into()), depth_unit: "ft" };
+        assert_eq!(labels(&whole), ["Field", "Layout", "KB elevation (ft)", "Total depth (ft)", "X / Y (m)", "Zone", "Scale", "Interval (ft)"]);
+        let position = well_block_lines(&whole, &spec, 1000.0, 1100.0)[2][0][0].1.clone();
+        assert_eq!(position, "351234 / 9876543", "to the metre");
+        // One coordinate alone is not a position.
+        let half = WellHeader { x: Some(1.0), y: None, ..bare };
+        assert!(!labels(&half).iter().any(|label| label.starts_with("X / Y")));
+
+        // Drawn: every text inside the block, and the block 18 mm tall where it was 32.
+        assert_eq!(HEADER_H_FIRST, 18.0);
+        let mut ops = Vec::new();
+        draw_header(&mut ops, &whole, &spec, 210.0, true, 1000.0, 1100.0, 0, &[]);
+        for op in &ops {
+            if let DrawOp::Text { s, y, x, size, bold, anchor, .. } = op {
+                assert!(*y <= MARGIN_T + HEADER_H_FIRST - 1.0, "'{s}' at y {y} is inside the block");
+                let w = text_w(s, *size, *bold);
+                let right = if *anchor == Anchor::End { *x } else { *x + w };
+                assert!(right <= 210.0 - MARGIN_R + 1e-9, "'{s}' ends at {right:.1}, inside the block");
+            }
+        }
+        assert!(ops.iter().any(|op| matches!(op, DrawOp::Text { s, bold: true, size, .. } if s == "SANDI-A" && *size == 5.0)));
+        assert!(ops.iter().any(|op| matches!(op, DrawOp::Text { s, .. } if s == "Made in SandiBumi")));
+    }
+
+    /// A long list on one scale - the layers of a mineral column, the curves of a gas track -
+    /// is keyed in the page's legend, under the well block, and its track header keeps the one
+    /// line of its scale. Listed in the track header it made the header band of the WHOLE
+    /// layout as tall as the list on every page, and every other track carried that height
+    /// empty: on a field layout a 13-layer column cost 45 mm a page. Pinned from both sides: a
+    /// list of six stays in its header and a layout with no long list has no legend and prints
+    /// the first page it always did.
+    #[test]
+    fn a_long_list_on_one_scale_is_keyed_in_the_pages_legend_and_not_in_its_track_header() {
+        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
+        let layout = |tracks: Vec<crate::layout::Track>| crate::layout::Layout { name: "t".into(), tracks };
+        let column = |layers: usize| track(serde_json::json!({
+            "title": "Lithology", "width_weight": 1.0, "scale_type": "linear",
+            "curves": (0..layers).map(|i| serde_json::json!({
+                "curve_name": format!("VOL_M{i}"), "color": "#000000", "min": 0.0, "max": 1.0, "fill": "stack",
+                "fill_color": format!("#{:02x}8040", 20 + i * 10), "fill_pattern": if i == 0 { Some("dots") } else { None }
+            })).collect::<Vec<_>>()
+        }));
+        let logs = track(serde_json::json!({
+            "title": "Porosity", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [
+                { "curve_name": "NPHI", "color": "#0000ff", "min": 0.45, "max": -0.15 },
+                { "curve_name": "RHOB", "color": "#ff0000", "min": 1.95, "max": 2.95 }
+            ]
+        }));
+        let gas = track(serde_json::json!({
+            "title": "Mud gas", "width_weight": 1.0, "scale_type": "log",
+            "curves": (1..=8).map(|i| serde_json::json!({ "curve_name": format!("C{i}"), "color": "#aa0000", "min": 1.0, "max": 100000.0 })).collect::<Vec<_>>()
+        }));
+        let texts = |ops: &[DrawOp]| -> Vec<String> { ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect() };
+
+        // Thirteen layers and eight gas curves: two groups, each under its track's title, whole.
+        let long = layout(vec![logs.clone(), column(13), gas.clone()]);
+        let legend = legend_groups(&long, &|_, _| None);
+        assert_eq!(legend.iter().map(|(title, rows)| (title.as_str(), rows.len())).collect::<Vec<_>>(), [("Lithology", 13), ("Mud gas", 8)]);
+        // Their headers keep the scale and list no name; the band is the two-curve track's.
+        let rows = header_rows(&long.tracks[1], &|_| None);
+        assert!(matches!(header_lines(&rows)[..], [HeaderLine::Scale(_)]), "a long list leaves its scale and nothing else");
+        assert_eq!(track_header_h(&long, 200.0, &|_, _| None, &ClassKeys::new()), HEADER_TITLE_H + HEADER_LINE_H * 4.0);
+        let mut ops = Vec::new();
+        draw_track_header(&mut ops, &long.tracks[1], 0.0, 40.0, 0.0, 18.0, &|_| None, None, false, &[]);
+        assert_eq!(texts(&ops), ["Lithology", "0", "1"]);
+
+        // The other side: six layers are a short list and stay in their header; no legend.
+        let short = layout(vec![logs.clone(), column(6)]);
+        assert!(legend_groups(&short, &|_, _| None).is_empty());
+        assert_eq!(header_lines(&header_rows(&short.tracks[1], &|_| None)).len(), 7, "six names and their scale");
+        assert_eq!(legend_h(&[], 180.0), 0.0, "no long list, no legend, nothing taken off the first page");
+
+        // Placed: every entry inside the block, each group starting a row of its own, the
+        // entries of a group running on to further rows, in the order of the track.
+        for width in [180.0, 90.0] {
+            let (rows, placed) = legend_places(&legend, width);
+            let mut last = None;
+            for ((_, entries), (first, places)) in legend.iter().zip(&placed) {
+                assert!(last.map_or(true, |row| *first > row), "a group starts a row of its own");
+                for (entry, (x, row)) in entries.iter().zip(places) {
+                    let right = x + HATCH_W + SWATCH_GAP + text_w(&entry.name, LEGEND_SIZE, false);
+                    assert!(*x >= 0.0 && right <= width + 1e-9, "{} runs to {right:.1} in a {width} mm block", entry.name);
+                    assert!(*row >= *first);
+                    last = Some(last.map_or(*row, |seen: usize| seen.max(*row)));
+                }
+                assert!(places.windows(2).all(|pair| pair[1].1 > pair[0].1 || pair[1].0 > pair[0].0), "read across, then down");
+            }
+            assert_eq!(rows, last.unwrap() + 1);
+            assert_eq!(legend_h(&legend, width), rows as f64 * LEGEND_ROW_H + 1.6);
+        }
+        assert!(legend_places(&legend, 90.0).0 > legend_places(&legend, 180.0).0, "a narrower page takes more rows");
+
+        // Drawn: the title in bold, every name, a layer's mark by the routine that draws its
+        // shading (so the hatched layer shows its hatch), a curve read by its line as a stroke.
+        let mut ops = Vec::new();
+        draw_legend(&mut ops, &legend, 15.0, 28.0, 180.0);
+        let listed = texts(&ops);
+        assert_eq!(listed.len(), 2 + 13 + 8);
+        assert!(ops.iter().any(|op| matches!(op, DrawOp::Text { s, bold: true, .. } if s == "Lithology")));
+        assert_eq!(ops.iter().filter(|op| matches!(op, DrawOp::Hatch { .. })).count(), 1, "the one hatched layer");
+        assert_eq!(ops.iter().filter(|op| matches!(op, DrawOp::Line { .. })).count(), 8, "eight gas curves, eight strokes");
+
+        // And the first page's block is the well block and the legend, in one frame; the legend's
+        // height comes off that page's log.
+        let spec = CompositeSpec { layout: long, ..full_spec("w".into(), 500, PageSize::A4) };
+        let header = WellHeader { name: "SANDI-A".into(), field: None, td: None, kb: None, x: None, y: None, zone: None, depth_unit: "ft" };
+        let mut ops = Vec::new();
+        draw_header(&mut ops, &header, &spec, 210.0, true, 1000.0, 1100.0, 0, &legend);
+        let frame = ops.iter().find_map(|op| match op { DrawOp::Rect { h, stroke: Some(_), fill: None, w, .. } if *w > 150.0 => Some(*h), _ => None }).unwrap();
+        assert_eq!(frame, HEADER_H_FIRST + legend_h(&legend, 210.0 - MARGIN_L - MARGIN_R - 6.0));
+        let production = crate::core_ancestry_tests::production_rust(include_str!("composite.rs"));
+        assert!(production.contains("- HEADER_H_FIRST - legend_h - track_header_h"), "the first page's log is shorter by the legend");
+    }
+
+    /// A narrow track that lists nothing - a flag, a column of test labels - is titled UP its
+    /// header, and a title written that way takes no line across it; any other track keeps its
+    /// title across, over a rule where the header lists several entries. Across, such a title
+    /// wrapped onto two or three lines, or was cut, above a note ("flag") that said less than
+    /// the title, and every wrapped line made the band of the whole layout taller.
+    #[test]
+    fn a_narrow_track_that_lists_nothing_is_titled_up_its_header_and_any_other_across() {
+        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
+        let layout = |tracks: Vec<crate::layout::Track>| crate::layout::Layout { name: "t".into(), tracks };
+        let flag = track(serde_json::json!({
+            "title": "Reservoir flag", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [{ "curve_name": "RES_FLAG", "color": "#008000", "min": 0.0, "max": 1.0, "fill": "flag" }]
+        }));
+        let draw = |t: &crate::layout::Track, width: f64, band: f64| {
+            let mut ops = Vec::new();
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, false, &[]);
+            ops
+        };
+        let texts = |ops: &[DrawOp]| -> Vec<String> { ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect() };
+        let upright = |ops: &[DrawOp]| -> Vec<(String, f64, f64)> { ops.iter().filter_map(|op| match op { DrawOp::TextUp { s, x, y, .. } => Some((s.clone(), *x, *y)), _ => None }).collect() };
+
+        // Narrow: the whole title, up the header, inside the track; no note, no text across.
+        let narrow = draw(&flag, 6.0, 20.0);
+        let up = upright(&narrow);
+        assert_eq!(up.len(), 1);
+        assert_eq!(up[0].0, "Reservoir flag", "the title is whole");
+        assert!(up[0].1 > 0.0 && up[0].1 < 6.0 && up[0].2 < 20.0, "inside the track: {:?}", up[0]);
+        assert!(texts(&narrow).is_empty(), "no title across and no note under it: {:?}", texts(&narrow));
+        // It adds nothing to the band, where across it wrapped onto two lines and added one.
+        assert_eq!(track_header_h(&layout(vec![flag.clone()]), 6.0, &|_, _| None, &ClassKeys::new()), TRACK_HEADER_H);
+        assert!(title_lines("Reservoir flag", 6.0 - 0.6).len() > 1, "the fixture is a title that does not fit across");
+
+        // Wide enough: across, with its note, as it always printed.
+        let wide = draw(&flag, 30.0, TRACK_HEADER_H);
+        assert!(upright(&wide).is_empty());
+        assert_eq!(texts(&wide), ["Reservoir flag", "flag"]);
+
+        // A narrow track that LISTS something keeps its title across: the list is read under it.
+        let curve = track(serde_json::json!({
+            "title": "GR", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [{ "curve_name": "GR", "color": "#008000", "min": 0.0, "max": 150.0 }]
+        }));
+        assert!(upright(&draw(&curve, 6.0, TRACK_HEADER_H)).is_empty());
+        // And a depth scale keeps its own header at any width.
+        let depth = track(serde_json::json!({ "title": "MD", "kind": "depth", "width_weight": 1.0, "scale_type": "linear", "curves": [] }));
+        assert!(upright(&draw(&depth, 6.0, TRACK_HEADER_H)).is_empty());
+
+        // The rule under a title: where the header lists several entries, and not under a lone scale.
+        let rules = |ops: &[DrawOp]| ops.iter().filter(|op| matches!(op, DrawOp::Line { .. })).count();
+        let two = track(serde_json::json!({
+            "title": "Porosity", "width_weight": 1.0, "scale_type": "linear",
+            "curves": [
+                { "curve_name": "NPHI", "color": "#0000ff", "min": 0.45, "max": -0.15 },
+                { "curve_name": "RHOB", "color": "#ff0000", "min": 1.95, "max": 2.95 }
+            ]
+        }));
+        let band = track_header_h(&layout(vec![two.clone()]), 30.0, &|_, _| None, &ClassKeys::new());
+        assert_eq!(rules(&draw(&two, 30.0, band)), 1);
+        assert_eq!(rules(&draw(&curve, 30.0, TRACK_HEADER_H)), 0, "one curve prints the header it always did");
+
+        // Both files write the upright title: turned a quarter turn about its own start.
+        let svg = svg_page(&narrow, 10.0, 30.0);
+        assert!(svg.contains("transform=\"rotate(-90 "), "the SVG turns the title: {svg}");
+        assert!(pdf_content(&narrow, 10.0, 30.0).contains("0 1 -1 0 "), "the PDF writes it with a turned text matrix");
     }
 }
