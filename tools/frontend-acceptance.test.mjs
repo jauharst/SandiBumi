@@ -4465,3 +4465,100 @@ test("a_class_with_a_name_is_shown_by_its_name_and_a_class_without_one_by_its_nu
   assert.equal(items[0], "FORMATION: 2 · PURNAMA");
   assert.doesNotMatch(items[1], /PURNAMA/, "a curve that is not a class curve reads as it always did");
 });
+
+// In the log view's track header, neighbours drawn on one scale and axis share ONE scale line
+// under their names, as they do in print (`composite.rs::scale_runs`): every layer of a mineral
+// column used to carry a line of its own that said "stacked", 26 lines for 13 minerals. And a
+// header is exactly as wide as the track under it. Pinned from both sides: a header that gave
+// every curve its own line, and one that put a whole track under one line, both fail.
+test("neighbours_on_one_scale_share_one_scale_line_in_the_track_header_and_a_header_is_as_wide_as_its_track", async () => {
+  const { headerRuns, pointRuns, headerListsValues } = await load("/src/ui/viewerChrome.ts");
+  const { appState } = await load("/src/state.ts");
+  const curve = (curve_name, min, max, more = {}) => ({ curve_name, color: "#000000", min, max, ...more });
+  const shape = (runs) => runs.map((run) => [run.curves, run.line.kind === "scale" ? [run.line.min, run.line.max, run.line.log, run.line.targets] : run.line.text]);
+
+  // A stack is one quantity on its FIRST layer's ends, whatever a later layer's own say; a line
+  // on the same ends and axis joins it; the same ends on another axis are another scale.
+  const column = {
+    title: "Volumes", scale_type: "linear",
+    curves: [
+      curve("VOL_QUARTZ", 0, 1, { fill: "stack" }), curve("VOL_CALCITE", 0, 5, { fill: "stack" }), curve("VOL_CLAY", 0, 1, { fill: "stack" }),
+      curve("PHIE", 0, 1), curve("SW", 0, 1, { scale: "log" }), curve("GR", 0, 150),
+    ],
+  };
+  assert.deepEqual(shape(headerRuns(column)), [
+    [[0, 1, 2, 3], [0, 1, false, [0, 3]]],
+    [[4], [0, 1, true, [4]]],
+    [[5], [0, 150, false, [5]]],
+  ], "three layers and a line share one line; an edit of it reaches the first layer and the line, never a later layer");
+  // A layer listed after another curve is still on the first layer's scale.
+  const split = { title: "T", scale_type: "linear", curves: [curve("A", 0, 1, { fill: "stack" }), curve("GR", 0, 150), curve("B", 0, 9, { fill: "stack" })] };
+  assert.deepEqual(shape(headerRuns(split)), [[[0], [0, 1, false, [0]]], [[1], [0, 150, false, [1]]], [[2], [0, 1, false, [0]]]]);
+  // Curves on their own scales each keep their own line.
+  const mixed = { title: "T", scale_type: "linear", curves: [curve("GR", 0, 150), curve("SP", -160, 40), curve("CALI", 6, 16)] };
+  assert.deepEqual(headerRuns(mixed).map((run) => run.curves), [[0], [1], [2]], "no curve borrows a neighbour's scale");
+  // A log track: its curves are on the track's axis unless one names its own.
+  const gas = { title: "Gas", scale_type: "log", curves: [curve("C1", 1, 1e5), curve("C2", 1, 1e5), curve("TG", 1, 1e5, { scale: "linear" })] };
+  assert.deepEqual(shape(headerRuns(gas)), [[[0, 1], [1, 1e5, true, [0, 1]]], [[2], [1, 1e5, false, [2]]]]);
+
+  // Flags and class curves have no scale: neighbours share a note, and a class curve with a key
+  // of names stands alone, because its key follows its own row.
+  const flags = { title: "F", scale_type: "linear", curves: [curve("COAL", 0, 1, { fill: "flag" }), curve("ORG", 0, 1, { fill: "flag" }), curve("FACIES", 0, 9, { fill: "blocks" }), curve("FORMATION", 0, 9, { fill: "blocks" })] };
+  assert.deepEqual(shape(headerRuns(flags)), [[[0, 1], "flag"], [[2, 3], "class blocks"]]);
+  assert.deepEqual(shape(headerRuns(flags, undefined, (c) => c.curve_name === "FORMATION")), [[[0, 1], "flag"], [[2], "class blocks"], [[3], "class blocks"]]);
+
+  // Two curves share a line only where their ends are the same AS SHOWN: a temperature is shown
+  // in the display unit, so the same stored ends are two scales while the display converts one.
+  const warm = { title: "T", scale_type: "linear", curves: [curve("TEMP", 0, 100), curve("GR", 0, 100)] };
+  const unitOf = (c) => (c.curve_name === "TEMP" ? "degC" : undefined);
+  const was = appState.displayTempUnit.get();
+  try {
+    appState.displayTempUnit.set("degC");
+    assert.deepEqual(headerRuns(warm, unitOf).map((run) => run.curves), [[0, 1]]);
+    appState.displayTempUnit.set("degF");
+    assert.deepEqual(headerRuns(warm, unitOf).map((run) => run.curves), [[0], [1]], "32 to 212 and 0 to 100 are not one scale");
+  } finally {
+    appState.displayTempUnit.set(was);
+  }
+
+  // Point series: neighbours on the same ends share a line; a series shown as text states none.
+  const core = { title: "Core", kind: "point_data", scale_type: "linear", curves: [], points: [
+    { source: "core", item: "CGD", color: "#000", min: 2.5, max: 3 }, { source: "core", item: "GD", color: "#000", min: 2.5, max: 3 },
+    { source: "aux", item: "DST", color: "#000", min: 0, max: 1, display: "text" }, { source: "core", item: "CPOR", color: "#000", min: 0, max: 0.6 },
+  ] };
+  assert.deepEqual(pointRuns(core), [{ points: [0, 1], scale: [2.5, 3] }, { points: [2], scale: null }, { points: [3], scale: [0, 0.6] }]);
+  // Over the curves of a curve track a series is always points, so it always has a scale.
+  assert.deepEqual(pointRuns({ ...core, kind: "curves" }).map((run) => run.scale), [[2.5, 3], [0, 1], [0, 0.6]]);
+
+  // What a header lists by value decides whether a narrow one is titled up its height.
+  assert.equal(headerListsValues(flags), false, "flags and unnamed classes list nothing");
+  assert.equal(headerListsValues(flags, (c) => c.curve_name === "FORMATION"), true, "a key of names is a list");
+  assert.equal(headerListsValues(mixed), true);
+  assert.equal(headerListsValues({ title: "DST", kind: "point_data", scale_type: "linear", curves: [], points: [core.points[2]] }), false, "text labels list nothing");
+  assert.equal(headerListsValues(core), true);
+  assert.equal(headerListsValues({ title: "TVDSS", kind: "depth", scale_type: "linear", curves: [] }), true, "a depth scale is never titled up");
+
+  // The header is built from those runs, and an edit of a shared line reaches every curve of it.
+  const read = async (rel) => (await readFile(new URL(rel, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const chrome = await read("../src/ui/viewerChrome.ts");
+  assert.ok(chrome.includes("for (const run of headerRuns(track, unitOf, (c) => !!keyOf(c))) {") && chrome.includes("for (const run of pointRuns(track)) {"), "the header is built run by run");
+  assert.ok(chrome.includes("for (const curve of curves) curve[key] = storedValue(v, unitOf(curve));"), "a typed end is stored in every curve the line is the scale of, each in its own unit");
+  const commit = chrome.slice(chrome.indexOf("const commit = () => {"), chrome.indexOf('input.addEventListener("blur", commit);'));
+  assert.ok(commit.indexOf("const before = structuredClone(layout);") > 0 && commit.indexOf("const before = structuredClone(layout);") < commit.indexOf("curve[key] = storedValue") && commit.includes("callbacks.onUndoableEdit?.(before,"), "one typed value is one undo step, snapshotted before it is stored");
+  assert.ok(!chrome.includes('"stacked"'), "no layer carries a line of its own that says stacked");
+  assert.ok(chrome.includes('if (!headerListsValues(track, (c) => !!keyOf(c))) header.classList.add("lists-nothing");'));
+  assert.ok(chrome.includes('counts.className = "track-header-depth";'), "the cell over the depth axis says what the axis counts in");
+
+  // A header shares the width by weight alone, as the tracks do: no padding and no border of its
+  // own. A narrow header that lists nothing is titled up its height, and points are diamonds.
+  const css = await read("../src/styles.css");
+  const rule = (selector) => { const at = css.indexOf(`\n${selector} {\n`); assert.ok(at >= 0, `${selector} has a rule`); return css.slice(at, css.indexOf("\n}\n", at)); };
+  const header = rule(".track-header");
+  assert.ok(/min-width:\s*0;/.test(header) && /container-type:\s*inline-size;/.test(header));
+  assert.ok(!/\bpadding/.test(header) && !/\bborder(-right|-left)?:/.test(header), "a header with padding or a border of its own is wider than its share");
+  const upright = css.slice(css.indexOf("@container (max-width: 56px) {"));
+  assert.ok(upright.startsWith("@container") && /\.track-header\.lists-nothing \.track-header-title \{[^}]*writing-mode:\s*vertical-rl;/.test(upright));
+  assert.ok(/\.track-header\.lists-nothing \.legend-name,\s*\.track-header\.lists-nothing \.scale-line \{\s*display:\s*none;/.test(upright), "the marks stay, the cut name and the note go");
+  assert.ok(/transform:\s*rotate\(45deg\);/.test(rule(".legend-dot.points")), "a point series is marked by a diamond");
+  assert.ok(/display:\s*contents;/.test(rule(".track-headers.compact .curve-entry")), "in compact mode each name is a chip of its own");
+});

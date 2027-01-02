@@ -1567,8 +1567,10 @@ textarea {
   gap: 0 8px;
 }
 
+/* An entry is a run of names and the one scale line they share; in compact mode each name is a
+   chip of the legend's own row, so the entry itself takes no box. */
 .track-headers.compact .curve-entry {
-  display: inline-flex;
+  display: contents;
 }
 
 /* ▤ collapsed mode: track titles only. */
@@ -1576,27 +1578,48 @@ textarea {
   min-height: 0;
 }
 
-.track-headers.collapsed .track-header-legend {
+.track-headers.collapsed .track-header-legend,
+.track-headers.collapsed .track-header-depth {
   display: none;
 }
 
 /* The clicked/selected track (readout is scoped to it). */
 .track-header.selected {
   background: var(--accent-soft);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset -1px 0 0 var(--border), inset 0 -2px 0 var(--accent);
 }
 
+/* The cell over the depth axis: what the axis counts in, written up the cell as a narrow
+   track's title is. */
 .track-header-spacer {
   flex: 0 0 56px;
   border-right: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
+.track-header-depth {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* A header is exactly as wide as the track under it. The tracks share the width by their
+   weights and nothing else, so a header must too: it carries NO padding and no border of its
+   own (each would be added before the width is shared, making narrow headers too wide and wide
+   ones too narrow - 35 px off in the middle of an eighteen-track layout). Its rule is a shadow
+   and its padding is its children's. It is also a size container: a narrow header that lists
+   nothing is titled up its height (below). */
 .track-header {
   flex-basis: 0;
-  min-width: 36px;
+  min-width: 0;
   position: relative;
-  padding: 2px 6px 4px;
-  border-right: 1px solid var(--border);
+  box-shadow: inset -1px 0 0 var(--border);
+  container-type: inline-size;
   /* Many-curve tracks scroll inside the capped header strip instead of growing it. */
   overflow-y: auto;
   overflow-x: hidden;
@@ -1616,6 +1639,7 @@ textarea {
   /* A title wraps onto further lines, as it does in print; it is not cut. A single word wider
      than its track breaks where it must, because a title that ends in dots names nothing. */
   overflow-wrap: anywhere;
+  padding: 2px 6px 0;
 }
 
 .track-header.drag-over {
@@ -1623,7 +1647,35 @@ textarea {
 }
 
 .track-header-legend {
-  margin-top: 2px;
+  padding: 2px 6px 4px;
+}
+
+/* A narrow track that lists nothing by value - a flag, class blocks with no names, test labels -
+   is titled UP its header, as it is in print: across, its title wrapped or broke inside a word
+   above a name cut to one letter. Its curves keep their marks (a click still hides one; the
+   row's tooltip names it) and give up the name and the note, which said less than the title. */
+@container (max-width: 56px) {
+  .track-header.lists-nothing .track-header-title {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+    overflow-wrap: normal;
+    margin: 0 auto;
+    padding: 4px 0;
+  }
+
+  .track-header.lists-nothing .track-header-legend {
+    padding: 2px 0 4px;
+  }
+
+  .track-header.lists-nothing .curve-row {
+    justify-content: center;
+  }
+
+  .track-header.lists-nothing .legend-name,
+  .track-header.lists-nothing .scale-line {
+    display: none;
+  }
 }
 
 .curve-row {
@@ -1732,13 +1784,13 @@ textarea {
   flex: 0 0 auto;
 }
 
-/* A point series is marked by a round dot, as it is drawn in the track. */
+/* A point series is marked by the diamond its samples are drawn as in the track. */
 .legend-dot.points {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-top: none;
-  border-radius: 50%;
-  margin: 0 2px;
+  transform: rotate(45deg);
+  margin: 0 4px;
 }
 
 /* Discrete block curves (facies) show a striped palette swatch instead of a line color. */

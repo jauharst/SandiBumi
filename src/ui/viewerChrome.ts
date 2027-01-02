@@ -1,7 +1,7 @@
 import type { CurveStyle, Layout, PointStyle, Track, WellSummary } from "../ipc";
 import { trackCurveKey } from "../trackCurveRequest";
 import { depthReference, depthReferenceUnit } from "../depthScale";
-import { FACIES_PALETTE, curveIsLog, faciesColor, fillColourBy, lineWidthFactor, paletteHex } from "./plotCanvas";
+import { FACIES_PALETTE, curveIsLog, faciesColor, fillColourBy, lineWidthFactor, paletteHex, pointDisplayIn } from "./plotCanvas";
 import { classText, type ClassKey } from "./classLabels";
 import { formatValue } from "./plotCommon";
 import { headerHatch } from "../fillPatterns";
@@ -14,10 +14,10 @@ export interface TrackChromeCallbacks {
   onLayoutMutated: () => void;
   /** Fired on curve visibility toggle — cheap path, no geometry rebuild needed. */
   onCurveToggle: (curveName: string, hidden: boolean) => void;
-  /** Fired after a curve was dragged to another track (move, or copy with Ctrl held),
-   *  BEFORE onLayoutMutated. `before` is a snapshot of the layout pre-mutation so the
-   *  panel can push an undo action. */
-  onCurveMoved?: (before: Layout, label: string) => void;
+  /** Fired after an edit made in the header that one undo should take back - a curve dragged
+   *  to another track (move, or copy with Ctrl held), a scale typed - BEFORE onLayoutMutated.
+   *  `before` is a snapshot of the layout pre-mutation so the panel can push an undo action. */
+  onUndoableEdit?: (before: Layout, label: string) => void;
 }
 
 const CURVE_DRAG_TYPE = "application/x-sandibumi-curve";
@@ -38,8 +38,15 @@ export function renderTrackHeaders(
 ): void {
   container.innerHTML = "";
 
+  // The cell over the depth axis says what the axis counts in, written up it as a narrow
+  // track's title is. Blank, it read as a header somebody forgot.
   const spacer = document.createElement("div");
   spacer.className = "track-header-spacer";
+  const counts = document.createElement("span");
+  counts.className = "track-header-depth";
+  counts.textContent = `MD (${unitLabel(appState.displayDepthUnit.get())})`;
+  counts.title = "Measured depth";
+  spacer.appendChild(counts);
   container.appendChild(spacer);
 
   layout.tracks.forEach((track) => {
@@ -48,6 +55,11 @@ export function renderTrackHeaders(
     header.dataset.track = track.title; // hover highlight targets headers by title
     header.style.flexGrow = String(trackWeights.get(track.title) ?? 150);
     header.style.flexBasis = "0";
+    const keyOf = (c: CurveStyle) => (c.fill === "blocks" ? classKeys?.get(trackCurveKey(c)) : undefined);
+    const unitOf = (c: CurveStyle) => units?.get(c.curve_name);
+    // A track that lists nothing by value (flags, class blocks with no names, text labels) is
+    // titled up its header where it is narrow, as it is in print (`.lists-nothing`).
+    if (!headerListsValues(track, (c) => !!keyOf(c))) header.classList.add("lists-nothing");
 
     const title = document.createElement("div");
     title.className = "track-header-title";
@@ -62,13 +74,32 @@ export function renderTrackHeaders(
       // A depth scale has no value axis: the header names what it counts in.
       legend.appendChild(buildDepthScaleRow(track, depthUnits));
     } else {
-      for (const c of track.curves) {
-        legend.appendChild(buildCurveRow(c, track, hiddenCurves, callbacks, units?.get(c.curve_name), classKeys?.get(trackCurveKey(c))));
+      // Neighbours on one scale and axis share ONE scale line, under their names
+      // (`headerRuns`): thirteen layers of a mineral column take fourteen lines, not twenty-six.
+      for (const run of headerRuns(track, unitOf, (c) => !!keyOf(c))) {
+        const entry = document.createElement("div");
+        entry.className = "curve-entry";
+        for (const index of run.curves) entry.appendChild(buildCurveRow(track.curves[index], track, hiddenCurves, callbacks));
+        entry.appendChild(buildRunLine(run, track, layout, callbacks, unitOf));
+        // A class curve whose numbers have names (a formation curve) shows them: the classes this
+        // well holds, each in the colour of its blocks. Past six classes no palette separates every
+        // pair and the colours repeat, so the name is what tells two blocks apart.
+        const key = run.curves.length === 1 ? keyOf(track.curves[run.curves[0]]) : undefined;
+        if (key) entry.appendChild(buildClassKey(key));
+        legend.appendChild(entry);
       }
     }
     // Point series have a scale of their own, so the header says what the marks are and what
     // they are measured against - in a point-data track and over the curves of a curve track.
-    if (track.kind !== "depth") for (const p of track.points ?? []) legend.appendChild(buildPointRow(p));
+    if (track.kind !== "depth") {
+      for (const run of pointRuns(track)) {
+        const entry = document.createElement("div");
+        entry.className = "curve-entry";
+        for (const index of run.points) entry.appendChild(buildPointRow(track.points![index], pointDisplayIn(track.kind, track.points![index].display)));
+        if (run.scale) entry.appendChild(buildPointScale(run.scale));
+        legend.appendChild(entry);
+      }
+    }
     header.appendChild(legend);
 
     const resizer = document.createElement("div");
@@ -80,25 +111,102 @@ export function renderTrackHeaders(
   });
 }
 
+/** What closes a run of header entries: the scale the entries above it share, or a note where
+ *  they have none. `targets` are the curves whose stored ends the scale states, by position in
+ *  the track: the first layer for a stack, the curve itself for any other. */
+export type HeaderRunLine =
+  | { kind: "scale"; min: number; max: number; log: boolean; targets: number[] }
+  | { kind: "note"; text: "flag" | "class blocks" };
+
+/** Neighbouring curves of a track and the one line that closes them. */
+export interface HeaderRun {
+  curves: number[];
+  line: HeaderRunLine;
+}
+
+/** The runs of a track's curves in its header, in the track's order: neighbours drawn on one
+ *  scale and axis share ONE scale line under their names, as they do in print
+ *  (`composite.rs::scale_runs`). So a scale line is always the scale of the names above it, back
+ *  to the line before. A stack is one quantity: every layer is on the FIRST layer's ends and
+ *  axis, whatever its own say. Two curves share a line only where their ends are the same AS
+ *  SHOWN - a temperature curve is shown in the display unit. A flag and a class curve have no
+ *  scale and share a note instead; a class curve with a key of names stands alone, because its
+ *  key follows its own row. */
+export function headerRuns(
+  track: Track,
+  unitOf: (curve: CurveStyle) => string | undefined = () => undefined,
+  keyed: (curve: CurveStyle) => boolean = () => false,
+): HeaderRun[] {
+  const base = track.curves.findIndex((c) => c.fill === "stack");
+  const runs: HeaderRun[] = [];
+  let last: string | null = null;
+  track.curves.forEach((curve, index) => {
+    let line: HeaderRunLine;
+    let signature: string | null;
+    if (curve.fill === "flag" || curve.fill === "blocks") {
+      const text = curve.fill === "flag" ? "flag" : "class blocks";
+      line = { kind: "note", text };
+      signature = keyed(curve) ? null : text;
+    } else {
+      const on = curve.fill === "stack" ? base : index;
+      const placed = track.curves[on];
+      const log = curveIsLog(track.scale_type, placed.scale);
+      line = { kind: "scale", min: placed.min, max: placed.max, log, targets: [on] };
+      const unit = unitOf(placed);
+      signature = `${shownValue(placed.min, unit).value}|${shownValue(placed.max, unit).value}|${log}`;
+    }
+    const open = runs[runs.length - 1];
+    if (open && signature !== null && signature === last) {
+      open.curves.push(index);
+      if (line.kind === "scale" && open.line.kind === "scale" && !open.line.targets.includes(line.targets[0])) open.line.targets.push(line.targets[0]);
+    } else {
+      runs.push({ curves: [index], line });
+    }
+    last = signature;
+  });
+  return runs;
+}
+
+/** The runs of a track's point series: neighbours on the same ends share one scale line. A
+ *  series shown as text has no value axis, so it states no scale and stands alone. */
+export function pointRuns(track: Track): { points: number[]; scale: [number, number] | null }[] {
+  const runs: { points: number[]; scale: [number, number] | null }[] = [];
+  (track.points ?? []).forEach((point, index) => {
+    const scale: [number, number] | null = pointDisplayIn(track.kind, point.display) === "text" ? null : [point.min, point.max];
+    const open = runs[runs.length - 1];
+    if (open?.scale && scale && open.scale[0] === scale[0] && open.scale[1] === scale[1]) open.points.push(index);
+    else runs.push({ points: [index], scale });
+  });
+  return runs;
+}
+
+/** Whether a track's header lists anything by value: a curve with a scale, a class curve with
+ *  a key of names, or a point series drawn by value. A track that lists none is titled up its
+ *  header where it is narrow - the rule of the printed header (`title_is_upright`). */
+export function headerListsValues(track: Track, keyed: (curve: CurveStyle) => boolean = () => false): boolean {
+  if (track.kind === "depth") return true;
+  return (
+    track.curves.some((c) => (c.fill !== "flag" && c.fill !== "blocks") || keyed(c)) ||
+    (track.points ?? []).some((p) => pointDisplayIn(track.kind, p.display) !== "text")
+  );
+}
+
 function buildCurveRow(
   curve: CurveStyle,
   track: Track,
   hiddenCurves: Set<string>,
   callbacks: TrackChromeCallbacks,
-  unit?: string,
-  key?: ClassKey,
 ): HTMLElement {
-  const wrapper = document.createElement("div");
-  wrapper.className = "curve-entry";
   const isBlocks = curve.fill === "blocks";
   const isFlag = curve.fill === "flag";
-  // Position in the track's stack, or -1. Every layer is placed on the FIRST layer's scale, so
-  // only that one shows (and edits) a scale; the others say what they are.
+  // Position in the track's stack, or -1.
   const stackIndex = curve.fill === "stack" ? track.curves.filter((c) => c.fill === "stack").indexOf(curve) : -1;
   const curveKey = trackCurveKey(curve);
 
   const row = document.createElement("div");
   row.className = "curve-row" + (hiddenCurves.has(curveKey) ? " hidden" : "");
+  // Where the name is cut or, in a narrow track, not shown, the row still says which curve it is.
+  row.title = `${curve.curve_name}${curve.set_name ? ` · ${curve.set_name}` : ""}`;
   // Drag a curve onto another track's header to MOVE it there (hold Ctrl to COPY).
   row.draggable = true;
   row.addEventListener("dragstart", (e) => {
@@ -179,59 +287,60 @@ function buildCurveRow(
   row.appendChild(name);
   if (ramp) row.appendChild(ramp);
   if (hatchBox) row.appendChild(hatchBox);
-  wrapper.appendChild(row);
+  return row;
+}
 
+/** The line that closes a run: the scale its curves share, editable, or a note. Editing a
+ *  shared scale changes every curve it is the scale of - that is what sharing the line says. */
+function buildRunLine(
+  run: HeaderRun,
+  track: Track,
+  layout: Layout,
+  callbacks: TrackChromeCallbacks,
+  unitOf: (curve: CurveStyle) => string | undefined,
+): HTMLElement {
   const scaleLine = document.createElement("div");
   scaleLine.className = "scale-line";
-  if (isBlocks || isFlag) {
+  if (run.line.kind === "note") {
     // Class index has no meaningful min/max scale — blocks always span the track.
+    scaleLine.classList.add("scale-note");
     const label = document.createElement("span");
-    label.textContent = isFlag ? "flag" : "class blocks";
-    if (isFlag) label.title = "Shaded wherever the curve is not zero";
+    label.textContent = run.line.text;
+    if (run.line.text === "flag") label.title = "Shaded wherever the curve is not zero";
     label.style.cursor = "default";
     scaleLine.appendChild(label);
-  } else if (stackIndex > 0) {
-    const label = document.createElement("span");
-    label.textContent = "stacked";
-    label.title = "Placed on the scale of the first stacked curve in this track";
-    label.style.cursor = "default";
-    scaleLine.appendChild(label);
-  } else {
-    // The layout keeps a scale in the curve's own unit. A temperature curve is SHOWN, and its
-    // scale typed, in the chosen display unit; every other curve passes through unchanged.
-    const minSpan = document.createElement("span");
-    minSpan.textContent = fmtScale(shownValue(curve.min, unit).value);
-    const maxSpan = document.createElement("span");
-    maxSpan.textContent = fmtScale(shownValue(curve.max, unit).value);
-    const shown = shownValue(curve.min, unit).unit;
-    if (parseTempUnit(unit) && shown && shown.toLowerCase() !== unit?.trim().toLowerCase()) {
-      scaleLine.title = `Scale shown in ${shown}, converted from the stored ${unit?.trim()} - stored data is unchanged`;
-    }
-    minSpan.addEventListener("click", () => editScale(minSpan, curve, "min", callbacks, unit));
-    maxSpan.addEventListener("click", () => editScale(maxSpan, curve, "max", callbacks, unit));
-    scaleLine.appendChild(minSpan);
-    // A curve on an axis that is not the track's says so between its two scale ends; the
-    // track title already says which axis the others are on.
-    const log = curveIsLog(track.scale_type, curve.scale);
-    if (log !== (track.scale_type === "log")) {
-      const axis = document.createElement("span");
-      axis.className = "scale-axis";
-      axis.textContent = log ? "log" : "lin";
-      axis.title = log
-        ? "This curve is on its own logarithmic axis, not the track's"
-        : "This curve is on its own linear axis, not the track's";
-      scaleLine.appendChild(axis);
-    }
-    scaleLine.appendChild(maxSpan);
+    return scaleLine;
   }
-  wrapper.appendChild(scaleLine);
-
-  // A class curve whose numbers have names (a formation curve) shows them: the classes this
-  // well holds, each in the colour of its blocks. Past six classes no palette separates every
-  // pair and the colours repeat, so the name is what tells two blocks apart.
-  if (isBlocks && key) wrapper.appendChild(buildClassKey(key));
-
-  return wrapper;
+  const targets = run.line.targets.map((index) => track.curves[index]);
+  const unit = unitOf(targets[0]);
+  // The layout keeps a scale in the curve's own unit. A temperature curve is SHOWN, and its
+  // scale typed, in the chosen display unit; every other curve passes through unchanged.
+  const minSpan = document.createElement("span");
+  minSpan.textContent = fmtScale(shownValue(run.line.min, unit).value);
+  const maxSpan = document.createElement("span");
+  maxSpan.textContent = fmtScale(shownValue(run.line.max, unit).value);
+  const shown = shownValue(run.line.min, unit).unit;
+  if (parseTempUnit(unit) && shown && shown.toLowerCase() !== unit?.trim().toLowerCase()) {
+    scaleLine.title = `Scale shown in ${shown}, converted from the stored ${unit?.trim()} - stored data is unchanged`;
+  } else if (run.curves.length > 1) {
+    scaleLine.title = `The scale of the ${run.curves.length} curves above`;
+  }
+  minSpan.addEventListener("click", () => editScale(minSpan, targets, "min", layout, callbacks, unitOf));
+  maxSpan.addEventListener("click", () => editScale(maxSpan, targets, "max", layout, callbacks, unitOf));
+  scaleLine.appendChild(minSpan);
+  // A curve on an axis that is not the track's says so between its two scale ends; the
+  // track title already says which axis the others are on.
+  if (run.line.log !== (track.scale_type === "log")) {
+    const axis = document.createElement("span");
+    axis.className = "scale-axis";
+    axis.textContent = run.line.log ? "log" : "lin";
+    axis.title = run.line.log
+      ? "On its own logarithmic axis, not the track's"
+      : "On its own linear axis, not the track's";
+    scaleLine.appendChild(axis);
+  }
+  scaleLine.appendChild(maxSpan);
+  return scaleLine;
 }
 
 /** The key under a class curve: one row per class present, swatch then name. */
@@ -286,15 +395,14 @@ function buildDepthScaleRow(track: Track, depthUnits?: Map<string, string>): HTM
   return wrapper;
 }
 
-/** A point series in the header: a round mark in its colour, its name, and its own scale.
+/** A point series in the header: its mark and its name. The mark is what the track draws - the
+ *  diamond of a sample, or a box where the series is drawn as a box plot or a histogram.
  *  Read-only here; it is edited in Layout properties. */
-function buildPointRow(point: PointStyle): HTMLElement {
-  const wrapper = document.createElement("div");
-  wrapper.className = "curve-entry";
+function buildPointRow(point: PointStyle, display: string): HTMLElement {
   const row = document.createElement("div");
   row.className = "curve-row";
   const swatch = document.createElement("span");
-  swatch.className = "legend-dot points";
+  swatch.className = display === "box" || display === "histogram" ? "legend-dot blocks" : "legend-dot points";
   swatch.style.background = point.color;
   const name = document.createElement("span");
   name.className = "legend-name";
@@ -302,17 +410,20 @@ function buildPointRow(point: PointStyle): HTMLElement {
   name.title = point.source === "core" ? "Core plugs" : "Point data";
   row.appendChild(swatch);
   row.appendChild(name);
-  wrapper.appendChild(row);
+  return row;
+}
+
+/** The scale a run of point series shares. Read-only, as the series are here. */
+function buildPointScale(scale: [number, number]): HTMLElement {
   const scaleLine = document.createElement("div");
   scaleLine.className = "scale-line";
-  for (const v of [point.min, point.max]) {
+  for (const v of scale) {
     const span = document.createElement("span");
     span.textContent = fmtScale(v);
     span.style.cursor = "default";
     scaleLine.appendChild(span);
   }
-  wrapper.appendChild(scaleLine);
-  return wrapper;
+  return scaleLine;
 }
 
 function fmtScale(v: number): string {
@@ -322,15 +433,16 @@ function fmtScale(v: number): string {
 
 function editScale(
   span: HTMLElement,
-  curve: { min: number; max: number },
+  curves: CurveStyle[],
   key: "min" | "max",
+  layout: Layout,
   callbacks: TrackChromeCallbacks,
-  unit?: string,
+  unitOf: (curve: CurveStyle) => string | undefined,
 ): void {
   const rect = span.getBoundingClientRect();
   const input = document.createElement("input");
   input.className = "edit-input";
-  input.value = String(Math.round(shownValue(curve[key], unit).value * 1000) / 1000);
+  input.value = String(Math.round(shownValue(curves[0][key], unitOf(curves[0])).value * 1000) / 1000);
   input.style.left = `${rect.left}px`;
   input.style.top = `${rect.top - 2}px`;
   document.body.appendChild(input);
@@ -339,8 +451,13 @@ function editScale(
 
   const commit = () => {
     const v = parseFloat(input.value);
-    if (!Number.isNaN(v)) curve[key] = storedValue(v, unit);
     input.remove();
+    if (Number.isNaN(v) || curves.every((curve) => curve[key] === storedValue(v, unitOf(curve)))) return;
+    // One typed value can move several curves, so it is one undo step.
+    const before = structuredClone(layout);
+    // Each curve keeps the scale in its own unit, so the typed value is stored curve by curve.
+    for (const curve of curves) curve[key] = storedValue(v, unitOf(curve));
+    callbacks.onUndoableEdit?.(before, `scale ${key} of ${curves.map((curve) => curve.curve_name).join(", ")}`);
     callbacks.onLayoutMutated();
   };
   input.addEventListener("blur", commit);
@@ -422,7 +539,7 @@ function attachHeaderDragReorder(
       const copy = e.ctrlKey;
       if (!copy) src.curves.splice(src.curves.indexOf(style), 1);
       track.curves.push(copy ? structuredClone(style) : style);
-      callbacks.onCurveMoved?.(before, `${copy ? "copy" : "move"} ${style.curve_name} → ${track.title}`);
+      callbacks.onUndoableEdit?.(before, `${copy ? "copy" : "move"} ${style.curve_name} → ${track.title}`);
       callbacks.onLayoutMutated();
       return;
     }

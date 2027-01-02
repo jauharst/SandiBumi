@@ -2046,7 +2046,7 @@ export class LogViewPanel {
         this.onUserEdit?.();
         this.renderer?.setCurveHidden(curveName, hidden);
       },
-      onCurveMoved: (before, label) => {
+      onUndoableEdit: (before, label) => {
         // Snapshot AFTER the drop mutation so redo replays the exact result.
         const after = structuredClone(this.layout!);
         pushUndo({

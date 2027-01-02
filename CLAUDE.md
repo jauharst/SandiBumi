@@ -868,6 +868,55 @@ Pinned from both sides by
 `the_well_block_carries_the_projects_logos_at_its_left_and_the_text_starts_after_them` and
 `the_page_header_document_is_read_with_every_missing_part_empty_and_a_logo_keeps_its_proportions`.
 
+The log view's track header follows the print (2027-01-02) - Jauhar had asked for the header
+to be put right *"in both layout and composite"*, and with the printed header settled said
+*"go ahead with the on-screen header"*. Measured on an eighteen-track field layout before the
+change: a header band of 340 px, 26 lines for a mineral column of 13 (each layer under a line
+of its own that said "stacked"), headers up to 35 px away from their own tracks, and flag
+tracks whose names were cut to one letter. After: 228 px, 14 lines, 0.02 px. Seven rules.
+
+- **Neighbours on one scale and axis share ONE scale line, under their names**
+  (`viewerChrome.ts` `headerRuns`): the print's rule (`scale_runs`) carried over, so a scale
+  line is always the scale of the names above it, back to the line before. A stack is one
+  quantity on its FIRST layer's ends and axis, whatever a later layer's own say, also where
+  another curve is listed between two layers. **Two curves share a line only where their ends
+  are the same AS SHOWN**: a temperature curve is shown in the display unit, so the same stored
+  ends are two scales while one of them is converted.
+- **Editing a shared line changes every curve it is the scale of**, each stored in its own
+  unit; for a stack that is its first layer and no other. That is what sharing the line says.
+  A curve is given a scale of its own in Layout properties, and then has its own line again.
+  **A typed scale is ONE undo step** (`onUndoableEdit`, the snapshot taken before anything is
+  stored): it was never undoable, and one value now moves eight gas curves at once. Typing
+  the value a line already shows changes nothing and pushes no step.
+- **Flags and class curves have no scale and share a note** ("flag", "class blocks"). A class
+  curve with a key of names stands alone: its key follows its own row.
+- **Point series are grouped among themselves** (`pointRuns`), never with a curve: a curve's
+  scale is typed here and a point series' is not. A series shown as text states no scale.
+  This is the one place the screen does not group as the print does.
+- **A header is exactly as wide as the track under it.** The tracks share the width by their
+  weights and nothing else. A header with padding or a border of its own adds that before the
+  width is shared, so narrow headers came out too wide and wide ones too narrow. `.track-header`
+  carries neither: its rule is an inset shadow and its padding is its children's, and
+  `min-width` is 0. **Do not put padding, a border or a minimum width back on it.**
+- **A narrow header that lists nothing by value is titled UP its height**
+  (`headerListsValues`, class `lists-nothing`, and a container query at 56 px): the print's
+  rule at the width where a name no longer fits on screen. Its curves keep their marks, so a
+  click still hides one and the row's tooltip names it; the cut name and the note are not
+  shown. **A container query styles what is inside the container, never the container**, so
+  the header is the container and its title and rows are what change.
+- **The cell over the depth axis says what the axis counts in** ("MD (ft)", written up it),
+  and **a point series is marked by a diamond**, the glyph its samples are drawn as. The
+  header said a round dot "as it is drawn in the track", and the track never drew one.
+
+What it does not do: a track with one curve keeps its name row on screen (the row is what is
+clicked to hide the curve), the marks on screen keep their own sizes, and the band still
+caps at a third of the pane and scrolls past it. In titles-only mode a narrow flag track's
+upright title makes that strip as tall as the longest such title. Checked in the running
+application on the field layout at 1900, 1100 and 800 px, in the three header modes, with a
+shared line edited and put back. Pinned from both sides by
+`neighbours_on_one_scale_share_one_scale_line_in_the_track_header_and_a_header_is_as_wide_as_its_track`
+(a header that shares nothing and one that shares everything both fail it).
+
 Shading to a fixed value (2027-01-02) — Jauhar, on a printed quality track shaded from its
 left edge: *"In geolog baseline from 1 to log curve"*. `CurveStyle` gained `fill_base`, optional
 and left out of a saved layout when unset: on a shading between a curve and a reference
