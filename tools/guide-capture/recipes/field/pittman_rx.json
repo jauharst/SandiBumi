@@ -1,0 +1,116 @@
+[
+ {
+  "chapter": "pittman_rx",
+  "title": "Pittman Pore-Throat Radii (r10–r75)",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Pittman field",
+   "tracks": [
+    {
+     "title": "GRN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GRN",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PERM_XFM",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_XFM",
+       "color": "#b0661f",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    },
+    {
+     "title": "Pore throat um",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PR10",
+       "color": "#b5aea6",
+       "min": 0.01,
+       "max": 100
+      },
+      {
+       "curve_name": "PR75",
+       "color": "#8a93a8",
+       "min": 0.01,
+       "max": 100
+      },
+      {
+       "curve_name": "RAPEX",
+       "color": "#a83a2c",
+       "min": 0.01,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "title": "RT_PITT",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RT_PITT",
+       "color": "#bc8fae",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "APEX": "r35",
+   "PHI": "PHIE_DEN_LIM",
+   "PERM": "PERM_XFM",
+   "MASK": "DET_OUT",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide example: parameters per formation from the Zones pane, the pane's values elsewhere"
+  },
+  "pictures": [
+   {
+    "file": "guide-pittman-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-pittman-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "RAPEX 0.39 / 1.27 / 23.9 um",
+    "micro 8017, meso 16307, macro 5145, mega 7150",
+    "r50: micro 6597, meso 11674, macro 5857, mega 12491",
+    "19820 samples below 11 percent porosity; PR50 above PR40 in 15541 of them"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE, the flag curve DET_OUT)",
+   "PHIE_DEN_LIM from the density porosity chapter and PERM_XFM from the transform chapter"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names, so this run is the one standing"
+ }
+]

@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the perm_coates guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the refusal, the C-convention factor measured exactly. -->
+<!-- Authored walkthrough for the perm_coates guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -35,18 +35,18 @@ anything runs and names the field:</p>
 <pre class="equations">CONST_COATES must be set — Coates constant</pre>
 
 <h2>The picks and why</h2>
-
 <ul>
   <li><b>CONST_COATES 70</b>: the Schlumberger K-4 chart value, exactly as
     the module's documentation records it for this fractional form.</li>
-  <li><b>SWE_IRR 0.16</b>: the same SSC-derived irreducible pick the whole
-    permeability shelf shares.</li>
-  <li><b>PHIE pinned to PHIE_DEN.</b></li>
+  <li><b>SWE_IRR 0.26</b>: the same irreducible pick the whole permeability
+    shelf shares, the median of the 19 capillary-pressure plugs at 200
+    psi.</li>
+  <li><b>PHIE is PHIE_DEN_LIM.</b></li>
 </ul>
 
 <figure>
   <img src="../img/guide-permcoates-pane.png"
-       alt="The Coates pane with the K-4 constant and the irreducible pick entered" />
+       alt="The Coates pane on well A with the K-4 constant and the irreducible pick entered" />
   <figcaption>C 70 with its convention stated; the custody line records
     which published form the number belongs to.</figcaption>
 </figure>
@@ -56,8 +56,10 @@ anything runs and names the field:</p>
 <ol>
   <li>Decide which convention your C belongs to before entering it; the
     pane's documentation lists the three common ones.</li>
-  <li>Open <b>Petrophysics ▸ Permeability ▸ Permeability &mdash; Coates</b>, enter C and
-    SWE_IRR with their sources, and press <b>Run Permeability</b>.</li>
+  <li>Open <b>Petrophysics ▸ Permeability ▸ Permeability &mdash; Coates</b>, choose
+    PHIE_DEN_LIM, the log sets and the mask as in the Wyllie-Rose chapter,
+    enter C and SWE_IRR with their sources, and press <b>Run
+    Permeability</b>.</li>
 </ol>
 
 <figure>
@@ -69,28 +71,25 @@ anything runs and names the field:</p>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Run live: median PERM_COATES <b>617.46 mD</b> in the gas
-sand, <b>70.94 mD</b> in the wet sand, 94.68 over the section, and a
-geometric factor of <b>3.06 high</b> against the 35 depth-matched core
-plugs.</p>
+<p><b>4 clean</b>. Run live: median PERM_COATES <b>2.48 mD</b> over the
+four wells, and against the sandstone plugs a geometric factor of
+<b>0.34</b> in Upper TAF (40 plugs) and <b>0.04</b> in Upper TAF 1 (55
+plugs).</p>
 
-<p>The convention demonstration: entering C 100 on the same picks lifts the
-gas-sand median to <b>1260.13 mD</b>. The ratio is 1260.13 / 617.46 =
-2.0408, which is exactly (100/70)², because C enters inside the square.
+<p>The convention arithmetic: C enters inside the square, so C 100 in place
+of C 70 reads exactly (100/70)&sup2; = 2.04 times higher on every sample.
 That is what quoting a C from the wrong convention costs: a factor of two
-on every sample, computed cleanly, plotted plausibly, with nothing on the
-surface to say so. Restoring C 70 reproduces 617.46 exactly.</p>
+everywhere, computed cleanly, plotted plausibly, with nothing on the
+surface to say so.</p>
 
-<pre class="equations">SELECT round(median(c.value) FILTER (WHERE sc.gr &lt; 60 AND sc.res_deep &gt;= 10), 2)
-FROM computed_curves c JOIN standard_curves sc
-  ON c.well_id = sc.well_id AND c.depth = sc.depth
-WHERE c.curve_name = 'PERM_COATES' AND NOT isnan(c.value)</pre>
+<pre class="equations">SELECT round(median(value), 2) FROM computed_curves
+WHERE curve_name = 'PERM_COATES' AND NOT isnan(value)</pre>
 
 <figure>
   <img src="../img/guide-permcoates-result.png"
-       alt="The Coates run reporting three clean wells" />
-  <figcaption>Three clean wells at C 70; the same run at C 100 reads exactly
-    (100/70)² higher everywhere.</figcaption>
+       alt="The Coates run reporting four clean wells" />
+  <figcaption>Four clean wells at C 70; the same run at C 100 would read
+    exactly (100/70)&sup2; higher everywhere.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
@@ -98,11 +97,10 @@ WHERE c.curve_name = 'PERM_COATES' AND NOT isnan(c.value)</pre>
 <ul>
   <li>Never copy a C between studies without checking which form it was
     fitted in. The factor is exact and silent.</li>
-  <li>Coates and Wyllie-Rose land within a factor of 1.5 of each other here
-    (617 versus 911 in the gas sand) and both sit a factor of three or more
-    above the core-calibrated transform. Agreement between two
-    published-constant models is not calibration; they share their
-    assumptions.</li>
+  <li>Coates and Wyllie-Rose land close to each other here (medians 2.48
+    and 2.76 mD) and both read under the plugs of Upper TAF 1 by a factor
+    of fourteen or more. Agreement between two published-constant models is
+    not calibration; they share their assumptions.</li>
   <li>The free-fluid term collapses as SWE_IRR approaches 1, so shaly
     intervals read near-zero permeability by construction; interpret those
     samples through the transform or a thin-bed treatment instead.</li>

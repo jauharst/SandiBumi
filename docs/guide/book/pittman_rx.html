@@ -509,9 +509,9 @@ Port classes: nano &lt; 0.1 &lt; micro &lt; 0.5 &lt; meso &lt; 2.5 &lt; macro &l
 <h2>References</h2>
 <ul><li>Pittman, E.D. (1992), AAPG Bulletin v76 no.2, 191-198; Table 1 in full, verified against the paper</li></ul>
 <p class="note">The paper's own cautions ride along: correlation falls with saturation (0.926 at r20 to 0.820 at r75), and the family is non-monotone below ~11% porosity; that is the published arithmetic, not an implementation artifact.</p>
-<!-- Authored walkthrough for the pittman_rx guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the APEX sensitivity measured, the paper's own cautions kept. -->
+<!-- Authored walkthrough for the pittman_rx guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -540,19 +540,18 @@ the family stops falling monotonically. Nothing is clamped, because forcing
 the ordering would report radii the paper never published.</p>
 
 <h2>The picks and why</h2>
-
 <ul>
   <li><b>APEX r35</b>: the shipped default and the Winland-matching choice;
     pick the rX that best correlates with k for your rock family (coarse
     rocks apex near r25 to r35, finer near r50 to r75).</li>
-  <li><b>PHI PHIE_DEN, PERM PERM_XFM</b>: the calibrated pair, as
+  <li><b>PHI PHIE_DEN_LIM, PERM PERM_XFM</b>: the calibrated pair, as
     everywhere on this shelf. Note the module converts porosity to percent
     itself; feed it v/v like every other module.</li>
 </ul>
 
 <figure>
   <img src="../img/guide-pittman-pane.png"
-       alt="The Pittman pane with APEX r35 and the calibrated inputs" />
+       alt="The Pittman pane on well A with APEX r35 and the calibrated inputs" />
   <figcaption>APEX r35 as shipped; the coefficients are Pittman's Table 1
     and are not editable, which is the point.</figcaption>
 </figure>
@@ -562,39 +561,39 @@ the ordering would report radii the paper never published.</p>
 <ol>
   <li>Run the por-perm transform first.</li>
   <li>Open <b>Petrophysics ▸ Rock Typing ▸ Pittman Pore-Throat Radii</b>,
-    choose the APEX, and press <b>Run</b>.</li>
+    choose the APEX, name the inputs, the log sets and the mask, and press
+    <b>Run</b>.</li>
 </ol>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Run live at r35: RAPEX runs 0.76 / 1.06 / 8.58 µm at
-P10/P50/P90, and the port census reads micro 11, meso 289, macro 272, mega
-1: a meso-to-macro section, consistent with the GHE middle classes the
-<a href="rocktyping.html">rock-typing chapter</a> found on the same
-inputs.</p>
+<p><b>4 clean</b>. Run live at r35: RAPEX runs 0.39 / 1.27 / 23.9 &micro;m at
+P10/P50/P90, and the port census reads micro 8017, meso 16307, macro 5145,
+mega 7150.</p>
 
 <pre class="equations">SELECT value::INT cls, COUNT(*) FROM computed_curves
 WHERE curve_name = 'RT_PITT' AND NOT isnan(value) GROUP BY 1 ORDER BY 1</pre>
 
-<p>The APEX sensitivity: switching to r50 on the same inputs moves the
-census to micro 210, meso 99, macro 264. Nearly two hundred samples cross
-the micro-meso boundary because the apex saturation, not the rock, changed.
-The choice of APEX is a statement about where the pore system's
-controlling throat sits, and it deserves the same citation discipline as
-any parameter. Switching back to r35 reproduces 11/289/272/1 exactly.</p>
+<p>The APEX sensitivity: r50 on the same inputs moves the census to micro
+6597, meso 11674, macro 5857, mega 12491. More than four thousand samples
+leave the meso class because the apex saturation, not the rock, changed.
+The choice of APEX is a statement about where the pore system's controlling
+throat sits, and it deserves the same citation discipline as any
+parameter.</p>
 
-<p>The non-monotonicity caution, checked on this data: only 9 samples sit
-below 11 percent porosity, and none of them shows PR50 above PR40, so the
-inversion the paper warns about does not arise here. On a genuinely tight
-section it will, and the answer is a low APEX (r25 to r35, where Pittman's
-own porosity term is statistically insignificant), treating PR50/PR75
+<p>The non-monotonicity caution is not a footnote on these wells. 19820 of
+the 36619 samples sit below 11 percent porosity, and in 15541 of them PR50
+comes out above PR40: the inversion the paper warns about, in more than
+four samples in ten. Every one of those samples is below 11 percent
+porosity. The answer is a low APEX (r25 to r35, where Pittman's own
+porosity term is statistically insignificant), treating PR50 and PR75
 there as extrapolation.</p>
 
 <figure>
   <img src="../img/guide-pittman-result.png"
-       alt="The Pittman run reporting three clean wells" />
-  <figcaption>Three clean wells at r35; the r50 variant moves 199 samples
-    across one class boundary with no change to the rock.</figcaption>
+       alt="The Pittman run reporting four clean wells" />
+  <figcaption>Four clean wells at r35; the r50 variant moves thousands of
+    samples across class boundaries with no change to the rock.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>

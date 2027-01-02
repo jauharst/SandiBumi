@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **196** of 851,
+Review sections counted toward no capability: **196** of 852,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -34,9 +34,9 @@ this table, so every figure above reads low by whatever those sections cover.
 | `shale-volume` | Shale-volume interpretation | Not exercised | 0 / 102 | — | 20 |
 | `porosity` | Porosity interpretation | Not exercised | 0 / 156 | — | 38 |
 | `saturation` | Water-saturation interpretation | Partially exercised | 3 / 273 | 2026-08-13 | 65 |
-| `permeability` | Permeability interpretation | Not exercised | 0 / 52 | — | 8 |
+| `permeability` | Permeability interpretation | Not exercised | 0 / 57 | — | 9 |
 | `thin-beds` | Thin-bed and sand-silt-clay interpretation | Not exercised | 0 / 20 | — | 4 |
-| `rock-typing` | Rock typing and flow units | Not exercised | 0 / 51 | — | 10 |
+| `rock-typing` | Rock typing and flow units | Not exercised | 0 / 56 | — | 11 |
 | `saturation-height` | Saturation-height interpretation | Not exercised | 0 / 22 | — | 7 |
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 144 | — | 44 |

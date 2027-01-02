@@ -511,9 +511,9 @@ MORRIS_BIGGS_GAS: C=79 D=3 E=1   TIXIER: C=250 D=3 E=1</pre>
 <ul><li>Wyllie, M.R.J. &amp; Rose, W.D. (1950), Transactions AIME 189, 105-118</li>
 <li>Balan, Mohaghegh &amp; Ameri (1995), SPE 30978: the lineage review</li></ul>
 <p class="note">Two of the four constant sets carry a name their author never attached to them: TIMUR here is the Schlumberger Chart K-3 curve, not Timur (1968), and TIXIER is a post-1950 Wyllie-Rose simplification, not Tixier (1949). The MORRIS_BIGGS attribution is disputed. The card keeps the trade names because that is what every vendor calls them; the chapter carries the full record.</p>
-<!-- Authored walkthrough for the perm_wyllie_rose guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the refusal, the constant-set factor measured, the plug cross-check. -->
+<!-- Authored walkthrough for the perm_wyllie_rose guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -560,71 +560,73 @@ fill it in. Enter a value in the module pane's 'Irreducible effective water
 saturation' field.</pre>
 
 <h2>The picks and why</h2>
-
 <ul>
   <li><b>Method TIMUR</b>: the shipped default, entered as the Chart K-3
     constants the documentation says they are.</li>
-  <li><b>SWE_IRR 0.16</b>: the median irreducible saturation over the gas
-    sand from the SSC run (SWIRR_T), so the permeability shelf and the
-    saturation shelf assume the same Swirr and can be compared without
-    wondering which each used.</li>
-  <li><b>PHIE pinned to PHIE_DEN</b>, as everywhere in this walkthrough.</li>
+  <li><b>SWE_IRR 0.26</b>: the median water saturation at the last pressure
+    step (200 psi) of the 19 capillary-pressure plugs of the four field
+    wells, 0.264. It is a measured irreducible saturation, and the same
+    value serves the whole permeability shelf.</li>
+  <li><b>PHIE is PHIE_DEN_LIM</b>, the limited density porosity, read by
+    its own name from the log set GUIDE.</li>
 </ul>
 
 <figure>
   <img src="../img/guide-permwr-pane.png"
-       alt="The Wyllie-Rose pane with TIMUR selected and the irreducible pick entered" />
-  <figcaption>TIMUR constants as shipped; only SWE_IRR is this dataset's own
+       alt="The Wyllie-Rose pane on well A with TIMUR selected and the irreducible pick entered" />
+  <figcaption>TIMUR constants as shipped; only SWE_IRR is these wells' own
     pick, and the custody line says where it came from.</figcaption>
 </figure>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Run a porosity module first, and decide the irreducible pick (an SSC
-    run, an NMR bound-fluid estimate, or a capillary-pressure study).</li>
+  <li>Run the density porosity chapter first, and decide the irreducible
+    pick (capillary-pressure plugs here; an NMR bound-fluid estimate
+    elsewhere).</li>
   <li>Open <b>Petrophysics ▸ Permeability ▸ Wyllie-Rose</b>, choose the
-    constant set, and enter SWE_IRR with its source in the custody line.</li>
+    constant set, PHIE_DEN_LIM, LQC as the input log set, GUIDE as the
+    output log set and DET_OUT as the mask, and enter SWE_IRR with its
+    source in the custody line.</li>
   <li>Press <b>Run Permeability</b> on the full scope.</li>
 </ol>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Run live: median PERM_WR <b>910.68 mD</b> in the gas sand
-and <b>79.83 mD</b> in the wet sand, 110.47 over the whole section.</p>
+<p><b>4 clean</b>. Run live: median PERM_WR <b>2.76 mD</b> over the four
+wells, a section that is mostly shale.</p>
 
-<pre class="equations">SELECT round(median(c.value) FILTER (WHERE sc.gr &lt; 60 AND sc.res_deep &gt;= 10), 2)
-FROM computed_curves c JOIN standard_curves sc
-  ON c.well_id = sc.well_id AND c.depth = sc.depth
-WHERE c.curve_name = 'PERM_WR' AND NOT isnan(c.value)</pre>
+<pre class="equations">SELECT round(median(value), 2) FROM computed_curves
+WHERE curve_name = 'PERM_WR' AND NOT isnan(value)</pre>
 
-<p>Now the number that makes the chapter: switching the constant set to
-MORRIS_BIGGS_GAS on the same picks drops the gas-sand median to
-<b>75.36 mD</b>, a factor of twelve from TIMUR's 910.68, with nothing else
-changed. Both are published constants, both compute cleanly, and both plot a
-plausible curve. Against the 35 core plugs within 8 cm of a sample, the
-TIMUR run reads a geometric factor of <b>3.99 high</b> (spread 1.69), and
-against the <a href="perm_transform.html">core-calibrated transform</a> it
-is a factor of three high in the same gas sand (910.68 versus 286.25).
-Switching back to TIMUR reproduces 910.68 exactly, so the demonstration
-costs nothing.</p>
+<p>Now the number that makes the chapter: the constant set
+MORRIS_BIGGS_GAS on the same picks drops that median to <b>0.05 mD</b>, a
+factor of about fifty-five, with nothing else changed. Both are published
+constants, both compute cleanly, and both plot a plausible curve. The core
+decides between them and against both. Against the 95 sandstone plugs of
+the two cored formations, the TIMUR run reads a geometric factor of
+<b>0.66</b> in Upper TAF (40 plugs) and <b>0.07</b> in Upper TAF 1 (55
+plugs), where the <a href="perm_transform.html">core-calibrated
+transform</a> reads 1.13 to 1.42 and 0.86. The scatter is orders of
+magnitude wherever the log porosity sits at its floor under a plug that
+has porosity.</p>
 
 <figure>
   <img src="../img/guide-permwr-result.png"
-       alt="The Wyllie-Rose run reporting three clean wells" />
-  <figcaption>Three clean wells. Clean means the arithmetic ran everywhere,
+       alt="The Wyllie-Rose run reporting four clean wells" />
+  <figcaption>Four clean wells. Clean means the arithmetic ran everywhere,
     not that the constants fit this rock.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>The constant set is the answer. A factor of twelve separates two
+  <li>The constant set is the answer. A factor of about fifty-five separates two
     published sets on the same data, so the choice must be stated and
     defended, never inherited from a template.</li>
-  <li>Where plugs exist, compute the geometric ratio against them before
-    quoting anything; where they do not, quote the family with Wyllie and
-    Rose's own order-of-magnitude warning attached.</li>
+  <li>Where plugs exist, compute the geometric ratio against them, by
+    formation, before quoting anything; where they do not, quote the family
+    with Wyllie and Rose's own order-of-magnitude warning attached.</li>
   <li>SWE_IRR enters squared (E=1 inside the square), so an irreducible pick
     that is half right doubles the error twice. Tie it to a measured source
     and reuse the same value across the permeability shelf.</li>

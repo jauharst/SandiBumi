@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the lucia_rfn guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the clastic boundary demonstration measured. -->
+<!-- Authored walkthrough for the lucia_rfn guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -28,18 +28,18 @@ constants are transcribed from the paper and the module's Help says to verify th
 first.</p>
 
 <h2>The picks and why</h2>
-
 <ul>
-  <li><b>PHI PHIE_DEN, PERM PERM_XFM</b>: the same calibrated pair the whole
-    rock-typing shelf uses.</li>
-  <li><b>Run on a clastic section, deliberately</b>: this dataset is sand
-    and shale, and the point of the run is to measure what the transform
-    does when its fabric model does not apply.</li>
+  <li><b>PHI PHIE_DEN_LIM, PERM PERM_XFM</b>: the same calibrated pair the
+    whole rock-typing shelf uses.</li>
+  <li><b>Run on a clastic and basement section, deliberately</b>: the four
+    field wells are sand, shale and basement, and the point of the run is
+    to measure what the transform does when its fabric model does not
+    apply.</li>
 </ul>
 
 <figure>
   <img src="../img/guide-lucia-pane.png"
-       alt="The Lucia rock-fabric pane with the calibrated inputs named" />
+       alt="The Lucia rock-fabric pane on well A with the calibrated inputs named" />
   <figcaption>The global-transform constants as shipped; the custody line
     records that this run is a boundary demonstration.</figcaption>
 </figure>
@@ -50,23 +50,24 @@ first.</p>
   <li>On a real carbonate: estimate separate-vug porosity first and feed
     interparticle porosity.</li>
   <li>Open <b>Petrophysics ▸ Rock Typing ▸ Lucia Rock-Fabric Number (carbonate)</b>,
-    name the inputs, and press <b>Run</b>.</li>
+    name the inputs, the log sets and the mask, and press <b>Run</b>.</li>
 </ol>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>, and that is the lesson. On 573 samples of sandstone the
-transform computes everywhere: RFN runs 2.04 / 2.43 / 2.60 at P10/P50/P90,
-every sample lands inside the 0.5 to 4 band, and the census reads Class 1: 2
-samples, Class 2: 287, Class 3: 284. The module has confidently classified
-a sand-shale section as grain-dominated to mud-dominated carbonate
-packstone.</p>
+<p><b>4 clean</b>, and that is the lesson. On 36619 samples with no
+carbonate among them the transform computes everywhere: RFN runs 0.92 /
+2.11 / 27.26 at P10/P50/P90, and 23796 samples are given a fabric class:
+Class 1: 5356, Class 2: 18440. The other 12823 fall outside the classes and
+get none, which is the only sign the module gives that something is off.
+The module has classified two thirds of a sand, shale and basement section
+as grain-dominated carbonate.</p>
 
 <pre class="equations">SELECT value::INT cls, COUNT(*) FROM computed_curves
 WHERE curve_name = 'RT_LUCIA' AND NOT isnan(value) GROUP BY 1 ORDER BY 1</pre>
 
 <p>Nothing failed, because nothing could: the transform is arithmetic on
-(φ, k), and clastic clouds occupy the same numeric space. The fabric
+(&phi;, k), and clastic clouds occupy the same numeric space. The fabric
 classes are meaningful only where the fabric model holds, and the only
 guard is the interpreter knowing the lithology. That is why the class curve
 is named RT_LUCIA rather than RT_CLASS: it can never silently stand in for
@@ -74,9 +75,9 @@ the section's working rock-type curve.</p>
 
 <figure>
   <img src="../img/guide-lucia-result.png"
-       alt="The Lucia run reporting three clean wells on a clastic section" />
-  <figcaption>Three clean wells of carbonate classes on a sandstone: clean
-    means computed, not applicable.</figcaption>
+       alt="The Lucia run reporting four clean wells on a section with no carbonate" />
+  <figcaption>Four clean wells of carbonate classes on sand, shale and
+    basement: clean means computed, not applicable.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
@@ -85,7 +86,7 @@ the section's working rock-type curve.</p>
   <li>Gate the run by lithology, not by whether it computes. On mixed
     sections, run it only over the carbonate stringers (zone the run, or
     mask on a lithology flag).</li>
-  <li>Feeding total porosity in a vuggy interval reads too much φ for the
+  <li>Feeding total porosity in a vuggy interval reads too much &phi; for the
     matrix k and pushes RFN toward mud-dominated; subtract the vug estimate
     first.</li>
   <li>The transform is global. Where a field has its own core-calibrated

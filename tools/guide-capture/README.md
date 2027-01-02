@@ -176,8 +176,13 @@ recipe under `recipes/field/` can only be run by someone who holds that project.
   own job, and acknowledge the project's saved-equations notice once.
 - Before any picture: every text column of the project is searched for the study's names.
 
+- A track that is on a log axis is titled without "(log)": the application adds it.
+- A recipe file may hold a refused run before the run itself (`perm_coates.json`): the
+  refused entry leaves a required field blank and names its picture in `refused`.
+
 Redone: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `sspw`, `sw_arch`,
-`sw_indo`, `sw_sim`.
+`sw_indo`, `sw_sim`, `perm_wyllie_rose`, `perm_coates`, `perm_transform`, `rocktyping`,
+`lucia_rfn`, `pittman_rx`.
 
 ## Still to do
 

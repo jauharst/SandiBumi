@@ -23657,6 +23657,22 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: permeability and rock typing are on the field wells, graded on core (2027-01-02)
+
+- [ ] **Open the Por-Perm Transform chapter.** The line is fitted on the log porosity at the
+      plug depths, on the 95 sandstone plugs; it reads 0.86 to 1.42 of the core by well. The
+      chapter prices the other way (8.6 and 27 times high) and says why no line is fitted in
+      the weathered basement. It no longer shows a crossplot.
+- [ ] **Open Wyllie-Rose and Coates.** SWE_IRR 0.26 is the median of the capillary-pressure
+      plugs; both read the cored sandstone at 0.04 to 0.66 of its plugs.
+- [ ] **Open Rock Typing.** The census is given with the 7959 porosity-floor samples of its
+      top class counted out.
+- [ ] **Open the Lucia and Pittman chapters.** Lucia classifies two thirds of a section with
+      no carbonate; Pittman's ordering inversion occurs in 15541 samples, all below 11
+      percent porosity.
+- [ ] **Say what the Rock Type from Cutoffs chapter should use**: the cutoff ladder and what
+      counts as sand on these wells. It is not redone.
+
 ## Guidebook: the saturation chapters are on the field wells, graded on tests (2027-01-02)
 
 - [ ] **Open the Archie chapter.** It explains why well A's delivered PHIE must not be read
