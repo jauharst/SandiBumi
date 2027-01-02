@@ -504,30 +504,30 @@
 <p class="crumb"><a href="index.html">Guidebook</a> · <a href="index.html#b14">14 — Plots &amp; Views</a></p>
 <div class="titlerow"><h1>Correlation</h1><span class="chip">14.5 · pane</span></div>
 <div class="page"><!-- Authored walkthrough for the Correlation tool chapter. Numbers captured live
-     from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     from the sandboxed app on the field wells A to D (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
 <p>The correlation panel puts wells side by side on one shared depth axis so
 the same bed can be followed across the field: the tool for carrying tops
 between wells, judging whether a sand thins or shales out, and reading
-structural offset directly. On the three example wells the same
-sand&ndash;shale&ndash;sand package steps progressively deeper from SANDI-03
-to SANDI-01, which is visible in one glance here and in no single-well
-view.</p>
+structural offset directly. On the four field wells the Upper TAF top is met at 4267, 4276 and 4292 ft in
+wells A, B and C and at 5212 ft in well D, which is visible in one glance here and in no
+single-well view.</p>
 
 <h2>The pane</h2>
 
 <figure>
   <img src="../img/guide-correlation.png"
-       alt="Three wells side by side on measured depth showing the same package at different depths" />
-  <figcaption>GR across SANDI-01/-02/-03 on measured depth. The shale top
-    picks up roughly 1520, 1530 and 1517 m in the three wells; the offset is
-    the structure.</figcaption>
+       alt="Four wells side by side on measured depth with their tops joined from well to well" />
+  <figcaption>GR across wells A to D on measured depth, every column on 0 to 300
+    gAPI. Each top is joined from well to well. The Upper TAF is met within 25 ft in A, B and C
+    and 920 to 945 ft deeper in D; the offset is structure and well path together, and the depth
+    select beside the datum switches the axis to TVDSS to take the path out.</figcaption>
 </figure>
 
 <ul>
-  <li><b>Wells (3/3)…</b> chooses which wells and their order; the active
+  <li><b>Wells (4/4)…</b> chooses which wells and their order; the active
     well group filters the list like every other multi-well tool.</li>
   <li>The curve select, min/max and an optional validity range apply to every
     column, so the wells are compared on identical display terms.</li>
@@ -553,21 +553,33 @@ view.</p>
     is ambiguous.</li>
 </ol>
 
+<figure>
+  <img src="../img/guide-correlation-flat.png"
+       alt="The same four wells flattened on the Upper TAF top" />
+  <figcaption>The same four wells with the datum set to <b>Flatten on Upper TAF</b>: the
+    top is the zero of the depth axis in every well, and the thickness above and below it
+    reads directly. From the Air Benakat 1 top to the datum, well D holds 3715 ft along hole
+    against 2747 ft in well A.</figcaption>
+</figure>
+
 <h2>Reading the result</h2>
 
 <p>With <b>Sources</b> on (the button in any module pane's header), lines
 above the plot pool the population across the included wells and say so
 explicitly, in the panel's own words:</p>
 
-<pre class="equations">VALUE range: audited family display · 0 → 150 · DEPTH range: finite data ·
-1495 → 1570.045654296875 · n=1185 · non-finite excluded=0 · log-domain
-excluded=0 · display hidden=0 · validity excluded=0 · statistics n=1185
+<pre class="equations">VALUE range: user · 0 → 300 · DEPTH range: finite data ·
+1024.5 → 7687.5 · n=11096 · non-finite excluded=54 · log-domain
+excluded=0 · display hidden=119 · validity excluded=0 · statistics n=11096
 statistics[value:GR]: pooled · interval=all · selection=all eligible in
-included wells (applied=false) · finite pairs=1185 · ...</pre>
+included wells (applied=false) · finite pairs=11096 · ...</pre>
 
-<p>The value range comes from the audited family display (0&ndash;150 gAPI
-for GR), so every column is on the same axis by construction; n=1185 is the
-three wells' 395-sample sections pooled.</p>
+<p>The value range here is the one typed in the pane, 0 to 300 gAPI, because much of
+this section reads above the gamma-ray family's 0 to 150; the line says so with the word
+"user", and with the two fields empty it would say "audited family display". Either way
+every column is on the same axis by construction. n=11096 is the four wells pooled as
+the pane draws them: it reads each well thinned for display, so the count is smaller than
+the wells' full sample count (well D alone holds 12,674 gamma-ray samples).</p>
 
 <h2>QC and pitfalls</h2>
 

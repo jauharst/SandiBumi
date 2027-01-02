@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Log View tool chapter. Screenshots and numbers
-     captured live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     captured live from the sandboxed app on the field wells A to D (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -13,8 +13,8 @@ per well of interest and keep it open; the other panels exist to feed it.</p>
 <h2>The pane</h2>
 
 <p>The header states the well, the field and the stored depth coverage
-(SANDI-01 covers 1500.0&ndash;1560.0 m). The toolbar under it owns the display:
-the vertical scale select (1:200 for reading beds, 1:1000 to see the whole
+(well D covers 1311.5&ndash;7687.5 ft). The toolbar under it owns the display:
+the vertical scale select (1:200 for reading beds, 1:5000 to see most of a
 well at once), zoom, the depth and temperature unit buttons, track width, reset, Layout properties, track header and border display, and tops and highlight editing. Apart from the two unit buttons, which change the display for every view, everything there acts on this view only; there are no ribbon controls
 that target "the active log view".</p>
 
@@ -37,10 +37,12 @@ flag's colour mark under it. The cell over the depth numbers says what they coun
 
 <figure>
   <img src="../img/guide-logview-standard.png"
-       alt="Standard layout at 1:200 with the NPHI/RHOB crossover and core plug points" />
-  <figcaption>Standard layout at 1:200. The NPHI/RHOB track positions each
-    curve on its own scale, which is what makes the crossover shading
-    meaningful; core plug points ride the same track as diamonds.</figcaption>
+       alt="Standard layout at 1:200 over well D's cored sand, with the NPHI/RHOB crossover and core plug points" />
+  <figcaption>Standard layout at 1:200 over the cored sand of well D's Upper TAF. The
+    NPHI/RHOB track positions each curve on its own scale, which is what makes the crossover
+    shading meaningful; core plug points ride the same track as diamonds. Above and below the
+    sand the gamma ray runs off its 0 to 150 scale: the shale here reads above 150 gAPI, and a
+    curve off its scale is a reason to type a new scale end in the header, not a fault.</figcaption>
 </figure>
 
 <h2>Step by step</h2>
@@ -48,7 +50,7 @@ flag's colour mark under it. The cell over the depth numbers says what they coun
 <ol>
   <li>Select a well in the Wells pane; the log view builds on the Standard
     layout at its default scale.</li>
-  <li>Set the scale to the question: 1:1000 first to see the whole section
+  <li>Set the scale to the question: 1:5000 first to see the section
     and pick where to work, then 1:200 on the interval that matters.</li>
   <li>Add tracks for what you are checking (module outputs resolve by name,
     imported sets plot on their own stored depths), right-click a track to edit a curve's values, and open Layout properties to change a curve's style, scale or fill without leaving the view.</li>
@@ -58,10 +60,10 @@ flag's colour mark under it. The cell over the depth numbers says what they coun
 
 <figure>
   <img src="../img/guide-logview-overview.png"
-       alt="The same well at 1:1000, whole section in one screen" />
-  <figcaption>The same well at 1:1000: sixty metres in one screen. The two
-    clean sands, the shale between them, and the gas-sand crossover are all
-    legible before any module has run.</figcaption>
+       alt="The same well at 1:5000, from the top of its logs to below the Gumai top" />
+  <figcaption>The same well at 1:5000: about 2,500 ft in one screen, from the top
+    of the logs to below the Gumai top. The tops draw across every track, and the change of
+    character at each one is legible before any module has run.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>

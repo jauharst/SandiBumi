@@ -504,7 +504,7 @@
 <p class="crumb"><a href="index.html">Guidebook</a> · <a href="index.html#b14">14 — Plots &amp; Views</a></p>
 <div class="titlerow"><h1>Crossplot</h1><span class="chip">14.3 · pane</span></div>
 <div class="page"><!-- Authored walkthrough for the Crossplot tool chapter. Numbers captured live
-     from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     from the sandboxed app on the field wells A to D (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -519,10 +519,12 @@ them.</p>
 
 <figure>
   <img src="../img/guide-crossplot-matrix.png"
-       alt="NPHI-RHOB crossplot coloured by GR with quartz, calcite and dolomite matrix points" />
-  <figcaption>NPHI&ndash;RHOB coloured by GR. The clean gas sand plots lowest, at
-    low density and low neutron, the shale cluster sits upper right, and the GR
-    colouring separates them without any curve doing double duty on an axis.</figcaption>
+       alt="NPHI-RHOB crossplot of well D coloured by GR with quartz, calcite and dolomite matrix points" />
+  <figcaption>NPHI&ndash;RHOB coloured by GR, the whole of well D. The low gamma-ray
+    samples (blue) sit at high neutron and low density; the highest gamma-ray samples (red) sit at
+    low neutron and higher density. On this well a high gamma ray is not a high neutron, which the
+    colour shows without any curve doing double duty on an axis. The sample box reads 11,938 of
+    12,268 pairs shown, 309 past the right end and 21 below.</figcaption>
 </figure>
 
 <p>X, Y and Colour each take any resolvable curve. A sample box above the
@@ -534,9 +536,9 @@ display-hidden, colour-clamped), and a statistics custody block states the
 basis per axis, e.g. for the Y axis here:</p>
 
 <pre class="equations">statistics[y:RHOB]: active well · interval=all · selection=all eligible
-(applied=false) · finite pairs=388 · exclusions input=395, non-finite=7,
+(applied=false) · finite pairs=12268 · exclusions input=12753, non-finite=485,
 log-domain=0, validity=0, selection=0, unpaired/unclassified=0,
-display-hidden=0 · percentile=linear index (n-1) · std=sample (n-1)</pre>
+display-hidden=330 · percentile=linear index (n-1) · std=sample (n-1)</pre>
 
 <h2>Step by step</h2>
 
@@ -569,8 +571,9 @@ display-hidden=0 · percentile=linear index (n-1) · std=sample (n-1)</pre>
 
 <h2>Reading the result</h2>
 
-<p>Turn Sources on and trust the audit line before the shape. On this pairing, 7 of 395 samples
-fell to non-finite (the RHOB gap over the washout), and the colour range
+<p>Turn Sources on and trust the audit line before the shape. On this pairing, 485 of 12753 depths
+fell to non-finite (one of the two logs holds no value there), 330 pairs lie past an axis
+limit, which is the 309 and the 21 of the sample box, and the colour range
 clamps rather than drops: clamped points are edge-marked and counted, so a
 colour that saturates at the scale end is visible as a statement, not hidden
 as a lie.</p>

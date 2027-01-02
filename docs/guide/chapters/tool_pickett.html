@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Pickett tool chapter. Numbers captured live
-     from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     from the sandboxed app on the field wells A to D (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -14,11 +14,12 @@ and the water term from the well's own data rather than from a table.</p>
 
 <figure>
   <img src="../img/guide-pickett.png"
-       alt="Pickett plot of PHIE against RES_DEEP with the fit instruction and Set rows" />
-  <figcaption>PHIE against RES_DEEP on log axes. The tight water-bearing
-    cluster sits low-left; the gas sand hangs far right at high resistivity.
-    The M and a&middot;Rw rows under the plot write the fitted values to zone
-    parameters.</figcaption>
+       alt="Pickett plot of the mineral solver's effective porosity against RES_DEEP in well A's Lower TAF, with a typed water line" />
+  <figcaption>Effective porosity against RES_DEEP on log axes: well A, Lower TAF, the
+    porosity the mineral solver wrote (SM_PHIE). The two tested water sands plot top left, at a
+    porosity of 0.23 and 2.5 and 4.5 ohm.m; the three tested gas sands hold the same porosity at
+    13 to 17 ohm.m, far to the right. The line is M 1.84 with a&middot;Rw 0.162, typed, through the
+    deeper water test.</figcaption>
 </figure>
 
 <p>The panel states its own contract in its Help (Project ▸ Help), in its own words:</p>
@@ -39,7 +40,8 @@ a), which is why the panel refuses to pretend otherwise.</p>
 
 <ol>
   <li>Run a porosity module first; the plot needs a computed porosity curve
-    (PHIE here) and takes deep resistivity by default (RES_DEEP).</li>
+    and takes deep resistivity by default (RES_DEEP). The field project keeps no curve called PHIE, so the
+    Porosity list is set by hand: SM_PHIE here.</li>
   <li>Restrict the zone to the interval you believe is water-bearing, then
     click two points along the lowest-resistivity edge of the trend. The M
     and a&middot;Rw fields fill from the fit; typing values directly is
@@ -50,23 +52,51 @@ a), which is why the panel refuses to pretend otherwise.</p>
 
 <h2>Reading the result</h2>
 
-<p>The audit line keeps the log axes honest; it shows under the plot with the <b>Sources</b> switch on (a button in every module pane's header). On the example well it reads
-n=191 with non-finite excluded=204 and display hidden=12: the 204 are samples
-where PHIE or RES_DEEP is missing (PHIE exists only where the porosity module
-answered), and the 12 are points outside the current axis window. The statistics custody lines, shown with it, state the same basis per axis, so the population the
-fit saw is exactly accounted.</p>
+<p>Count first. The sample box reads 349 of 380 shown, with 8 past the left end, 8
+past the right, 7 above and 8 below. The zone holds 441 samples; 61 of them have an
+effective porosity of zero, which has no place on a decade axis, and the other 380 are
+the box's total. With the <b>Sources</b> switch on (a button in every module pane's
+header) the audit line and the statistics custody lines under the plot state the same
+basis per axis.</p>
+
+<p>This zone was tested five times, which is what makes it a good place to read the
+plot. Two tests produced water and three produced gas:</p>
+
+<pre class="equations">tested interval (ft)   result   SM_PHIE   RES_DEEP (ohm.m)
+5188 - 5198            gas      0.156     13.3
+5231 - 5234            gas      0.191     13.6
+5275 - 5280            gas      0.220     17.4
+5298 - 5306            water    0.226      4.5
+5370 - 5380            water    0.225      2.5</pre>
+
+<p>The values are medians over each interval. The line in the figure was not fitted by
+clicking: it was typed. M 1.84 is the exponent the formation's own saved parameter set
+holds, and a&middot;Rw 0.162 is what puts a line of that slope through the deeper water
+test (2.5 &times; 0.225<sup>1.84</sup>). The shallower water test gives 0.29 by the same
+arithmetic, so the two water tests do not agree on the product, and the line through
+the lower one reads the other at a water saturation near 0.74 (with the set's n of 1.87). That is a finding about
+the rock, not a reason to move the line until both fit.</p>
+
+<p>The saved parameter set holds a water resistivity too: 1.183 ohm.m at 77 degF, which
+is 0.39 at the formation's 245 degF. It is not the number this plot gives, and it is not
+meant to be: the plot reads an Archie line on effective porosity, and the saved model
+solves a dual-water equation on total porosity, where the clay's bound water carries part
+of the current. Neither <b>Set</b> button was pressed for this chapter; the formation's
+parameters are as the study left them.</p>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
+  <li><b>In a shaly zone the lowest-resistivity edge is clay, not water.</b> Here the
+    16 samples with a porosity of 0.03 to 0.13 under 5.5 ohm.m have a median clay volume of 0.67; a
+    line clicked along that edge would give an exponent no rock has. Anchor the line on a sand known to be wet, as the tests allow here.</li>
   <li><b>The fit is only as good as the water call.</b> Two points clicked
     through a hydrocarbon-bearing cluster produce a confident, wrong m. Pick
     the lowest-RT edge, and restrict the zone first.</li>
   <li><b>Do not quote a and R<sub>w</sub> separately from this plot.</b> The
     product is what was measured; splitting it is a separate, cited
     decision.</li>
-  <li><b>Watch the exclusions.</b> A fit over 191 pairs from 395 samples is
-    normal when porosity only exists over the interpreted interval, but the
-    same numbers on a fully interpreted well would mean half the data is
-    missing for a reason worth finding.</li>
+  <li><b>Watch the exclusions.</b> A plot of 380 pairs from 441 samples is
+    normal where the rest hold no effective porosity, but the same shortfall in a clean
+    sand would mean data is missing for a reason worth finding.</li>
 </ul>

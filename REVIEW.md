@@ -23657,6 +23657,27 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: seven tool chapters are on the field wells (2027-01-03)
+
+- [ ] **Open the Log View chapter.** Both pictures are well D: 1:200 over its cored sand,
+      with the crossover and the core points, and 1:5000 from the top of the logs.
+- [ ] **Open the Histogram chapter.** Well D's gamma ray: P5 47.63, P50 84.07, P95 217.6 over
+      12674 samples, and the sample box counting 2,708 past the right end of the axis.
+- [ ] **Open the Crossplot and Vega chapters.** Neutron against density coloured by gamma
+      ray, 12,268 pairs; the chapter says that on this well a high gamma ray is not a high
+      neutron.
+- [ ] **Open the Pickett chapter.** Well A's Lower TAF with its five tests in a table; the
+      line is typed (M 1.84, a.Rw 0.162) and the chapter says where both numbers come from
+      and that neither Set button was pressed. Say whether that is how you want the Pickett
+      plot shown.
+- [ ] **Open the Correlation chapter.** Two pictures now: the four wells on measured depth,
+      and flattened on the Upper TAF.
+- [ ] **Open the SandiMin chapter.** Well A's Upper TAF run with its saved parameter set:
+      844 samples, incoherence 1.35, core porosity within 0.009 of total porosity over 27
+      plugs. The chapter says the drying method of the core is the thing to check.
+- [ ] **The Field Map chapter is not redone**: the project holds a position for wells C and
+      D only. Say whether positions for A and B may be added to the guide project.
+
 ## Guidebook: the Condition, Frame and facies chapters are on the field wells (2027-01-03)
 
 - [ ] **Open Despike, Smooth, Clip, Fill Gaps and Flip Polarity.** Each runs on the raw gamma
