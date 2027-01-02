@@ -185,6 +185,36 @@ Redone: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `sspw`, 
 `lucia_rfn`, `pittman_rx`, `despike`, `smooth`, `clip`, `fill_gaps`, `flip`, `block`,
 `bed_detect`, `electrofacies`, `gmm_facies`.
 
+### Tool chapters on the field wells
+
+Their scripts are in `tool_chapters/field/` and are run through `page.mjs` like the example
+wells' scripts. A script reads constants that the caller writes in front of it (`WELL`,
+`SCALE`, `GOTO`, `MD`, `DATUM`, `MIN`, `MAX`, `ZONE`, `PHI`, `M`, `ARW`); the first lines of
+each script say which.
+
+- `logview.js`: well D, `SCALE` 200 at `MD` 5728 (the cored sand) and `SCALE` 5000 from the
+  top. Well A's cored sand has no neutron log, so it shows no crossover.
+- `hist.js`, `xplot.js` then `xplot_apply.js`, `vega.js`: well D, the whole well. The
+  histogram's numbers are P5 47.63, P50 84.07, P95 217.6, n 12674, and 9,966 of 12,674 shown;
+  the crossplot's are 11,938 of 12,268 shown; the Vega chart says 12,268 points.
+- `pickett.js` then `pickett_line.js`: well A, zone Lower TAF, porosity SM_PHIE, then M 1.84
+  and a.Rw 0.162 typed. The box reads 349 of 380.
+- `correlation.js`: GR on 0 to 300, on measured depth and flattened on the Upper TAF. It
+  sets the pane, closes it and opens it again, and the picture is of the restored pane.
+- `open.js` opens any pane from the + menu of the log view's window (`ITEM`, `TITLE`, `WELL`)
+  and outlines its controls; it is the first step of a tool chapter that has no script yet.
+- `map.js` is written and its chapter is not redone: the project holds a position for two
+  of the four wells.
+- `sandimin_1_open.js` to `sandimin_4_show.js`, in order: open the pane on well A; choose the
+  parameter set `A - Upper TAF`, input set LQC, zone Upper TAF, and tick Reconstruction QC and
+  Normalised volumes; type the output set GUIDE, pin the well and run; show the layout
+  `Guide SandiMin` (four tracks cut from the project's saved twelve-track layout, a project
+  document that is not in the repository) at the Upper TAF top. It reads 844 samples,
+  incoherence 1.350, and 27 plugs in the core table.
+
+Redone: `tool_log_view`, `tool_histogram`, `tool_crossplot`, `tool_vega`, `tool_pickett`,
+`tool_correlation`, `tool_sandimin`.
+
 ## Still to do
 
 One refused-run picture (`gip!`, with its chapter), the crossplot pictures, `midplot` (its text says dolomite 2.85 and

@@ -2504,10 +2504,37 @@ under these rules.
   study's own normalized gamma ray). The crossplot pictures of `electrofacies` and
   `perm_transform` are not retaken and those chapters do not show them.
 
+- **A tool chapter's picture is taken on the well that holds what the picture shows.** Well A
+  has no neutron log under the standard name below 4261 ft, so its cored sand shows no
+  crossover; the log view, the histogram, the crossplot and the Vega chart are on well D, which
+  holds neutron, density and core together. The Pickett plot is on well A's Lower TAF, the one
+  zone with tested water (two tests) and tested gas (three) side by side, on the mineral
+  solver's porosity; the formation is masked for the deterministic porosity, so no other
+  porosity exists there. **A chapter says which well and why**, and a picture is never taken
+  on a well only because the chapter before it used that well.
+- **A line typed on a field plot is stated with its arithmetic, and no Set button is pressed.**
+  The Pickett chapter types the formation's own exponent (from its saved parameter set) and
+  the product that puts a line of that slope through one tested water sand. It says what the
+  other water test gives and what the saved model's own water resistivity is, and that the
+  three are not one quantity. A chapter must not leave a parameter in the project that the
+  study did not put there.
+- **A tool script may scroll a log view to a measured depth** (`MD` in `logview.js`): it
+  sets the selected interval for a moment, as choosing a top does, and chooses none. It is for
+  a picture whose subject lies between two tops.
+- **The correlation picture is of a pane that was set, closed and opened again.** Typing its
+  scale one field at a time leaves "state not saved" in the status line, although the state
+  is saved by the time both fields hold a value; the reopened pane comes back with the curve,
+  the scale and the datum and a clean status line. The fault is the application's and is
+  reported, not hidden: do not write the status line from a script.
+- **Not redone yet, tool chapters:** `tool_field_map` (wells A and B hold no position in the
+  project, so the map shows two wells of four) and the other 37 tool chapters.
+
 Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `sspw`,
 `sw_arch`, `sw_indo`, `sw_sim`, `perm_wyllie_rose`, `perm_coates`, `perm_transform`,
 `rocktyping`, `lucia_rfn`, `pittman_rx`, `despike`, `smooth`, `clip`, `fill_gaps`, `flip`,
-`block`, `bed_detect`, `electrofacies`, `gmm_facies`.
+`block`, `bed_detect`, `electrofacies`, `gmm_facies`, and the tool chapters `tool_log_view`,
+`tool_histogram`, `tool_crossplot`, `tool_vega`, `tool_pickett`, `tool_correlation`,
+`tool_sandimin`.
 
 ## A pane shows fields, not notes (2026-12-31)
 

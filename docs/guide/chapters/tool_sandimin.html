@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the SandiMin Solver tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to D (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -15,21 +15,22 @@ consistent volume model rather than a stack of separate curves.</p>
 
 <figure>
   <img src="../img/guide-sandimin.png"
-       alt="The SandiMin pane after a run, with the incoherence table and core calibration" />
-  <figcaption>A quartz-illite-water model on five logs, run on all three
-    wells into the SANDIMIN set: 395 samples solved per well, incoherence
-    2.45&ndash;2.46&sigma;, and the core-calibration table with its
-    drying-protocol note.</figcaption>
+       alt="The SandiMin pane after a zone run on well A, beside the mineral column it wrote" />
+  <figcaption>Well A's Upper TAF solved with the parameter set saved for it: quartz,
+    calcite, kaolinite, bound water, water and oil on six logs, written to the GUIDE set. 844
+    samples solved, incoherence 1.350&sigma;, and the core-calibration table over 27 plugs. The log
+    view beside the pane shows what the run wrote: the wet-clay volume, the mineral column, the
+    fluids and the two saturations.</figcaption>
 </figure>
 
 <ul>
-  <li><b>Log inputs</b> (16 on offer, 5 on by default here: density,
-    neutron, sonic, gamma ray and deep conductivity) decide the equations;
+  <li><b>Log inputs</b> (16 on offer, 6 on in this model: density, neutron, U, gamma ray
+    and the deep and flushed conductivities) decide the equations;
     the components decide the unknowns. The pane states the degrees of
     freedom and what they mean:</li>
 </ul>
 
-<pre class="equations">Model DOF 3 (over-determined — RECON/incoherence is a real fit-quality signal).</pre>
+<pre class="equations">Model DOF 1 (over-determined — RECON/incoherence is a real fit-quality signal).</pre>
 
 <ul>
   <li><b>Components</b> are grouped Minerals / Clays / Fluids with presets
@@ -46,8 +47,11 @@ consistent volume model rather than a stack of separate curves.</p>
 <h2>Step by step</h2>
 
 <ol>
-  <li>Open <b>Advance &#9656; SandiMin&hellip;</b>, choose the logs the
-    hole quality supports and the components the geology justifies. More
+  <li>Open <b>Advance &#9656; SandiMin&hellip;</b>. On the field wells every formation
+    has a saved parameter set: choose it in <b>Parameter set</b> (A - Upper TAF here), set the
+    <b>Input log set</b> to LQC, the <b>Output log set</b> to GUIDE and the <b>Zone</b> to the
+    formation, and put the well in scope under RUN ON. For a model built from nothing, choose the
+    logs the hole quality supports and the components the geology justifies. More
     logs than components means over-determined, and the misfit becomes
     meaningful; equal counts means any answer reconstructs perfectly and
     the misfit proves nothing.</li>
@@ -58,23 +62,34 @@ consistent volume model rather than a stack of separate curves.</p>
 
 <h2>Reading the result</h2>
 
-<p>Two verdicts come back. The incoherence (about 2.5&sigma; here) says how
+<p>Two verdicts come back. The incoherence (1.35&sigma; here) says how
 well the solved volumes reproduce the measured logs; a well that jumps out
 of family has either different rock or a log problem. The core calibration
 compares the model against the plugs, with the RMS and a signed bias per
 well, and its caption makes the interpretation decision explicit:</p>
 
 <pre class="equations">Core calibration — RMS of (model − core) over plugs tied to a solved sample
-within 1 m; bias is the mean signed error, so its sign says which way the
+within 3.28 ft; bias is the mean signed error, so its sign says which way the
 model reads. Core φ is shown against both porosities because the drying
 protocol decides which one a plug should match (oven-dried drives off
 clay-bound water → PHIT; humidity-dried retains some → nearer PHIE).</pre>
 
-<p>On the example wells the porosity bias is small and negative (about
-&minus;0.02 to &minus;0.03) while grain density reads about +0.04 g/cc
-high, a consistent pair that points at the endpoint values rather than at
-noise: the fix would be an endpoint edit, not a re-run with more
-components.</p>
+<p>On well A's Upper TAF the table reads, over 27 plugs:</p>
+
+<pre class="equations">Core φ vs PHIE    0.051 (bias -0.034)
+Core φ vs PHIT    0.049 (bias +0.009)
+Core ρg (g/cc)    0.018 (bias +0.011)</pre>
+
+<p>Against effective porosity the model reads 0.034 low; against total porosity it is
+within 0.009. That is the drying-protocol note at work: these plugs agree with the total
+porosity, which is what the note says to expect of plugs dried in an oven. How this core was
+dried is in its laboratory report, and is the thing to check before calling the 0.034
+clay-bound water and not a misfit. The grain density is within 0.011 g/cc. Two further lines under the run button
+belong to this run and are worth reading every time: the zone run solved only the samples
+inside the formation and left every other sample of each output curve as it was, and the
+fluids' density, neutron and U responses were computed at each depth from temperature and
+pressure (at 220 degF and 1958 psi here), so the endpoints typed for those fluids were not
+used.</p>
 
 <h2>QC and pitfalls</h2>
 

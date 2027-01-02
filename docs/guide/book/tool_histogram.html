@@ -504,16 +504,16 @@
 <p class="crumb"><a href="index.html">Guidebook</a> · <a href="index.html#b14">14 — Plots &amp; Views</a></p>
 <div class="titlerow"><h1>Histogram</h1><span class="chip">14.2 · pane</span></div>
 <div class="page"><!-- Authored walkthrough for the Histogram tool chapter. Numbers captured live
-     from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     from the sandboxed app on the field wells A to D (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
 <p>The histogram answers "what values does this curve actually take, and how
 many of them": the first look at any curve after import, the tool that picks
 normalisation endpoints and clay/sand reference points, and the honest way to
-compare a curve across wells before trusting a crossplot of it. On the example
-GR it shows the section's story in one frame, a clean-sand mode and a shale
-mode with almost nothing between.</p>
+compare a curve across wells before trusting a crossplot of it. On well D's
+gamma ray it shows the section in one frame: two modes under 100 gAPI and a
+radioactive tail that runs off the end of the axis.</p>
 
 <h2>The pane</h2>
 
@@ -526,10 +526,11 @@ you are working from are always on screen.</p>
 
 <figure>
   <img src="../img/guide-histogram-gr.png"
-       alt="GR histogram with cumulative overlay, box plot strip and percentile markers" />
-  <figcaption>GR on the active well: bimodal, sand mode near 50 gAPI and shale
-    mode near 110. The chips hold P5 43.51, P50 80.38, P95 111.8 over n=395;
-    the cumulative curve and the box strip restate the same population.</figcaption>
+       alt="GR histogram of well D with cumulative overlay, box plot strip and percentile markers" />
+  <figcaption>GR over the whole of well D: two modes, near 50 and near 85 gAPI, and a
+    tail that rises again towards the end of the axis. The chips hold P5 47.63, P50 84.07, P95 217.6
+    over n=12674. The axis opens on the gamma-ray family's 0 to 150, and the sample box above the
+    plot says what that leaves out: 9,966 of 12,674 samples shown, 2,708 past the right end.</figcaption>
 </figure>
 
 <h2>Step by step</h2>
@@ -554,9 +555,14 @@ custody block states exactly what the numbers were computed from, in the
 panel's own words:</p>
 
 <pre class="equations">statistics[value:GR]: active well · interval=all · selection=all eligible
-(applied=false) · finite pairs=395 · exclusions input=395, non-finite=0,
+(applied=false) · finite pairs=12674 · exclusions input=12753, non-finite=79,
 log-domain=0, validity=0, selection=0, unpaired/unclassified=0,
-display-hidden=0 · percentile=linear index (n-1) · std=sample (n-1)</pre>
+display-hidden=2708 · percentile=linear index (n-1) · std=sample (n-1)</pre>
+
+<p>Read it against the picture: 79 of the 12753 depths hold no gamma ray, and the
+2708 under display-hidden are the samples past the right end of the axis. They are
+hidden from the drawing and still counted: n and every chip are computed on all
+12674.</p>
 
 <p>Two conventions matter when comparing against other software: percentiles
 use the linear-index rule (the NumPy/Excel default), and the standard
@@ -568,12 +574,12 @@ data, not an artefact.</p>
 
 <ul>
   <li><b>Read the exclusions, not just n.</b> A curve that looks well-behaved
-    at n=395 with zero exclusions is a different statement from one where half
+    at n=12674 with 79 left out is a different statement from one where half
     the input fell to non-finite; the custody line (shown with Sources on) separates the two where a
     bare mean would not.</li>
-  <li><b>Bimodal means two populations, not one mean.</b> The GR above has a
-    mean near 80 that describes almost no actual sample; pick endpoints on
-    the modes, never on the mean.</li>
+  <li><b>Bimodal means two populations, not one mean.</b> The GR above has two
+    modes and a radioactive tail, and its P95 of 217.6 belongs to the tail, not to a shale; pick
+    endpoints on the modes, never on the mean and never on a percentile of the whole well.</li>
   <li><b>Validity is a filter on the statistics.</b> With "apply validity" on,
     the chips and n change with the range; leave it off when the question is
     "what is in the data", turn it on when the question is "what will a run
