@@ -23624,18 +23624,26 @@ were on the apply path beside that, and one on every class prediction.
       as before.
 - [ ] **Open a layout saved before this.** Its shadings are drawn as they were.
 
-## Composite: the well block, the legend and the track headers of a printed page (2027-01-02)
+## Composite: the well block and the track headers of a printed page (2027-01-02)
 
 - [ ] **Print a composite of a well that has a field, a KB and a total depth** (Plot,
       Composite). The box at the top of the first page is short: the well's name, then Field,
       Layout, KB elevation, Total depth, Scale and Interval as label and value, the value in
       bold, the unit in the label.
 - [ ] **Print a well with no total depth.** There is no "Total depth" label at all, not a dash.
-- [ ] **Print a layout with a mineral column of seven layers or more.** The layers are listed
-      under the well block, under the track's title, each beside its shading (a hatched layer
-      shows its hatch); the track's own header shows the title and the scale only.
-- [ ] **Print a layout whose longest list is six names.** There is no legend, and the names
-      are in their track header as before.
+- [ ] **Print a layout with a mineral column of seven layers or more.** Every layer is listed
+      in the column's own track header, beside its shading, and there is no legend band under
+      the well block.
+- [ ] **Look at the depth column at the left of any page.** Its header cell is framed like a
+      track header and reads, upwards, what the column counts in, the unit and the print
+      scale (for example "MD (ft)  1:500"). The first depth number does not run into it:
+      check the first page of a print that starts on a round depth (4000 ft), where the
+      number stands on the cell's lower edge.
+- [ ] **Look at the marks in the track headers of a printed composite.** A curve is marked
+      with a short line in its own colour, as thick as it is drawn and dashed where it is
+      dashed; a mineral layer with a filled box, hatched where the layer is; core plugs with
+      the small diamond they are plotted as. A curve with a hatched shading shows the line
+      and then the shading's box. The names still start in one column.
 - [ ] **Look at a narrow flag track in print.** Its title is written up the header, whole,
       and the word "flag" is not printed under it. A wide flag track keeps its title across.
 - [ ] **Check the printed scale still holds**: measure 100 ft or 50 m on the first page and on
