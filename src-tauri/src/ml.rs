@@ -112,6 +112,22 @@ def P_used(key, value):
     if key in EFFECTIVE and EFFECTIVE[key].get("value") != value:
         EFFECTIVE[key]["used"] = value
 
+def whole_number_refusal(yv):
+    """A class curve holds whole numbers. A target that does not is not one, and is refused.
+
+    A classifier takes its target as class numbers, so a value is cut down to its whole part: run as
+    a discrete log, a density of 2.35 g/cc becomes class 2 and the whole log a two-class problem
+    (values under 2 against values from 2), which fits, scores well and means nothing. It happens
+    when Predicting is left on Discrete and the Target curve is changed to a continuous log.
+    """
+    yv = np.asarray(yv, dtype=np.float64)
+    off = np.abs(yv - np.round(yv)) > 1e-6
+    if np.any(off):
+        fail("the target is not a class curve: %d of its %d values are not whole numbers (for "
+             "example %.4g). Predicted as a discrete log every value would be cut down to its whole "
+             "part. Set Predicting to Continuous in the Model section, or choose a class curve as "
+             "the Target curve" % (int(np.sum(off)), int(len(yv)), float(yv[off][0])))
+
 def one_class_refusal(yf):
     """A classifier's target must hold at least two classes on the rows it can be fitted on.
 
@@ -1535,6 +1551,7 @@ if task == "regression":
         metrics["spectral_texture"] = spec_note
 
 elif task == "classification":
+    whole_number_refusal(y)
     yi = y.astype(int)
     one_class_refusal(fit_xy(yi)[1])
     model, build_note = build_model(task, algo, p, seed, int(np.sum(fit_rows)) if fit_rows is not None else len(y))
@@ -6364,6 +6381,8 @@ def fold_xy(k, fidx):
     return tr, te, a, b
 
 clf = task == "classification"
+if clf:
+    whole_number_refusal(y)
 yt = y.astype(int) if clf else y
 if clf:
     one_class_refusal(yt)
@@ -11012,6 +11031,15 @@ mod tests {
         let groups: Vec<f32> = (0..n).map(|i| (i % 3) as f32).collect();
         let cmp = exec_ml_eval(&py, "classification", 1, n, &x, &one, &groups, &[("gnb".to_string(), vec![0usize])], true, 42, 3, &Default::default(), None);
         assert!(cmp.err().is_some_and(|e| e.contains("holds one class (0)")), "the comparison refuses it in the same words");
+
+        // A continuous log is not a class curve: cut down to whole numbers a density becomes two
+        // classes, which fits and means nothing. The two-class target above is the other side.
+        let density: Vec<f32> = (0..n).map(|i| 1.9 + 0.004 * i as f32).collect();
+        let refused = exec_ml(&py, "classification", "rf", &Default::default(), 1, &x, Some(&density), &x, n)
+            .expect_err("a density is not a class curve");
+        assert!(refused.contains("not a class curve") && refused.contains("Predicting to Continuous"), "{refused}");
+        let cmp = exec_ml_eval(&py, "classification", 1, n, &x, &density, &groups, &[("gnb".to_string(), vec![0usize])], true, 42, 3, &Default::default(), None);
+        assert!(cmp.err().is_some_and(|e| e.contains("not a class curve")), "the comparison refuses it too");
     }
 
     /// A classifier's accuracy is stated beside the score of answering the commonest class at every

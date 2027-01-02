@@ -23465,6 +23465,9 @@ Faults from a field test of the ML pane on 48 wells, and what a run does now.
       set** (a coal flag from curves with coal taken out). The run is refused before it fits:
       "the target holds one class (0) on the N rows this run can use", with what to check. No
       curve is written, and the Processing panel shows the job as failed with the same words.
+- [ ] **Choose Random Forest, set Predicting to Discrete, and pick a continuous log (a density)
+      as the Target curve.** The run is refused: "the target is not a class curve", with how
+      many values are not whole numbers and the control to change.
 - [ ] **Run the same flag from the raw curves, with a blind share.** It fits. Under the three
       accuracy rows a sentence gives what answering the commonest class at every depth would
       score on the blind wells, whether this model is above it, and how many depths of each

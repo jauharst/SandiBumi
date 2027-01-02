@@ -3189,7 +3189,9 @@ export function renderMultiResults(
         td.classList.add("ml-not-converged");
         td.title = typeof refused === "string" ? refused : typeof stopped === "string" ? stopped : "The optimiser stopped at its iteration limit";
       }
-      if (i === blindCol && s != null && best != null && s === best) {
+      // No "highest" mark on an accuracy that does not beat answering one class everywhere: the
+      // best of several scores that say nothing is not a recommendation.
+      if (i === blindCol && s != null && best != null && s === best && !notAboveConstant(res)) {
         td.classList.add("ml-diag");
         td.title = "Highest blind score of these runs — read it beside the crossplot before trusting it";
       }

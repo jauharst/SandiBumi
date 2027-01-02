@@ -1772,8 +1772,13 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   (`one_class_refusal`, in the text both runners share). **The usual cause is an input, not the
   target**, and the refusal says so: a row is used only where EVERY input has a value, so an input
   that is blank exactly where the other class lies removes that class from the table. It was
-  found predicting a coal flag from a sonic and a density that had coal taken out of them. Pinned
-  from both sides by `a_classification_whose_target_holds_one_class_is_refused_by_name`.
+  found predicting a coal flag from a sonic and a density that had coal taken out of them.
+  **A target that is not whole numbers is refused the same way** (`whole_number_refusal`): a
+  classifier takes its target as class numbers, so run as a discrete log a density of 2.35 becomes
+  class 2 and the whole log a two-class problem that fits, scores well and means nothing. It
+  happens when Predicting is left on Discrete and the Target curve is changed to a continuous
+  log, and the refusal names that control. Both are pinned from both sides by
+  `a_classification_whose_target_holds_one_class_is_refused_by_name`.
 - **An ML run that returns a whole-run error leaves its job FAILED (2027-01-02).** An ML run
   reports a failure inside its result and not as an `Err`, so the job wrapper saw a worker that
   returned normally: a run refused before any well was touched read "completed, clean, 0 of 48"
