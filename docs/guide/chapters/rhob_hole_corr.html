@@ -1,6 +1,5 @@
-<!-- Authored walkthrough for the rhob_hole_corr guidebook chapter. Numbers
-     captured live from the sandboxed app on the SANDI-* example wells
-     (2026-08-26), second pass: the reference-diameter threshold demonstrated. -->
+<!-- Authored walkthrough for the rhob_hole_corr guidebook chapter. Numbers captured
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -21,17 +20,14 @@ diameter is stated per tool (a slim tool's chart anchors much smaller than a
 standard one's), and K_RHO is the chart slope beyond it.</p>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE; wells A, B and C are
+vertical, well D is deviated (its deepest sample is 1000 ft shallower in true vertical depth
+than in measured depth) and well E by 192 ft.</p>
 
 <ul>
   <li><b>HD_REF 10&nbsp;in</b> (shipped starting value): where the correction
-    starts. This threshold decides how much of the well is touched at all. Run
-    live on these wells: at 10&nbsp;in, <b>495 samples</b> receive a
-    correction; pulled in to 9&nbsp;in, <b>626 samples</b> do, and the maximum
-    correction grows from +0.0048 to +0.0088&nbsp;g/cc because every corrected
-    sample now measures its excess from a smaller reference. The 626 is worth
-    noticing: it is the same count the Bad-Hole chapter's tightened caliper
-    variant flagged, because both are counting samples with CALI beyond
-    9&nbsp;in. Different modules, one hole.</li>
+    starts. This threshold decides how much of the well is touched at all.</li>
   <li><b>K_RHO 0.004&nbsp;g/cc per inch</b> (shipped starting value): the
     chart slope. Like the GR correction's coefficient, it scales every
     correction linearly, and it is read from the tool chart rather than
@@ -49,36 +45,54 @@ standard one's), and K_RHO is the chart slope beyond it.</p>
 
 <figure>
   <img src="../img/guide-rhobhole-pane.png"
-       alt="The Density Hole-Size Correction pane with the chart values" />
-  <figcaption>A threshold and a slope, both properties of the tool, both from
-    its chart.</figcaption>
+       alt="The Density Hole-Size Correction pane with the shipped values" />
+  <figcaption>A threshold and a slope, both properties of the tool, both from its chart.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. <b>495 of 1185 samples</b> corrected, maximum
-<b>+0.0048&nbsp;g/cc</b>: at these hole sizes the correction is a trim, under
-0.005&nbsp;g/cc, which is about 0.003&nbsp;v/v of density porosity. Compare in the <b>SQL Query</b> panel:</p>
+<p><b>5 clean</b>, and the count is the finding: <b>40021 of 57089 samples are
+corrected</b>, seven in ten, by a median of 0.008 to 0.011&nbsp;g/cc per well and at most
++0.064&nbsp;g/cc.</p>
 
-<pre class="equations">SELECT COUNT(*), MAX(g.value - s.rhob)
-FROM computed_curves g
-JOIN standard_curves s ON g.well_id = s.well_id AND g.depth = s.depth
-WHERE g.curve_name = 'RHOB_EC' AND g.value - s.rhob > 1e-6</pre>
+<pre class="equations">well    samples   corrected   median change (g/cc)   largest (g/cc)
+A         8201      5816         0.0110                0.0303
+B         8352      6256         0.0096                0.0515
+C         8586      6130         0.0113                0.0636
+D        12379      7475         0.0083                0.0196
+E        19792     14546         0.0088                0.0500</pre>
+
+<p>Seven samples in ten is not seven in ten out of gauge. The upper hole section of every
+well was drilled with a 12.25&nbsp;in bit, and the shipped reference diameter is
+10&nbsp;in, so every in-gauge sample of that section is raised by 0.004 &times; (12.25
+&minus; 10) = 0.009&nbsp;g/cc. Counted: 21935 of the corrected samples have a caliper
+within half an inch of bit size, with a median correction of 0.0089&nbsp;g/cc. That is
+0.005 of density porosity added to good hole at those 21935 samples. The reference
+diameter belongs to the tool and the hole it was run in; on a 12.25&nbsp;in section a
+10&nbsp;in reference is the wrong starting point, and the run has no way to know.</p>
 
 <figure>
   <img src="../img/guide-rhobhole-result.png"
-       alt="The Density Hole-Size Correction run reporting three clean wells" />
-  <figcaption>A correction confined to the enlarged intervals, and small even
-    there.</figcaption>
+       alt="The Density Hole-Size Correction run on well D: density before and after with the caliper and bit size" />
+  <figcaption>Well D below the Upper TAF top, in the 8.5 in section: RHOB and RHOB_EC part only where the caliper passes 10 in.</figcaption>
 </figure>
+
+<p>Count it in the SQL Query pane:</p>
+
+<pre class="equations">SELECT w.well_name, COUNT(*) FILTER (WHERE c.value - s.value &gt; 0.0005) AS corrected,
+       MAX(c.value - s.value) AS largest
+FROM computed_curves c JOIN wells w ON w.well_id = c.well_id
+JOIN curve_meta k ON k.well_id = c.well_id AND k.set_name = 'LQC' AND k.mnemonic = 'RHOB'
+JOIN curve_samples s ON s.curve_id = k.curve_id AND s.depth = c.depth
+WHERE c.curve_name = 'RHOB_EC' GROUP BY 1 ORDER BY 1</pre>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>This correction and the BADHOLE mask divide the same washouts between
-    them: correct the marginal hole, mask the hopeless hole. Setting HD_REF
-    far below the masked threshold makes the module repair samples the mask
-    will discard anyway.</li>
+  <li><b>Check the reference diameter against the bit size of each hole section.</b> A
+    reference below the bit size corrects the whole section, in gauge or not.</li>
+  <li>This correction and the bad-hole mask divide the same washouts between
+    them: correct the marginal hole, mask the hopeless hole.</li>
   <li>If gas correction also runs, order matters conceptually: hole-size
     restoration is a tool effect, gas is a formation effect, and each should
     read the curve the other produced only when the study decides that

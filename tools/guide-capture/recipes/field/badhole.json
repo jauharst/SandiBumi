@@ -1,0 +1,144 @@
+[
+ {
+  "chapter": "badhole",
+  "title": "Bad-Hole QC Flag",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Badhole field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "CALI / BS",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "CALI",
+       "color": "#8a6a34",
+       "min": 6,
+       "max": 16
+      },
+      {
+       "curve_name": "BS",
+       "color": "#555555",
+       "min": 6,
+       "max": 16,
+       "line_dash": "dash"
+      }
+     ]
+    },
+    {
+     "title": "DRHO",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DRHO",
+       "color": "#7b5ea7",
+       "min": -0.25,
+       "max": 0.25
+      }
+     ]
+    },
+    {
+     "title": "BH_FLAG",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "BH_FLAG",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#a8432f"
+      }
+     ]
+    },
+    {
+     "title": "BH_CALI",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "BH_CALI",
+       "color": "#8a6a34",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#8a6a34"
+      }
+     ]
+    },
+    {
+     "title": "BADHOLE",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "BADHOLE",
+       "color": "#444444",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#444444"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "DRHO_MAX_UNIT": "g/cc",
+   "DRHO_MAX": "0.05",
+   "DCAL_MAX": "1",
+   "DRHO": "DRHO",
+   "CALI": "CALI",
+   "BS": "BS",
+   "Bad-hole flag (1 = bad, 0 = good)": "BH_FLAG",
+   "Caliper departure fired": "BH_CALI",
+   "Density correction fired with positive sign": "BH_DRHO_POS",
+   "Density correction fired with negative sign": "BH_DRHO_NEG",
+   "Caliper criterion availability": "BH_CALI_EVAL",
+   "Density-correction criterion availability": "BH_DRHO_EVAL",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Shipped limits (density correction 0.05 g/cc, caliper 1 in over bit size), the wells' own bit-size log"
+  },
+  "pictures": [
+   {
+    "file": "guide-badhole-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-badhole-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "27342 of 57525 samples flagged; agreement with the study's BADHOLE 79.5, 79.8, 74.3, 63.3 percent in wells A to D"
+ }
+]

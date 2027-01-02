@@ -509,8 +509,7 @@ ARPS: RMF@FTEMP = RMF·(T_meas + 6.77)/(FTEMP + 6.77)  [temperatures in °F]
 TREND: RMF@FTEMP = RMF_A + RMF_B·log10(TVDSS)
 CT = 1000/RT;  CXO = 1000/RXO  [mmho/m]</pre>
 <!-- Authored walkthrough for the precalc guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: clean-workspace captures, per-control sensitivity. -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -542,28 +541,37 @@ retype the numbers.</p>
 </ul>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE; wells A, B and C are
+vertical, well D is deviated (its deepest sample is 1000 ft shallower in true vertical depth
+than in measured depth) and well E by 192 ft.</p>
 
 <ul>
-  <li><b>OPT_TU</b> declares the unit your temperature entries are in. This
-    walkthrough enters degC; the surface temperature and gradient are then
-    26.7&nbsp;degC and 0.0474&nbsp;degC/m, the metric restatement of the shipped
-    trend, matching the Formation Temperature chapter.</li>
-  <li><b>PSURF 14.7&nbsp;psi</b> and <b>PGRAD 1.42&nbsp;psi/m</b>: atmospheric
-    surface pressure and fresh-water hydrostatic restated per metre. At TD
-    (1570&nbsp;m) that predicts 14.7 + 1.42 × 1570 = 2244&nbsp;psi, and the run
-    reproduces exactly that.</li>
-  <li><b>RMF_MEAS 0.2&nbsp;ohmm at RMF_TEMP 25&nbsp;degC</b>: the header-style
-    measurement this walkthrough converts.</li>
+  <li><b>OPT_TU</b> declares the unit your temperature entries are in. This walkthrough
+    enters degF, as the study states its line: <b>SURF_TEMP 79.4</b> and
+    <b>TEMP_GRAD 0.03133</b> degF/ft.</li>
+  <li><b>PSURF 14.7&nbsp;psi and PGRAD 0.433&nbsp;psi/ft</b>: atmospheric surface pressure
+    and a fresh-water hydrostatic gradient. They are read off the delivered pressure logs
+    of wells A to D, which fit that line exactly.</li>
+  <li><b>TVDSS</b>, the depth input, is given the curve <b>TVD</b> here. The study's lines
+    are in true vertical depth below the kelly bushing, and the delivered logs are the
+    check: with TVD the run reproduces them, with a subsea depth it would sit lower by the
+    kelly-bushing elevation times the gradient.</li>
+  <li><b>RMF_MEAS 0.1&nbsp;ohmm at RMF_TEMP 62&nbsp;degF</b>: the pane ships both blank and
+    refuses the run without them when OPT_RMF is ARPS. The value typed is the one every
+    saved parameter set of wells A to D holds. Those wells were drilled with oil-base mud,
+    so it is a stated placeholder there, not a measurement to interpret.</li>
   <li><b>OPT_RMF</b> selects the conversion (ARPS shipped).</li>
+  <li>The six outputs are named FTEMP_PC, FTEMP_F_PC, FPRESS_PC, RMF_PC, CT_PC and CXO_PC,
+    because the delivered log set holds curves called FTEMP, FPRESS, RMF, CT and CXO
+    already.</li>
 </ul>
 
-<p>What changes when you change them: the temperature picks act exactly as in
-the Formation Temperature chapter, and they reach further here, because Rmf
-inherits them. Run live on these wells: with the shipped 0.0474&nbsp;degC/m the
-median RMF is <b>0.0770&nbsp;ohmm</b>; with the superseded 0.03&nbsp;degC/m
-gradient it becomes <b>0.0988&nbsp;ohmm</b>, 28&nbsp;percent higher, because a
-cooler formation leaves the filtrate less conductive. A gradient disagreement
-you might shrug at in degC lands directly in every resistivity-based answer.</p>
+<p>Leave RMF_MEAS blank and the run stops on every well, in these words:</p>
+
+<pre class="equations">precalc did not run: RMF_MEAS is not set for this run. It deliberately ships with
+no default, so the app cannot fill it in. Enter a value in the module pane's
+'Rmf measured at surface (ARPS)' field. RMF_MEAS is required when OPT_RMF = ARPS.</pre>
 
 <h2>Step by step</h2>
 
@@ -571,40 +579,52 @@ you might shrug at in degC lands directly in every resistivity-based answer.</p>
   <li>Open <b>Petrophysics ▸ Data Prep ▸ Pre-Calculation</b>.</li>
   <li>Set OPT_TU to your entry unit, then the temperature trend, the pressure
     pair, and the Rmf measurement with the temperature it was read at.</li>
+  <li>Choose the depth curve, the deep and the flushed resistivity, the input log set LQC
+    and the output log set GUIDE.</li>
   <li>Fill the custody line and press <b>Run Pre-Calculation (P / T / Rmf / Ct / Cxo)</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-precalc-pane.png"
-       alt="The Pre-Calculation pane with degC entry and the walkthrough picks" />
-  <figcaption>One pane declares the whole borehole environment: temperature
-    trend, pressure trend, and the Rmf measurement.</figcaption>
+       alt="The Pre-Calculation pane with the study's temperature and pressure lines" />
+  <figcaption>One pane declares the whole borehole environment: temperature trend, pressure trend, and the Rmf measurement.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p>The run reports <b>3 degraded</b>, and that word is the lesson. Open the
-per-well report: FTEMP, FPRESS, RMF and CT all answered in full (1185 finite
-samples each), but CXO is empty, because this delivery carries no shallow
-resistivity RXO. Degraded means "part of what this module offers had no
-evidence", not "something went wrong". The honest census, from the <b>SQL Query</b> panel:</p>
+<p>The run reports <b>5 clean</b>. All six outputs answer: temperature, pressure and
+filtrate resistivity at 68000 samples, CT_PC at 57071 and CXO_PC at 57472, the samples
+where a deep or a flushed resistivity exists. Against what the study delivered for wells
+A to D:</p>
 
-<pre class="equations">SELECT curve_name, COUNT(*) FILTER (WHERE NOT isnan(value)) AS finite
-FROM computed_curves
-WHERE curve_name IN ('FTEMP','FPRESS','RMF','CT','CXO')
-GROUP BY curve_name</pre>
+<pre class="equations">curve        against            largest difference
+FTEMP_PC     delivered FTEMP    0.0000 degC in every well
+FPRESS_PC    delivered FPRESS   0.0000 psi in every well
+CT_PC        delivered CT       1000 times the delivered value, to five digits</pre>
 
-<p>gives FTEMP, FPRESS, RMF, CT at 1185 and CXO at 0. The headline numbers:
-median RMF <b>0.0770&nbsp;ohmm</b> (the 0.2&nbsp;ohmm lab measurement, roughly
-2.6 times more conductive at ~99&nbsp;degC), FPRESS reaching
-<b>2244.2&nbsp;psi</b> at TD, median CT <b>318.9</b> (1000/RT).</p>
+<p>Temperature and pressure are the delivered logs to the last printed digit, which is what
+giving the module a vertical depth buys: in well D, where the Formation Temperature
+chapter was 17&nbsp;degC off, this run is exact. The conductivity is a unit lesson: this
+module writes mmho/m (1000/RT) and the delivered curve is in mho/m. Well E's delivered
+temperature and pressure follow another, older line (30&nbsp;degC and 0.0139&nbsp;degC/ft;
+0.53&nbsp;psi/ft), so there the run differs by up to 18&nbsp;degC and 586&nbsp;psi: a
+difference of picks, and a reminder to know which line a delivered log carries before
+reading it as the answer.</p>
 
 <figure>
   <img src="../img/guide-precalc-result.png"
-       alt="The Pre-Calculation run reporting three degraded wells" />
-  <figcaption>Degraded, and honestly so: CXO found no RXO to convert. Every
-    other output is complete.</figcaption>
+       alt="The Pre-Calculation run on well D with the computed lines over the delivered ones" />
+  <figcaption>Well D: FTEMP_PC and FPRESS_PC lie on the delivered curves (dashed), and the two conductivities are drawn on one decade track.</figcaption>
 </figure>
+
+<p>RMF_PC runs from 0.023 to 0.077&nbsp;ohmm: 0.1&nbsp;ohmm at 62&nbsp;degF, and up to four
+times more conductive at the deepest samples. Check any output in the SQL Query pane:</p>
+
+<pre class="equations">SELECT curve_name, COUNT(value) FILTER (WHERE NOT isnan(value)) AS finite,
+       MIN(value), MAX(value)
+FROM computed_curves
+WHERE curve_name IN ('FTEMP_PC','FPRESS_PC','RMF_PC','CT_PC','CXO_PC')
+GROUP BY curve_name</pre>
 
 <h2>QC and pitfalls</h2>
 
@@ -612,11 +632,15 @@ median RMF <b>0.0770&nbsp;ohmm</b> (the 0.2&nbsp;ohmm lab measurement, roughly
   <li>Enter temperatures in the unit OPT_TU says. A Fahrenheit surface
     temperature typed into a degC pane is a 60-degree error that still draws a
     plausible line.</li>
+  <li>Give the depth input a vertical depth, and know its datum. Left empty, the module
+    falls back to measured depth, which is the Formation Temperature chapter's error
+    again.</li>
+  <li>A filtrate resistivity differs by well and by hole section. On a field run one typed
+    value is a placeholder; the delivered RMF logs of these wells have medians of 0.051,
+    0.027, 0.075 and 0.032&nbsp;ohmm in wells A, B, D and E.</li>
   <li>The pressure gradient is deliberately overridable per zone: a pressure
     step at a top is a real compartment. The temperature trend is well-scoped
     and a per-zone override of it is refused.</li>
-  <li>If Formation Temperature was also run, the later run's FTEMP stands.
-    Keep one owner for the temperature trend in a study, and cite it once.</li>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>

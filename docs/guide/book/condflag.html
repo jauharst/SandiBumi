@@ -510,8 +510,7 @@ XOVER_FLAG: (RHO_MA − RHOB)/(RHO_MA − RHO_FL) − NPHI &gt; XOVER_MIN
 beds thinner than MIN_THICK are dropped as spikes; SHOULDER_FLAG within SHOULDER of a flagged bed
 COND_FLAG = coal + tight + bad hole + shoulder (+ crossover when OPT_XCOND = YES)</pre>
 <!-- Authored walkthrough for the condflag guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: clean-workspace captures, per-control sensitivity. -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -542,25 +541,24 @@ work begins.</p>
 </ul>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE; wells A, B and C are
+vertical, well D is deviated (its deepest sample is 1000 ft shallower in true vertical depth
+than in measured depth) and well E by 192 ft.</p>
 
 <p>The shipped thresholds are practitioner starting values, marked as such in
-the pane when Sources is on; tune them against your own log views. Two picks deserve special
+the pane when Sources is on; tune them against your own log views. Three picks deserve
 attention:</p>
 
 <ul>
-  <li><b>MIN_THICK 0.25 and SHOULDER 0.5</b> are thicknesses in the depth
-    curve's declared unit, metres here. On a feet project the same rock needs
-    feet-scale numbers; a thickness is an amount of rock, not a count of
-    samples.</li>
-  <li><b>OPT_XCOND</b> decides whether gas crossover joins the exclusion
-    flag. The shipped NO keeps gas zones in the conditioned data, which is what
-    you want when the Gas Correction step will repair those samples; XCOND YES
-    is for studies that exclude gas intervals outright instead. Run live on
-    these wells: with NO, COND_FLAG sets <b>648 of 1185 samples</b> and
-    XOVER_FLAG separately marks <b>265</b>; switching to YES merges them and
-    COND_FLAG grows to <b>892</b> (648 + 265 minus a 21-sample overlap where a
-    crossover sample was already excluded for another cause). One option, a
-    fifth of the dataset moving in or out of the interpretation.</li>
+  <li><b>MIN_THICK 1 and SHOULDER 1.5</b> are thicknesses in the depth
+    curve's declared unit, feet on these wells. They are the example wells' 0.25&nbsp;m and
+    0.5&nbsp;m restated: a thickness is an amount of rock, not a count of samples.</li>
+  <li><b>OPT_XCOND NO</b> (shipped) keeps gas crossover out of the exclusion flag, which is
+    what you want when the Gas Correction step will repair those samples; YES
+    is for studies that exclude gas intervals outright instead.</li>
+  <li><b>BADHOLE</b>, the optional input, is given BH_FLAG, the flag of the Bad-Hole
+    chapter. That choice decides most of this chapter's result.</li>
 </ul>
 
 <h2>Step by step</h2>
@@ -575,36 +573,69 @@ attention:</p>
 <figure>
   <img src="../img/guide-condflag-pane.png"
        alt="The Data Conditioning Flags pane with the shipped thresholds" />
-  <figcaption>Every threshold is a starting value and says so. The pane's
-    source notes (shown with Sources on) name where each came from.</figcaption>
+  <figcaption>Every threshold is a starting value and says so. The pane's source notes (shown with Sources on) name where each came from.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>, COND_FLAG at <b>648 of 1185</b>, XOVER_FLAG at <b>265</b>.
-Check the split per cause in the SQL Query pane:</p>
+<p><b>5 clean</b>. By cause and by well:</p>
 
-<pre class="equations">SELECT curve_name, COUNT(*) FILTER (WHERE value = 1) AS set
+<pre class="equations">well    samples   coal   tight   crossover   shoulder   COND_FLAG
+A         8247     12       0        0         568        4672
+B         8533     10     363       11         562        3686
+C         8592      0     201       24        1590        5597
+D        12388      4       4      118        1287        6352
+E        19792     13     196      190        1505       13119</pre>
+
+<p>COND_FLAG excludes 33426 of 57552 samples, 58%. The four causes of this module account
+for few of them: coal 39, tight 764, shoulder 5512. Most of the rest is the bad-hole flag it
+was given, which the Bad-Hole chapter showed to be far too wide on these wells at its shipped
+limits. A combined mask is only as good as the widest flag fed into it.</p>
+
+<p>The study delivered its own coal, crossover and tight flags for wells A to D, and the
+comparison is instructive cause by cause:</p>
+
+<pre class="equations">flag         well   this run   the study   both
+coal          D         4         196        4
+coal          E        13         352       13
+crossover     D       118          48       43
+crossover     C        24           9        9
+tight         A         0        1499        0
+tight         D         4         373        0</pre>
+
+<p>In wells D and E every coal sample this run finds is one the study flagged too, and it
+finds few of them: 4 of 196 and 13 of 352. The shipped coal test needs a density under
+1.9&nbsp;g/cc <i>and</i> a neutron over 0.35 together. In wells A and B it flags 12 and 10
+samples where the study flags none. The crossover flag is the other way round: this run
+marks 118 samples in well D where the study marked 48. The tight flags share almost
+nothing (two samples in four wells), so they are two definitions, not two estimates of
+one. None of this says which flag is right. It says
+the shipped thresholds are a starting point that a study replaces.</p>
+
+<figure>
+  <img src="../img/guide-condflag-result.png"
+       alt="The Data Conditioning Flags run on well D with the neutron-density crossover and five flag tracks" />
+  <figcaption>Well D below the Upper TAF top: the crossover shading, then this run's coal flag beside the study's COAL, the crossover and tight flags, and COND_FLAG, which here is mostly bad hole.</figcaption>
+</figure>
+
+<p>Check the split per cause in the SQL Query pane:</p>
+
+<pre class="equations">SELECT curve_name, COUNT(*) FILTER (WHERE value = 1) AS fired
 FROM computed_curves
 WHERE curve_name IN ('COND_FLAG','COAL_FLAG','TIGHT_FLAG','XOVER_FLAG','SHOULDER_FLAG')
 GROUP BY curve_name</pre>
 
-<figure>
-  <img src="../img/guide-condflag-result.png"
-       alt="The Data Conditioning Flags run reporting three clean wells" />
-  <figcaption>The combined flag plus one diagnostic per cause: mask on the
-    first, read the others.</figcaption>
-</figure>
-
 <h2>QC and pitfalls</h2>
 
 <ul>
+  <li><b>Look at what feeds the combined flag.</b> COND_FLAG inherits the bad-hole flag
+    whole; settle that flag's limits first.</li>
   <li>XOVER_MIN's shipped 0.04&nbsp;v/v is the same size as the sandstone
     matrix-scale error. Convert the neutron's matrix convention first (the
     Neutron Matrix Conversion chapter), or a limestone-units neutron in
     sandstone will fake or hide crossover.</li>
-  <li>Overlay the flags on a log view before masking anything: coal picked up
-    by the tight criterion, or shoulders swallowing thin pay, are visible in
+  <li>Overlay the flags on a log view before masking anything: coal missed by the
+    thresholds, or shoulders swallowing thin pay, are visible in
     seconds there and invisible in a count.</li>
   <li>COND_FLAG excludes; XOVER_FLAG (under the shipped OPT_XCOND NO) informs.
     The Gas Correction chapter consumes XOVER_FLAG as its gate, which is why

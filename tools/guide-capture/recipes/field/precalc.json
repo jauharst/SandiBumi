@@ -1,0 +1,132 @@
+[
+ {
+  "chapter": "precalc",
+  "title": "Pre-Calculation (P / T / Rmf / Ct / Cxo)",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Precalc field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "FTEMP_PC / FTEMP",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FTEMP_PC",
+       "color": "#c8702a",
+       "min": 40,
+       "max": 140
+      },
+      {
+       "curve_name": "FTEMP",
+       "color": "#444444",
+       "min": 40,
+       "max": 140,
+       "line_dash": "dash"
+      }
+     ]
+    },
+    {
+     "title": "FPRESS_PC / FPRESS",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FPRESS_PC",
+       "color": "#3d7fa6",
+       "min": 0,
+       "max": 4000
+      },
+      {
+       "curve_name": "FPRESS",
+       "color": "#444444",
+       "min": 0,
+       "max": 4000,
+       "line_dash": "dash"
+      }
+     ]
+    },
+    {
+     "title": "CT_PC / CXO_PC",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "CT_PC",
+       "color": "#a8432f",
+       "min": 2,
+       "max": 2000,
+       "scale": "log"
+      },
+      {
+       "curve_name": "CXO_PC",
+       "color": "#1f5fb0",
+       "min": 2,
+       "max": 2000,
+       "scale": "log"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_TU": "degF",
+   "SURF_TEMP": "79.4",
+   "TEMP_GRAD": "0.03133",
+   "PSURF": "14.7",
+   "PGRAD": "0.433",
+   "OPT_RMF": "ARPS",
+   "RMF_MEAS": "0.1",
+   "RMF_TEMP": "62",
+   "TVDSS": "TVD",
+   "RT": "RT",
+   "RXO": "RXO",
+   "Formation temperature (always degC)": "FTEMP_PC",
+   "Formation temperature in degF": "FTEMP_F_PC",
+   "Formation pressure": "FPRESS_PC",
+   "Mud filtrate resistivity at FTEMP": "RMF_PC",
+   "Deep conductivity 1000/RT (QC/plotting)": "CT_PC",
+   "Flushed conductivity 1000/RXO (QC/plotting)": "CXO_PC",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "The study's temperature and pressure lines on true vertical depth below the kelly bushing; filtrate 0.1 ohm.m at 62 degF, the value every saved parameter set of wells A to D holds"
+  },
+  "pictures": [
+   {
+    "file": "guide-precalc-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-precalc-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "FTEMP_PC and FPRESS_PC equal the delivered logs of wells A to D; CT_PC is 1000 times the delivered CT; 68000 samples"
+ }
+]

@@ -2555,6 +2555,27 @@ under these rules.
 - **A picture of the Processing History starts below any line that names a well by its
   internal id.** Two SandiMin lines do (an application fault, reported); `history.js` scrolls
   the record to a named entry.
+- **A Prep chapter is graded against the curve the study delivered for the same step.** The
+  delivered set holds a temperature, a pressure, a conductivity, a corrected gamma ray, a
+  corrected neutron and bad-hole, coal, crossover and tight flags. Each chapter states what
+  its run gives beside that curve: equal (Pre-Calculation reproduces temperature and pressure
+  to the last digit), different for a stated reason (a gradient on measured depth is 17 degC
+  off in the deviated well), or simply different (the shipped bad-hole limits flag 48 % of
+  five wells, the study's flag far less). A chapter never says which of two flags is right
+  where the study made a choice the chapter cannot see.
+- **A value the pane needs and the study does not state per well is the value its saved
+  parameter sets hold**, said to be that: the filtrate resistivity of Pre-Calculation is the
+  0.1 ohm.m at 62 degF of every saved set of wells A to D, a placeholder for oil-base mud.
+- **An output of a Prep run is not named after a delivered curve.** The delivered set holds
+  FTEMP, FPRESS, RMF, CT, CXO and BADHOLE; the chapters write FTEMP_GRAD, FTEMP_PC,
+  FPRESS_PC, RMF_PC, CT_PC, CXO_PC and BH_FLAG. It is the rule of the porosity names again.
+- **The run list's wells are matched by the start of the row, not by a letter anywhere in
+  it** (`capture.mjs`): "D" matched the first row, because the field's name holds a D, and
+  seven chapters were pictured on the wrong well before one sheet of the pictures showed it.
+- **No well is left pinned and no tool pane is left open before a run list.** A pinned well
+  narrows every module run to it (the outcome line read "1 clean" where five wells were
+  meant), and a tool pane left in the log view's window sits in front of the log view in
+  every picture. Restart the application, close the extra tabs, unpin, then run.
 - **A chapter on the field wells adds no zone parameter.** The Zones chapter reads the
   precedence rule off the study's own rows (a well-wide M beside a formation's own M) and
   does not press Set.
@@ -2566,7 +2587,8 @@ Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `
 `tool_histogram`, `tool_crossplot`, `tool_vega`, `tool_pickett`, `tool_correlation`,
 `tool_sandimin`, `tool_statistics`, `tool_zones`, `tool_data_sets`, `tool_inspector`,
 `tool_versions`, `tool_db_inspector`, `tool_sql_query`, `tool_processing_history`, `tool_hfu`,
-`tool_lorenz`.
+`tool_lorenz`, and of the Prep book `ftemp_grad`, `precalc`, `badhole`, `gr_hole_corr`,
+`rhob_hole_corr`, `nphi_env_corr`, `condflag`.
 
 ## A pane shows fields, not notes (2026-12-31)
 

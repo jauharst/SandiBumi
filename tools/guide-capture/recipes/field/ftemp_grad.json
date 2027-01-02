@@ -1,0 +1,78 @@
+[
+ {
+  "chapter": "ftemp_grad",
+  "title": "Formation Temperature",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Ftemp field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "FTEMP_GRAD / FTEMP",
+     "width_weight": 1.4,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FTEMP_GRAD",
+       "color": "#c8702a",
+       "min": 40,
+       "max": 140
+      },
+      {
+       "curve_name": "FTEMP",
+       "color": "#444444",
+       "min": 40,
+       "max": 140,
+       "line_dash": "dash"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_FT": "GRADIENT",
+   "TSURF": "26.33",
+   "TGRAD": "0.0571",
+   "Formation temperature": "FTEMP_GRAD",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "The study's temperature line: 79.4 degF at surface and 0.03133 degF/ft, in this pane's degC and degC/m"
+  },
+  "pictures": [
+   {
+    "file": "guide-ftemp-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-ftemp-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "FTEMP_GRAD within 0.007 degC of the delivered FTEMP in wells A to C; up to 17.393 degC above it in well D"
+ }
+]
