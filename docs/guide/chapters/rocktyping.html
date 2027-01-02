@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the rocktyping guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the GHE census, the round-trip check, the Winland variant. -->
+<!-- Authored walkthrough for the rocktyping guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -29,23 +29,22 @@ classification alone can reproduce. Samples with φ outside (0,1) or k ≤ 0
 stay MISSING.</p>
 
 <h2>The picks and why</h2>
-
 <ul>
   <li><b>METHOD ghe</b>: the fixed global bins, so the class numbers are
     portable across wells and studies by construction.</li>
   <li><b>PERM pinned to PERM_XFM by name</b>: the one decision that
     matters. Rock typing amplifies whatever permeability it is fed, and the
-    <a href="perm_wyllie_rose.html">published-constant families</a> run a
-    factor of three to twelve hot on this data. The core-calibrated
+    <a href="perm_wyllie_rose.html">published-constant families</a> read
+    the cored sandstone at 0.04 to 0.66 of its plugs. The core-calibrated
     transform is the only defensible input, and it is selected by name,
     never left to a generic PERM.</li>
-  <li><b>PHI pinned to PHIE_DEN; PS_EXP 3</b> (the shipped PGS structural
-    exponent).</li>
+  <li><b>PHI pinned to PHIE_DEN_LIM; PS_EXP 3</b> (the shipped PGS
+    structural exponent).</li>
 </ul>
 
 <figure>
   <img src="../img/guide-rocktyping-pane.png"
-       alt="The rock-typing pane with GHE selected and the calibrated permeability named" />
+       alt="The rock-typing pane on well A with GHE selected and the calibrated permeability named" />
   <figcaption>GHE bins as shipped; the permeability input is the
     core-calibrated transform, selected by name.</figcaption>
 </figure>
@@ -56,45 +55,56 @@ stay MISSING.</p>
   <li>Run the por-perm transform first; its output is this module's
     input.</li>
   <li>Open <b>Petrophysics ▸ Rock Typing ▸ Rock Typing (FZI / R35 /
-    PGS)</b>, choose the METHOD, name the inputs, and press <b>Run</b>.</li>
+    PGS)</b>, choose the METHOD, name the inputs, the log sets and the mask,
+    and press <b>Run</b>.</li>
 </ol>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Run live: the GHE census lands the section in four
-classes: GHE 4 (31 samples), GHE 5 (269), GHE 6 (153), GHE 7 (120), with
-FZI running 0.77 / 0.91 / 3.10 at P10/P50/P90. The middle of the ×2 series
-is where a productive clastic section should sit, and the four-class spread
-is the cloud's real width, not noise.</p>
+<p><b>4 clean</b>. Run live: the GHE census lands the section in six
+classes: GHE 5 (8741 samples), GHE 6 (8718), GHE 7 (6198), GHE 8 (3904),
+GHE 9 (583) and GHE 10 (8475), with FZI running 1.19 / 3.29 / 250.95 at
+P10/P50/P90.</p>
 
 <pre class="equations">SELECT value::INT rt, COUNT(*) FROM computed_curves
 WHERE curve_name = 'RT_CLASS' AND NOT isnan(value) GROUP BY 1 ORDER BY 1</pre>
 
-<p>The round-trip check: PERM_RT against the input PERM_XFM over all 573
-samples reads a geometric ratio of <b>1.00</b> with a spread of 1.2. The
-class-mean reconstruction is unbiased and tight, which says the GHE binning
-is fine enough to carry this cloud's permeability: the honest test of
-whether a classification is worth attaching laws to.</p>
+<p>Read the top class before trusting any of them. Of the 8475 samples in
+GHE 10, 7959 sit at the porosity floor: shale, where the limited effective
+porosity is 0.001 and the transform still returns a permeability. A
+vanishing porosity under a finite permeability is an enormous flow-zone
+indicator, and the best class of the scheme fills with rock that has no
+pore space. Without those samples GHE 10 holds 516, and the 250.95 at P90
+is theirs too. A rock type is declared on reservoir rock: mask the shale,
+or read the classes only where the porosity is above its floor.</p>
 
-<p>The variant: METHOD winland_port on the same inputs redistributes the
-section into port classes 2 through 5 (9 / 289 / 247 / 28). Both censuses
-describe the same rock; the classes differ because the indicators encode
-pore geometry differently. Switching back to GHE reproduces the 31/269/153/120
-census exactly.</p>
+<p>The round-trip check: PERM_RT against the input PERM_XFM over all 36619
+samples reads a geometric ratio of <b>0.90</b> with a spread of 1.6. The
+class-mean reconstruction is close and fairly tight, which says the GHE
+binning is fine enough to carry this cloud's permeability: the honest test
+of whether a classification is worth attaching laws to.</p>
+
+<p>The variant: METHOD winland_port on the same inputs puts the section
+into port classes 3, 4 and 5 (15210 / 13892 / 7517). Both censuses describe
+the same rock; the classes differ because the indicators encode pore
+geometry differently.</p>
 
 <figure>
   <img src="../img/guide-rocktyping-result.png"
-       alt="The rock-typing run reporting three clean wells" />
-  <figcaption>Three clean wells; the census and the round-trip ratio are the
-    two numbers to read before trusting the classes.</figcaption>
+       alt="The rock-typing run reporting four clean wells" />
+  <figcaption>Four clean wells; the census, the floor samples in its top
+    class and the round-trip ratio are the numbers to read before trusting
+    the classes.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>Everything here is a transform of (φ, k), so the permeability input
+  <li>Everything here is a transform of (&phi;, k), so the permeability input
     decides the classes. Feed a published-constant permeability and the
     class census shifts wholesale with its bias.</li>
+  <li>Count the samples at the porosity floor in each class. A class made
+    of them is arithmetic, not rock.</li>
   <li>Read the PERM_RT round-trip ratio before attaching per-class laws: a
     biased or wide ratio means the binning is too coarse for the cloud.</li>
   <li>GHE bins are global on purpose; do not re-cut them per well. If the

@@ -505,10 +505,9 @@
 <div class="titlerow"><h1>Permeability — Por-Perm Transform</h1><span class="chip">9.3 · <code>perm_transform</code></span></div>
 <div class="page"><p>The core-calibrated por-perm transform: a straight line in log-permeability against porosity, with both coefficients fitted by you against your own core data. The module ships no coefficients: a por-perm law is a property of the rock family it was regressed on.</p>
 <pre class="equations">log10(PERM) = PT_A·PHIE + PT_B</pre>
-<!-- Authored walkthrough for the perm_transform guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the refusal, the porosity-pairing bias measured, the crossplot
-     that recovers the transform's own coefficients. -->
+<!-- Authored walkthrough for the perm_transform guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -539,79 +538,78 @@ the parameter has no defensible generic default, so the app cannot fill it
 in. Enter a value in the module pane's 'Slope' field.</pre>
 
 <h2>The picks and why</h2>
-
 <ul>
-  <li><b>PT_A 17.92, PT_B −2.203</b>: ordinary least squares of log10(CPERM)
-    on CPOR as a fraction, fitted on the SANDI-01 RCAL delivery, 15 plugs,
-    R² 0.981. The custody line records the fit, its delivery and its
-    n.</li>
-  <li><b>PHIE pinned to PHIE_DEN</b>: and this pick is the chapter's
-    lesson, priced below.</li>
+  <li><b>PT_A 14.19, PT_B &minus;1.208</b>: ordinary least squares of
+    log10(core permeability) on the <i>log</i> porosity at the plug depths
+    (PHIE_DEN_LIM), over the 95 sandstone plugs of Upper TAF and Upper
+    TAF 1, R&sup2; 0.82. The custody line records the fit, its plugs and
+    its n.</li>
+  <li><b>Why the log porosity and not the plug porosity</b>: the lesson of
+    this chapter, priced below.</li>
+  <li><b>Why the sandstone plugs only</b>: the wells also hold 170 plugs of
+    weathered basement. Their core permeability follows their core porosity
+    (R&sup2; 0.72) and does not follow the log porosity at all (R&sup2;
+    0.01). A transform has nothing to run on there, and the chapter says so
+    and does not fit one.</li>
 </ul>
 
 <figure>
   <img src="../img/guide-permfit-pane.png"
-       alt="The por-perm transform pane with the fitted coefficients entered" />
-  <figcaption>Two coefficients, both from this field's own plugs, with the
+       alt="The por-perm transform pane on well A with the fitted coefficients entered" />
+  <figcaption>Two coefficients, both from these wells' own plugs, with the
     fit recorded in the custody line.</figcaption>
 </figure>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Fit the line on the core: crossplot the plug porosity against plug
-    permeability with a log Y axis and a regression, or fit it in any
-    external tool, and record n and R².</li>
-  <li>Open <b>Petrophysics ▸ Permeability ▸ Por-Perm Transform</b>, enter
-    PT_A and PT_B with the fit's provenance, and press <b>Run</b>.</li>
-  <li>Cross-check the output against the same plugs it was fitted on: the
-    step that catches the pairing bias below.</li>
+  <li>Pair each plug with the log porosity at its depth, formation by
+    formation, and fit log10 of the plug permeability on that porosity;
+    record n and R&sup2;.</li>
+  <li>Open <b>Petrophysics ▸ Permeability ▸ Por-Perm Transform</b>, choose
+    PHIE_DEN_LIM, LQC as the input log set, GUIDE as the output log set and
+    DET_OUT as the mask, enter PT_A and PT_B with the fit's provenance, and
+    press <b>Run</b>.</li>
+  <li>Cross-check the output against the plugs, well by well and formation
+    by formation.</li>
 </ol>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Run live: median PERM_XFM <b>286.25 mD</b> in the gas
-sand, <b>3.24 mD</b> in the wet sand, 5.16 over the section: an order of
-magnitude and more below the published-constant families, and the number
-that carries the core's authority.</p>
-
-<p>Then the cross-check, and the honest surprise. Against the very plugs
-the line was fitted on, the log-side transform reads a geometric factor of
-<b>0.484</b>: half the plug permeability, with a spread of 2.36. The line
-did not move; the porosity did. The fit ran on plug porosity CPOR, but the
-log runs on PHIE_DEN, and at the plug depths the median difference
-CPOR − PHIE_DEN is <b>+0.0144</b>. Multiply by the slope: 17.92 × 0.0144 is
-0.26 decades, a factor of 1.8, and the by-well ratios (0.538, 0.516, 0.398)
-all sit on the same side. <b>A transform is fitted on one porosity and run
-on another at your peril</b>: either fit against the log porosity at plug
-depths, or accept and state the pairing bias.</p>
+<p><b>4 clean</b>. Run live: median PERM_XFM <b>1.13 mD</b> over the four
+wells. Against the sandstone plugs the transform reads a geometric factor
+of <b>1.42</b> in well A (27 plugs, spread 6.8), <b>1.13</b> in well D (13
+plugs, spread 3.5) and <b>0.86</b> in well C (55 plugs, spread 8.4): on
+the core in every cored sandstone, which is the number that carries the
+core's authority.</p>
 
 <pre class="equations">SELECT COUNT(*), round(median(c.cpor - l.value), 4)
 FROM core_data c
 JOIN core_sets cs ON cs.well_id = c.well_id AND cs.set_name = c.set_name AND cs.active
-JOIN computed_curves l ON l.well_id = c.well_id AND abs(l.depth - c.depth) &lt; 0.08
-WHERE l.curve_name = 'PHIE_DEN' AND NOT isnan(l.value)</pre>
+JOIN computed_curves l ON l.well_id = c.well_id AND abs(l.depth - c.depth) &lt; 0.25
+WHERE l.curve_name = 'PHIE_DEN_LIM' AND NOT isnan(l.value)</pre>
+
+<p>Then the cost of the other way, measured. Fitted on the plugs' own
+porosity, the line through all 299 plugs is steeper and tighter
+(log10 k = &minus;2.811 + 23.16 &times; porosity, R&sup2; 0.83), and run on the
+log porosity it reads <b>8.6 times high</b> in well A, <b>27 times high</b>
+in well D and at <b>0.16</b> of the core in well C. The line did not move;
+the porosity did. At the plug depths the plug porosity minus the log
+porosity is &minus;0.047 in well A, &minus;0.094 in well D and +0.053 in
+well C, and a difference of 0.05 times a slope of 23 is more than a decade.
+<b>A transform is fitted on one porosity and run on another at your
+peril</b>: fit against the log porosity at plug depths, or accept and state
+the pairing bias.</p>
+
+<p>In the weathered basement the transform reads 0.01 of the core in well B
+(116 plugs), where the log effective porosity sits 0.154 under the plugs.
+That is not a permeability result; it is the porosity saying it cannot see
+this rock.</p>
 
 <figure>
   <img src="../img/guide-permfit-result.png"
-       alt="The por-perm transform run reporting three clean wells" />
-  <figcaption>Three clean wells on the fitted coefficients.</figcaption>
-</figure>
-
-<p>The crossplot closes the loop. PHIE_DEN against PERM_XFM with a log Y
-axis, core plugs as diamonds and an exponential regression gives back
-<b>PERM_XFM = 10^(−2.203 + 17.92·PHIE_DEN) with R² = 1.000</b>: the fit
-recovers exactly the coefficients the module was given, because a transform
-output plotted against its own input is not data, it is the equation drawn
-twice. The information in the picture is the diamonds: the real plugs
-scatter off the line, and their offset is the pairing bias just
-measured.</p>
-
-<figure>
-  <img src="../img/guide-permfit-xplot.png"
-       alt="Crossplot of PHIE_DEN against PERM_XFM with core plugs and the recovered regression" />
-  <figcaption>R² = 1.000 against its own input proves nothing; the plugs
-    scattered off the line are the measurement.</figcaption>
+       alt="The por-perm transform run reporting four clean wells" />
+  <figcaption>Four clean wells on the fitted coefficients.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
@@ -619,13 +617,14 @@ measured.</p>
 <ul>
   <li>State which porosity the fit used and which the run uses. A porosity
     system mismatch times the slope is a bias every sample inherits.</li>
-  <li>R² against the transform's own output is always 1. Judge the
-    transform only against measurements it did not produce: plugs, tests,
-    or an independent estimate.</li>
-  <li>Fifteen plugs from one well is a thin basis for a three-well field;
-    the by-well ratios (0.54, 0.52, 0.40) already hint the uncored wells
-    drift. Refit as deliveries arrive, per zone where the geology
-    argues.</li>
+  <li>A transform plotted against its own input always gives R&sup2; = 1.
+    Judge it only against measurements it did not produce: plugs, tests, or
+    an independent estimate.</li>
+  <li>Ninety-five plugs from two formations is the basis for every
+    formation of four wells. The uncored formations borrow the line, and
+    the run says nothing about whether they may. Refit as core arrives, per
+    formation where the geology argues, and leave out the rock whose
+    porosity the log cannot see.</li>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>

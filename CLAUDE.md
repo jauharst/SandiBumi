@@ -2474,8 +2474,29 @@ under these rules.
   porosity, for every method side by side. A test in a masked formation has no result and the
   chapter says so. No cutoff is stated: the reader sees the numbers against the test.
 
+- **A porosity-permeability line is fitted on the LOG porosity at the plug depths, on the
+  plugs of the rock it is run on.** The four wells hold 299 plugs of two rocks. The line
+  through all of them on plug porosity (R2 0.83) reads 8.6 and 27 times high and at 0.16 of the
+  core when run on the log porosity; the line through the 95 sandstone plugs on the log
+  porosity (R2 0.82) reads 0.86 to 1.42. In the weathered basement core permeability does not
+  follow the log porosity at all (R2 0.01 on 170 plugs), so no line is fitted there and the
+  chapter says so. Do not fit one to have a number.
+- **A class census is read with the porosity-floor samples counted.** 7959 of the 8475 samples
+  in the best flow-unit class are shale at the porosity floor; the chapter shows it and does
+  not hide it behind a mask the study did not use.
+- **A variant the chapter quotes is run first and the chapter's own run last**, under the same
+  output names, so the run that stands in the project is the one the pictures show. Nothing
+  here has the study's parameters, so a typed value does decide these results and a variant
+  can be run.
+- **The irreducible saturation of the permeability shelf is measured**: the median of the 19
+  capillary-pressure plugs at their last pressure step.
+- **Not redone, and why:** `rt_cutoff` needs a cutoff ladder and a definition of the sand
+  population, which are Jauhar's to state (the delivered sets hold no sand flag). The
+  crossplot picture of `perm_transform` is not retaken and the chapter no longer shows it.
+
 Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `sspw`,
-`sw_arch`, `sw_indo`, `sw_sim`.
+`sw_arch`, `sw_indo`, `sw_sim`, `perm_wyllie_rose`, `perm_coates`, `perm_transform`,
+`rocktyping`, `lucia_rfn`, `pittman_rx`.
 
 ## A pane shows fields, not notes (2026-12-31)
 

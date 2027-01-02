@@ -1,0 +1,98 @@
+[
+ {
+  "chapter": "perm_transform",
+  "title": "Permeability — Por-Perm Transform",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Perm Fit field",
+   "tracks": [
+    {
+     "title": "GRN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GRN",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#d5ddd1"
+      }
+     ]
+    },
+    {
+     "title": "PHIE_DEN_LIM",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE_DEN_LIM",
+       "color": "#1f5cb8",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#d3dff0"
+      }
+     ]
+    },
+    {
+     "title": "PERM_XFM",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_XFM",
+       "color": "#b56a28",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "PT_A": "14.19",
+   "PT_B": "-1.208",
+   "PHIE": "PHIE_DEN_LIM",
+   "MASK": "DET_OUT",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide example: parameters per formation from the Zones pane, the pane's values elsewhere"
+  },
+  "pictures": [
+   {
+    "file": "guide-permfit-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-permfit-result.png",
+    "role": "result"
+   },
+   {
+    "file": "guide-permfit-xplot.png",
+    "role": "other",
+    "shows": "Crossplot — SANDI-01 tab active (Standard Layout tab behind it), X PHIE_DEN, Y PERM_XFM, Color GR, Zone All depth. X axis 0.5 to 0 (reversed), Y log 0.01 to 2000, exponential regression \"PERM_XFM = 10^(-2.203 + 17.92·PHIE_DEN) (R² = 1.000, n = 191)\", core plugs as diamonds, Net cutoff off, a pick handle near (0.335, 2.4)."
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "PT_A 14.19, PT_B -1.208: OLS of log10(core k) on PHIE_DEN_LIM at plug depths, 95 sandstone plugs, R2 0.82",
+    "median PERM_XFM 1.13 mD",
+    "factor 1.42 in well A (27 plugs), 1.13 in well D (13), 0.86 in well C (55)",
+    "the all-plug line on plug porosity (299 plugs, -2.811 + 23.16, R2 0.83) reads 8.6 and 27 times high and 0.16",
+    "weathered basement: R2 0.01 against the log porosity, 0.72 against the plug porosity, 170 plugs"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE, the flag curve DET_OUT)",
+   "PHIE_DEN_LIM from the density porosity chapter"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names, so this run is the one standing"
+ }
+]

@@ -1,0 +1,169 @@
+[
+ {
+  "chapter": "perm_coates",
+  "title": "Permeability — Coates",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Perm Coates field",
+   "tracks": [
+    {
+     "title": "GRN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GRN",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#d5ddd1"
+      }
+     ]
+    },
+    {
+     "title": "PHIE_DEN_LIM",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE_DEN_LIM",
+       "color": "#1f5cb8",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#d3dff0"
+      }
+     ]
+    },
+    {
+     "title": "PERM_COATES",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_COATES",
+       "color": "#b56a28",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "SWE_IRR": "0.26",
+   "PHIE": "PHIE_DEN_LIM",
+   "MASK": "DET_OUT",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide example: parameters per formation from the Zones pane, the pane's values elsewhere"
+  },
+  "pictures": [],
+  "expect": {
+   "outcome": "CONST_COATES must be set"
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE, zone parameters, the flag curves DET_OUT and DET_NOSON)"
+  ],
+  "notes": "",
+  "refused": "guide-permcoates-refused.png"
+ },
+ {
+  "chapter": "perm_coates",
+  "title": "Permeability — Coates",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Perm Coates field",
+   "tracks": [
+    {
+     "title": "GRN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GRN",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 150,
+       "fill": "left",
+       "fill_color": "#d5ddd1"
+      }
+     ]
+    },
+    {
+     "title": "PHIE_DEN_LIM",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE_DEN_LIM",
+       "color": "#1f5cb8",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#d3dff0"
+      }
+     ]
+    },
+    {
+     "title": "PERM_COATES",
+     "width_weight": 1,
+     "scale_type": "log",
+     "curves": [
+      {
+       "curve_name": "PERM_COATES",
+       "color": "#b56a28",
+       "min": 0.001,
+       "max": 10000
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "CONST_COATES": "70",
+   "SWE_IRR": "0.26",
+   "PHIE": "PHIE_DEN_LIM",
+   "MASK": "DET_OUT",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide example: parameters per formation from the Zones pane, the pane's values elsewhere"
+  },
+  "pictures": [
+   {
+    "file": "guide-permcoates-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-permcoates-refused.png",
+    "role": "other",
+    "shows": "Only the Wells pane (SANDI-01) and a wide Permeability — Coates pane, no log view. CONST_COATES empty, SWE_IRR 0.16, PHIE PHIE_DEN, RUN SOURCE empty; line reads \"CONST_COATES must be set — Coates constant\"."
+   },
+   {
+    "file": "guide-permcoates-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "median PERM_COATES 2.48 mD",
+    "geometric factor 0.34 in Upper TAF and 0.04 in Upper TAF 1"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE, the flag curve DET_OUT)",
+   "PHIE_DEN_LIM from the density porosity chapter"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names, so this run is the one standing"
+ }
+]
