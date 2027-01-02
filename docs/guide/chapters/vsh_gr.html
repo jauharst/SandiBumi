@@ -1,6 +1,8 @@
-<!-- Authored walkthrough for the vsh_gr guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: transform sensitivity measured, the degraded verdict decoded. -->
+<!-- Authored walkthrough for the vsh_gr guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): a field
+     study's wells under neutral names, inputs in the log set LQC, results in
+     the log set GUIDE. Transform sensitivity measured, the degraded verdict
+     decoded. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -33,11 +35,27 @@ faster than clay volume. Two details matter:</p>
 
 <h2>The picks and why</h2>
 
+<p>The example is four wells of one field, A to D, logged from shallow
+shaly sands down to basement. Their gamma ray is already normalized (GRN in
+the log set LQC), so one set of endpoints can serve the field. What it cannot
+be is one pair for the whole well:</p>
+
 <ul>
-  <li><b>GR_MA 44, GR_SH 112 gAPI</b>: the P5/P95 of SANDI-01's gamma-ray
-    histogram (43.5 / 111.8, rounded). Percentile endpoints from the well's
-    own distribution are the standard first pick; on a multi-well study,
-    normalize first (Condition book) and pick one pair for the field.</li>
+  <li><b>One pair per well fails here.</b> The P5/P95 of well A's whole log is
+    52.8 / 309.2 gAPI, because the deep section is far more radioactive than
+    the shallow one. On that pair the shallow shales, whose own P95 is about
+    85, would read about one eighth shale.</li>
+  <li><b>So the endpoints are set per formation</b>, in the Zones pane. In
+    well A: Air Benakat 3 takes 60.5 / 117.3, Gumai 68.8 / 89, Upper TAF
+    75 / 167.9, as the field study these wells come from set them. Compare
+    each shale point with its formation's own P95 (87.1, 90.9 and 167.3): two
+    sit on it, and the Air Benakat 3 point sits 30 gAPI above it, so VSH
+    cannot reach 1 in that formation. Whether that is right depends on whether
+    the formation holds a true shale, and a histogram of the formation is
+    where to look first.</li>
+  <li><b>The pair typed in the pane, 53 / 309, is the whole-well fallback.</b>
+    It applies only in a formation that has no pair of its own. A formation's
+    own pair always wins.</li>
   <li><b>LINEAR</b>: the honest default until the geology argues for a
     transform.</li>
 </ul>
@@ -45,57 +63,76 @@ faster than clay volume. Two details matter:</p>
 <h2>Step by step</h2>
 
 <ol>
-  <li>Open a histogram of GR and read the clean and shale modes.</li>
-  <li>Open <b>Petrophysics ▸ VSH ▸ VSH from Gamma Ray</b> and enter the
-    endpoints, citing where they came from in the custody line.</li>
+  <li>Open a histogram of GRN for one formation at a time and read the clean
+    and shale ends.</li>
+  <li>Enter each formation's pair in <b>Petrophysics ▸ Zones…</b>.</li>
+  <li>Open <b>Petrophysics ▸ VSH ▸ VSH from Gamma Ray</b>. Choose GRN as the
+    gamma ray, LQC as the input log set and GUIDE as the output log set, and
+    enter the fallback pair, citing where it came from in the custody
+    line.</li>
+  <li>Choose the mask. DET_OUT is a flag curve that is 1 wherever no
+    formation has parameters; a masked depth gets no result.</li>
   <li>Pick the form, and press <b>Run VSH from Gamma Ray</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-vshgr-pane.png"
-       alt="The VSH from Gamma Ray pane with the endpoints entered" />
-  <figcaption>Two endpoints and a form. The pane's source note records where
-    the endpoints came from.</figcaption>
+       alt="The VSH from Gamma Ray pane on well A with the fallback endpoints, the input and output log sets and the mask chosen" />
+  <figcaption>The fallback pair, the gamma ray to read, where to read it from
+    and where to write. The formations' own pairs are in the Zones
+    pane.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p>The run reports <b>0 clean · 3 degraded</b>, and decoding that verdict is
+<p>The run reports <b>0 clean · 4 degraded</b>, and decoding that verdict is
 the chapter's most useful lesson: degraded here means <i>clamped and
-counted</i>, not broken. Per well, 72, 75 and 83 samples (230 in all)
-computed an index outside [0, 1] and were clamped into range for the limited
-VSH output, which is exactly what P5/P95 endpoints promise, since by
-construction about a tenth of the distribution lies outside them. The
-unlimited companion curve VSH_GR keeps the raw values, so nothing is
-hidden:</p>
+counted</i>, not broken. Per well, 2308, 1871, 755 and 793 samples (5727 of
+36670) computed an index outside [0, 1] and were clamped into range for the
+limited VSH output. That is what endpoints inside the distribution promise:
+every sample cleaner than the clean point or hotter than the shale point
+lies outside them. Well A has the most because its shallow sands read
+cleaner than their formation's clean point (1558 of its 2308 are below
+zero). The unlimited companion curve VSH_GR keeps the raw values, so nothing
+is hidden:</p>
 
 <pre class="equations">SELECT COUNT(*) FILTER (WHERE value &lt; 0 OR value &gt; 1)
 FROM computed_curves WHERE curve_name = 'VSH_GR' AND NOT isnan(value)</pre>
 
-<p>Run live: median VSH <b>0.5415</b> on the LINEAR form. Switching to the
-exact Larionov Tertiary form (LARINOV2_NORM) on the same endpoints drops the
-median to <b>0.2509</b>, less than half, while the outside-range count
-stays exactly 230, because the transform maps [0, 1] onto [0, 1] and clamping
-happens on the index. The transform is that consequential, which is why it is
-a geological argument and not a preference.</p>
+<p>Run live: median VSH <b>0.5600</b> on the LINEAR form over the four wells
+(0.4046, 0.6224, 0.5389 and 0.6070 well by well). The exact Larionov Tertiary
+form (LARINOV2_NORM) on the same endpoints drops the median to <b>0.2671</b>,
+less than half, while the outside-range count stays exactly 5727, because the
+transform maps [0, 1] onto [0, 1] and clamping happens on the index. The
+transform is that consequential, which is why it is a geological argument and
+not a preference.</p>
+
+<p>The fallback pair reached no result in this run: the one formation of
+well A without a pair is also masked. That is worth checking after any run
+that mixes formation pairs with a fallback, because a fallback nobody looked
+at is the pair most likely to be wrong.</p>
 
 <figure>
   <img src="../img/guide-vshgr-result.png"
-       alt="The VSH from Gamma Ray run reporting three degraded wells" />
-  <figcaption>Degraded, decoded: every well had tail samples clamped into
-    [0, 1], each one counted in the per-well report.</figcaption>
+       alt="The VSH from Gamma Ray run on four wells reporting four degraded wells, with the log view showing a formation top where the endpoints change" />
+  <figcaption>Degraded, decoded: every well had samples clamped into [0, 1],
+    each one counted in the per-well report. At the formation top the
+    endpoints change, and VSH steps with them.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>Overlay VSH on the GR track and check the two ends: known clean sand
-    should read near zero, massive shale near one. An endpoint picked inside
-    a washout or a hot sand skews everything between.</li>
+  <li>Overlay VSH on the gamma-ray track and check the two ends: known clean
+    sand should read near zero, massive shale near one. An endpoint picked
+    inside a washout or a hot sand skews everything between.</li>
+  <li>A step in VSH at a formation top, with no change in the gamma ray, is
+    the endpoints changing. Check that the rock changes there too; if it does
+    not, one of the two pairs is wrong.</li>
   <li>A halved median from a transform switch is not an error, but it must
     be defensible from the rock, and the custody line should say why the form
     was chosen.</li>
   <li>On multiple vintages, endpoints picked per well hide calibration
     differences that normalization would expose. Normalize first, then one
-    pair for the field.</li>
+    pair per formation for the field.</li>
 </ul>

@@ -144,6 +144,26 @@ field map, log view, composite, flow units, equation editor).
   111.8, "3 located - UTM 50S", five units from 35 plugs with FZI 0.954 to 3.669, "3/3 well(s)
   succeeded, 1185 rows written.").
 
+## The field wells A to D
+
+From 2027-01-02 the chapters are being redone on four wells of a field study, renamed A to D
+(field SANDI). Their project is built outside the repository and no file of it is here; a
+recipe under `recipes/field/` can only be run by someone who holds that project.
+
+- The project's imported logs are in the log set LQC, and a chapter's run writes to GUIDE.
+  A recipe therefore sets `INPUT LOG SET`, `OUTPUT LOG SET`, the input curves by name and,
+  where the study used one, the mask.
+- A formation's parameters are its own zone parameters. The values a recipe types are the
+  pane's whole-well fallback; check after a run whether the fallback reached any result.
+- The wells are in feet and do not start at the depth the example wells start at. `top` in a
+  field recipe is in the driver's own units: 1499.5 + (depth wanted in ft - first log depth in
+  ft) x 0.3048.
+- Restart the application before a run list, so the Processing panel holds only the chapter's
+  own job, and acknowledge the project's saved-equations notice once.
+- Before any picture: every text column of the project is searched for the study's names.
+
+Redone: `vsh_gr`.
+
 ## Still to do
 
 One refused-run picture (`gip!`, with its chapter), the crossplot pictures, `midplot` (its text says dolomite 2.85 and

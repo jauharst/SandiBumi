@@ -2401,6 +2401,43 @@ the module manifests and were never stale.
   pane's Run source / reference field (with Actor kind and Session operator beside it). It is
   left as the book's word; change it everywhere or nowhere.
 
+## The guidebook's examples are moving to field wells A to D (2027-01-02)
+
+Jauhar, asked whether the book may show the wells of a field study: *"its ok, duplicate exactly
+but rename well as A B C and so on"*, and of the runs, *"Name output set for this process as
+GUIDE"*. It lifts the no-client-data rule for the book's pictures and numbers only, and only
+under these rules.
+
+- **The example is four wells of one field, named A to D, in a project of their own.** It is cut
+  out of the field study's project outside the repository: the four wells' imported logs, tops,
+  zones, zone parameters, core and point data, surveys, saved SandiMin sets and plans. Nothing
+  in the repository can rebuild it, and no file of it is in the repository. Its imported logs
+  are in the log set LQC; every run a chapter makes writes to the log set GUIDE.
+- **What is made neutral:** the well names, the field name (SANDI for all four), the well
+  positions (moved by one constant, so distances are kept), every stored file path, the page
+  header's project line and logos. **What is kept:** depths, every sample, every parameter, and
+  the formation names. The formation names are regional stratigraphy and he has not ruled on
+  them; they are the one thing to settle before a chapter that shows them is merged.
+- **The cut is checked, not assumed.** Every imported curve and every hard-data table of the
+  four wells hashes the same in the cut project as in its source, and rerunning the study's
+  SandiMin plans and its 26-step workflow there gave every curve that holds a value back to the
+  last bit. Every text column of the cut project is searched for the study's well, field and
+  operator names before a picture is taken from it. A chapter is retaken only on a project that
+  passes both.
+- **A chapter on these wells is run through the pane, as every guide picture is**, and shows
+  the practice of a real study: the gamma ray read is the normalized one, the input log set is
+  named, and a formation's parameters are its own (Zones pane), with the pane's values as the
+  whole-well fallback. Where the study's own pick looks doubtful against the data, the chapter
+  says what to check; it does not change the pick.
+- **A chapter's numbers are read back from that project by the query the chapter itself
+  gives**, and its recipe (`tools/guide-capture/recipes/field/`) states them beside the outcome
+  line. The chapters still on the three example wells are unchanged until each is redone; the
+  book is mixed while that lasts, and a chapter says which wells it is on.
+- **The first-hour chapter stays on the shipped example files.** A reader has to be able to
+  follow it with what ships, and the field wells' data does not ship.
+
+Redone so far: `vsh_gr`.
+
 ## A pane shows fields, not notes (2026-12-31)
 
 Jauhar, with five screenshots of module panes: *"i dont want any remarks 'shipped blabla2' or like
