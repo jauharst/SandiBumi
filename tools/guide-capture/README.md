@@ -251,6 +251,16 @@ for the picture; true builds well A's curve history, 49 million characters, so b
 short report again before going on). `reframe.js` is kept for the Reframe chapter, which is
 not retaken: on these wells the sampling check fails for a delivered set.
 
+`tool_workflow_builder`: `workflow.js` builds the chain from `STEPS` (a module and the editor
+rows to set, keyed by the start of the row's label), sets the scope (`SCOPE`: "All" or the
+wells to tick under Custom), the input and output log sets and the custody fields, saves it as
+`NAME` and runs it. The chapter's chain is three module recipes' values; run it on A to D
+(well E lacks one input and the whole chain is refused). `workflow_show.js` takes the two
+pictures: `MODE = "chain"` (editors closed, Sources off) and `MODE = "params"` (Sources on,
+the editor of step `STEP` open, the catalogue of `PARAM` expanded). Run the chain mode again
+afterwards: it switches Sources off. `tool_facies_tie`: `faciestie.js` with `PREDICTED` and
+`REFERENCE`, RUN ON All.
+
 Before a run list: no well pinned, no tool pane open in the log view's window, the
 application restarted. A recipe's `well` is matched by the start of the well's row.
 
