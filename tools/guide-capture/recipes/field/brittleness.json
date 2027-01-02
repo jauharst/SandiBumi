@@ -1,0 +1,224 @@
+[
+ {
+  "chapter": "brittleness",
+  "title": "Brittleness index (elastic / mineralogical)",
+  "well": "E",
+  "scale": 500,
+  "goto_top": "Upper Talang Akar",
+  "layout": {
+   "name": "Guide Brittleness field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "VOL_QUARTZ / VOL_CALCITE / SM_VSH",
+     "width_weight": 1.6,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "VOL_QUARTZ",
+       "color": "#c9a227",
+       "min": 0,
+       "max": 1
+      },
+      {
+       "curve_name": "VOL_CALCITE",
+       "color": "#3d7fa6",
+       "min": 0,
+       "max": 1
+      },
+      {
+       "curve_name": "SM_VSH",
+       "color": "#6b6b6b",
+       "min": 0,
+       "max": 1
+      }
+     ]
+    },
+    {
+     "title": "BI",
+     "width_weight": 1.2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "BI",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "left",
+       "fill_color": "#e3b5a4"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "METHOD": "mineral_jarvie",
+   "VQTZ": "VOL_QUARTZ",
+   "VCARB": "VOL_CALCITE",
+   "VCLAY": "SM_VSH",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "The Jarvie mineral route on the mineral solver's quartz, calcite and clay volumes"
+  },
+  "pictures": [],
+  "expect": {
+   "outcome": "VCLAY"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "",
+  "refused": "guide-brittleness-failed.png"
+ },
+ {
+  "chapter": "brittleness",
+  "title": "Brittleness index (elastic / mineralogical)",
+  "well": "E",
+  "scale": 500,
+  "goto_top": "Upper Talang Akar",
+  "layout": {
+   "name": "Guide Brittleness field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "DT / DTS",
+     "width_weight": 1.3,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DT",
+       "color": "#3d7fa6",
+       "min": 240,
+       "max": 40
+      },
+      {
+       "curve_name": "DTS",
+       "color": "#7b5ea7",
+       "min": 440,
+       "max": 40
+      }
+     ]
+    },
+    {
+     "title": "RHOB",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOB",
+       "color": "#c8702a",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "BI",
+     "width_weight": 1.2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "BI",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 1,
+       "fill": "left",
+       "fill_color": "#e3b5a4"
+      }
+     ]
+    },
+    {
+     "title": "YME",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "YME",
+       "color": "#444444",
+       "min": 0,
+       "max": 12
+      }
+     ]
+    },
+    {
+     "title": "PR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PR",
+       "color": "#1f5fb0",
+       "min": 0,
+       "max": 0.5
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "METHOD": "elastic",
+   "E_LO": "1",
+   "E_HI": "8",
+   "NU_LO": "0.4",
+   "NU_HI": "0.15",
+   "DT": "DT",
+   "DTS": "DTS",
+   "RHOB": "RHOB",
+   "VCLAY": "(none)",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "The elastic route with the shipped windows; only well E carries a shear sonic"
+  },
+  "pictures": [
+   {
+    "file": "guide-brittleness-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-brittleness-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "1 clean · 0 degraded · 4 failed"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "well E answers at 8097 samples (BI median 0.004, 0.265, 0.189, 0.572 by formation); the mineral route is refused for an untyped clay volume"
+ }
+]

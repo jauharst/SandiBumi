@@ -23657,6 +23657,22 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: Porosity Ceiling and Brittleness are on the field wells (2027-01-03)
+
+- [ ] **Open the Porosity Ceiling chapter.** The study's 0.5 on the unlimited density
+      porosity caps 51 of 56012 samples, 49 of them coal by your flag.
+- [ ] **Open the Brittleness chapter.** Well E has a shear sonic, so the elastic route
+      answers there (BI median 0.004 in the Gumai, 0.572 in the Lower Talang Akar) and fails
+      on the other four wells. The chapter says the shipped windows are the Barnett's and
+      that 1071 samples lie outside the Poisson window.
+- [ ] **The mineral brittleness route is refused on SandiMin's own clay volume**
+      ("requires typed VCL metadata"). Say whether SM_VSH should be declared a clay volume.
+- [ ] **State the picks nine module chapters wait for**: SSC, RtC and IMTS (clay points,
+      silt and irreducible terms, calibration constants); the MID plot's dolomite density;
+      Saturation-Height (free-water level, hydrocarbon density, height function); the two
+      Thomas-Stieber endpoints; Passey, kerogen and gas-in-place terms; the cutoff ladder of
+      Rock Type from Cutoffs. Or say which of them should stay on the example wells.
+
 ## Guidebook: the rest of the Prep book and Normalize are on the field wells (2027-01-03)
 
 - [ ] **Open the Depth Shift and Splice chapters.** Both fields are in metres on a feet
