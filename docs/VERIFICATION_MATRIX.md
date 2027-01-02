@@ -41,7 +41,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 140 | — | 43 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
-| `machine-learning` | Machine-learning models | Partially exercised | 7 / 246 | 2026-07-19 | 42 |
+| `machine-learning` | Machine-learning models | Partially exercised | 7 / 247 | 2026-07-19 | 42 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 53 | 2026-08-13 | 13 |
 | `workflow` | Multi-well workflow chains | Not exercised | 0 / 84 | — | 17 |
 | `monte-carlo` | Monte Carlo uncertainty | Partially exercised | 2 / 46 | 2026-07-18 | 13 |
