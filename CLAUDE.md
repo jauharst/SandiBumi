@@ -917,6 +917,41 @@ shared line edited and put back. Pinned from both sides by
 `neighbours_on_one_scale_share_one_scale_line_in_the_track_header_and_a_header_is_as_wide_as_its_track`
 (a header that shares nothing and one that shares everything both fail it).
 
+The title cells of a layout are one height (2027-01-02) — Jauhar, on a printed composite: *"for
+log headers, make lower outline equalized follow most bottom / most long sentence (should be
+automatically adjusted in any sandimin layout or printed composite"*. The rule under a track's
+title was drawn under that track's own last title line, so it stepped up under every one-line
+title. Six rules.
+
+- **In print the title cell has the lines of the longest title written ACROSS**, at the width
+  its track will have, and the rule under every title is under that last line. `header_band`
+  is the ONE statement of it: it returns the band's height and the cell's line count, the page
+  arithmetic takes the first (`track_header_h`) and the drawing takes both. Do not work the
+  line count out again at a call site.
+- **A title of fewer lines starts on the first line, where it always printed.** It is not
+  centred in the taller cell: a track with one curve has no rule and no cell to be centred in,
+  and its title must stay level with the titles beside it.
+- **The band is the fullest list under that cell**: `fullest + TITLE_LINE_H` for each title
+  line past the first. The lines of a header stand on the band's lower edge, so a long list
+  under a one-line title needs the room of its neighbour's second title line. Where the longest
+  title and the fullest list are in different tracks the band is taller than it was, by up to
+  two title lines (6.4 mm) a page; where they are in one track, or every title takes the same
+  number of lines, it is what it was.
+- **A layout whose titles are all one line prints the bytes it printed**, and a track with one
+  curve prints the header it always did in any layout: no rule. A title written up its header
+  takes no line across and does not count.
+- **On screen the cell is MEASURED** (`viewerChrome.ts` `equalizeTitleCells`): every title
+  written across takes the height of the tallest as its minimum height, so the names start at
+  one height. It is measured when the headers are built and again when the pane changes size,
+  because a title wraps by its track's width, and an earlier measurement is cleared first or
+  the cells never come back down. The stylesheet cannot do it: a header is a size container,
+  and that turns off the shared rows a grid would give. The minimum height is the TITLE's; the
+  header itself still carries no padding, border or minimum width.
+- **The screen has no rule under its titles**, as before; it is the height that is shared.
+
+Pinned from both sides, in both languages, by
+`the_rule_under_the_track_titles_is_at_one_height_set_by_the_longest_title_of_the_layout`.
+
 Shading to a fixed value (2027-01-02) — Jauhar, on a printed quality track shaded from its
 left edge: *"In geolog baseline from 1 to log curve"*. `CurveStyle` gained `fill_base`, optional
 and left out of a saved layout when unset: on a shading between a curve and a reference
