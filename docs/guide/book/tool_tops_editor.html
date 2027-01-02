@@ -504,7 +504,8 @@
 <p class="crumb"><a href="index.html">Guidebook</a> · <a href="index.html#b19">19 — Workspace &amp; Project</a></p>
 <div class="titlerow"><h1>Tops &amp; Autocorrelation</h1><span class="chip">19.2 · pane</span></div>
 <div class="page"><!-- Authored walkthrough for the Tops & Autocorrelation tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to E (2027-01-03); the two
+     hand-editing examples are still the shipped example wells' and say so. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -522,12 +523,12 @@ not.</p>
 
 <figure>
   <img src="../img/guide-topsauto.png"
-       alt="The Autocorrelate Tops pane with the multi-marker proposal table beside the log view showing the three source tops" />
-  <figcaption>Three markers picked on the example source well, correlated
-    to the two other wells on gamma ray: six proposals at r 0.91&ndash;0.99,
-    each a checkbox the interpreter still owns. The staged structure
-    (+10&nbsp;m and &minus;5&nbsp;m offsets) came back to within
-    0.13&nbsp;m.</figcaption>
+       alt="The Autocorrelate Tops pane with three of well A's tops ticked and the table of proposals for the other four wells" />
+  <figcaption>Three of well A's tops carried to the other four wells on
+    gamma ray: twelve proposals at r 0.84&ndash;0.98, each a checkbox the
+    interpreter still owns. Current is the pick the study already holds in
+    that well. Most proposals land within a few feet of it; Upper TAF in
+    well C lands 293&nbsp;ft away at r 0.87.</figcaption>
 </figure>
 
 <ul>
@@ -553,10 +554,10 @@ not.</p>
 <ol>
   <li><b>Import or pick.</b> Import Tops&hellip; takes a delimited file
     with well, top and depth columns and routes rows by well name (the
-    example delivery wrote 3 tops onto 1 matched well). Or turn on the <b>tag</b> button and click the depth where the log breaks, and the
+    shipped example file writes 3 tops onto 1 matched well). Or turn on the <b>tag</b> button and click the depth where the log breaks, and the
     dialog opens prefilled with the clicked depth, wanting only a name.</li>
   <li><b>Adjust by dragging.</b> With editing on, a drag moves a top live;
-    on the example, dragging a marker from 1528.0 to 1530.4 wrote the new
+    on the shipped example wells, dragging a marker from 1528.0 to 1530.4 wrote the new
     depth, and the Undo button's own tooltip named the operation ("Undo
     move top LESTARI"), and one click put 1528.0 back exactly.</li>
   <li><b>Autocorrelate.</b> Open <b>Data &#9656; Tools &#9656; Autocorrelate Tops&hellip;</b>, tick the markers to carry, pick the log (GR here)
@@ -570,29 +571,70 @@ not.</p>
 
 <h2>Reading the result</h2>
 
-<p>The example is a controlled experiment: the two target wells carry the
-same log character as the source, structurally shifted +10&nbsp;m and
-&minus;5&nbsp;m. Correlating all three markers at once proposed
-1522.0&nbsp;/&nbsp;1537.9&nbsp;/&nbsp;1554.0&nbsp;m on the deeper well and
-1507.0&nbsp;/&nbsp;1522.9&nbsp;/&nbsp;1539.1&nbsp;m on the shallower one
-(r 0.91&ndash;0.99), and applying the six picks put every marker within
-0.13&nbsp;m of the staged truth. A single marker correlated alone, rigid
-shift, scored r 1.00 at exactly +10.0 and &minus;5.0. The difference
-between the two runs is the elastic warp spending a little
-correlation to keep three markers mutually consistent. The Processing
-History records the whole event as one line: "Autocorrelated 6 marker(s)
-across 2 well(s)".</p>
+<p>The field wells make this a test against an interpreter. All five
+wells already hold the study's tops, so each proposal stands beside a pick
+a person made. Three of well A's tops (Air Benakat 2, Gumai, Upper TAF)
+were carried to the other four wells on gamma ray with the elastic warp
+and a search of &plusmn;300&nbsp;ft:</p>
+
+<table>
+  <tr><th>Well</th><th>Top</th><th>Study's pick (ft)</th><th>Proposed (ft)</th><th>Difference (ft)</th><th>r</th></tr>
+  <tr><td>B</td><td>Air Benakat 2</td><td>1998.8</td><td>2050.2</td><td>+51.4</td><td>0.92</td></tr>
+  <tr><td>B</td><td>Gumai</td><td>3548.5</td><td>3546.6</td><td>&minus;1.9</td><td>0.91</td></tr>
+  <tr><td>B</td><td>Upper TAF</td><td>4276.2</td><td>4272.6</td><td>&minus;3.6</td><td>0.91</td></tr>
+  <tr><td>C</td><td>Air Benakat 2</td><td>2142.1</td><td>2208.5</td><td>+66.4</td><td>0.90</td></tr>
+  <tr><td>C</td><td>Gumai</td><td>3458.0</td><td>3455.6</td><td>&minus;2.4</td><td>0.95</td></tr>
+  <tr><td>C</td><td>Upper TAF</td><td>4292.0</td><td>3998.8</td><td>&minus;293.2</td><td>0.87</td></tr>
+  <tr><td>D</td><td>Air Benakat 2</td><td>1753.8</td><td>1744.7</td><td>&minus;9.1</td><td>0.84</td></tr>
+  <tr><td>D</td><td>Gumai</td><td>3695.0</td><td>3703.1</td><td>+8.1</td><td>0.98</td></tr>
+  <tr><td>D</td><td>Upper TAF</td><td>5212.0</td><td>5226.8</td><td>+14.8</td><td>0.87</td></tr>
+  <tr><td>E</td><td>Air Benakat 2</td><td>2235.0</td><td>2234.4</td><td>&minus;0.6</td><td>0.87</td></tr>
+  <tr><td>E</td><td>Gumai</td><td>3210.0</td><td>3215.9</td><td>+5.9</td><td>0.95</td></tr>
+  <tr><td>E</td><td>Upper TAF</td><td>none under that name</td><td>4251.6</td><td></td><td>0.96</td></tr>
+</table>
+
+<p>Seven of the eleven proposals that have a pick to stand beside are
+within 10&nbsp;ft of it, and well D's Upper TAF is within 15. Three are
+not: Air Benakat 2 in wells B and C, 51 and 66&nbsp;ft deep, and Upper TAF
+in well C, 293&nbsp;ft shallow, where the proposal sits 2&nbsp;ft from that
+well's Intra Gumai 1 (3996.8&nbsp;ft). Their correlations are 0.92, 0.90
+and 0.87. Every row of the table clears 0.7, so every row arrived ticked,
+the three wrong ones with the eight right ones.</p>
+
+<p>Two things explain what the table is and is not. <b>The search starts
+from the pick a well already holds</b>, and from the source well's depth
+only where it holds none. That is why well D, whose Upper TAF lies 945
+ft deeper than well A's, is found inside a &plusmn;300&nbsp;ft search: the
+run refined the study's pick, it did not find the formation unaided. The
+one unaided row is well E's Upper TAF. That well names the formation Upper
+Talang Akar and picks it at 4479.6&nbsp;ft, so under the name Upper TAF it
+holds nothing; the search started from well A's depth and proposed
+4251.6&nbsp;ft at r 0.96, 228&nbsp;ft above the well's own pick and
+20&nbsp;ft below its Intra Gumai. <b>A high r says the log shapes match,
+not that the formation is the same one.</b></p>
+
+<p>On a copy of the project the eight proposals within 15&nbsp;ft were
+left ticked and applied, and the Processing History recorded the event as
+one line: "Autocorrelated 8 marker(s) across 4 well(s)".</p>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li><b>An r of 1.00 is a property of clean synthetic logs.</b> Field
-    gamma ray repeats less faithfully; read the r column as a ranking and
-    check the weak rows against the curves before ticking them.</li>
-  <li><b>The search window is a statement about structure.</b> &plusmn;25&nbsp;m
-    accommodated the staged &plusmn;10&nbsp;m here; a window smaller than the
-    real structural relief cannot find the marker, and one far larger
-    invites a match on the wrong cycle.</li>
+  <li><b>The r column ranks shape, it does not check the pick.</b> On
+    the field wells the three proposals that are wrong by 51 to
+    293&nbsp;ft score 0.87 to 0.92, and five of the good ones score no
+    higher. Look at every row against the curves before it is applied; the
+    tick a row arrives with only says it cleared 0.7.</li>
+  <li><b>The search window is a statement about structure.</b> &plusmn;300&nbsp;ft
+    is wider than the relief between wells A, B and C at these tops (up to
+    274&nbsp;ft); a window
+    smaller than the real structural relief cannot find the marker, and
+    one this wide invites a match on the wrong cycle, which is what Upper
+    TAF in well C shows.</li>
+  <li><b>A top is matched by its name.</b> Two wells that spell one
+    formation two ways do not share a pick, and the search for the second
+    spelling starts from the source well's depth with nothing to hold
+    it.</li>
   <li><b>Every move is undoable, including an applied proposal.</b> The
     undo history names each operation, so an overwritten pick is one
     Ctrl+Z away; check the Undo tooltip before assuming a top is

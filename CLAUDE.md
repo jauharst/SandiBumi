@@ -2527,7 +2527,7 @@ under these rules.
 - **Not redone yet, tool chapters:** `tool_field_map` (wells A and B hold no position in the
   project, so the map shows three wells of five), `tool_reframe` (on the field project its
   sampling check fails for every well of a delivered set and finds no curve in a computed
-  set; reported, and the chapter waits for the fix) and the other 19 tool chapters.
+  set; reported, and the chapter waits for the fix) and the other 17 tool chapters.
 - **The chain of the Workflow Builder chapter is three module chapters of this book, and that
   is what grades it.** Same values, mask, input set and output names as `vsh_gr`, `phi_den`
   and `sw_indo`; the eight curves those chapters left in each of wells A to D were
@@ -2544,11 +2544,28 @@ under these rules.
   typed on a chain parameter moves nothing in a formation that holds its own value.
 - **Register Core Depth and the Tops Editor are done on a COPY of the project**, because
   their chapters apply a shift or move a top and every later chapter reads the zones and the
-  core depths. Measured on the project itself without applying anything: against the density
-  porosity the core of well A registers at -0.10 ft (r 0.92, 61 plugs) and well C at
-  -0.50 ft (r 0.81, 111 plugs), well D has 13 plugs and a weak match, and well B has no log
-  over its core. **The pane does not follow the selected well** (reported): close it and open
-  it again on each well.
+  core depths. A proposal changes nothing and is made on the project itself; anything that is
+  APPLIED is applied on a copy (`guide_copy_*.duckdb` beside the project), and the chapter
+  says so. Against the density porosity the core of well A registers at -0.10 ft (r 0.92; 61
+  core porosities, 27 paired), well C at -0.50 ft (r 0.81) and well E at -0.35 ft (r 0.67);
+  well D has 13 plugs and a weak match. The staged error is +3.00 ft on well A, proposed back
+  as -3.10. **The pane does not follow the selected well** (reported): close it and open it
+  again on each well.
+- **Well B pairs no plug, and the reason is the pane's, not the data's.** This file said for
+  one batch that well B "has no log over its core". That was an inference and it was wrong:
+  the density porosity has 201 values over the cored interval. Register Core Depth reads the
+  log through `fetch_curve_frame`, the well's STANDARD frame, which stops at 4661 ft in well
+  B; the core lies at 4672.6 to 4795 ft. A reason for an empty result is read from the code
+  or from a query before it is written down, never from the result being empty.
+- **The autocorrelation of tops is graded against the study's own picks, and the chapter
+  prints the whole table.** Three of well A's tops carried to the other four wells: seven of
+  eleven proposals within 10 ft of the study's pick, three wrong by 51 to 293 ft at r 0.87
+  to 0.92. Two facts the chapter had to state to be honest: the search starts from the pick a
+  well already holds (`tops.rs`, the initial guess), so a run on wells that hold tops REFINES
+  them; and a top is matched by name, so well E's Upper Talang Akar is not well A's Upper TAF
+  and that one row was searched unaided (228 ft off at r 0.96). The two hand-editing
+  sentences of that chapter (a drag, a tops file) still quote the shipped example wells and
+  say so.
 - **The equation example names its input set, as a module chapter does.** Left at the
   current values it is written on the standard frame (55,866 rows on the five wells); with
   LQC named it reads that set's gamma ray and writes on that set's depths (68,035 rows). The
@@ -2663,8 +2680,8 @@ Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `
 `depth_shift`, `splice`, `formation_code`, and the pointer chapter `gr_normalize`),
 `normalize`, `phimax`, `brittleness`, and the tool chapters `tool_thomeer_fit`,
 `tool_equation_editor`, `tool_composite`, `tool_sessions_layouts`, `tool_diagnostics`,
-`tool_workflow_builder` and `tool_facies_tie`. The pointer chapter `multimin` holds no example
-and needs none.
+`tool_workflow_builder`, `tool_facies_tie`, `tool_depth_reg` and `tool_tops_editor`. The
+pointer chapter `multimin` holds no example and needs none.
 
 ## The diagnostic report counts the project's wells (2027-01-03)
 

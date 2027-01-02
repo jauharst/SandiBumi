@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **200** of 860,
+Review sections counted toward no capability: **200** of 861,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -28,7 +28,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `curve-editing` | Depth shift, splice and curve editing | Partially exercised | 5 / 9 | 2026-07-19 | 2 |
 | `array-logs` | Array-log storage and displays | Not exercised | 0 / 16 | — | 1 |
 | `image-data` | Depth-registered image data | Not exercised | 0 / 33 | — | 4 |
-| `core-depth-registration` | Core-depth registration | Not exercised | 0 / 69 | — | 11 |
+| `core-depth-registration` | Core-depth registration | Not exercised | 0 / 73 | — | 12 |
 | `core-imaging` | Core-photo conditioning and traces | Not exercised | 0 / 72 | — | 9 |
 | `petrography` | Petrography measurement and QC | Not exercised | 0 / 123 | — | 20 |
 | `shale-volume` | Shale-volume interpretation | Not exercised | 0 / 102 | — | 20 |
@@ -38,7 +38,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `thin-beds` | Thin-bed and sand-silt-clay interpretation | Not exercised | 0 / 20 | — | 4 |
 | `rock-typing` | Rock typing and flow units | Not exercised | 0 / 56 | — | 11 |
 | `saturation-height` | Saturation-height interpretation | Not exercised | 0 / 22 | — | 7 |
-| `unconventional` | Unconventional interpretation | Not exercised | 0 / 32 | — | 13 |
+| `unconventional` | Unconventional interpretation | Not exercised | 0 / 36 | — | 14 |
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 144 | — | 44 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 77 | 2026-07-18 | 15 |
 | `machine-learning` | Machine-learning models | Partially exercised | 7 / 253 | 2026-07-19 | 43 |
@@ -52,7 +52,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `histogram` | Histogram | Partially exercised | 5 / 48 | 2026-07-20 | 11 |
 | `crossplot` | Crossplot | Partially exercised | 6 / 56 | 2026-07-20 | 15 |
 | `pickett` | Pickett plot | Not exercised | 0 / 30 | — | 8 |
-| `correlation-tops` | Correlation, tops and propagation | Not exercised | 0 / 80 | — | 19 |
+| `correlation-tops` | Correlation, tops and propagation | Not exercised | 0 / 84 | — | 20 |
 | `chart-overlays` | Chart overlays and MID | Partially exercised | 16 / 85 | 2026-07-20 | 22 |
 | `vega` | Vega-Lite interactive charts | Not exercised | 0 / 22 | — | 12 |
 | `results-qc` | Results QC | Not exercised | 0 / 18 | — | 8 |
