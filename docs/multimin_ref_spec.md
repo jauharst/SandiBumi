@@ -765,8 +765,9 @@ Pinned by `quality_is_the_misfit_on_the_chi_square_scale_of_tools_plus_ties_less
 
 Section G lists the normalised volumes as an extra output and section C the grain density. What
 each one IS was read off the reference suite's own results on one field study: one well, twelve
-intervals between tops, 8,431 samples, read whole. SandiMin writes them when "Normalised volumes
-and grain density" is ticked.
+intervals between tops, 8,431 samples, read whole. SandiMin writes the normalised volumes and the
+normalised clay when "Normalised volumes" is ticked, and the grain density in every run whose
+model can state one (since 2027-01-02; until then it was behind the same tick).
 
 **Which components an interval's model holds was taken from the results, not from the curve
 list.** Volume curves left by older runs sit in the same set (a chlorite volume in an interval

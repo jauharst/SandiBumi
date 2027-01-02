@@ -22226,6 +22226,20 @@ reads high, or a clay volume shaded by the gamma ray.
 - [ ] **Print the same interval** (Plot, Composite). The colours match the screen.
 - [ ] **Open a layout saved before today.** It opens and draws exactly as it did.
 
+## SandiMin writes the grain density in every run (2027-01-02)
+
+The grain density (`<prefix>_RHOG`) is a standard SandiMin output now. It no longer needs the
+tick box, which is renamed **Normalised volumes** and governs the shares only.
+
+- [ ] **Run a saved dual-water model with a dry clay, the tick left off.** The outputs list
+      `SM_RHOG`, no `_NORM` curve, and every other curve is what the run wrote before.
+- [ ] **Plot `SM_RHOG` in a track with the core grain density points.** It is in the density
+      log's unit and sits on the points where the model fits.
+- [ ] **Run a model with a wet clay/shale.** No grain density is written, an earlier one is
+      cleared, and a dim line under the result says which component stands in the way.
+- [ ] **Run a zone plan.** Zones with a wet-clay model show "no grain density" in their note;
+      the others write it inside their zone.
+
 ## SandiMin writes normalised volumes, normalised clay and grain density (2026-12-30)
 
 SandiMin can now write three more outputs the reference suite has: each mineral's and clay's

@@ -1477,9 +1477,9 @@ export async function buildSandiminContent(
   const normCb = document.createElement("input");
   normCb.type = "checkbox";
   normLab.title =
-    "Also write each mineral's and clay's share of the solids (VOL_<COMPONENT>_NORM), the clays' share (<prefix>_VSH_NORM) and the grain density of the dry solids (<prefix>_RHOG). A model with a wet clay/shale writes no grain density.";
+    "Also write each mineral's and clay's share of the solids (VOL_<COMPONENT>_NORM) and the clays' share (<prefix>_VSH_NORM). The grain density of the dry solids (<prefix>_RHOG) is written by every run, ticked or not; a model with a wet clay/shale writes none, because its dry density is not stated.";
   normLab.appendChild(normCb);
-  normLab.appendChild(document.createTextNode(" Normalised volumes and grain density"));
+  normLab.appendChild(document.createTextNode(" Normalised volumes"));
   runRow.appendChild(normLab);
   const resultBox = document.createElement("div");
   runSection.appendChild(runRow);
@@ -2010,10 +2010,11 @@ export async function buildSandiminContent(
       resultBox.appendChild(zoneLine);
     }
 
-    // The normalised outputs were asked for and the model can state no grain density.
+    // The model can state no grain density. Every run writes one where it can, so this is
+    // said dim; it is drawn for attention only where the normalised outputs were asked for.
     if (res.grain_density_note) {
       const grainLine = document.createElement("div");
-      grainLine.className = "mc-chain-note";
+      grainLine.className = normCb.checked ? "mc-chain-note" : "sm-hint";
       grainLine.textContent = res.grain_density_note;
       resultBox.appendChild(grainLine);
     }

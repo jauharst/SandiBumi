@@ -400,9 +400,10 @@ pane; a saved set without the field loads with it off. Pinned from both sides by
 `the_neutron_log_is_read_with_the_excavation_effect_only_where_the_model_holds_a_hydrocarbon`.
 
 SandiMin normalised volumes and grain density (2026-12-30) — `docs/multimin_ref_spec.md` K3. With
-`normalized` on, SandiMin writes `VOL_<COMPONENT>_NORM`, `<prefix>_VSH_NORM` and `<prefix>_RHOG`;
-off (the default, and what a saved set without the field loads as) a run writes the curves it
-always wrote. Each was read off the reference's results, not taken from its name. **A normalised
+`normalized` on, SandiMin writes `VOL_<COMPONENT>_NORM` and `<prefix>_VSH_NORM`; off (the
+default, and what a saved set without the field loads as) it writes neither. **The grain density
+`<prefix>_RHOG` is NOT behind that tick any more** - see the 2027-01-02 entry after this one.
+Each was read off the reference's results, not taken from its name. **A normalised
 volume is the component's share of the model's NON-FLUID components, a wet clay/shale counted
 whole** (`solid_part`, `normalise_solids`). That sum is 1 - PHIE in a wet-clay model and 1 - PHIT
 in a dry-clay one, and neither porosity is the rule - do not rewrite it as a division by a
@@ -424,6 +425,25 @@ against a stored volume set must first find which components the current model h
 left by older runs sit in the same set, and with them counted the solids add up to more than one.
 Pinned from both sides by
 `normalised_volumes_are_shares_of_the_models_solids_and_a_wet_clay_states_no_grain_density`.
+
+SandiMin writes the grain density in every run (2027-01-02) — Jauhar, on a printed composite
+whose grain-density track held core points and no curve: *"did sandimin predict grain density
+yet, it should"*, and then yes to writing it by default. `<prefix>_RHOG` is now a standard
+output: every run whose model can state a grain density writes it, with the normalised volumes
+ticked or not, so a saved set and a zone plan from before this write it too. What the curve IS
+did not change (the entry above, K3). Five rules. **A model with a wet clay/shale still writes
+none** and the run still says which component stands in the way; the note no longer speaks of
+shares unless shares were asked for, and the pane draws it dim unless they were. **Nothing
+else a run writes moves**: on a field well the 29 curves of the earlier runs came back the same
+and the grain density was added. **A run's record says whether it wrote one**
+(`grain_density`), and the unit rule reads that. A record from before this does not say; there
+the tick that then governed it is the answer, so an older run that only HELD a cleared grain
+density is still given no unit for it. Do not read an older record by its components instead:
+a dry-clay run with the tick off did not write one. **The name is checked in every run**: a
+component or prefix that would produce `<prefix>_RHOG` twice is refused by name, as a share's
+name is. **A whole-well run still clears a grain density it does not produce**, and a zone run
+clears it inside its zone. Pinned from both sides by
+`every_run_writes_the_grain_density_its_model_can_state_and_a_wet_clay_run_writes_none`.
 
 SandiMin pane proportions (2026-12-29) — measured, not eyeballed: the pane was captured at 760 and
 430 px and changed where it wasted room or cut content. Three conventions to keep. **The run's
