@@ -2102,12 +2102,14 @@ the module manifests and were never stale.
   required field first (`perm_transform`, `perm_wyllie_rose`, `thin_bed_ts`; `perm_coates`
   was brought up to date with its retaken picture),
   and `tool_pickett` quotes counts its picture does not show. They are known and open.
-- **93 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 80
+- **113 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 60
   still show August's.** Retaken: the pane and result pictures of 44 module chapters (Prep,
   Condition, VSH, porosity, the three saturation equations, permeability, rock typing, facies,
-  TOC, kerogen and brittleness) and five refused-run pictures. Not yet: Thin Beds,
-  gas-in-place, the calibration chapters, the crossplot pictures, and every tool and
-  first-hour picture. An old picture shows source notes and paragraphs on the panes, record lines under
+  TOC, kerogen and brittleness), five refused-run pictures, the first-hour chapter's ten, and
+  ten pictures of eight tool chapters (histogram, crossplot, Vega chart, field map, log view,
+  composite, flow units, equation editor). Not yet: Thin Beds, gas-in-place, the calibration
+  chapters, the two module crossplot pictures, and the other 37 tool chapters, seven of which
+  need plate or core photographs that are not in the example folder. An old picture shows source notes and paragraphs on the panes, record lines under
   the plots and no sample box; its chapter's text is right.
 - **A picture is retaken through the pane, by `tools/guide-capture`, and is kept only where the
   run gives its chapter's own outcome line and quoted numbers.** The README there holds the
@@ -2139,6 +2141,19 @@ the module manifests and were never stale.
   neutron). One is not settled that way: the MID plot chapter says dolomite 2.85 and its
   picture 2.87, which is a parameter, so that chapter keeps its old pictures until it is
   decided.
+- **The first-hour chapter is pictured on a project of its own, built by its own steps**: a
+  new project, the three example LAS files, the tops file, one run of VSH from Gamma Ray
+  (`tools/guide-capture/first_hour/`). A reader of that chapter has only the shipped files,
+  so its tops are the example file's (TOP_SAND_A, TOP_SAND_B, TOP_SHALE_2) and its numbers
+  were read back from that project. Two had come from a later state and were corrected: the
+  run clamps 46, 44 and 39 samples on a fresh project, where the text said 83 (the count on
+  the hole-corrected gamma ray, which a fresh project does not have); and the import leaves
+  one unit unconverted (SP in MV), where the text named three, since OHMM and US/F became
+  recognised spellings. The LAS export report in the text was right to the digit. **The job
+  list belongs to the running application, not to the project**: a picture that should show
+  an empty Processing panel is taken after a restart. **The window writes its workspace back
+  as it unloads**, so a first-launch workspace needs writing switched off before the
+  remembered entries are removed (`first_hour/0_fresh.js`).
 - **The example project's tops are MENTARI, LESTARI and PURNAMA**, at the depths the tops
   chapter quotes, and no file in the repository holds them (`tops_multiwell.csv` carries other
   names). `tools/guide-capture/project.mjs` sets them, with the core deliveries and the neutron
@@ -2404,7 +2419,16 @@ What the foundation established, and the rules that keep it coherent:
   `.mc-mini` have a face of their own, stated BEFORE `.workflow-mini-active`, which has the same
   weight and must win. A new pane that builds a control without a class needs its root in that
   rule or a class on the control. Pinned by
-  `a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed`. **A run button is
+  `a_plain_button_or_field_in_the_workflow_and_monte_carlo_panes_is_themed`. **A plain FIELD in
+  a `.mc-dialog` pane is themed by a rule written inside `:where()`** (2027-01-02): the flow-unit
+  pane had two white browser boxes, Lorenz two and the saturation-height fit three, measured
+  in the running application. `:where()` gives the rule no weight, so SandiMin's dense matrix
+  fields (its root is `.mc-dialog` too), the ML pane and Monte Carlo's rows keep their own
+  look; a rule of ordinary weight there would restyle all three. **A pane's tabs share one
+  content box and an inactive tab is not in the page**: measure a pane with its own tab in
+  front, or the numbers are another pane's. **A result note is in the warning colour only
+  where the run fell short of what was asked**; the flow-unit note that names which criterion
+  ran is drawn dim. **A run button is
   as wide as its label, in a pane as in a dialog**: Monte Carlo's was `width: 100%`, sized for a
   520 px dialog, and in a pane it was an orange bar across the window. The rule is stated once,
   on `.form-run-btn` itself, as `width: fit-content` - and NOT as `align-self`, which would
@@ -2728,6 +2752,12 @@ corruption this code defends against.
   active group are placed first, so a selection is the last to lose its names. A name goes to
   the left of its marker where the right would run off the pane. Pinned from both sides by
   `a_field_map_name_is_left_out_where_it_would_cover_another_and_the_rest_are_drawn`.
+- **The Field Map names a zone once** (2027-01-02, `mapPanel.ts` `zoneLabel`). The project
+  stores a well's UTM zone as the file wrote it, and the shipped example file writes
+  "UTM 50S", so an info line that always put "UTM" in front read "UTM UTM 50S". "UTM" is
+  added only where the zone does not already say it. The stored text is not touched: a
+  label is not a reason to rewrite what a file delivered. Pinned from both sides by
+  `the_field_map_names_a_zone_once_whether_or_not_the_file_wrote_utm`.
 - Inactive tabs are DETACHED from the DOM (instances survive; querySelector only sees
   the active tab's content).
 - Any CSS `display` rule overrides the `hidden` attribute — always pair with

@@ -23476,3 +23476,66 @@ Faults from a field test of the ML pane on 48 wells, and what a run does now.
       score on the blind wells, whether this model is above it, and how many depths of each
       class it found. Where the model is not above it, the comparison table says "not above"
       beside the blind accuracy and the line about the fit travelling is not shown.
+
+## Guide pictures retaken, second part: the first-hour chapter (2027-01-02)
+
+The ten pictures of the first-hour chapter now show today's interface. They were taken on a
+fresh project built the way the chapter has the reader build it, so 103 of the guide's 173
+pictures are retaken.
+
+- [ ] Open the guidebook at **Your first hour**. The import picture shows the three example
+  files picked, "Continuous regular" declared and a tolerance of 0.001 metres, on an empty
+  project.
+- [ ] Chapter 3 now says the import leaves **one** curve in its declared unit (SP in MV). Import
+  `SANDI-01.las` into a new project and read the warning in Processing: it names SP only.
+- [ ] Chapter 4 now clicks **TOP_SAND_B**, the name the example tops file gives, and quotes
+  "Windowed to top TOP_SAND_B (1535.0–1550.0)". Click it on the example project: the status
+  bar says the same.
+- [ ] Chapter 6 now quotes **46 occurrences** for SANDI-01 (it said 83). Run VSH from Gamma Ray
+  on a new project with GR_MA 44 and GR_SH 112: Processing, details reads 46, 44 and 39.
+- [ ] The VSH picture shows the Standard layout with a VSH track added, saved as
+  "Standard with VSH", as the text now says.
+- [ ] No first-hour picture shows a folder of the machine it was taken on.
+
+## Field Map: the zone is named once (2027-01-02)
+
+Found while retaking the guide's Field Map picture: with the shipped `well_locations.csv`, the
+pane's info line read "3 located · UTM UTM 50S". The file writes the zone as "UTM 50S" and the
+pane put "UTM" in front of whatever was stored.
+
+- [ ] Import `well_locations.csv` from the example folder (Data, Import Data, Import Well
+  Locations) and open Petrophysics, Field Map. The info line reads "3 located · UTM 50S".
+- [ ] A locations file whose zone column holds only "50S" still reads "UTM 50S".
+
+## Flow units, Lorenz and saturation-height panes: plain fields are themed (2027-01-02)
+
+Found while retaking the guide's flow-unit picture: the pane's K box and Method list were the
+browser's own white controls, beside themed ones. The Lorenz pane had two of them and the SHF
+Fit pane three.
+
+- [ ] Open **HFU Clustering (FZI)** from a window's + menu. The K box and the Method list look
+  like every other field (cream ground, thin border), and the Method list is not stretched
+  across the pane.
+- [ ] Press **Cluster HFUs**. The line that names the criterion ("Note: clustered by ...") is in
+  the dim text colour. Ask for more units than the data has levels (K 12 on the example core):
+  the note that says fewer were found is in the warning colour.
+- [ ] Open **Lorenz Plot** and **SHF Fit**. No white boxes.
+- [ ] Open **SandiMin Solver**, **Machine Learning** and **Monte Carlo**. Their fields look as
+  they did before.
+
+## Guide pictures retaken, third part: eight tool chapters (2027-01-02)
+
+Ten pictures of eight tool chapters now show today's interface: Histogram, Crossplot (two),
+Vega Chart, Field Map, Log View (two), Composite Log, HFU Clustering and the Equation Editor.
+113 of the guide's 173 pictures are retaken.
+
+- [ ] Open the guidebook at **Histogram**. The picture shows the sample box above the plot, the
+  cumulative curve and the box strip, and the chips P5 43.51, P50 80.38, P95 111.8, n 395.
+- [ ] Open **Crossplot**. The first picture's caption now says the gas sand plots lowest and the
+  shale upper right, which is what the picture shows. The sample box reads 388.
+- [ ] Open **Vega Chart**. The caption now says the record under the chart shows with Sources on.
+- [ ] Open **Field Map**. The info line reads "3 located · UTM 50S", with a 200 m scale bar.
+- [ ] Open **HFU Clustering**. The pane's fields are themed, and the table is the chapter's
+  (five units, FZI 0.954 to 3.669).
+- [ ] Open **Equation Editor**. The result line reads "3/3 well(s) succeeded, 1185 rows written."
+- [ ] No retaken picture shows a folder of the machine it was taken on.

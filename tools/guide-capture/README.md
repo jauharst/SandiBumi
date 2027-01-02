@@ -17,6 +17,8 @@ Nothing here is part of the application or of the green gate.
 | `recipes/A.json` to `E.json` | One recipe per module chapter: pane title, the values typed into its fields, the log layout beside it, its pictures, and the outcome line the chapter expects. Transcribed from the chapter text and the August pictures. |
 | `build.mjs` | Turns recipes into a run list, in the order given, with the corrections recorded in it (where a chapter's text and its old picture disagreed, the text wins). |
 | `capture.mjs` | Runs a run list and writes the pictures to `<sandbox>/shots`. Prints MATCH or DIFF for each run's outcome line against the chapter's. |
+| `page.mjs` | Runs one page script and takes one picture; for pictures that are not a module pane before and after its run. |
+| `first_hour/` | The steps of the first-hour chapter's ten pictures, in order. |
 
 A name given to `build.mjs` may carry a mark: `name~` runs the chapter and takes no picture (used
 to set a state up), `name!` takes the chapter's refused-run picture.
@@ -106,9 +108,47 @@ the same way.
   have no default and are read off the old picture; every other typed value is the module's
   default or is stated in the chapter.
 
+## The first-hour chapter
+
+Its ten pictures are taken on a project of their own, built the way the chapter has the reader
+build it: a new project named SANDI-Field, the three example LAS files, the tops file, then one
+run of VSH from Gamma Ray. The steps are the scripts in `first_hour/`, run through `page.mjs`
+in their numbered order; each picture is taken with `--size --shot <name>` after its step.
+
+- **The import dialog is pictured on an empty project with an empty job list.** The job list
+  belongs to the running application, not to the project, so the application is restarted
+  before that picture and again before the pane picture.
+- **The chapter's numbers were read back from this project.** A fresh project has no
+  hole-corrected gamma ray, so the run clamps 46, 44 and 39 samples, not the 72, 75 and 83 the
+  VSH chapter quotes for its own state. The LAS export report (395 rows, 12 of 17 held curves,
+  727 values reduced) is the chapter's to the digit.
+- **The tops are the example file's** (TOP_SAND_A, TOP_SAND_B, TOP_SHALE_2). The module
+  chapters' project carries other tops, set by `project.mjs`.
+
+## The tool chapters
+
+A tool chapter's picture is a pane in some state, not a module pane before and after its run,
+so each is a short script in `tool_chapters/`, run through `page.mjs` on the module chapters'
+project. Ten pictures of eight chapters are retaken so far (histogram, crossplot, Vega chart,
+field map, log view, composite, flow units, equation editor).
+
+- **A pane opens in the window that is active, and a script cannot make an empty window
+  active.** `openRight` makes the Inspector's window on the right the landing place: open the
+  Inspector, bring it to the front, open the pane, close the Inspector. A window's + menu opens
+  its entry in that window.
+- **The window size set by `--size` lasts for one call.** A call that takes a picture passes it.
+- **A pane's tabs share one content box, and an inactive tab is not in the page.** Read or
+  measure a pane with its own tab in front.
+- **Changing the Equation Editor's language rebuilds its script editor**; wait before typing.
+- **Each script's numbers were compared with its chapter's** (388 points, P5 43.51 and P95
+  111.8, "3 located - UTM 50S", five units from 35 plugs with FZI 0.954 to 3.669, "3/3 well(s)
+  succeeded, 1185 rows written.").
+
 ## Still to do
 
 One refused-run picture (`gip!`, with its chapter), the crossplot pictures, `midplot` (its text says dolomite 2.85 and
 its old picture 2.87; not retaken until that is settled), the calibration chapters (`sw_rtc`,
-`sw_imts`, `sw_height`), `thin_bed_ts`, `gip`, and every tool chapter. (`brittleness` fits any
+`sw_imts`, `sw_height`), `thin_bed_ts`, `gip`, and the other 37 tool chapters. Seven of those
+(plates, core photographs, pore area, mineral classifier, photo log, plug QC, plate details)
+need picture deliveries that are not in the example folder. (`brittleness` fits any
 state: its run is refused for inputs the delivery does not carry.)

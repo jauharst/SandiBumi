@@ -63,6 +63,15 @@ export function mapRefitsOnResize(viewIsUsers: boolean, wellCount: number, width
   return !viewIsUsers && wellCount > 0 && width > 0;
 }
 
+/** How the map's info line names the zone of its wells. A file may spell the zone "50S" or
+ *  "UTM 50S" and the project stores what the file wrote, so "UTM" is added only where the zone
+ *  does not already say it: the shipped example file read "UTM UTM 50S". */
+export function zoneLabel(zones: string[]): string {
+  if (zones.length === 0) return "no zone set";
+  if (zones.length > 1) return `mixed zones (${zones.join(", ")})`;
+  return /^utm\b/i.test(zones[0].trim()) ? zones[0].trim() : `UTM ${zones[0]}`;
+}
+
 /** Which names the map draws, given each name's box in drawing order: a name is left out where
  *  it would be drawn over one already placed, or over anything in `taken` (the well markers).
  *  Forty-seven wells of one field were drawn with their names on top of each other wherever two
@@ -166,7 +175,7 @@ export async function buildMapContent(
 
   const updateInfo = () => {
     const zs = zones();
-    const zoneLbl = zs.length === 0 ? "no zone set" : zs.length === 1 ? `UTM ${zs[0]}` : `mixed zones (${zs.join(", ")})`;
+    const zoneLbl = zoneLabel(zs);
     const encl = poly.length >= 3 ? ` — polygon encloses ${enclosed.size}` : "";
     const hidden = namesHidden > 0 ? ` · ${namesHidden} name${namesHidden === 1 ? "" : "s"} hidden, zoom in` : "";
     namesHiddenShown = namesHidden;
