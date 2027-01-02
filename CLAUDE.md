@@ -762,14 +762,14 @@ change steadily in lightness cannot say "more", so do not add a rainbow here. Pi
 sides, in both languages, by
 `a_shading_coloured_by_a_curve_takes_the_ramps_colour_for_that_value_and_missing_is_never_painted`.
 
-The printed page header: a well block, a legend, and track headers that keep their band
-short (2027-01-02) — Jauhar, on a printed composite: *"Look at header and that annoying space,
+The printed page header: a well block, upright titles on narrow tracks, and a header cell
+for the depth column (2027-01-02) — Jauhar, on a printed composite: *"Look at header and that annoying space,
 refer to techlog and geolog header system"*, and of the page's title box, *"this header as
 well"*. The first page's box held a title and two lines in 32 mm; and the header band of every
 page was as tall as the longest list in any track, so a 13-layer mineral column cost 45 mm a
 page and every other track carried that height empty. What he had settled for the header of his
 own layouts in the reference suite is what this follows: ONE well block holding everything, in
-small type, and a legend band under it. Six rules.
+small type. Six rules.
 
 - **The well block lists only what the well holds** (`well_block_lines`): the name, then three
   short columns of "label: value" lines with the unit in the label and the value in bold. A
@@ -790,19 +790,21 @@ small type, and a legend band under it. Six rules.
   never framed: the limit of two is counted after the unreadable ones are dropped. Logos are
   numbered after the plates of the same render, so the PDF names every picture once. A project
   with no such document prints the block without logos or extra lines.
-- **A long list on one scale is keyed in the page's LEGEND, not in its track header.**
-  `LEGEND_FROM` (7) or more neighbours on one scale and axis - the layers of a mineral column,
-  the curves of a gas track - stand under the well block, under their track's title
-  (`legend_groups`, `draw_legend`), and their track header keeps the ONE line of their scale
-  (`header_lines`). The runs are cut by ONE function, `scale_runs`, for the header and the
-  legend both, so a name is always in exactly one of them. **The legend is on the first page
-  only, and its height comes off that page's log** (`legend_h`, in the page arithmetic beside
-  the well block): the stated print scale stays true. A layout with no long list has no legend
-  and its first page loses nothing to one.
-- **A layer's mark in the legend is its shading, drawn by the routine that draws the shading**
-  (`push_shading`), so a hatched mineral shows its hatch; a curve read by its line shows a
-  stroke. Entries run across the page in the track's order and on to further rows; each group
-  starts a row; every entry starts after the widest title.
+- **A long list is listed in its own track header, and there is NO legend band.** For one
+  day (the first form of this change) a run of seven or more names on one scale stood in a
+  legend under the well block and its track header kept only the scale. He had it taken out
+  the same day: *"Put circled legend back to original position, as i said reset em"*. The
+  names of a mineral column belong over the column. So the band is again as tall as the
+  fullest list (`track_header_h`, at most `HEADER_MAX_LINES`), and the empty room above a
+  short list in the other tracks is the price of that; do not bring a legend band back to
+  save it without asking him. `scale_runs` stays as the one statement of which neighbours
+  share a scale line.
+- **The page's own depth column has a header cell** (`draw_depth_column_header`): the frame
+  a track header has, and up the middle of it what the column counts in, its unit and the
+  print scale ("MD (ft)  1:500"). It had no frame and no words, and stood as a blank at the
+  left of every page (*"dashed zone still blank"*). In the middle, because the page's first
+  depth number stands on the cell's lower edge; the scale is left out before the depth is
+  cut. It is on every page, not the first alone.
 - **A narrow track that lists nothing is titled UP its header** (`title_is_upright`: under
   `UPRIGHT_BELOW` = 9 mm, no entry and no class key, never a depth scale). Across, a flag
   track's title wrapped onto two or three lines above a note ("flag") that said less than the
@@ -817,11 +819,11 @@ small type, and a legend band under it. Six rules.
   header of later pages; and the ON-SCREEN track header, which still lists every curve in its
   track. Not done either: a print date, a spud date and a well status in the well block (the
   project holds none of the three, and a date taken from the clock would make two prints of
-  one page differ), and the legend on pages after the first.
+  one page differ).
 
-The entry "The printed track header lists every curve (2026-12-30)" below is amended by this
-one in ONE respect: a long list on one scale is listed in the legend. Pinned from both sides by
-`a_long_list_on_one_scale_is_keyed_in_the_pages_legend_and_not_in_its_track_header`,
+The entry "The printed track header lists every curve (2026-12-30)" below stands as written.
+Pinned from both sides by
+`the_depth_column_has_a_header_cell_that_says_what_it_counts_in`,
 `a_narrow_track_that_lists_nothing_is_titled_up_its_header_and_any_other_across`,
 `the_well_block_lists_only_what_the_well_holds_and_is_as_tall_as_its_lines`,
 `the_well_block_carries_the_projects_logos_at_its_left_and_the_text_starts_after_them` and

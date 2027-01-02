@@ -30,9 +30,6 @@ const TRACK_HEADER_H: f64 = 12.0; // per-page track title + scale strip, for one
 const HEADER_LINE_H: f64 = 3.0; // pitch of the lines a track header lists under its title
 const HEADER_TITLE_H: f64 = 6.0; // the title cell of a header that lists lines, down to its rule
 const UPRIGHT_BELOW: f64 = 9.0; // a track narrower than this that lists nothing is titled up its header
-const LEGEND_FROM: usize = 7; // this many names on one scale are listed in the page's legend, not in the track header
-const LEGEND_ROW_H: f64 = 3.3; // pitch of the legend's rows
-const LEGEND_SIZE: f64 = 2.3; // type size of the legend
 const TITLE_LINE_H: f64 = 3.2; // pitch of the lines of a track title that wraps
 const TITLE_MAX_LINES: usize = 3; // the most lines a title wraps onto; what is left is then cut
 const HEADER_MAX_LINES: usize = 14; // the most lines one header lists; the last then counts the rest
@@ -536,13 +533,7 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
     // After the converted scales, because the header band is measured with them: two curves on
     // one stored scale share a scale line until one of them is shown in another unit.
     let track_header_h = track_header_h(&spec.layout, pw - MARGIN_L - MARGIN_R - DEPTH_TRACK_W, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied(), &class_keys);
-    // The legend of the layout's long lists stands under the well block, on the first page only:
-    // its height comes off that page's log, so it is measured here with the band.
-    let legend_h = legend_h(
-        &legend_groups(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied()),
-        pw - MARGIN_L - MARGIN_R - 6.0,
-    );
-    let track_h_first = ph - MARGIN_T - MARGIN_B - well_block_h(&header, spec) - legend_h - track_header_h;
+    let track_h_first = ph - MARGIN_T - MARGIN_B - well_block_h(&header, spec) - track_header_h;
     let track_h_run = ph - MARGIN_T - MARGIN_B - HEADER_H_RUN - track_header_h;
     let units_per_page_first = track_h_first / mm_per_unit;
     let units_per_page_run = track_h_run / mm_per_unit;
@@ -946,14 +937,9 @@ fn build_page(
 ) -> Vec<DrawOp> {
     let mut ops: Vec<DrawOp> = Vec::new();
 
-    let legend = if first {
-        legend_groups(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied())
-    } else {
-        Vec::new()
-    };
-    let header_h = if first { well_block_h(header, spec) + legend_h(&legend, pw - MARGIN_L - MARGIN_R - 6.0) } else { HEADER_H_RUN };
+    let header_h = if first { well_block_h(header, spec) } else { HEADER_H_RUN };
     let header_bottom = MARGIN_T + header_h;
-    draw_header(&mut ops, header, spec, pw, first, page_top, page_bot, idx, &legend, logos);
+    draw_header(&mut ops, header, spec, pw, first, page_top, page_bot, idx, logos);
 
     let area_x0 = MARGIN_L;
     let area_x1 = pw - MARGIN_R;
@@ -987,6 +973,10 @@ fn build_page(
             sw: 0.0,
         });
     }
+
+    // The depth column's header cell. It was left with no frame and no words, so the first
+    // column of every page had a blank above it and nothing said what its numbers count in.
+    draw_depth_column_header(&mut ops, header, spec, area_x0, track_top, grid_top);
 
     // Depth-track frame.
     ops.push(DrawOp::Rect {
@@ -1274,7 +1264,6 @@ fn draw_header(
     page_top: f32,
     page_bot: f32,
     idx: usize,
-    legend: &[(String, Vec<HeaderRow>)],
     logos: &[std::sync::Arc<PrintImage>],
 ) {
     let x0 = MARGIN_L;
@@ -1282,16 +1271,11 @@ fn draw_header(
     let w = pw - MARGIN_L - MARGIN_R;
     if first {
         let block_h = well_block_h(header, spec);
-        let legend_h = legend_h(legend, w - 6.0);
-        if legend_h > 0.0 {
-            ops.push(DrawOp::Line { x1: x0, y1: y0 + block_h, x2: x0 + w, y2: y0 + block_h, stroke: "#999999".into(), sw: 0.1 });
-            draw_legend(ops, legend, x0 + 3.0, y0 + block_h, w - 6.0);
-        }
         ops.push(DrawOp::Rect {
             x: x0,
             y: y0,
             w,
-            h: block_h + legend_h,
+            h: block_h,
             fill: None,
             stroke: Some("#333333".into()),
             sw: 0.3,
@@ -3312,27 +3296,16 @@ enum HeaderLine<'a> {
 /// because beside the name an ordinary track has no room left for the name. Past the limit the
 /// last line counts the entries left out, and a name is never listed without its scale.
 ///
-/// A LONG list on one scale - the thirteen layers of a mineral column, nine gas curves - is not
-/// listed here at all: its names are in the page's legend (`legend_groups`), under the track's
-/// title, and the header keeps the one line of their scale. Listed here, such a list made the
-/// header band of the WHOLE layout as tall as itself on every page, and every other track
-/// carried that height as empty space.
+/// A long list is listed here like any other: the names of a mineral column stand in its own
+/// track header, where the column is. For one day they stood in a legend band under the well
+/// block instead; it was taken out again (Jauhar, 2027-01-02).
 fn header_lines(rows: &[HeaderRow]) -> Vec<HeaderLine<'_>> {
     let groups: Vec<&[HeaderRow]> = scale_runs(rows).into_iter().map(|run| &rows[run]).collect();
-    let in_legend = |group: &[HeaderRow]| group.len() >= LEGEND_FROM;
-    let total: usize = groups.iter().map(|group| if in_legend(group) { 1 } else { group.len() + 1 }).sum();
+    let total: usize = groups.iter().map(|group| group.len() + 1).sum();
     let limit = if total > HEADER_MAX_LINES { HEADER_MAX_LINES - 1 } else { total };
     let mut lines = Vec::new();
     let mut listed = 0;
     for group in groups {
-        if in_legend(group) {
-            if lines.len() >= limit {
-                break;
-            }
-            lines.push(HeaderLine::Scale(&group[0]));
-            listed += group.len();
-            continue;
-        }
         // Room for this group's names, less the one line its scale needs.
         let names = group.len().min((limit - lines.len()).saturating_sub(1));
         if names == 0 {
@@ -3351,9 +3324,8 @@ fn header_lines(rows: &[HeaderRow]) -> Vec<HeaderLine<'_>> {
     lines
 }
 
-/// The runs of neighbours drawn on one scale and axis, as ranges of `rows`. ONE statement of
-/// it, for the header that gives each run one scale line and for the legend that takes the
-/// long runs.
+/// The runs of neighbours drawn on one scale and axis, as ranges of `rows`: the header gives
+/// each run one scale line.
 fn scale_runs(rows: &[HeaderRow]) -> Vec<std::ops::Range<usize>> {
     let same_scale = |a: &HeaderRow, b: &HeaderRow| a.scale.0.to_bits() == b.scale.0.to_bits() && a.scale.1.to_bits() == b.scale.1.to_bits() && a.log == b.log;
     let mut runs = Vec::new();
@@ -3367,80 +3339,21 @@ fn scale_runs(rows: &[HeaderRow]) -> Vec<std::ops::Range<usize>> {
     runs
 }
 
-/// The legend of a layout: each long list on one scale, under the title of its track. These
-/// are the names the track headers leave out (`header_lines`).
-fn legend_groups(layout: &crate::layout::Layout, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>) -> Vec<(String, Vec<HeaderRow>)> {
-    let mut groups = Vec::new();
-    for (track_index, track) in layout.tracks.iter().enumerate() {
-        let rows = header_rows(track, &|curve_index| shown(track_index, curve_index));
-        for run in scale_runs(&rows) {
-            if run.len() >= LEGEND_FROM {
-                groups.push((track.title.trim().to_string(), rows[run].to_vec()));
-            }
-        }
-    }
-    groups
-}
-
-/// Where every entry of the legend stands in a block `width` wide: for each group, the row of
-/// its title and the (x, row) of each entry, and the number of rows in all. The entries of a
-/// group run across the page and on to further rows; each group starts a row; every entry
-/// starts in the column after the widest title, so the titles read as one column.
-fn legend_places(groups: &[(String, Vec<HeaderRow>)], width: f64) -> (usize, Vec<(usize, Vec<(f64, usize)>)>) {
-    let indent = groups.iter().map(|(title, _)| text_w(title, LEGEND_SIZE, true)).fold(0.0, f64::max) + 4.0;
-    let mut row = 0;
-    let mut placed = Vec::new();
-    for (_, entries) in groups {
-        let first = row;
-        let mut x = indent;
-        let mut places = Vec::new();
-        for entry in entries {
-            let w = HATCH_W + SWATCH_GAP + text_w(&entry.name, LEGEND_SIZE, false) + 3.0;
-            if x > indent && x + w > width {
-                row += 1;
-                x = indent;
-            }
-            places.push((x, row));
-            x += w;
-        }
-        placed.push((first, places));
-        row += 1;
-    }
-    (row, placed)
-}
-
-/// The height the legend adds to the first page's header: nothing where the layout has no long
-/// list.
-fn legend_h(groups: &[(String, Vec<HeaderRow>)], width: f64) -> f64 {
-    match legend_places(groups, width).0 {
-        0 => 0.0,
-        rows => rows as f64 * LEGEND_ROW_H + 1.6,
-    }
-}
-
-/// Draws the legend from `top` down, `x0` to `x0 + width`: the track's title in bold, then each
-/// entry's mark and name. A layer's mark is its shading, hatch and all, drawn by the routine
-/// that draws the shading; a curve read by its line shows a stroke of that line.
-fn draw_legend(ops: &mut Vec<DrawOp>, groups: &[(String, Vec<HeaderRow>)], x0: f64, top: f64, width: f64) {
-    let (_, placed) = legend_places(groups, width);
-    for ((title, entries), (first, places)) in groups.iter().zip(placed) {
-        let y_of = |row: usize| top + 2.9 + LEGEND_ROW_H * row as f64;
-        ops.push(DrawOp::Text { x: x0, y: y_of(first), size: LEGEND_SIZE, anchor: Anchor::Start, color: "#111111".into(), bold: true, s: title.clone() });
-        for (entry, (x, row)) in entries.iter().zip(places) {
-            let (bx, y) = (x0 + x, y_of(row));
-            let by = y - 2.2;
-            if entry.layer {
-                let pts = vec![(bx, by), (bx + HATCH_W, by), (bx + HATCH_W, by + 2.4), (bx, by + 2.4)];
-                match &entry.hatch {
-                    Some((fill, opacity, pattern)) => push_shading(ops, pts, fill.clone(), *opacity, Some(*pattern)),
-                    None => ops.push(DrawOp::Fill { pts, fill: entry.color.clone(), opacity: 1.0 }),
-                }
-                ops.push(DrawOp::Rect { x: bx, y: by, w: HATCH_W, h: 2.4, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
-            } else {
-                ops.push(DrawOp::Line { x1: bx, y1: y - 0.9, x2: bx + HATCH_W, y2: y - 0.9, stroke: entry.color.clone(), sw: 0.6 });
-            }
-            ops.push(DrawOp::Text { x: bx + HATCH_W + SWATCH_GAP, y, size: LEGEND_SIZE, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: entry.name.clone() });
-        }
+/// The header cell of the page's own depth column: the same frame a track header has, and up
+/// it what the column counts in, its unit and the print scale ("MD (ft)  1:500"). The column
+/// is too narrow for that across, so it is written up the cell, as a narrow track's title is,
+/// and in the MIDDLE of it: the first depth number of the page stands on the cell's lower edge.
+/// The scale is left out before the depth is cut.
+fn draw_depth_column_header(ops: &mut Vec<DrawOp>, header: &WellHeader, spec: &CompositeSpec, x0: f64, top: f64, bot: f64) {
+    ops.push(DrawOp::Rect { x: x0, y: top, w: DEPTH_TRACK_W, h: bot - top, fill: Some("#fafafa".into()), stroke: Some("#333333".into()), sw: 0.2 });
+    const SIZE: f64 = 3.0;
+    let room = (bot - top) - 6.0;
+    let depth = if header.depth_unit.is_empty() { "MD".to_string() } else { format!("MD ({})", header.depth_unit) };
+    let whole = format!("{depth}  1:{}", spec.scale);
+    let text = if text_w(&whole, SIZE, true) <= room { whole } else { depth };
+    if let Some((text, size)) = fit_text(&text, SIZE, room, 1.5, true) {
+        let y = (top + bot) / 2.0 + text_w(&text, size, true) / 2.0;
+        ops.push(DrawOp::TextUp { x: x0 + DEPTH_TRACK_W / 2.0 + size * 0.35, y, size, color: "#111111".into(), bold: true, s: text });
     }
 }
 
@@ -6578,15 +6491,16 @@ mod tests {
 
         // Past the limit the last line counts what is left out, and a name is never listed
         // without its scale. Twenty on twenty scales: six names each with its scale, and the
-        // count. Twenty on ONE scale are a long list: their names stand in the page's legend
-        // and the header keeps the one line of their scale (the legend has its own test).
+        // count. Twenty on ONE scale: twelve names, their scale, the count.
         let twenty = |max_of: &dyn Fn(usize) -> f64| track(serde_json::json!({
             "title": "Many", "width_weight": 1.0, "scale_type": "linear",
             "curves": (0..20).map(|i| serde_json::json!({ "curve_name": format!("C{i}"), "color": "#000000", "min": 0.0, "max": max_of(i) })).collect::<Vec<_>>()
         }));
         let alike = twenty(&|_| 1.0);
-        assert_eq!(band_of(&alike), TRACK_HEADER_H);
-        assert_eq!(texts(&header(&alike, 40.0, band_of(&alike))), vec!["Many", "0", "1"]);
+        assert_eq!(band_of(&alike), HEADER_TITLE_H + HEADER_LINE_H * HEADER_MAX_LINES as f64);
+        let listed = texts(&header(&alike, 40.0, band_of(&alike)));
+        assert_eq!(listed.iter().filter(|s| s.starts_with('C')).count(), 12);
+        assert_eq!(listed[listed.len() - 3..], ["0".to_string(), "1".to_string(), "+8 more".to_string()]);
         let apart = twenty(&|i| 10.0 + i as f64);
         assert_eq!(band_of(&apart), HEADER_TITLE_H + HEADER_LINE_H * (HEADER_MAX_LINES - 1) as f64);
         let listed = texts(&header(&apart, 40.0, band_of(&apart)));
@@ -7661,7 +7575,7 @@ mod tests {
         assert_eq!(bare_h, 18.0);
         assert_eq!(well_block_h(&whole, &spec), 18.0 + WELL_BLOCK_ROW_H, "a third line in the fullest column");
         let mut ops = Vec::new();
-        draw_header(&mut ops, &whole, &spec, 210.0, true, 1000.0, 1100.0, 0, &[], &[]);
+        draw_header(&mut ops, &whole, &spec, 210.0, true, 1000.0, 1100.0, 0, &[]);
         for op in &ops {
             if let DrawOp::Text { s, y, x, size, bold, anchor, .. } = op {
                 assert!(*y <= MARGIN_T + well_block_h(&whole, &spec) - 1.0, "'{s}' at y {y} is inside the block");
@@ -7721,7 +7635,7 @@ mod tests {
         let spec = full_spec(wid.to_string(), 500, PageSize::A4);
         let draw = |logos: &[std::sync::Arc<PrintImage>]| {
             let mut ops = Vec::new();
-            draw_header(&mut ops, &header, &spec, 210.0, true, 1000.0, 1100.0, 0, &[], logos);
+            draw_header(&mut ops, &header, &spec, 210.0, true, 1000.0, 1100.0, 0, logos);
             ops
         };
         let name_x = |ops: &[DrawOp]| ops.iter().find_map(|op| match op { DrawOp::Text { s, x, .. } if s == "SANDI-A" => Some(*x), _ => None }).unwrap();
@@ -7745,95 +7659,34 @@ mod tests {
         }
     }
 
-    /// A long list on one scale - the layers of a mineral column, the curves of a gas track -
-    /// is keyed in the page's legend, under the well block, and its track header keeps the one
-    /// line of its scale. Listed in the track header it made the header band of the WHOLE
-    /// layout as tall as the list on every page, and every other track carried that height
-    /// empty: on a field layout a 13-layer column cost 45 mm a page. Pinned from both sides: a
-    /// list of six stays in its header and a layout with no long list has no legend and prints
-    /// the first page it always did.
+    /// The page's own depth column has a header cell: the frame a track header has, and up it
+    /// what the column counts in, its unit and the print scale. It had neither frame nor words,
+    /// so the first column of every page stood under a blank. Pinned from both sides: a tall
+    /// cell states all three, a short one drops the scale and keeps the depth whole, and a
+    /// project with no depth unit states none.
     #[test]
-    fn a_long_list_on_one_scale_is_keyed_in_the_pages_legend_and_not_in_its_track_header() {
-        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
-        let layout = |tracks: Vec<crate::layout::Track>| crate::layout::Layout { name: "t".into(), tracks };
-        let column = |layers: usize| track(serde_json::json!({
-            "title": "Lithology", "width_weight": 1.0, "scale_type": "linear",
-            "curves": (0..layers).map(|i| serde_json::json!({
-                "curve_name": format!("VOL_M{i}"), "color": "#000000", "min": 0.0, "max": 1.0, "fill": "stack",
-                "fill_color": format!("#{:02x}8040", 20 + i * 10), "fill_pattern": if i == 0 { Some("dots") } else { None }
-            })).collect::<Vec<_>>()
-        }));
-        let logs = track(serde_json::json!({
-            "title": "Porosity", "width_weight": 1.0, "scale_type": "linear",
-            "curves": [
-                { "curve_name": "NPHI", "color": "#0000ff", "min": 0.45, "max": -0.15 },
-                { "curve_name": "RHOB", "color": "#ff0000", "min": 1.95, "max": 2.95 }
-            ]
-        }));
-        let gas = track(serde_json::json!({
-            "title": "Mud gas", "width_weight": 1.0, "scale_type": "log",
-            "curves": (1..=8).map(|i| serde_json::json!({ "curve_name": format!("C{i}"), "color": "#aa0000", "min": 1.0, "max": 100000.0 })).collect::<Vec<_>>()
-        }));
-        let texts = |ops: &[DrawOp]| -> Vec<String> { ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect() };
-
-        // Thirteen layers and eight gas curves: two groups, each under its track's title, whole.
-        let long = layout(vec![logs.clone(), column(13), gas.clone()]);
-        let legend = legend_groups(&long, &|_, _| None);
-        assert_eq!(legend.iter().map(|(title, rows)| (title.as_str(), rows.len())).collect::<Vec<_>>(), [("Lithology", 13), ("Mud gas", 8)]);
-        // Their headers keep the scale and list no name; the band is the two-curve track's.
-        let rows = header_rows(&long.tracks[1], &|_| None);
-        assert!(matches!(header_lines(&rows)[..], [HeaderLine::Scale(_)]), "a long list leaves its scale and nothing else");
-        assert_eq!(track_header_h(&long, 200.0, &|_, _| None, &ClassKeys::new()), HEADER_TITLE_H + HEADER_LINE_H * 4.0);
-        let mut ops = Vec::new();
-        draw_track_header(&mut ops, &long.tracks[1], 0.0, 40.0, 0.0, 18.0, &|_| None, None, false, &[]);
-        assert_eq!(texts(&ops), ["Lithology", "0", "1"]);
-
-        // The other side: six layers are a short list and stay in their header; no legend.
-        let short = layout(vec![logs.clone(), column(6)]);
-        assert!(legend_groups(&short, &|_, _| None).is_empty());
-        assert_eq!(header_lines(&header_rows(&short.tracks[1], &|_| None)).len(), 7, "six names and their scale");
-        assert_eq!(legend_h(&[], 180.0), 0.0, "no long list, no legend, nothing taken off the first page");
-
-        // Placed: every entry inside the block, each group starting a row of its own, the
-        // entries of a group running on to further rows, in the order of the track.
-        for width in [180.0, 90.0] {
-            let (rows, placed) = legend_places(&legend, width);
-            let mut last = None;
-            for ((_, entries), (first, places)) in legend.iter().zip(&placed) {
-                assert!(last.map_or(true, |row| *first > row), "a group starts a row of its own");
-                for (entry, (x, row)) in entries.iter().zip(places) {
-                    let right = x + HATCH_W + SWATCH_GAP + text_w(&entry.name, LEGEND_SIZE, false);
-                    assert!(*x >= 0.0 && right <= width + 1e-9, "{} runs to {right:.1} in a {width} mm block", entry.name);
-                    assert!(*row >= *first);
-                    last = Some(last.map_or(*row, |seen: usize| seen.max(*row)));
-                }
-                assert!(places.windows(2).all(|pair| pair[1].1 > pair[0].1 || pair[1].0 > pair[0].0), "read across, then down");
-            }
-            assert_eq!(rows, last.unwrap() + 1);
-            assert_eq!(legend_h(&legend, width), rows as f64 * LEGEND_ROW_H + 1.6);
-        }
-        assert!(legend_places(&legend, 90.0).0 > legend_places(&legend, 180.0).0, "a narrower page takes more rows");
-
-        // Drawn: the title in bold, every name, a layer's mark by the routine that draws its
-        // shading (so the hatched layer shows its hatch), a curve read by its line as a stroke.
-        let mut ops = Vec::new();
-        draw_legend(&mut ops, &legend, 15.0, 28.0, 180.0);
-        let listed = texts(&ops);
-        assert_eq!(listed.len(), 2 + 13 + 8);
-        assert!(ops.iter().any(|op| matches!(op, DrawOp::Text { s, bold: true, .. } if s == "Lithology")));
-        assert_eq!(ops.iter().filter(|op| matches!(op, DrawOp::Hatch { .. })).count(), 1, "the one hatched layer");
-        assert_eq!(ops.iter().filter(|op| matches!(op, DrawOp::Line { .. })).count(), 8, "eight gas curves, eight strokes");
-
-        // And the first page's block is the well block and the legend, in one frame; the legend's
-        // height comes off that page's log.
-        let spec = CompositeSpec { layout: long, ..full_spec("w".into(), 500, PageSize::A4) };
-        let header = WellHeader { name: "SANDI-A".into(), field: None, td: None, kb: None, x: None, y: None, zone: None, company: None, project: None, author: None, depth_unit: "ft" };
-        let mut ops = Vec::new();
-        draw_header(&mut ops, &header, &spec, 210.0, true, 1000.0, 1100.0, 0, &legend, &[]);
-        let frame = ops.iter().find_map(|op| match op { DrawOp::Rect { h, stroke: Some(_), fill: None, w, .. } if *w > 150.0 => Some(*h), _ => None }).unwrap();
-        assert_eq!(frame, HEADER_H_FIRST + legend_h(&legend, 210.0 - MARGIN_L - MARGIN_R - 6.0));
+    fn the_depth_column_has_a_header_cell_that_says_what_it_counts_in() {
+        let header = |unit: &'static str| WellHeader { name: "SANDI-A".into(), field: None, td: None, kb: None, x: None, y: None, zone: None, company: None, project: None, author: None, depth_unit: unit };
+        let drawn = |unit: &'static str, top: f64, bot: f64| -> (Vec<(f64, f64, f64, f64)>, Vec<(String, f64, f64)>) {
+            let mut ops = Vec::new();
+            draw_depth_column_header(&mut ops, &header(unit), &full_spec("w".into(), 500, PageSize::A4), 15.0, top, bot);
+            let frames = ops.iter().filter_map(|op| match op { DrawOp::Rect { x, y, w, h, .. } => Some((*x, *y, *w, *h)), _ => None }).collect();
+            let texts = ops.iter().filter_map(|op| match op { DrawOp::TextUp { s, x, y, .. } => Some((s.clone(), *x, *y)), _ => None }).collect();
+            (frames, texts)
+        };
+        let (frames, texts) = drawn("ft", 40.0, 85.0);
+        assert_eq!(frames, [(15.0, 40.0, DEPTH_TRACK_W, 45.0)], "the cell is the column's width and the band's height");
+        assert_eq!(texts.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["MD (ft)  1:500"]);
+        let long = text_w("MD (ft)  1:500", 3.0, true);
+        assert!(texts[0].1 > 15.0 && texts[0].1 < 15.0 + DEPTH_TRACK_W, "inside the column");
+        assert!((texts[0].2 - long / 2.0 - 62.5).abs() < 1e-9 && texts[0].2 - long > 40.0 && texts[0].2 < 85.0 - 3.0, "written up the middle of the cell, clear of the first depth number on its lower edge");
+        // A short band: the scale goes, the depth and its unit stay whole.
+        assert_eq!(drawn("ft", 40.0, 62.0).1.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["MD (ft)"]);
+        // No unit held: none is stated.
+        assert_eq!(drawn("", 40.0, 85.0).1.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ["MD  1:500"]);
+        // And the page draws it: the cell is part of every page, not of the first alone.
         let production = crate::core_ancestry_tests::production_rust(include_str!("composite.rs"));
-        assert!(production.contains("- well_block_h(&header, spec) - legend_h - track_header_h"), "the first page's log is shorter by the legend");
+        assert!(production.contains("draw_depth_column_header(&mut ops, header, spec, area_x0, track_top, grid_top);"));
     }
 
     /// A narrow track that lists nothing - a flag, a column of test labels - is titled UP its
