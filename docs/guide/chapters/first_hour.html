@@ -1,7 +1,8 @@
 <!-- Authored walkthrough: the first-hour guide, brought into the book
      (voice approved 2026-08-25). The ten figures were captured live from
      the sandboxed app on the SANDI-* example wells; each was re-verified against this
-     text on 2026-08-27 before the chapter joined the book. -->
+     text on 2026-08-27 before the chapter joined the book. Retaken 2027-01-02 on a
+     fresh project built by this chapter's own steps (tools/guide-capture/first_hour). -->
 
 <p>This guide takes a petrophysicist from a fresh install to a finished one-well
 interpretation, following one path. It is not a reference manual: each chapter does one
@@ -140,9 +141,9 @@ refuses to guess:</p>
     duplicate well.</li>
   <li><b>Sampling style is declared, never sniffed.</b> You state whether this delivery
     is continuous-regular or continuous-irregular; for regular, you also state the
-    tolerance within which the step must verify. The dialog's own words: SandiBumi
-    <i>"stores both the declaration and its verified effective style; it never infers
-    regularity from the samples."</i> The example wells are exactly regular (0.1524 m
+    tolerance within which the step must verify. SandiBumi
+    stores both the declaration and its verified effective style; it never infers
+    regularity from the samples. The example wells are exactly regular (0.1524 m
     step), so declare <b>Continuous regular</b> with any small tolerance; we used
     0.001 m. On a real delivery the tolerance is your statement of how much step wobble
     still counts as regular.</li>
@@ -151,8 +152,8 @@ refuses to guess:</p>
 <p>Press <b>Import</b>. The <b>Processing</b> panel (bottom left) reports 3/3 done with
 warnings, and the warnings are worth reading once because they show the import's
 honesty policy. On these files: <i>ILD</i> was recognised as the deep resistivity and
-aliased to the RES_DEEP family, and several curves were <b>left in their declared
-units</b> (SP in MV, ILD in OHMM, DT in US/F) because no reviewed conversion rule
+aliased to the RES_DEEP family, and one curve was <b>left in its declared
+unit</b> (SP in MV) because no reviewed conversion rule
 applies, stated per curve rather than silently converted.</p>
 
 <p>Then import the tops the same way: <b>Import Data ▾ → Import Tops…</b>,
@@ -174,14 +175,14 @@ confirms <i>"Loaded well SANDI-01"</i>.</p>
 
 <figure>
   <img src="../img/guide-top-selected.png"
-       alt="LESTARI selected: the Tops pane highlights it and every panel windows to the interval" />
-  <figcaption>LESTARI selected: the Tops pane highlights it and every panel windows
+       alt="TOP_SAND_B selected: the Tops pane highlights it and every panel windows to the interval" />
+  <figcaption>TOP_SAND_B selected: the Tops pane highlights it and every panel windows
     to the interval.</figcaption>
 </figure>
 
-<p>The <b>Tops</b> pane below does the same for depth. Click <b>LESTARI</b> and the
-status bar states the mechanic in one line: <i>"Windowed to top LESTARI
-(1528.0–1544.0) — plots and log views follow."</i> The interval runs from the clicked
+<p>The <b>Tops</b> pane below does the same for depth. Click <b>TOP_SAND_B</b> and the
+status bar states the mechanic in one line: <i>"Windowed to top TOP_SAND_B
+(1535.0–1550.0) — plots and log views follow."</i> The interval runs from the clicked
 top down to the next one; log views scroll to it, and plots gain an auto-selected zone
 option for it. This is how you ask a histogram or crossplot about <i>one sand</i>
 instead of the whole well: select the top, and the plots follow.</p>
@@ -348,14 +349,15 @@ per-well report.</p></blockquote>
   <figcaption>The Processing panel's per-well report after the run.</figcaption>
 </figure>
 
-<p>Expand <b>details</b> in the Processing panel. Each well says the same thing:</p>
+<p>Expand <b>details</b> in the Processing panel. Each well says the same thing with
+its own count; SANDI-01 reads:</p>
 
 <blockquote><p>degraded result - CLAMPED: calculated value was clamped to the existing
-range [0, 1] (83 occurrences)</p></blockquote>
+range [0, 1] (46 occurrences)</p></blockquote>
 
 <p>This is the consequence of the P5/P95 pick, reported instead of hidden. SANDI-01's
 GR actually spans 41.5–115.2 gAPI; every sample cleaner than 44 or shalier than 112
-computes a GR index below 0 or above 1, and the limited output clamps it. About 83 of
+computes a GR index below 0 or above 1, and the limited output clamps it. That is 46 of
 395 samples, which are the tails the percentile pick deliberately excluded. "Degraded"
 never means the run half-worked; it means the result carries a warning you should read
 once and then either accept (as here, since clamping at the endpoints is exactly what
@@ -391,17 +393,18 @@ this guide.)</i></p>
 
 <p>Seeing the number beside the rock is the point. With the log view active, open
 <b>Plot → Properties…</b>, press <b>＋</b> to add a track, name it VSH, press <b>Add
-curve</b>, set the curve's mnemonic to <code>VSH</code> with a 0–1 scale, and OK.</p>
+curve</b>, set the curve's mnemonic to <code>VSH</code> with a 0–1 scale, and OK. Then
+press <b>Save Layout…</b>; ours is saved as <i>Standard with VSH</i>.</p>
 
 <figure>
   <img src="../img/guide-vsh-logview.png"
-       alt="SANDI-01 at 1:500 with the computed VSH beside GR" />
-  <figcaption>SANDI-01 at 1:500 with the computed VSH beside GR.</figcaption>
+       alt="SANDI-01 at 1:500 with the computed VSH in a track of its own" />
+  <figcaption>SANDI-01 at 1:500 with the computed VSH in a track of its own.</figcaption>
 </figure>
 
 <p>At 1:500 the interpretation reads at a glance: VSH near zero through both sands,
 near one in the shale cap and below TOP_SHALE_2, tracking the gamma ray it came from.
-The Curve Catalog beside it shows the three INTERP v1 curves; the Processing panel
+The Curve Catalog lists the three INTERP v1 curves; the Processing panel
 still holds the per-well report. If anything looks wrong, the pane you ran from is
 still open, so change a number and run again. That loop of pane, run, look, adjust is
 how every module in SandiBumi is meant to be worked.</p>

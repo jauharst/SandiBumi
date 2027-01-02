@@ -4053,6 +4053,22 @@ test("the_field_map_fits_its_pane_until_the_user_moves_the_view", async () => {
   assert.ok(source.includes('fitBtn.addEventListener("click", () => { viewIsUsers = false; fitView(); redraw(); });'), "Fit gives the view back to the map");
 });
 
+// The Field Map's info line names the wells' zone. The project stores the zone as the file
+// wrote it, and the shipped example file writes "UTM 50S", so a label that always put "UTM" in
+// front read "UTM UTM 50S". Pinned from both sides: a bare zone still gets its "UTM", and a zone
+// that already says so is not given a second one.
+test("the_field_map_names_a_zone_once_whether_or_not_the_file_wrote_utm", async () => {
+  const { zoneLabel } = await load("/src/ui/mapPanel.ts");
+  assert.equal(zoneLabel(["50S"]), "UTM 50S", "a bare zone is named as a UTM zone");
+  assert.equal(zoneLabel(["UTM 50S"]), "UTM 50S", "a zone that already says UTM is not given a second one");
+  assert.equal(zoneLabel(["utm 48N"]), "utm 48N", "whatever case the file used");
+  assert.equal(zoneLabel(["UTMX"]), "UTM UTMX", "only the word UTM counts, not a name that starts with those letters");
+  assert.equal(zoneLabel([]), "no zone set");
+  assert.equal(zoneLabel(["50S", "49S"]), "mixed zones (50S, 49S)");
+  const source = (await readFile(new URL("../src/ui/mapPanel.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  assert.ok(source.includes("const zoneLbl = zoneLabel(zs);"), "the info line asks the rule");
+});
+
 // On the Field Map a name is left out where it would be drawn over one already placed: the
 // wells of one pad used to carry a pile of names nobody could read. Pinned from both sides:
 // names that have room are all drawn, and of two that collide the first listed is the one kept.
