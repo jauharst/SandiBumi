@@ -38,6 +38,11 @@ pub struct CurveStyle {
     /// is exactly what makes a neutron-density crossover mean anything.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_to: Option<String>,
+    /// `fill = "curve"`: a FIXED VALUE to shade against instead of another curve, placed on this
+    /// curve's own min, max and axis - a quality curve shaded from 1. Where it is given it is the
+    /// reference and `fill_to` is not read. See `baseline`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill_base: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_color: Option<String>,
     /// `fill = "curve"`: colour where this curve reads to the RIGHT of `fill_to`
@@ -129,6 +134,19 @@ impl CurveStyle {
         self.fill_by.as_deref().map(str::trim).filter(|name| !name.is_empty())
     }
 
+    /// The fixed value this curve's shading is drawn against, when it has one: `fill_base`, and
+    /// only on a shading between a curve and a reference (`fill` "curve"). The ONE place that
+    /// question is answered (`fillBaseline` in `fillPatterns.ts` on the screen side). Where it
+    /// answers, `fill_to` is not read: a shading has one reference. The value is placed on this
+    /// curve's own min, max and axis, so on a log axis a value of zero or less has no place and
+    /// shades nothing.
+    pub fn baseline(&self) -> Option<f32> {
+        if self.fill.as_deref() != Some("curve") {
+            return None;
+        }
+        self.fill_base.filter(|value| value.is_finite())
+    }
+
     /// The hatch drawn over this curve's shading, when it has one. The ONE place that question
     /// is answered (`fillPattern` in `fillPatterns.ts` on the screen side). A shading in one
     /// colour takes a hatch: to a track edge, between two curves, and a stack layer. A shading
@@ -190,6 +208,7 @@ fn curve(name: &str, color: &str, min: f32, max: f32) -> CurveStyle {
         draw_style: None,
         fill: None,
         fill_to: None,
+        fill_base: None,
         fill_color: None,
         fill_color2: None,
         fill_opacity: None,

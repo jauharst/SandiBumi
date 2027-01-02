@@ -23598,3 +23598,14 @@ were on the apply path beside that, and one on every class prediction.
       says it read the model's own set, and the curve's Ancestry names that set for each input.
 - [ ] **Look at the Saved models row of a classifier that scores below the constant answer.**
       The tag reads "not above the constant answer" with both numbers, and is not green.
+
+## Layouts: a shading to a fixed value, as for a quality curve shaded from 1 (2027-01-02)
+
+- [ ] **In Layout properties, set a curve's shading to "To a curve or a value" and type 1 in the
+      reference box.** The log view shades between the curve and the value 1 on the curve's own
+      scale: the first colour where the curve reads left of 1, the second where it reads right,
+      and the two meet where the curve crosses 1.
+- [ ] **Print the same layout (Plot, Composite).** The printed track is shaded the same way.
+- [ ] **Type a curve's name in the same box instead.** The shading is between the two curves,
+      as before.
+- [ ] **Open a layout saved before this.** Its shadings are drawn as they were.

@@ -1029,7 +1029,14 @@ fn build_page(
                 }
                 // Crossover shading needs the reference curve's samples AND its own min/max,
                 // taken from the same track — compatible scaling is the whole point.
-                let xover = cs.fill_to.as_deref().and_then(|to| {
+                //
+                // A shading to a FIXED VALUE is the same shading, against a reference that holds
+                // that value at every depth of this curve and sits on this curve's own scale.
+                let base_line: Vec<f32>;
+                let xover = if let Some(base) = cs.baseline() {
+                    base_line = vec![base; frame.depth.len()];
+                    Some((base_line.as_slice(), frame.depth.as_slice(), cs.min, cs.max, cs.scale_in(track.scale_type)))
+                } else { cs.fill_to.as_deref().and_then(|to| {
                     let key = to.trim().to_uppercase();
                     let matches: Vec<&crate::layout::CurveStyle> = track
                         .curves
@@ -1057,7 +1064,7 @@ fn build_page(
                         rs.max,
                         rs.scale_in(track.scale_type),
                     ))
-                });
+                }) };
                 // A shading coloured by a curve's value was drawn before any line of this track
                 // (above), so the line is drawn here without a shading of its own. A colouring
                 // curve that is not in this track colours nothing - it is never drawn in one
@@ -2950,6 +2957,7 @@ fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f3
                 // makes the same refusal).
                 hatch: c.pattern().filter(|_| {
                     c.fill.as_deref() != Some("curve")
+                        || c.baseline().is_some()
                         || c.fill_to.as_deref().is_some_and(|to| track.curves.iter().any(|other| other.curve_name.trim().eq_ignore_ascii_case(to.trim())))
                 }).map(|pattern| {
                     let strength = match c.fill.as_deref() {
@@ -5877,6 +5885,82 @@ mod tests {
             ]
         }));
         assert!(hatches(&header(&coloured, 40.0).0).is_empty());
+    }
+
+    /// A shading between a curve and a FIXED VALUE is drawn against that value on the curve's
+    /// own scale: one colour where the curve reads left of it, the other where it reads right,
+    /// and the two meet where the curve crosses the value. Asked for on a quality curve, which
+    /// the reference suite shades from 1; until then a shading went to a track edge or to another
+    /// curve and a quality track was shaded from the left edge. Pinned from both sides: a fixed
+    /// value on any other shading is not read, a shading that names only a curve has no fixed
+    /// value, and such a shading is keyed in the header with no reference curve in the track
+    /// while one that names neither is not.
+    #[test]
+    fn a_shading_to_a_fixed_value_is_drawn_between_the_curve_and_that_value_on_the_curves_own_scale() {
+        let style = |value: serde_json::Value| serde_json::from_value::<crate::layout::CurveStyle>(value).unwrap();
+        let quality = style(serde_json::json!({
+            "curve_name": "SM_QUALITY", "color": "#ff0000", "min": 0.0, "max": 5.0,
+            "fill": "curve", "fill_base": 1.0, "fill_color": "#00aa00", "fill_color2": "#ffc1c1"
+        }));
+        assert_eq!(quality.baseline(), Some(1.0));
+        assert_eq!(
+            style(serde_json::json!({ "curve_name": "Q", "color": "#000000", "min": 0.0, "max": 5.0, "fill": "left", "fill_base": 1.0 })).baseline(),
+            None,
+            "a fixed value is read only on a shading between a curve and a reference"
+        );
+        assert_eq!(
+            style(serde_json::json!({ "curve_name": "NPHI", "color": "#000000", "min": 0.45, "max": -0.15, "fill": "curve", "fill_to": "RHOB" })).baseline(),
+            None,
+            "a shading that names a curve and no value still takes the curve"
+        );
+        assert_eq!(quality.fill_to, None);
+        let back: serde_json::Value = serde_json::to_value(&quality).unwrap();
+        assert_eq!(back["fill_base"], serde_json::json!(1.0), "the value is saved with the layout");
+
+        // Drawn by the crossover's own code, against the value at every depth: the track is
+        // 100 wide on a 0 to 5 scale, so the value 1 sits at 20.
+        let depth = [100.0f32, 101.0, 102.0, 103.0];
+        let vals = [0.0f32, 0.0, 2.0, 2.0];
+        let base = vec![1.0f32; depth.len()];
+        let mut ops = Vec::new();
+        draw_curve(
+            &mut ops, &quality, ScaleType::Linear, &vals, &depth,
+            Some((base.as_slice(), &depth[..], quality.min, quality.max, ScaleType::Linear)),
+            0.0, 100.0, 100.0, 103.0, &|d| (d - 100.0) as f64,
+        );
+        let fills: Vec<(String, Vec<(f64, f64)>)> = ops
+            .iter()
+            .filter_map(|op| match op { DrawOp::Fill { pts, fill, .. } => Some((fill.clone(), pts.clone())), _ => None })
+            .collect();
+        let touches = |pts: &[(f64, f64)], x: f64| pts.iter().any(|p| (p.0 - x).abs() < 1e-9);
+        assert_eq!(fills.len(), 4, "one interval below the value, the crossing interval in two halves, one above");
+        assert_eq!(fills[0].0, "#00aa00", "left of the value takes the first colour");
+        assert!(touches(&fills[0].1, 0.0) && touches(&fills[0].1, 20.0), "between the curve and the value");
+        assert_eq!((fills[1].0.as_str(), fills[2].0.as_str()), ("#00aa00", "#ffc1c1"));
+        assert!(
+            fills[1].1.iter().any(|p| (p.0 - 20.0).abs() < 1e-9 && (p.1 - 1.5).abs() < 1e-9),
+            "the two colours meet where the curve crosses the value: {:?}", fills[1].1
+        );
+        assert_eq!(fills[3].0, "#ffc1c1", "right of the value takes the second colour");
+        assert!(touches(&fills[3].1, 20.0) && touches(&fills[3].1, 40.0));
+
+        // The header keys a hatched shading to a fixed value with no reference curve in the
+        // track; a shading that names neither a value nor a curve shades nothing and is not keyed.
+        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
+        let one = |extra: serde_json::Value| {
+            let mut curve = serde_json::json!({ "curve_name": "SM_QUALITY", "color": "#ff0000", "min": 0.0, "max": 5.0, "fill": "curve", "fill_pattern": "dots" });
+            curve.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            track(serde_json::json!({
+                "title": "Quality", "width_weight": 1.0, "scale_type": "linear",
+                "curves": [curve, { "curve_name": "CONDNUM", "color": "#0000ff", "min": 0.0, "max": 5.0 }]
+            }))
+        };
+        assert!(header_rows(&one(serde_json::json!({ "fill_base": 1.0 })), &|_| None)[0].hatch.is_some());
+        assert!(header_rows(&one(serde_json::json!({})), &|_| None)[0].hatch.is_none());
+
+        // And the page asks through the one function.
+        let production = crate::core_ancestry_tests::production_rust(include_str!("composite.rs"));
+        assert!(production.contains("if let Some(base) = cs.baseline()"), "the page reads the fixed value through `baseline`");
     }
 
     /// A printed track title wraps onto further lines at word spaces, and the header band grows

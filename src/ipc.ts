@@ -417,6 +417,9 @@ export interface CurveStyle {
    *  SAME track, and it is positioned with ITS OWN min/max (compatible scaling). */
   fill_to?: string;
   fill_color?: string;
+  /** `fill: "curve"` — a FIXED VALUE to shade against instead of another curve, on this curve's
+   *  own min, max and axis. Where it is given, `fill_to` is not read. See `fillBaseline`. */
+  fill_base?: number;
   /** `fill: "curve"` — colour where this curve reads to the RIGHT of `fill_to`;
    *  `fill_color` covers the left side. */
   fill_color2?: string;
