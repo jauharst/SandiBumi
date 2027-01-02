@@ -2442,6 +2442,35 @@ async fn module_input_availability(
     .map_err(|error| error.to_string())?
 }
 
+/// Which chosen inputs the named imported input set would answer while a scoped well also holds a
+/// computed curve of the same name. The module pane shows it beside the input before a run; it
+/// changes nothing about which curve a run uses.
+#[tauri::command]
+async fn module_input_set_conflicts(
+    db: tauri::State<'_, DbState>,
+    module: String,
+    scope: well_scope::WellScopeSelection,
+    log_inputs: std::collections::HashMap<String, String>,
+    input_set: Option<String>,
+) -> Result<Vec<workflow::InputSetOverComputed>, String> {
+    let well_ids = {
+        let conn = db.0.lock().unwrap();
+        well_scope::resolve_well_scope(&conn, &scope, "input-set name check")?
+    };
+    let conn = db.0.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        workflow::module_input_set_conflicts(
+            &conn,
+            &module,
+            &well_ids,
+            &log_inputs,
+            input_set.as_deref(),
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Computes the despike estimator branches and their mathematical contamination ceilings for the
 /// currently selected wells. Curve arrays remain in Rust; the dialog receives only branch names,
 /// percentages and counts, and the work runs off the IPC thread like the other data preflight.
@@ -4862,6 +4891,7 @@ pub fn run() {
             run_workflow_module,
             module_output_names,
             module_input_availability,
+            module_input_set_conflicts,
             despike_contamination_preview,
             run_reframe,
             reframe_source_curves,

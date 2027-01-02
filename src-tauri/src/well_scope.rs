@@ -43,6 +43,7 @@ pub const WELL_SCOPE_OPERATIONS: &[WellScopeOperation] = &[
     WellScopeOperation { function: "resolve_plot_bindings", operation: "multi-well plot binding", policy: WellIterationPolicy::BackendScoped, iterates_wells: true },
     WellScopeOperation { function: "resolve_well_scope", operation: "well-scope preview", policy: WellIterationPolicy::BackendScoped, iterates_wells: true },
     WellScopeOperation { function: "module_input_availability", operation: "module input preflight", policy: WellIterationPolicy::BackendScoped, iterates_wells: true },
+    WellScopeOperation { function: "module_input_set_conflicts", operation: "input-set name check", policy: WellIterationPolicy::BackendScoped, iterates_wells: true },
     WellScopeOperation { function: "despike_contamination_preview", operation: "despike contamination preview", policy: WellIterationPolicy::BackendScoped, iterates_wells: true },
     WellScopeOperation { function: "run_workflow_module", operation: "module run", policy: WellIterationPolicy::BackendScoped, iterates_wells: true },
     WellScopeOperation { function: "stats_curve_summary", operation: "curve statistics", policy: WellIterationPolicy::BackendScoped, iterates_wells: true },

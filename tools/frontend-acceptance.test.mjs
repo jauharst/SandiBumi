@@ -4562,3 +4562,29 @@ test("neighbours_on_one_scale_share_one_scale_line_in_the_track_header_and_a_hea
   assert.ok(/transform:\s*rotate\(45deg\);/.test(rule(".legend-dot.points")), "a point series is marked by a diamond");
   assert.ok(/display:\s*contents;/.test(rule(".track-headers.compact .curve-entry")), "in compact mode each name is a chip of its own");
 });
+
+test("an_input_taken_from_the_input_set_over_a_computed_curve_of_the_same_name_is_said_and_any_other_is_not", async () => {
+  // A run that names an imported Input log set takes a curve that set holds from the set,
+  // whatever else carries the name. On a field well a saturation run took the delivery's
+  // porosity, not the one a module had just computed, and nothing on screen said which. The
+  // pane now says it under the input before the run and in its outcome line after it. The
+  // backend decides which inputs it applies to (the Rust test of this name); this is the pane.
+  const { inputSetWarningText, inputNotesSummary } = await load("/src/ui/moduleDialog.ts");
+  const note = "input PHIE: PHIE will be taken from log set LQC (the Input log set).";
+  const name = (id) => id.toUpperCase();
+  assert.equal(inputSetWarningText({ note, well_ids: ["a", "b"] }, name), `${note} Applies to: A, B.`, "a few wells are named");
+  assert.equal(inputSetWarningText({ note, well_ids: ["a", "b", "c", "d"] }, name), `${note} Applies to: 4 of the selected wells.`, "many are counted");
+  assert.equal(inputNotesSummary([{ input_notes: [] }, { input_notes: [] }]), "", "a run with no such input adds nothing to its outcome line");
+  assert.equal(inputNotesSummary([{ input_notes: [note] }, { input_notes: [note] }, { input_notes: [] }]), ` In 2 wells: ${note}`, "one note is said once, with the wells that carry it");
+
+  const read = async (rel) => (await readFile(new URL(rel, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const pane = await read("../src/ui/moduleDialog.ts");
+  assert.ok(pane.includes("rows = await moduleInputSetConflicts(spec.name, scope.backend(), collectLogInputs(), inputSet);"), "the pane asks the backend which inputs it applies to");
+  assert.equal((pane.match(/void refreshInputSetWarnings\(\);/g) ?? []).length, 5, "asked again when the input, the input set, the well scope or the data changes, and once at the start");
+  assert.ok(pane.includes("}. Open Processing → details for the per-well report.${inputNotesSummary(results)}`;"), "the outcome line carries the run's notes");
+  // It is a warning about the state the pane is in: never a note, never behind the Sources switch.
+  assert.ok(pane.includes('warn.className = "module-input-warn";'));
+  const css = await read("../src/styles.css");
+  assert.ok(/\n\.module-input-warn \{[^}]*color:\s*var\(--warn\);/.test(css), "drawn in the warning colour");
+  assert.ok(!/data-show-sources\][^{]*\.module-input-warn/.test(css) && !/\.module-input-warn[^{]*\{[^}]*display:\s*none/.test(css), "no rule keeps it off the pane's face");
+});

@@ -1675,6 +1675,24 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   where the reader uses the imported frame: no computed log set of that name on the well, and the
   set holds the mnemonic itself, never a relative of the same family. Pinned from both sides by
   `a_run_on_an_imported_set_records_the_curve_of_that_set_it_read`.
+- **A run on an imported log set says when the curve it took has a computed namesake
+  (2027-01-02).** Where the named imported set answers an input (the rule above) and the well
+  also holds a computed curve of that name, it is said in three places: under the input in the
+  module pane before the run (`workflow::module_input_set_conflicts`), in the well's result
+  (`ModuleRunResult.input_notes`, shown in the pane's outcome line), and in the Processing
+  panel, which lists the well as warned with the same sentence. It was found on a field well
+  whose delivery held a porosity of an earlier interpretation: a saturation run took it in
+  place of the porosity just computed and nothing on screen said which. Five rules. **Which
+  curve is read does not change and nothing is refused**: the fix is visibility. **The note is
+  not a degradation**: the outcome, the counts and the run's record are as they were.
+  **The computed store is asked once per run** (`names_held_by_input_set_and_computed`, names
+  made distinct first), never once per well. **The sentence is worded once**
+  (`set_over_computed_note`) and keeps off the words the Processing panel chooses its advice
+  line by ("read", "another"). **A computed-only input is never noted**: it is never answered
+  from an imported set. A workflow step goes through the same run, so the Processing panel says
+  it there too; the Workflow Builder pane shows no warning before the run. Pinned from both
+  sides, in both languages, by
+  `an_input_taken_from_the_input_set_over_a_computed_curve_of_the_same_name_is_said_and_any_other_is_not`.
 - **Reframe writes to the ARCHIVE only.** The ordinary write path DELETEs a curve's rows first, so a
   re-frame through it would blank the readable interpretation and report success doing it.
 - **Changing a frame is Reframe's job and cannot be a module.** A module returns a vector aligned to

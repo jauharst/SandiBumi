@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **196** of 851,
+Review sections counted toward no capability: **196** of 852,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -19,7 +19,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `dlis-import` | DLIS import | Not exercised | 0 / 21 | — | 11 |
 | `delimited-intake` | Delimited-text Intake | Partially exercised | 3 / 35 | 2026-08-05 | 5 |
 | `core-point-import` | Core and point-data import | Not exercised | 0 / 71 | — | 13 |
-| `delivery-sets` | Delivery and log sets | Not exercised | 0 / 57 | — | 10 |
+| `delivery-sets` | Delivery and log sets | Not exercised | 0 / 64 | — | 11 |
 | `generic-curve-store` | Generic curve store and family resolution | Not exercised | 0 / 53 | — | 13 |
 | `data-conventions` | Depth, unit, null and encoding conventions | Partially exercised | 4 / 266 | 2026-08-13 | 83 |
 | `reframe` | Reframe and sampling alignment | Partially exercised | 1 / 62 | 2026-08-13 | 11 |
@@ -61,7 +61,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `report` | Report deliverables | Partially exercised | 8 / 130 | 2026-08-14 | 29 |
 | `office-deliverables` | Workbook, document and deck deliverables | Not exercised | 0 / 39 | — | 4 |
 | `las-export` | LAS export | Not exercised | 0 / 23 | — | 8 |
-| `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 279 | — | 51 |
+| `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 286 | — | 52 |
 | `project-lifecycle` | Project lifecycle and sessions | Partially exercised | 3 / 41 | 2026-07-19 | 10 |
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |

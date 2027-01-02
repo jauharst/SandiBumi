@@ -1318,7 +1318,32 @@ export function moduleInputAvailability(
   });
 }
 
-export type DespikeEstimator = "TRUE_MAD" | "MEAN_DEVIATION_FALLBACK" | "MEAN_SIGMA_POPULATION";
+/** One input the named imported input set would answer while a scoped well also holds a computed
+ *  curve of the same name. `note` is worded in Rust, the same words the run result uses. */
+export interface InputSetOverComputed {
+  argument: string;
+  curve: string;
+  log_set: string;
+  well_ids: string[];
+  note: string;
+}
+
+/** Read-only check for a module pane; it changes nothing about which curve a run uses. */
+export function moduleInputSetConflicts(
+  moduleName: string,
+  scope: BackendWellScope,
+  logInputs: Record<string, string>,
+  inputSet?: string,
+): Promise<InputSetOverComputed[]> {
+  return invoke<InputSetOverComputed[]>("module_input_set_conflicts", {
+    module: moduleName,
+    scope,
+    logInputs,
+    inputSet,
+  });
+}
+
+export type DespikeEstimator ="TRUE_MAD" | "MEAN_DEVIATION_FALLBACK" | "MEAN_SIGMA_POPULATION";
 
 export interface DespikeContaminationBranch {
   estimator: DespikeEstimator;
@@ -1445,6 +1470,9 @@ export interface ModuleRunResult {
   error: string | null;
   outcome: "clean" | "degraded" | "failed" | "skipped";
   degradations: RunDegradation[];
+  /** One line per input this well took from the imported input set while it also holds a computed
+   *  curve of the same name. Not a degradation: the outcome is not changed by it. */
+  input_notes: string[];
 }
 
 export interface RunDegradation {

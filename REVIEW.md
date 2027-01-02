@@ -23723,3 +23723,30 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Look at a core point series in a header**: its mark is a small diamond, as the plugs
       are drawn in the track.
 - [ ] **Press the track-header button** (full, compact, titles only): each mode still works.
+
+## Module pane: an input taken from the Input log set over a computed curve of the same name is said (2027-01-02)
+
+A run that names an imported Input log set takes a curve that set holds from the set, whatever
+else carries the name. That rule is unchanged. On a field well the delivery held a PHIE of an
+earlier interpretation, a saturation run took it in place of the PHIE just computed, and
+nothing on screen said so. Now it is said, before the run and after it.
+
+- [ ] **Open a saturation module on a well whose delivery holds a PHIE and which also has a
+      computed PHIE.** Choose the delivery as Input log set and PHIE as the input. Under the
+      input, in the warning colour: PHIE will be taken from that log set and not the computed
+      PHIE, the two ways out (write the computed curve under a different name, or choose a
+      different Input log set), and the wells it applies to.
+- [ ] **Turn Sources off.** The line stays: it is a warning, not a note.
+- [ ] **Set Input log set back to the current values, or choose an input the delivery does
+      not hold.** The line goes.
+- [ ] **Run with the delivery as Input log set.** The pane's outcome line ends with the same
+      sentence in the past tense and the number of wells. Open Processing: those wells are
+      listed as warned, with that sentence.
+- [ ] **Check the numbers did not move.** The run writes what it wrote before this change: the
+      delivery's curve was used, on the delivery's depths. Nothing is refused.
+- [ ] **Look at the counts.** Clean, degraded and failed in the pane are counted as before. A
+      run whose only remark is this one now reads "Done with warnings" in the Processing panel,
+      because that panel lists only warned and failed wells. Say if you would rather it stayed
+      "Done" there.
+- [ ] **Run a workflow whose step takes such an input.** The Processing panel says the same for
+      that well. The Workflow Builder pane itself shows no warning before the run: not done here.

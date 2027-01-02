@@ -48,6 +48,150 @@ pub struct ModuleInputAvailability {
     pub error: Option<String>,
 }
 
+/// One input a run on an imported log set takes from that set while a well also holds a computed
+/// curve of the same name. The run is right to do so - naming an input set means its curves win -
+/// and nothing on screen said which of the two was used. This is what the pane shows beside the
+/// input before a run.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct InputSetOverComputed {
+    /// The manifest LogIn argument.
+    pub argument: String,
+    pub curve: String,
+    /// The imported set's name as stored.
+    pub log_set: String,
+    /// The scoped wells where both hold the name.
+    pub well_ids: Vec<String>,
+    /// The warning, worded once in Rust for the pane and the run result alike.
+    pub note: String,
+}
+
+/// Per well, the names (upper case) that BOTH the named imported input set and the computed store
+/// hold, with the set's name as stored. Empty when no input set is named, when the name is a
+/// computed log set on the well (the reader then never uses the imported frame), or when nothing
+/// is held twice.
+///
+/// One statement for the whole project, and the computed names are made distinct before they are
+/// compared: asked once per well, a lookup in a computed store of a hundred million rows is what
+/// turned a two-minute run into an eighty-minute one.
+pub(crate) type HeldByBoth = HashMap<String, HashMap<String, String>>;
+
+pub(crate) fn names_held_by_input_set_and_computed(
+    conn: &Connection,
+    input_set: Option<&str>,
+) -> Result<HeldByBoth, String> {
+    let mut held = HeldByBoth::new();
+    let Some(set_name) = input_set.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(held);
+    };
+    // The two conditions of `held` are the reader's own (`equations::fetch_curve_frame_from_set`):
+    // no computed log set of this name on the well, and the set holds the exact mnemonic.
+    let mut statement = conn
+        .prepare(
+            "WITH held AS (
+                 SELECT DISTINCT m.well_id, upper(m.mnemonic) AS name, m.set_name
+                 FROM curve_meta m
+                 WHERE upper(m.set_name) = upper(?1)
+                   AND NOT EXISTS (SELECT 1 FROM log_sets s
+                                   WHERE s.well_id = m.well_id AND upper(s.set_name) = upper(?1))
+             )
+             SELECT CAST(h.well_id AS VARCHAR), h.name, h.set_name
+             FROM held h
+             JOIN (SELECT DISTINCT well_id, upper(curve_name) AS name FROM computed_curves
+                   WHERE upper(curve_name) IN (SELECT name FROM held)) c
+               ON c.well_id = h.well_id AND c.name = h.name",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map(duckdb::params![set_name], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        })
+        .map_err(|error| error.to_string())?;
+    for row in rows {
+        let (well_id, name, stored_set) = row.map_err(|error| error.to_string())?;
+        held.entry(well_id).or_default().insert(name, stored_set);
+    }
+    Ok(held)
+}
+
+/// The inputs of one well a run takes from the imported input set over a computed curve of the
+/// same name: (argument, curve, set as stored). A computed-only input is never among them, because
+/// it is never answered from an imported set (`equations::fetch_computed_only_aligned`).
+fn inputs_taken_from_set_over_computed(
+    spec: &modules::ModuleSpec,
+    log_args: &[(String, String)],
+    held: Option<&HashMap<String, String>>,
+) -> Vec<(String, String, String)> {
+    let Some(held) = held else { return Vec::new() };
+    log_args
+        .iter()
+        .filter(|(argument, _)| {
+            !spec.args.iter().any(|arg| &arg.name == argument && arg.computed_only)
+        })
+        .filter_map(|(argument, curve)| {
+            let upper = curve.trim().to_uppercase();
+            held.get(&upper).map(|set| (argument.clone(), upper, set.clone()))
+        })
+        .collect()
+}
+
+/// Worded once, for the pane before a run and for the per-well report after it. It names both
+/// controls that change which curve is used. The Processing panel picks its advice line by words
+/// in a message, so this one says "taken" and "different" where the plainer words would send it
+/// to the advice for an unreadable file or a busy database. In the pane the line sits under its
+/// input; in a report it does not, so there it begins with the input's name.
+pub(crate) fn set_over_computed_note(argument: &str, curve: &str, set: &str, ran: bool) -> String {
+    let (lead, verb) = if ran { (format!("input {argument}: "), "was") } else { (String::new(), "will be") };
+    format!(
+        "{lead}{curve} {verb} taken from log set {set}, not the computed {curve}. To use the computed one, write it under a different name (Output curves of its module) or choose a different Input log set."
+    )
+}
+
+/// Read-only check for the module pane: which chosen inputs the named imported set would answer
+/// while a scoped well also holds a computed curve of that name. One row per input, with the wells
+/// it applies to. It changes nothing about which curve a run uses.
+pub fn module_input_set_conflicts(
+    db: &Mutex<Connection>,
+    module: &str,
+    well_ids: &[String],
+    log_inputs: &HashMap<String, String>,
+    input_set: Option<&str>,
+) -> Result<Vec<InputSetOverComputed>, String> {
+    let spec = modules::list_modules()
+        .into_iter()
+        .find(|candidate| candidate.name == module)
+        .ok_or_else(|| format!("unknown module '{module}'"))?;
+    let conn = db.lock().map_err(|_| "database busy".to_string())?;
+    let held = names_held_by_input_set_and_computed(&conn, input_set)?;
+    let mut found: Vec<InputSetOverComputed> = Vec::new();
+    // Only the wells that hold a name twice are resolved at all.
+    for well_id in well_ids.iter().filter(|well_id| held.contains_key(*well_id)) {
+        let log_args = resolved_log_args_for_well(
+            &conn,
+            well_id,
+            &spec,
+            log_inputs,
+            input_set,
+            None,
+            &HashSet::new(),
+        )?;
+        for (argument, curve, set) in
+            inputs_taken_from_set_over_computed(&spec, &log_args, held.get(well_id))
+        {
+            match found.iter_mut().find(|row| row.argument == argument && row.curve == curve) {
+                Some(row) => row.well_ids.push(well_id.clone()),
+                None => found.push(InputSetOverComputed {
+                    note: set_over_computed_note(&argument, &curve, &set, false),
+                    argument,
+                    curve,
+                    log_set: set,
+                    well_ids: vec![well_id.clone()],
+                }),
+            }
+        }
+    }
+    Ok(found)
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct DespikeContaminationIssue {
     pub well_id: String,
@@ -90,6 +234,10 @@ pub struct ModuleRunResult {
     pub error: Option<String>,
     pub outcome: ModuleRunOutcome,
     pub degradations: Vec<modules::RunDegradation>,
+    /// One line per input this well took from the imported input set while it also holds a
+    /// computed curve of the same name ([`set_over_computed_note`]). Not a degradation: the run
+    /// did what naming an input set means, so the outcome is not changed by it.
+    pub input_notes: Vec<String>,
 }
 
 impl ModuleRunResult {
@@ -101,6 +249,7 @@ impl ModuleRunResult {
             error: Some(error),
             outcome: ModuleRunOutcome::Failed,
             degradations: Vec::new(),
+            input_notes: Vec::new(),
         }
     }
 
@@ -112,6 +261,7 @@ impl ModuleRunResult {
             error: None,
             outcome: ModuleRunOutcome::Skipped,
             degradations: Vec::new(),
+            input_notes: Vec::new(),
         }
     }
 }
@@ -2606,8 +2756,12 @@ pub fn run_workflow_module_into(
     // fact, and the wells below run under rayon where each lock acquisition would contend.
     // The declared CLASS curves (SB-MLA-055) are read in the same lock and for the same reason —
     // per WELL, because a facies curve exists on the wells that were clustered and not on others.
-    let (depth_unit, class_by_well) = {
+    let (depth_unit, class_by_well, held_by_both) = {
         let conn = db.lock().unwrap();
+        // Which names the imported input set and the computed store both hold, per well: read
+        // once here and only looked up per well. A failed check costs the note, never the run.
+        let held_by_both =
+            names_held_by_input_set_and_computed(&conn, req.input_set.as_deref()).unwrap_or_default();
         // The formation order is the project's, not a well's: made (or extended) once here, so
         // every well of the run reads one list and no well's read has to write.
         if req.module == crate::formation::MODULE {
@@ -2643,7 +2797,7 @@ pub fn run_workflow_module_into(
                 Some((w.clone(), v.join(",")))
             })
             .collect();
-        (unit, map)
+        (unit, map, held_by_both)
     };
 
     // The names this run will write, decided ONCE. Every input to the decision — the manifest, the
@@ -2677,6 +2831,8 @@ pub fn run_workflow_module_into(
             /// present only for modules that declare BADHOLE. "Nobody looked" is a value here,
             /// never silence.
             badhole_record: Option<String>,
+            /// Inputs taken from the imported input set over a computed curve of the same name.
+            input_notes: Vec<String>,
         },
     }
 
@@ -2698,6 +2854,7 @@ pub fn run_workflow_module_into(
         precondition_violations: Vec<modules::PreconditionViolation>,
         scientific_answered: bool,
         badhole_record: Option<String>,
+        input_notes: Vec<String>,
     }
 
     /// Did the run answer ANYWHERE? An output map that is present but entirely MISSING is a run
@@ -2800,6 +2957,14 @@ pub fn run_workflow_module_into(
                     )?;
                     Ok((depth, logs, input_units, params, defaulted_parameters, log_args))
                 })?;
+                let input_notes: Vec<String> = inputs_taken_from_set_over_computed(
+                    &spec,
+                    &log_args,
+                    held_by_both.get(well_id.as_str()),
+                )
+                .iter()
+                .map(|(argument, curve, set)| set_over_computed_note(argument, curve, set, true))
+                .collect();
 
                 // Optional bad-hole (or any flag) mask. Resolve it BEFORE the module runs so
                 // flagged samples can be excluded from the module's INPUTS, not just its
@@ -3167,6 +3332,7 @@ pub fn run_workflow_module_into(
                     precondition_violations,
                     scientific_answered,
                     badhole_record,
+                    input_notes,
                 })
             };
 
@@ -3179,6 +3345,7 @@ pub fn run_workflow_module_into(
                     precondition_violations,
                     scientific_answered,
                     badhole_record,
+                    input_notes,
                 }) => Outcome::Computed {
                     depth,
                     outputs,
@@ -3187,6 +3354,7 @@ pub fn run_workflow_module_into(
                     precondition_violations,
                     scientific_answered,
                     badhole_record,
+                    input_notes,
                 },
                 Err(e) => Outcome::Failed(e),
             };
@@ -3199,31 +3367,36 @@ pub fn run_workflow_module_into(
                         scientific_answered,
                         degradations,
                         precondition_violations,
+                        input_notes,
                         ..
                     } if *scientific_answered
                         && degradations.is_empty()
-                        && precondition_violations.is_empty() =>
+                        && precondition_violations.is_empty()
+                        && input_notes.is_empty() =>
                     {
                         p.finish_item(well_id, crate::jobs::ItemState::Ok, None)
                     }
+                    // The panel lists only wells that are warned or failed, so an input taken from
+                    // the input set over a computed curve of the same name is a warning there: it
+                    // is the one place a per-well line can say so.
                     Outcome::Computed {
                         scientific_answered,
                         degradations,
                         precondition_violations,
+                        input_notes,
                         ..
-                    } if *scientific_answered => {
-                        p.finish_item(
-                            well_id,
-                            crate::jobs::ItemState::Warned,
-                            Some(run_warning_message(
+                    } => {
+                        let mut parts = input_notes.clone();
+                        if !*scientific_answered {
+                            parts.push("no finite output".into());
+                        } else if !(degradations.is_empty() && precondition_violations.is_empty()) {
+                            parts.push(run_warning_message(
                                 &req.module,
                                 degradations,
                                 precondition_violations,
-                            )),
-                        )
-                    }
-                    Outcome::Computed { .. } => {
-                        p.finish_item(well_id, crate::jobs::ItemState::Warned, Some("no finite output".into()))
+                            ));
+                        }
+                        p.finish_item(well_id, crate::jobs::ItemState::Warned, Some(parts.join("; ")))
                     }
                     Outcome::Failed(e) => {
                         p.finish_item(well_id, crate::jobs::ItemState::Failed, Some(e.clone()))
@@ -3441,6 +3614,7 @@ pub fn run_workflow_module_into(
                 degradations,
                 precondition_violations,
                 scientific_answered,
+                input_notes,
                 ..
             } => {
                 if outputs.is_empty() {
@@ -3465,6 +3639,7 @@ pub fn run_workflow_module_into(
                         ),
                         outcome: ModuleRunOutcome::Failed,
                         degradations: degradations.clone(),
+                        input_notes: input_notes.clone(),
                     }
                 } else if let Some(e) = &set_err {
                     ModuleRunResult::failed(well_id.clone(), e.clone())
@@ -3489,6 +3664,7 @@ pub fn run_workflow_module_into(
                             ModuleRunOutcome::Degraded
                         },
                         degradations: degradations.clone(),
+                        input_notes: input_notes.clone(),
                     }
                 }
             }
@@ -3505,6 +3681,146 @@ mod tests {
     use crate::ingest;
     use sha2::{Digest, Sha256};
     use std::collections::HashMap;
+
+    /// **An input a run takes from the imported input set, while the well also holds a computed
+    /// curve of the same name, is said: beside the input before the run, and in the well's line
+    /// of the report after it.** Which curve is read does not change, and nothing is refused.
+    ///
+    /// Found on a field well whose delivery held porosity and saturation curves of an earlier
+    /// interpretation over its upper part. A saturation run that named the delivery as its input
+    /// set took the delivery's porosity, not the one a module had just computed, wrote only where
+    /// the delivery had values, and nothing on screen said which of the two it had used.
+    ///
+    /// Both sides. A name only the input set holds gives no note, and neither does a name held
+    /// twice where the run names no input set or where that name is a computed log set on the
+    /// well: a check that warned on every run with an input set fails here. And the noted run
+    /// wrote the delivery's values on the delivery's depths, so a change that made the warning
+    /// go away by reading the computed curve fails too.
+    #[test]
+    fn an_input_taken_from_the_input_set_over_a_computed_curve_of_the_same_name_is_said_and_any_other_is_not() {
+        let conn = Connection::open_in_memory().unwrap();
+        db::create_schema(&conn).unwrap();
+        let standard = [1000.0f32, 1001.0, 1002.0];
+        let delivered = [1000.0f32, 1000.5, 1001.0, 1002.0, 1003.0];
+        // Every well: its own log, and a delivery DELIV holding GRN = 20 (clean) on its own depths.
+        let add_well = |name: &str| -> String {
+            let id = uuid::Uuid::new_v4();
+            db::insert_well(&conn, id, name, None, None, None).unwrap();
+            db::insert_standard_curves_as_opened_project(&conn, id, standard.to_vec(), vec![60.0; 3], vec![f32::NAN; 3], vec![f32::NAN; 3], vec![f32::NAN; 3], vec![f32::NAN; 3], vec![f32::NAN; 3]).unwrap();
+            let wid = id.to_string();
+            let grn = db::upsert_curve_meta(&conn, &wid, "DELIV", "GRN", Some("GAPI"), Some("GR"), Some("fixture"), None).unwrap();
+            db::insert_curve_samples(&conn, &grn, &delivered, &[20.0; 5]).unwrap();
+            conn.execute(
+                "INSERT INTO import_sets (well_id, set_name, declared_sampling_style, effective_sampling_style, sampling_verified) VALUES (?1, 'DELIV', 'CONTINUOUS_IRREGULAR', 'CONTINUOUS_IRREGULAR', true)",
+                duckdb::params![wid],
+            )
+            .unwrap();
+            wid
+        };
+        let both = add_well("SANDI-BOTH");
+        let set_only = add_well("SANDI-SET-ONLY");
+        let computed_set = add_well("SANDI-COMPUTED-SET");
+        // Two of them also hold a computed GRN = 120 (shale).
+        for wid in [&both, &computed_set] {
+            equations::write_computed_curves_batch(&conn, wid, &standard, &[("GRN", &[120.0; 3][..])]).unwrap();
+        }
+        // And on one of those, DELIV is also the name of a computed log set: the reader then never
+        // uses the imported frame, so the delivery's GRN is not what a run takes.
+        let custody = test_run_custody();
+        let spec = ancestry::complete_curve_run_spec(&conn, &computed_set, "DELIV", "TEST_FIXTURE", &custody, &[], None, serde_json::json!({}), ancestry::AncestryZoneScope::WholeWell, &["OTHER".to_string()]).unwrap();
+        let (set_id, _) = ancestry::create_complete_log_set(&conn, &computed_set, &spec).unwrap();
+        ancestry::write_computed_curves_with_ancestry(&conn, &computed_set, &standard, &[("OTHER", &[0.1, 0.2, 0.3])], &set_id).unwrap();
+
+        let dbm = Mutex::new(conn);
+        let wells = vec![both.clone(), set_only.clone(), computed_set.clone()];
+        let log_inputs: HashMap<String, String> = HashMap::from([("GR".into(), "GRN".into())]);
+        let request = |input_set: Option<&str>, output_set: &str| RunModuleRequest {
+            module: "vsh_gr".into(),
+            well_ids: wells.clone(),
+            log_inputs: log_inputs.clone(),
+            params: HashMap::from([("GR_MA".into(), 20.0), ("GR_SH".into(), 120.0)]),
+            opts: HashMap::new(),
+            output_set: Some(output_set.into()),
+            input_set: input_set.map(str::to_string),
+            custody: test_run_custody(),
+        };
+        let vsh = |well_id: &str| -> (i64, f64) {
+            let conn = dbm.lock().unwrap();
+            conn.query_row(
+                "SELECT count(*), max(value) FROM computed_curves WHERE well_id = ?1 AND curve_name = 'VSH'",
+                duckdb::params![well_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+        };
+
+        // Before the run: the pane's check names the one input, on the one well, and both controls.
+        let before = module_input_set_conflicts(&dbm, "vsh_gr", &wells, &log_inputs, Some(" deliv ")).unwrap();
+        assert_eq!(before.len(), 1, "{before:?}");
+        assert_eq!(
+            (before[0].argument.as_str(), before[0].curve.as_str(), before[0].log_set.as_str(), &before[0].well_ids),
+            ("GR", "GRN", "DELIV", &vec![both.clone()]),
+        );
+        assert_eq!(before[0].note, set_over_computed_note("GR", "GRN", "DELIV", false));
+        assert!(before[0].note.contains("will be taken from log set DELIV"), "{}", before[0].note);
+        assert!(before[0].note.contains("Output curves") && before[0].note.contains("Input log set"), "the note names the control for each way out");
+        assert!(module_input_set_conflicts(&dbm, "vsh_gr", &wells, &log_inputs, None).unwrap().is_empty(), "no input set named, nothing to say");
+        assert!(
+            module_input_set_conflicts(&dbm, "vsh_gr", &wells, &HashMap::new(), Some("DELIV")).unwrap().is_empty(),
+            "an input the set does not answer is not warned about",
+        );
+
+        // The run, reporting into the Processing panel's job as the application's run does.
+        let registry = crate::jobs::new_registry();
+        let progress = crate::jobs::register(
+            &registry,
+            uuid::Uuid::new_v4(),
+            "Module",
+            "vsh_gr",
+            vec![(both.clone(), "SANDI-BOTH".into()), (set_only.clone(), "SANDI-SET-ONLY".into()), (computed_set.clone(), "SANDI-COMPUTED-SET".into())],
+            std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            true,
+        );
+        progress.running(3);
+        let results = run_workflow_module_into(&dbm, &crate::reader_pool::ReaderPool::new(), &request(Some("DELIV"), "NOTED"), None, None, Some(&progress));
+        assert!(results.iter().all(|result| result.error.is_none()), "nothing is refused: {results:?}");
+        let said = set_over_computed_note("GR", "GRN", "DELIV", true);
+        assert_eq!(results[0].input_notes, vec![said.clone()], "said once for the one input");
+        assert!(results[1].input_notes.is_empty(), "a name only the input set holds: {:?}", results[1].input_notes);
+        assert!(results[2].input_notes.is_empty(), "DELIV is a computed log set on this well: {:?}", results[2].input_notes);
+        assert_eq!(results[0].outcome, results[1].outcome, "a note is not a degradation");
+        let job = crate::jobs::list(&registry).pop().unwrap();
+        let line = |well_id: &str| job.items.iter().find(|item| item.key == well_id).unwrap();
+        assert_eq!(line(&both).state, crate::jobs::ItemState::Warned, "the panel lists only warned and failed wells");
+        assert!(line(&both).message.as_deref().unwrap_or("").contains(&said), "{:?}", line(&both).message);
+        for quiet in [&set_only, &computed_set] {
+            assert!(!line(quiet).message.as_deref().unwrap_or("").contains("taken from log set"), "{:?}", line(quiet).message);
+        }
+        // The Processing panel picks its advice line by these words; the note must not be sent
+        // to the advice for an unreadable file or a busy database.
+        for word in [" read ", "another", "column", "format", "missing", "lock"] {
+            assert!(!said.contains(word), "the note says '{word}'");
+        }
+
+        // Which curve is read did not change: the delivery's clean GRN on the delivery's five
+        // depths where the set was named on an imported frame, the computed shale GRN elsewhere.
+        let (rows, highest) = vsh(&both);
+        assert_eq!(rows, 5, "written on the delivery's depths");
+        assert!(highest < 0.01, "the delivery's GRN = 20 was used: VSH {highest}");
+        assert!(vsh(&computed_set).1 > 0.99, "the computed GRN = 120 was used where DELIV is a computed log set");
+
+        // No input set named: the computed curve is used, and there is nothing to say.
+        let plain = run_workflow_module(&dbm, &request(None, "PLAIN"));
+        assert!(plain.iter().all(|result| result.input_notes.is_empty()), "{plain:?}");
+        assert!(plain[0].error.is_none(), "{:?}", plain[0].error);
+        assert!(vsh(&both).1 > 0.99, "the computed GRN = 120 was used");
+
+        // A chain step goes through this same run, with its own output set in hand, so it says
+        // the same thing in the same place; the run path holds one statement of the check.
+        let source = include_str!("workflow.rs").replace("\r\n", "\n");
+        let production = source.split("\nmod tests").next().unwrap();
+        assert_eq!(production.matches("names_held_by_input_set_and_computed(&conn, ").count(), 2, "asked once by the pane's check and once per run, never per well");
+    }
 
     /// AUDIT-2026-08-20 finding 50(b). The generic runner had grown four - measured five -
     /// special cases reached by matching a module NAME on the run path, which is the one dispatch

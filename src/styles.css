@@ -8256,6 +8256,15 @@ input[type="number"].num-editing:focus {
 .module-outputs-warn[hidden] {
   display: none;
 }
+/* Under an input: the chosen Input log set answers this name while a selected well also holds a
+   computed curve of the same name. A warning about the state the pane is in, so it is never
+   behind the Sources switch. */
+.module-input-warn {
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
 
 .module-footer {
   display: flex;
