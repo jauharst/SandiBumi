@@ -2499,10 +2499,8 @@ under these rules.
   operation, restated in the wells' unit, not parameters of the rock.
 - **The Condition modules share one output name** (`GR_C`), so a chapter's numbers are read
   straight after its own run, before the next chapter replaces the curve.
-- **Not redone yet:** `normalize` and `gr_normalize` (a whole-well percentile pair is the wrong
-  window on wells that end in radioactive basement; they go with the Prep book, against the
-  study's own normalized gamma ray). The crossplot pictures of `electrofacies` and
-  `perm_transform` are not retaken and those chapters do not show them.
+- **Not redone yet:** the crossplot pictures of `electrofacies` and `perm_transform`; those
+  chapters do not show them.
 
 - **A tool chapter's picture is taken on the well that holds what the picture shows.** Well A
   has no neutron log under the standard name below 4261 ft, so its cored sand shows no
@@ -2576,6 +2574,22 @@ under these rules.
   narrows every module run to it (the outcome line read "1 clean" where five wells were
   meant), and a tool pane left in the log view's window sits in front of the log view in
   every picture. Restart the application, close the extra tabs, unpin, then run.
+- **Depth Shift and Splice take their depth in METRES on every project**
+  (`convert_depth(.., DepthUnit::Metres, ..)` in both modules; the pane prints "m"). On the
+  field wells, whose depths are in feet, 2 typed as a shift is 6.56 ft and 5300 typed as a
+  splice depth is below every well; both runs end clean. The chapters type 0.6096 and
+  1615.44, keep the mistaken run as the warning, and give the check that catches it (the
+  shifted curve against the log two feet up; each side of the splice against its curve).
+  **This is the opposite of the Condition and Frame modules**, whose windows are in the
+  project's depth unit: read the unit the pane prints beside a depth field before typing.
+- **A normalization is compared with the delivered normalized curve before it is believed.**
+  The module maps whole-well percentiles onto the pair; on wells that end in radioactive
+  basement the high percentile is basement and the result is half the study's slope. The
+  chapter shows that run and says how to give the module the right population. The pair
+  (71 and 244 gAPI) is read off the project, never chosen in a chapter.
+- **Two spellings of one formation are two formations.** The stored order holds Upper TAF
+  (10) and Upper Talang Akar (11), because four wells abbreviate the name and the fifth
+  spells it out. The Formation Code chapter says so and does not rename a top.
 - **A chapter on the field wells adds no zone parameter.** The Zones chapter reads the
   precedence rule off the study's own rows (a well-wide M beside a formation's own M) and
   does not press Set.
@@ -2587,8 +2601,10 @@ Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `
 `tool_histogram`, `tool_crossplot`, `tool_vega`, `tool_pickett`, `tool_correlation`,
 `tool_sandimin`, `tool_statistics`, `tool_zones`, `tool_data_sets`, `tool_inspector`,
 `tool_versions`, `tool_db_inspector`, `tool_sql_query`, `tool_processing_history`, `tool_hfu`,
-`tool_lorenz`, and of the Prep book `ftemp_grad`, `precalc`, `badhole`, `gr_hole_corr`,
-`rhob_hole_corr`, `nphi_env_corr`, `condflag`.
+`tool_lorenz`, the whole Prep book (`ftemp_grad`, `precalc`, `badhole`, `gr_hole_corr`,
+`rhob_hole_corr`, `nphi_env_corr`, `condflag`, `nphimat`, `gascorr`, `log_predict`,
+`depth_shift`, `splice`, `formation_code`, and the pointer chapter `gr_normalize`) and
+`normalize`.
 
 ## A pane shows fields, not notes (2026-12-31)
 

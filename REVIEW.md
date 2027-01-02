@@ -23657,6 +23657,27 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: the rest of the Prep book and Normalize are on the field wells (2027-01-03)
+
+- [ ] **Open the Depth Shift and Splice chapters.** Both fields are in metres on a feet
+      project: 2 typed as a shift moved the curve 6.56 ft, and 5300 typed as a splice depth
+      put the splice below every well; both runs ended clean. The chapters type 0.6096 and
+      1615.44 and show the check. Say whether these two fields should follow the project's
+      depth unit instead.
+- [ ] **Open the Normalize chapter.** With the study's pair (71 and 244 gAPI) on whole-well
+      P3 and P97, wells A and C come out with half the slope of the delivered GRN, because
+      their P97 is basement. The chapter says the module has no reference window and how to
+      work round it. Say whether Normalize should take a window.
+- [ ] **Open the Neutron Matrix Conversion chapter.** The tool family is left at the shipped
+      TNPH and the chapter says it is a pick to confirm. Say which tool these neutrons are.
+- [ ] **Open the Gas Correction chapter.** Density raised at 0, 5, 24, 73 and 179 samples in
+      wells A to E; well A, which tested gas, gets none because its neutron stops above the
+      Upper TAF and the gate is the crossover flag.
+- [ ] **Open the Synthetic Log chapter.** RMS difference from the density log 0.05 to 0.09
+      g/cc in-well; the chapter says that is not a blind score.
+- [ ] **Open the Formation Code chapter.** 23 names in the stored order; Upper TAF is 10 and
+      Upper Talang Akar is 11. Say whether the two names should be made one in the tops.
+
 ## Guidebook: the first seven Prep chapters are on the field wells (2027-01-03)
 
 - [ ] **Open the Formation Temperature chapter.** The study's line (79.4 degF, 0.03133

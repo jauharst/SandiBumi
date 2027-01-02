@@ -1,0 +1,68 @@
+[
+ {
+  "chapter": "splice",
+  "title": "Splice Curves",
+  "well": "D",
+  "scale": 200,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Splice field",
+   "tracks": [
+    {
+     "title": "GR / GR_EC / GR_SPL",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#97a58f",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_EC",
+       "color": "#3d7fa6",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_SPL",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 300,
+       "line_dash": "dash"
+      }
+     ]
+    }
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "GR above 5300 ft and GR_EC at and below it at every sample; SPLICE_DEPTH is in metres (1615.44)",
+  "fields": {
+   "SPLICE_DEPTH": "1615.44",
+   "TOP_CURVE": "GR",
+   "BOT_CURVE": "GR_EC",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Guide example: the raw gamma ray above 5300 ft and the hole-corrected one below, typed in metres as the pane asks (1615.44)"
+  },
+  "pictures": [
+   {
+    "file": "guide-splice-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-splice-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  }
+ }
+]

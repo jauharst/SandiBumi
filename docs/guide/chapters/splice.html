@@ -1,6 +1,5 @@
 <!-- Authored walkthrough for the splice guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: both sides verified sample-exact. -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -20,65 +19,77 @@ splice rather than being hidden at a bed boundary where a step looks
 geological.</p>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE.</p>
 
 <ul>
-  <li><b>SPLICE_DEPTH 1530&nbsp;m</b>, demonstrated by splicing the raw gamma
-    ray (above) onto its hole-corrected version (below), a stand-in for two
-    runs of the same tool. There is no shipped default because the depth is a
-    fact about your two runs' overlap, not a convention.</li>
-  <li>The verification is sample-exact, run live: above 1530&nbsp;m the
-    spliced curve differs from the top curve by <b>0.00000</b> at every
-    sample, and at and below by <b>0.00000</b> from the bottom curve. A
-    splice either reproduces its inputs exactly on each side or something is
-    wrong; there is no partial credit.</li>
+  <li><b>SPLICE_DEPTH 1615.44</b>: 5300&nbsp;ft. Like the shift of the Depth Shift chapter,
+    <b>this field is in metres whatever the project's depth unit</b>, and the pane prints
+    the unit beside it.</li>
+  <li><b>TOP_CURVE GR</b> and <b>BOT_CURVE GR_EC</b>: the recorded gamma ray above the
+    depth and the hole-corrected one of the GR Hole-Size Correction chapter at and below
+    it. The output takes the top curve's name, GR_SPL.</li>
 </ul>
+
+<p>The depth is a demonstration: one value for five wells. A real splice depth is picked
+per well, inside a thick bed that both runs logged.</p>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Overlay both runs in a log view and choose the splice depth inside
-    their overlap, in rock both runs read cleanly.</li>
   <li>Open <b>Petrophysics ▸ Data Prep ▸ Splice Curves</b>.</li>
-  <li>Select the top curve, the bottom curve, and the depth.</li>
+  <li>Enter the splice depth in metres and choose the curve for each side.</li>
   <li>Fill the custody line and press <b>Run Splice Curves</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-splice-pane.png"
-       alt="The Splice Curves pane with the two runs and the depth" />
-  <figcaption>Two curves and one depth. The output takes the top curve's name
-    with a splice suffix.</figcaption>
+       alt="The Splice Curves pane with a depth in metres and the two curves" />
+  <figcaption>A depth and two curves. Above the depth the first curve, at and below it the second.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Check both sides in the <b>SQL Query</b> panel; each maximum
-absolute difference should be exactly zero:</p>
+<p><b>5 clean</b>, and the check is exact on both sides:</p>
 
-<pre class="equations">SELECT MAX(ABS(sp.value - s.gr))
-FROM computed_curves sp
-JOIN standard_curves s ON sp.well_id = s.well_id AND sp.depth = s.depth
-WHERE sp.curve_name = 'GR_SPL' AND sp.depth &lt; 1530</pre>
+<pre class="equations">well    above 5300 ft   equal to GR   at or below 5300 ft   equal to GR_EC
+A           7545          7545              687                  687
+B           8227          8227                0                    0
+C           9617          9617                0                    0
+D           7898          7898             4887                 4887
+E          15600         15600             4125                 4125</pre>
+
+<p>Wells B and C end above 5300&nbsp;ft, so their spliced curve is the top curve
+throughout, which is right and worth knowing before the curve is used as if it were
+corrected.</p>
+
+<p>The run was first made with <b>5300</b> typed, as if the field were in feet. It ends
+"5 clean" too. 5300&nbsp;m is below every well, so the spliced curve was the recorded
+gamma ray at every sample and the bottom curve was never used. The check that caught it is
+the one above: below the splice depth the curve did not equal GR_EC.</p>
 
 <figure>
   <img src="../img/guide-splice-result.png"
-       alt="The Splice Curves run reporting three clean wells" />
-  <figcaption>Above the depth the top run, below it the bottom run, both
-    reproduced exactly.</figcaption>
+       alt="The Splice Curves run on well D with the recorded, the corrected and the spliced gamma ray" />
+  <figcaption>Well D from the Upper TAF top at 1:200: GR, GR_EC and GR_SPL (dashed). The splice depth, 5300 ft, is at the foot of the picture; above it the dashed curve lies on GR.</figcaption>
 </figure>
+
+<pre class="equations">SELECT w.well_name,
+  COUNT(*) FILTER (WHERE c.depth &gt;= 5300) AS below,
+  COUNT(*) FILTER (WHERE c.depth &gt;= 5300 AND ABS(c.value - e.value) &lt; 0.0001) AS is_bottom_curve
+FROM computed_curves c JOIN wells w ON w.well_id = c.well_id
+JOIN computed_curves e ON e.well_id = c.well_id AND e.curve_name = 'GR_EC' AND e.depth = c.depth
+WHERE c.curve_name = 'GR_SPL' AND c.value IS NOT NULL GROUP BY 1 ORDER BY 1</pre>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>Zoom the log view to the splice depth after running. A visible step
-    there is real information: the two runs disagree about the same rock, and
-    the disagreement belongs to normalization or calibration, not to the
-    splice.</li>
-  <li>A splice asserts the two runs are on the same depth reference. If the
-    boundary that should be continuous jumps at the splice, depth-shift the
-    mis-depthed run first (previous chapter), then splice.</li>
-  <li>Splicing curves of different physical meaning (a raw and an
-    environmentally corrected run, as in this demonstration) is fine for
-    display and wrong for interpretation; interpret from one consistent
-    treatment on both sides.</li>
+  <li><b>Type the depth in metres.</b> A depth typed in feet on a feet project puts the
+    splice 3.28 times too deep, usually below the well, and the run does not object.</li>
+  <li>Pick the depth inside a thick bed both runs logged, so a calibration difference shows
+    as a step in a bed and not at a boundary where a step looks geological.</li>
+  <li>Count both sides after the run. A side with no samples means the depth is outside
+    the well.</li>
+  <li>Normalize or correct the two runs before splicing them, not after: a spliced curve
+    hides which part came from which run.</li>
 </ul>

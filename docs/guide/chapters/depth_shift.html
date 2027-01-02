@@ -1,6 +1,5 @@
-<!-- Authored walkthrough for the depth_shift guidebook chapter. Numbers
-     captured live from the sandboxed app on the SANDI-* example wells
-     (2026-08-26), second pass: the sign convention verified both ways. -->
+<!-- Authored walkthrough for the depth_shift guidebook chapter. Numbers captured
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -21,65 +20,74 @@ different block shifts, which is how a cable-stretch profile that grows with
 depth is applied in practice.</p>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE.</p>
 
 <ul>
-  <li><b>SHIFT +2&nbsp;m</b>, demonstrated on the gamma ray. Run live: the
-    depth of the well's gamma-ray maximum moves by <b>+1.981&nbsp;m</b>, the
-    nearest grid multiple of the true 2&nbsp;m at this 0.152&nbsp;m sampling,
-    which is itself a lesson: a shifted-and-regridded feature lands on the
-    grid, so verify against the grid step, not the decimal you typed.</li>
-  <li>What changes with <b>SHIFT −2&nbsp;m</b>, run live: the same feature
-    moves <b>−1.981&nbsp;m</b>, shallower. The sign convention is the one
-    thing people get wrong with depth shifts, and it is cheap to verify this
-    way before shifting anything that matters.</li>
+  <li><b>SHIFT 0.6096</b>: two feet deeper. <b>The field is in metres whatever the
+    project's depth unit</b>, and the pane prints the unit beside it. On these wells, whose
+    depths are in feet, two feet is typed as 0.6096.</li>
+  <li><b>CURVE GR</b>: the log to move. The output is named after it, GR_DS.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Measure the mismatch first: pick one sharp boundary visible on both
-    the reference curve and the mis-depthed one, and read the depth
-    difference in a log view.</li>
   <li>Open <b>Petrophysics ▸ Data Prep ▸ Depth Shift</b>.</li>
-  <li>Select the curve and enter the shift, positive to move its features
-    deeper.</li>
+  <li>Enter the shift in metres, positive for deeper, and choose the curve.</li>
   <li>Fill the custody line and press <b>Run Depth Shift</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-depthshift-pane.png"
-       alt="The Depth Shift pane with the shift entered" />
-  <figcaption>One signed number. The original curve is never touched; the
-    shifted copy appears beside it.</figcaption>
+       alt="The Depth Shift pane with a shift in metres and the curve to move" />
+  <figcaption>One number and one curve. The unit beside the number is metres on every project.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Overlay the shifted curve on the reference in a log view:
-the boundary you measured should now sit at the same depth on both. The
-SQL Query version of the same check, comparing the depth of a
-distinctive feature before and after:</p>
+<p><b>5 clean</b>. The check is exact: at every sample of every well, GR_DS at a depth is
+the gamma ray from two feet above it.</p>
 
-<pre class="equations">SELECT (SELECT depth FROM computed_curves
-        WHERE curve_name = 'GR_DS' ORDER BY value DESC LIMIT 1)
-     - (SELECT depth FROM standard_curves ORDER BY gr DESC LIMIT 1)</pre>
+<pre class="equations">well    samples   equal to GR two feet up
+A         8232        8232
+B         8227        8227
+C         9617        9617
+D        12785       12785
+E        19725       19725</pre>
+
+<p>Two feet is four samples on wells A to D (0.5&nbsp;ft sampling) and eight on well E
+(0.25&nbsp;ft), so the shifted values land on samples and nothing is interpolated. A shift
+that is not a whole number of samples is interpolated linearly between the two nearest,
+and that smooths the curve slightly: a sharp peak loses height.</p>
+
+<p>The run was first made with <b>2</b> typed, as if the field were in feet. It also ends
+"5 clean". The curve it writes is moved by two metres, 6.56&nbsp;ft, and equals the
+gamma ray from two feet above at no sample at all. Nothing in the outcome says so; the
+overlay does.</p>
 
 <figure>
   <img src="../img/guide-depthshift-result.png"
-       alt="The Depth Shift run reporting three clean wells" />
-  <figcaption>The feature moved by the stated shift, deeper for positive.</figcaption>
+       alt="The Depth Shift run on well D with the gamma ray and its shifted copy" />
+  <figcaption>Well D below the Upper TAF top at 1:200: GR and GR_DS, the same curve two feet apart.</figcaption>
 </figure>
+
+<pre class="equations">SELECT w.well_name, COUNT(*) AS samples,
+       COUNT(*) FILTER (WHERE ABS(c.value - s.value) &lt; 0.001) AS equal
+FROM computed_curves c JOIN wells w ON w.well_id = c.well_id
+JOIN curve_meta k ON k.well_id = c.well_id AND k.set_name = 'LQC' AND k.mnemonic = 'GR'
+JOIN curve_samples s ON s.curve_id = k.curve_id AND ABS(s.depth - (c.depth - 2)) &lt; 0.01
+WHERE c.curve_name = 'GR_DS' GROUP BY 1 ORDER BY 1</pre>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>A rigid shift fixes a rigid mismatch. If the mismatch grows with depth
-    (cable stretch), one number is wrong somewhere; use per-zone SHIFT
-    overrides to apply a stepped profile.</li>
-  <li>For core-to-log depth work there is a dedicated tool (Data ▸ Core ▸
-    Register Depth) that correlates rather than asks you for the number; this
-    module is for curve-to-curve run mismatches.</li>
-  <li>Shift before interpretation, not after: every module that combines
-    curves assumes they agree on depth, and a saturation computed from a
-    mis-depthed resistivity is wrong in a way no later shift repairs.</li>
+  <li><b>Type the shift in metres.</b> A shift typed in feet on a feet project is 3.28
+    times too large and the run does not object.</li>
+  <li>Overlay the shifted curve on the reference log before using it: the two should lock
+    at the bed boundaries the shift was picked on.</li>
+  <li>A shift is a statement about one run. Shift every curve of that run by the same
+    amount, or the curves of one tool string stop agreeing with each other.</li>
+  <li>For core, use Shift Core and Register Depth instead: they move the plugs and the
+    measurements made on them together.</li>
 </ul>

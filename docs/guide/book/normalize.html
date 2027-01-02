@@ -508,9 +508,8 @@
 RANGE: the same map from the curve's own MIN and MAX
 MEAN_SD: OUT = (x − mean)/sd·REF_SD + REF_MEAN
 SPACE = LOG: mapped in log10 and inverted afterwards; non-positive samples become MISSING</pre>
-<!-- Authored walkthrough for the normalize guidebook chapter. Numbers re-measured
-     live on the SANDI-* example wells (2026-08-27, guide_measure harness),
-     second pass: the refusal, the derived pair, and the anchor sensitivity. -->
+<!-- Authored walkthrough for the normalize guidebook chapter. Numbers captured
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -539,98 +538,94 @@ whose chapter now points here.</p>
 </ul>
 
 <h2>The picks and why: the refusal comes first</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE.</p>
 
-<p>The reference pair ships absent on purpose, and running without one is
-refused before the module runs (0 clean, 3 failed, each well reporting the
-missing parameter by name):</p>
+<p>Leave the reference pair blank and the run stops on every well, in these words:</p>
 
-<pre class="equations">normalize did not run: REF_LOW is not set for this run. REF_LOW and
-REF_HIGH must both be set - the reference pair IS the normalization, and
-there is no value that is right in two fields. Take it from this field's own
-multi-well distribution, or from a reference well, and use the same pair for
-every well. REF_LOW is required when OPT_METHOD = TWO_POINT. Source:
-normalization parameters (precondition ref_low.required_when_two_point)</pre>
+<pre class="equations">normalize did not run: REF_LOW is not set for this run. REF_LOW and REF_HIGH must
+both be set - the reference pair IS the normalization, and there is no value that
+is right in two fields. Take it from this field's own multi-well distribution, or
+from a reference well, and use the same pair for every well. REF_LOW is required
+when OPT_METHOD = TWO_POINT.</pre>
 
 <figure>
   <img src="../img/guide-normalize-refused.png"
-       alt="The Normalize run refusing with the reference pair absent" />
-  <figcaption>A pair from one basin is the wrong reference in another, and
-    normalized output looks plausible either way, so the module refuses to
-    guess.</figcaption>
+       alt="The Normalize pane with the reference pair left blank and the run failed on five wells" />
+  <figcaption>No pair, no run: 0 clean, 0 degraded, 5 failed, and the reason in the Processing panel.</figcaption>
 </figure>
 
-<p>Deriving the pair is one query in the read-only SQL Query
-pane, over the field's pooled distribution:</p>
-
-<pre class="equations">SELECT round(quantile_cont(gr, 0.03), 2), round(quantile_cont(gr, 0.97), 2)
-FROM standard_curves WHERE NOT isnan(gr)</pre>
-
-<p>which on these wells gives <b>43.18 / 112.37&nbsp;gAPI</b>, the
-walkthrough's reference pair. On a real study, compute it over a common
-reference interval containing comparable rock, and then use the same pair for
-every well in the study, which is the entire point.</p>
-
 <ul>
-  <li><b>P_LOW 3, P_HIGH 97</b> (shipped): where each well's distribution is
-    anchored. Run live, what changes when the anchors move to P5/P95 with the
-    same reference pair: each well's P3/P97 lands at 42.45 to 42.73 and
-    112.87 to 112.91 instead of exactly on the pair, because the anchors now
-    sit inside the tails and the mapped extremes overshoot the reference
-    values. Anchor choice and reference pair are one decision made in two
-    places; report both.</li>
+  <li><b>REF_LOW 71 and REF_HIGH 244</b> gAPI: the pair the study's own normalized gamma
+    ray maps onto. It is read from the project, not chosen here: the delivered GRN of each
+    well is an exact straight line of its raw gamma ray, and the saved normalization of
+    well E states the two targets.</li>
+  <li><b>P_LOW 3 and P_HIGH 97</b> (shipped): the percentiles of each well's own curve that
+    are mapped onto the pair.</li>
+  <li><b>OPT_METHOD TWO_POINT, OPT_SPACE LINEAR, CURVE GR</b>. The output is GR_N.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Open <b>Petrophysics ▸ Condition ▸ Normalize</b> and select the
-    curve.</li>
-  <li>Derive the field reference pair (query above, or an agreed reference
-    well) and enter REF_LOW and REF_HIGH, citing the derivation in the
-    custody line.</li>
-  <li>Press <b>Run Normalize</b>.</li>
+  <li>Open <b>Petrophysics ▸ Condition ▸ Normalize</b>.</li>
+  <li>Choose the method and the curve, and enter the reference pair.</li>
+  <li>Fill the custody line and press <b>Run Normalize</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-normalize-pane.png"
-       alt="The Normalize pane before the reference pair is entered" />
-  <figcaption>The reference fields ship empty. What goes in them is the
-    study's decision, recorded with its source.</figcaption>
+       alt="The Normalize pane with the two-point method and the study's reference pair" />
+  <figcaption>The pair is the normalization. The percentiles say which two points of each well are moved onto it.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>, and the verification is beautifully strict: after the run,
-every well's P3/P97 of the normalized curve reads <b>exactly 43.18 /
-112.37</b>, the reference pair, to the decimal. That coincidence across wells
-is the definition of normalized, and the same query per well is the QC:</p>
+<p><b>5 clean</b>, and the module did exactly what it says: in every well the 3rd
+percentile of GR_N is 71.00 and the 97th is 244.00. Whether that is the normalization the
+field needs is another question, and the delivered curve answers it:</p>
 
-<pre class="equations">SELECT w.well_name,
-       round(quantile_cont(c.value, 0.03), 2), round(quantile_cont(c.value, 0.97), 2)
-FROM computed_curves c JOIN wells w ON w.well_id = c.well_id
-WHERE c.curve_name = 'GR_N' AND NOT isnan(c.value)
-GROUP BY w.well_name</pre>
+<pre class="equations">well   whole-well P3 and P97 of GR   this run's line        the study's line       median difference
+A          62.0    406.4              0.502 x GR + 39.8     0.848 x GR - 1.4        14.2 gAPI
+C          40.9    376.1              0.516 x GR + 49.9     0.981 x GR + 9.2        10.6 gAPI
+D          45.7    249.0              0.851 x GR + 32.1     0.767 x GR + 27.4       11.8 gAPI</pre>
+
+<p>Same pair, different lines. In wells A and C this run halves the gamma ray (slope 0.5)
+where the study leaves it almost as logged. The reason is the 97th percentile: these
+wells end in radioactive basement, so the whole-well P97 is near 400&nbsp;gAPI, a basement
+reading, and the module maps it onto the number meant for a shale. The study took its
+percentiles inside a reference window above the basement. The module has no window: it
+takes the percentiles of everything the run is given.</p>
 
 <figure>
   <img src="../img/guide-normalize-result.png"
-       alt="The Normalize run reporting three clean wells" />
-  <figcaption>Three wells, one scale: the anchors of every normalized well
-    coincide on the reference pair.</figcaption>
+       alt="The Normalize run on well D with the raw, the normalized and the delivered normalized gamma ray" />
+  <figcaption>Well D below the Upper TAF top: GR, GR_N and the delivered GRN (dashed), about 12 gAPI apart at the median.</figcaption>
 </figure>
+
+<p>Two ways to give the module the right population: a mask that blanks the interval that
+must not count (the result is then missing there as well), or the Equation Editor, with
+the two percentiles read from a histogram of the reference window and the line written
+out, which is how well E's saved normalization is stored. Either way the pair stays one
+pair for the field.</p>
+
+<pre class="equations">SELECT w.well_name, quantile_cont(c.value, 0.03) AS p3, quantile_cont(c.value, 0.97) AS p97
+FROM computed_curves c JOIN wells w ON w.well_id = c.well_id
+WHERE c.curve_name = 'GR_N' AND c.value IS NOT NULL GROUP BY 1 ORDER BY 1</pre>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>These example wells were already consistent (per-well P3/P97 within
-    0.4&nbsp;gAPI before normalizing); a study that needs this module will
-    see spreads of tens of gAPI, and the after-run coincidence check matters
-    all the more.</li>
-  <li>Mask the run to a common reference interval so every well's percentiles
-    are measured over comparable rock; a well whose logged section is mostly
-    sand anchors its P97 on the wrong population.</li>
-  <li>Normalized output always looks plausible, including when the pair is
-    wrong for the basin. That is why the pair is refused rather than
-    defaulted, and why the custody line asks where yours came from.</li>
+  <li><b>The percentiles are taken over everything the run reads.</b> A well that ends in
+    basement, salt, coal or casing puts that rock into the high or the low percentile.
+    Look at the histogram of the curve before trusting a percentile of it.</li>
+  <li>One pair for the field. A pair per well is not a normalization; it is a rescaling
+    that removes the differences normalization exists to keep.</li>
+  <li>Normalized output always looks plausible. Check it against an independent log: the
+    shale of a normalized gamma ray should be the rock the density and neutron call
+    shale.</li>
+  <li>RANGE maps the curve's own minimum and maximum and is set by single samples; use it
+    only on a curve already despiked.</li>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>

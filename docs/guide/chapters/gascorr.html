@@ -1,6 +1,5 @@
 <!-- Authored walkthrough for the gascorr guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: clean-workspace captures, per-control sensitivity. -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -23,69 +22,92 @@ the others: lighter fluid means more porosity, more porosity means different
 saturation, different saturation means different fluid density.</p>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE.</p>
 
 <ul>
-  <li><b>SG_GAS 0.65</b>: gas specific gravity (air = 1). This is what the
-    real-gas step turns into a density. Run live on these wells: at 0.65 the
-    median GASDEN is <b>0.102&nbsp;g/cc</b> at reservoir conditions; at 0.8 (a
-    richer gas) it rises to <b>0.136&nbsp;g/cc</b>, and the largest density
-    correction shrinks slightly (+0.1392 to +0.1357&nbsp;g/cc), because denser
-    gas means less mass was missing from the reading in the first place.</li>
-  <li><b>A 1, M 2, N 2, RW 0.127&nbsp;ohmm</b>: the Archie constants the
-    saturation leg uses. Keep them consistent with the saturation chapter's
-    picks for the same rocks; here RW is the water-zone value the RtC
-    calibration fit on these wells.</li>
-  <li><b>OPT_GATE FLAGGED</b> (shipped): correct only where the gas-crossover
-    flag from Data Conditioning Flags is set. The alternative corrects
-    everywhere the arithmetic moves, which invents gas in shales.</li>
+  <li><b>RHO_MA 2.65 and RHO_FL 1</b> (shipped): quartz and fresh water.</li>
+  <li><b>SG_GAS 0.65</b>: the gas gravity every saved parameter set of these wells
+    holds. The pane ships it blank.</li>
+  <li><b>A 1, M 1.8, N 1.8</b>: the wells' own well-wide values in the Zones pane. What is
+    typed in the pane is only the fallback; a formation with its own M or N is read from
+    its own row.</li>
+  <li><b>OPT_RW MEASURED</b>, with RWS and RWT left blank in the pane: each well's water
+    resistivity and the temperature it was measured at are zone parameters (9.6, 5.9 or
+    15.4&nbsp;ohmm at 25&nbsp;degC, by well), and the run reads them from there.</li>
+  <li><b>OPT_GATE FLAGGED</b> (shipped) with <b>GAS_FLAG XOVER_FLAG</b>: the correction is
+    applied only where the Data Conditioning Flags chapter marked a crossover.</li>
+  <li><b>FTEMP and FPRESS</b> are given FTEMP_PC and FPRESS_PC. Like the neutron
+    correction, this module takes temperature and pressure only from a curve this
+    application computed.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Run Pre-Calculation and Data Conditioning Flags first if you have not:
-    this pane resolves FTEMP, FPRESS and XOVER_FLAG from computed curves.</li>
-  <li>Open <b>Petrophysics ▸ Data Prep ▸ Gas Correction (density, iterated)</b>.</li>
-  <li>Set the gas gravity and the Archie constants; leave the gate on
-    FLAGGED.</li>
+  <li>Run Pre-Calculation and Data Conditioning Flags first.</li>
+  <li>Open <b>Petrophysics ▸ Data Prep ▸ Gas Correction</b>, enter the gas gravity and
+    the saturation parameters, and choose how the water resistivity is stated.</li>
   <li>Fill the custody line and press <b>Run Gas Correction (density, iterated)</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-gascorr-pane.png"
-       alt="The Gas Correction pane with the gas gravity and Archie constants" />
-  <figcaption>The pane asks for the fluid and the Archie constants; the
-    environment comes from Pre-Calculation's curves.</figcaption>
+       alt="The Gas Correction pane with the gas gravity, the saturation parameters and the gate" />
+  <figcaption>The gate decides where the correction acts; everything else decides how much.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Exactly <b>265 samples</b> were corrected, the same 265 the
-crossover flag marks, which is the gate doing its job. The largest correction
-adds <b>+0.139&nbsp;g/cc</b> to the measured density. Verify the gate
-correspondence in the SQL Query pane:</p>
+<p>The run reports <b>5 degraded</b>, and the count of what it touched is small:</p>
 
-<pre class="equations">SELECT COUNT(*) FROM computed_curves g
-JOIN standard_curves s ON g.well_id = s.well_id AND g.depth = s.depth
-WHERE g.curve_name = 'RHOB_GC' AND g.value - s.rhob > 1e-6</pre>
+<pre class="equations">well    flagged samples   density raised   largest raise (g/cc)   gas density (g/cc)
+A              0                0              -                      -
+B             11                5            0.0947                 0.067
+C             24               24            0.1625                 0.091
+D            118               73            0.2878                 0.093
+E            190              179            0.2300                 0.092</pre>
+
+<p>Outside the flagged samples RHOB_GC is RHOB. Inside them the density is raised by
+0.08 to 0.14&nbsp;g/cc at the median, which is five to nine porosity units taken off a
+density porosity. The gas density is what a 0.65 gravity gas weighs at each sample's
+pressure and temperature; it is written so the reader can check that the correction is
+made with a plausible gas.</p>
+
+<p>"Degraded" has one cause here, printed in the Processing panel for each well: a
+calculated value was limited to the range 0 to 1, at 51, 99, 93, 344 and 369 samples in
+wells A to E. The record does not name the output that was limited; a saturation above 1, in
+water-bearing or shaly rock read with one water resistivity for the whole well, is the
+usual cause. The samples are reported, not hidden.</p>
 
 <figure>
   <img src="../img/guide-gascorr-result.png"
-       alt="The Gas Correction run reporting three clean wells" />
-  <figcaption>265 corrected samples, matching the crossover flag exactly.
-    Outside the gate RHOB_GC equals the measured RHOB.</figcaption>
+       alt="The Gas Correction run on well D with the crossover, the corrected density and the gate flag" />
+  <figcaption>Well D below the Upper TAF top: the crossover shading, RHOB and RHOB_GC, the porosity from the corrected density, and the flag that gates the correction.</figcaption>
 </figure>
+
+<p>Well A shows the limit of a gate. Its neutron log stops above the Upper TAF, so the
+crossover flag has nothing to work with in the deep section, no sample is flagged, and no
+sample is corrected, although that well tested gas. A gas correction gated on crossover
+corrects only the gas a neutron log saw.</p>
+
+<pre class="equations">SELECT w.well_name, COUNT(*) FILTER (WHERE c.value - s.value &gt; 0.0005) AS raised,
+       MAX(c.value - s.value) AS largest
+FROM computed_curves c JOIN wells w ON w.well_id = c.well_id
+JOIN curve_meta k ON k.well_id = c.well_id AND k.set_name = 'LQC' AND k.mnemonic = 'RHOB'
+JOIN curve_samples s ON s.curve_id = k.curve_id AND s.depth = c.depth
+WHERE c.curve_name = 'RHOB_GC' GROUP BY 1 ORDER BY 1</pre>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>GASDEN is the sanity check: a reservoir gas density outside roughly 0.05
-    to 0.25&nbsp;g/cc means the pressure, temperature or gravity picks are
-    off.</li>
-  <li>The correction direction is one-way: it adds density. If corrected
-    porosity still looks too high in a known gas sand, revisit the crossover
-    threshold upstream rather than the constants here.</li>
-  <li>Downstream porosity modules should read RHOB_GC where you trust the
-    repair; the measured RHOB stays untouched, so both interpretations remain
-    available.</li>
+  <li><b>The gate is the result.</b> Count the flagged samples per well before reading the
+    corrected density, and look for wells where the flag could not be evaluated at all.</li>
+  <li>Convert the neutron's matrix convention before the crossover flag is built (the
+    Neutron Matrix Conversion chapter); a limestone neutron in sandstone moves the gate by
+    about four porosity units.</li>
+  <li>OPT_GATE EVERYWHERE applies the iteration to every sample. Use it only on an interval
+    known to be gas-bearing; in water sands it solves for a gas that is not there.</li>
+  <li>The corrected density is for porosity. Feed RHOB_GC to the density porosity by name,
+    and keep the recorded RHOB for everything that must see the log as logged.</li>
 </ul>
