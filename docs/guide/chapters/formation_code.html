@@ -1,0 +1,107 @@
+<!-- Authored walkthrough for the formation_code guidebook chapter. Written
+     2027-01-02 with the module. The order and the numbers quoted for the
+     example wells were read from a live run on the SANDI-* example project. -->
+
+<h2>What this is and when to reach for it</h2>
+
+<p>Formation Code writes one curve, FORMATION: at each depth, the number of
+the formation that depth lies in. A formation has the same number in every
+well of the project, whatever depth it lies at there.</p>
+
+<p>Reach for it when something has to know which formation a sample is in and
+cannot read your tops: a prediction in ML Models, a crossplot coloured by
+formation, a class track beside the logs.</p>
+
+<p>The case it was built for is a prediction that uses depth as an input.
+Depth tells a model two things at once: how compacted the rock is, and,
+indirectly, which formation it is looking at. The second reading is wrong in
+a well on an uplifted block, where a formation sits far shallower than in the
+wells the model learned from. Give the model FORMATION as an input and it no
+longer has to guess.</p>
+
+<h2>How the numbers are made</h2>
+
+<p>A formation here is a zone: the interval from one top down to the next.
+The numbers follow one order for the whole project, shallow to deep, and the
+order is read from the wells' own sequences, not from depths:</p>
+
+<ul>
+  <li>A formation comes before another when it is the shallower of the two in
+    most of the wells that hold both.</li>
+  <li>Two formations that no well holds together have no sequence to read.
+    Only those are placed by their average top depth.</li>
+  <li>Names are compared without regard to capitals or spacing, so
+    "Upper Sand" and "UPPER SAND" are one formation.</li>
+</ul>
+
+<p>Depth is deliberately not compared between wells. Ordered by average depth,
+the deep formation of an uplifted well would be filed among the shallow ones,
+which is the mistake the curve exists to remove.</p>
+
+<p><b>A number, once given, stays.</b> The order is worked out on the first run
+and kept with the project. A formation that appears later, in a new well or
+after a top is added, takes the next number after the last one, wherever it
+lies. Working the order out again would move numbers, and a curve written last
+month in another well, or a model fitted on it, would then mean something else
+with nothing to say so.</p>
+
+<h2>The picks and why</h2>
+
+<ul>
+  <li><b>Formation order: KEEP</b> (the default). Use it every time except
+    the one below.</li>
+  <li><b>Formation order: REBUILD</b> orders every formation again from the
+    zones as they are now. Choose it when the stored order no longer reads
+    shallow to deep, for instance after many formations were added late.
+    Then run Formation Code on every well again and refit any model that
+    read FORMATION, because the numbers may have moved.</li>
+  <li><b>A curve of the log set to write on.</b> The curve is written at the
+    depths of this input. Its values are not used. Pick a curve that spans the
+    interval you want coded, and pick the run's input log set when the
+    prediction will read that set.</li>
+</ul>
+
+<h2>Step by step</h2>
+
+<ol>
+  <li>Give each well its zones: <b>Petrophysics ▸ Zones…</b>, then
+    <b>From Tops</b>.</li>
+  <li>Open <b>Petrophysics ▸ Data Prep ▸ Formation Code</b>.</li>
+  <li>Choose the wells under RUN ON, fill the custody line and press
+    <b>Run Formation Code</b>.</li>
+  <li>In <b>ML Models</b>, add FORMATION to Input curves. A pane that was
+    already open offers the new curve without being reopened.</li>
+</ol>
+
+<h2>Reading the result</h2>
+
+<p>FORMATION is a class curve. In the log view, set its fill to <b>Facies
+blocks</b> in Layout properties and it draws one coloured block per formation;
+the blocks change at your tops, so the tops beside it say which block is
+which. On a crossplot, choose it under <b>Color</b> and each formation takes
+its own colour.</p>
+
+<p>The three example wells hold the same three zones, so the run gives
+MENTARI 0, LESTARI 1 and PURNAMA 2 in each of them. Of the 1185 depths of the
+three wells, 945 lie in a zone and carry a number; the 240 above the first top
+carry none.</p>
+
+<figure>
+  <img src="../img/guide-formation-result.png"
+       alt="Formation Code run on the example wells, with the FORMATION curve drawn as blocks beside the gamma ray" />
+  <figcaption>SANDI-01 after the run. The blocks change at the three tops,
+    and the depths above MENTARI are left empty.</figcaption>
+</figure>
+
+<h2>What it does not do</h2>
+
+<ul>
+  <li><b>A depth in no zone gets no value</b>, above the first top and below
+    the last base. "No formation known" is not formation 0.</li>
+  <li><b>A well with no zones is refused</b>, with the control that builds
+    them, and nothing is written for it.</li>
+  <li><b>It does not follow your tops afterwards.</b> Move or rename a top,
+    build the zones again, and run Formation Code again.</li>
+  <li><b>The number is an order, not an amount.</b> Never average it, and do
+    not read the distance between two numbers as a thickness or an age.</li>
+</ul>

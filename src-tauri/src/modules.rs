@@ -435,6 +435,7 @@ pub(crate) const METHOD_DERIVATIONS: &[(&str, DerivationClass, &str)] = &[
     ("lucia_rfn", DerivationClass::Cited, "Lucia 1995; Jennings & Lucia 2003 SPE 78740 (rocktyping.rs header; ref_rocktyping_shf.md constants, VERIFY caveat)"),
     ("pittman_rx", DerivationClass::Cited, "Pittman 1992 (rocktyping.rs:287 header; PITTMAN_TABLE1 published table in full)"),
     ("rt_cutoff", DerivationClass::Cited, "ref_rocktyping_shf.md SCutoff-based electrofacies tie-in (rocktyping.rs header)"),
+    ("formation_code", DerivationClass::InHouse, "SandiBumi formation order by precedence between the wells' own zone sequences, stored so a number once given does not move; formation.rs header and tests"),
     ("electrofacies", DerivationClass::Cited, "standard k-means (k-means++ seeding, z-scored features); SandiBumi conventions documented in facies.rs"),
     ("gmm_facies", DerivationClass::Cited, "standard Gaussian mixture (EM); conventions and parameter sourcing as electrofacies"),
     ("thin_bed_ts", DerivationClass::Cited, "Thomas & Stieber 1975 (modules.rs header); docs/PRD_v2/17_thinbed-laminated.md"),
@@ -1661,6 +1662,8 @@ pub(crate) fn run_module_with_degradations(
 pub(crate) fn class_outputs(module: &str) -> &'static [&'static str] {
     match module {
         "electrofacies" => &["FACIES"],
+        // A formation number is a name, not an amount: the mean of formations 3 and 5 is not 4.
+        "formation_code" => &["FORMATION"],
         "gmm_facies" => &["FACIES_GMM"],
         "sw_arch" | "sw_indo" | "sw_sim" => &["SW_METHOD"],
         // SB-CLY-001 (DEC-036): the provenance token curve is categorical - averaging codes
@@ -2686,6 +2689,7 @@ fn module_catalog() -> &'static [ModuleSpec] {
             crate::rocktyping::lucia_rfn_spec(),
             crate::rocktyping::pittman_rx_spec(),
             crate::rocktyping::rt_cutoff_spec(),
+            crate::formation::formation_code_spec(),
             crate::facies::electrofacies_spec(),
             crate::facies::gmm_facies_spec(),
             crate::unconventional::toc_passey_spec(),
@@ -3996,6 +4000,7 @@ pub(crate) fn module_source_digest(module: &str) -> &'static str {
             env!("SB_MODULE_DIGEST_ROCKTYPING")
         }
         "electrofacies" | "gmm_facies" => env!("SB_MODULE_DIGEST_FACIES"),
+        "formation_code" => env!("SB_MODULE_DIGEST_FORMATION"),
         "despike" | "smooth" | "clip" | "fill_gaps" | "flip" | "normalize" => {
             env!("SB_MODULE_DIGEST_CONDITION")
         }
@@ -4058,6 +4063,7 @@ fn dispatch_module(name: &str, ctx: &ModuleContext) -> Result<ModuleOutputs, Str
         "lucia_rfn" => Ok(crate::rocktyping::lucia_rfn_module(ctx)),
         "pittman_rx" => Ok(crate::rocktyping::pittman_rx(ctx)),
         "rt_cutoff" => Ok(crate::rocktyping::rt_cutoff(ctx)),
+        "formation_code" => crate::formation::formation_code(ctx),
         "electrofacies" => crate::facies::electrofacies(ctx),
         "gmm_facies" => crate::facies::gmm_facies(ctx),
         "sw_arch" => Ok(sw_arch(ctx)),

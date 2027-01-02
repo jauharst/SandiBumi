@@ -23539,3 +23539,27 @@ Vega Chart, Field Map, Log View (two), Composite Log, HFU Clustering and the Equ
   (five units, FZI 0.954 to 3.669).
 - [ ] Open **Equation Editor**. The result line reads "3/3 well(s) succeeded, 1185 rows written."
 - [ ] No retaken picture shows a folder of the machine it was taken on.
+
+## ML: the formation as an input of a prediction, written by Formation Code (2027-01-02)
+
+A new module, Petrophysics ▸ Data Prep ▸ Formation Code. It writes FORMATION, a class curve: the
+number of the formation each depth lies in, the same number for that formation in every well.
+Measured on a 48-well field study with FORMATION as a fourth input of a density prediction, the
+same 12 wells blind: blind RMSE 0.0665 to 0.0598 g/cc with XGBoost, 0.0731 to 0.0652 with KNN.
+
+- [ ] **Run Formation Code on a few wells that have zones.** The run is clean, and FORMATION
+      appears under each well. Drawn with the fill "Facies blocks", the blocks change at the
+      well's tops.
+- [ ] **The same formation has the same number in two wells where it lies at different
+      depths** (read the curve at a depth inside that formation in each well).
+- [ ] **Run it on a well with no zones.** It is refused: "no depth of this well lies in a
+      zone", with Zones pane, From Tops named. Nothing is written for that well.
+- [ ] **Add a top with a new name to one well, build its zones again and run Formation Code
+      again with Formation order KEEP.** The new formation takes the next number after the last
+      one; every other number is what it was.
+- [ ] **With the ML Models pane already open, run Formation Code, then look at Input curves.**
+      FORMATION is offered without reopening the pane.
+- [ ] **Predict a log with and without FORMATION as an input**, with a blind share. Compare the
+      blind RMSE of the two runs.
+- [ ] **A prediction that has a computed curve among its inputs writes its wells at the usual
+      speed** (a few seconds a well, not minutes).

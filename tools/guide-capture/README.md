@@ -14,7 +14,7 @@ Nothing here is part of the application or of the green gate.
 |---|---|
 | `cdp.mjs` | Talks to the application over the debug port: Tauri commands, read-only SQL, page script. Also the sandbox guard: every script stops unless the open project lies inside `GUIDE_SANDBOX`. |
 | `project.mjs` | Builds the example project: the three SANDI wells, the tops the chapters quote, core, and the neutron log's declared matrix basis. |
-| `recipes/A.json` to `E.json` | One recipe per module chapter: pane title, the values typed into its fields, the log layout beside it, its pictures, and the outcome line the chapter expects. Transcribed from the chapter text and the August pictures. |
+| `recipes/A.json` to `F.json` | One recipe per module chapter: pane title, the values typed into its fields, the log layout beside it, its pictures, and the outcome line the chapter expects. Transcribed from the chapter text and the August pictures. |
 | `build.mjs` | Turns recipes into a run list, in the order given, with the corrections recorded in it (where a chapter's text and its old picture disagreed, the text wins). |
 | `capture.mjs` | Runs a run list and writes the pictures to `<sandbox>/shots`. Prints MATCH or DIFF for each run's outcome line against the chapter's. |
 | `page.mjs` | Runs one page script and takes one picture; for pictures that are not a module pane before and after its run. |
