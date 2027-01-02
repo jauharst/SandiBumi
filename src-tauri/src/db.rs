@@ -2246,6 +2246,22 @@ pub fn declare_class_curves(conn: &Connection, well_id: &str, names: &[String], 
     Ok(())
 }
 
+/// Takes the class declaration off these curves: what was written under the name is a quantity.
+///
+/// A declaration outlives the samples it was made for. A name first written as a predicted class
+/// and then written again as a predicted quantity would keep its declaration, and a re-frame would
+/// then take the commonest value of a porosity. So a writer that knows an output is NOT a class
+/// says so, as it says which of its outputs are.
+pub fn clear_class_curves(conn: &Connection, well_id: &str, names: &[String]) -> DbResult<()> {
+    for name in names {
+        conn.execute(
+            "DELETE FROM curve_class WHERE well_id = ? AND curve_name = ?",
+            duckdb::params![well_id, name.to_uppercase()],
+        )?;
+    }
+    Ok(())
+}
+
 /// Every curve declared as a class curve on this well, upper-cased.
 ///
 /// Returned as a set for the whole well in one query rather than a per-curve lookup: the callers

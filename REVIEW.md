@@ -23576,3 +23576,25 @@ same 12 wells blind: blind RMSE 0.0665 to 0.0598 g/cc with XGBoost, 0.0731 to 0.
       blind RMSE of the two runs.
 - [ ] **A prediction that has a computed curve among its inputs writes its wells at the usual
       speed** (a few seconds a well, not minutes).
+
+## ML: a saved model writes what its fit wrote, and a predicted class is declared one (2027-01-02)
+
+Checked on a field study before the change: a saved Random Forest classifier applied to the 48
+wells its own run wrote gave the same class and probability at all 464,115 depths. Three faults
+were on the apply path beside that, and one on every class prediction.
+
+- [ ] **Fit a classifier with a name under Save model as, then press Apply to scope on its row
+      with another output name.** The two class curves are the same at every depth, and so are
+      the two `_PROB` curves.
+- [ ] **Put the predicted class on a crossplot as the colour, and its `_PROB` in a histogram.**
+      Both are drawn. Before, both were refused for having no unit.
+- [ ] **Re-frame a predicted class** (Data, Reframe). The re-framed curve holds whole class
+      numbers, not values between two classes.
+- [ ] **Fit a regression with the target transform log10 and save it; apply the saved model to
+      another output name.** Two curves are written, as by the fit: the name you gave (in the
+      target's unit) and the name with `_LOG10`. The plain one reads like the target, not like
+      its logarithm.
+- [ ] **Leave Input log set blank and apply a model that was fitted on a named set.** The result
+      says it read the model's own set, and the curve's Ancestry names that set for each input.
+- [ ] **Look at the Saved models row of a classifier that scores below the constant answer.**
+      The tag reads "not above the constant answer" with both numbers, and is not green.

@@ -69,6 +69,8 @@ export interface BlindRecord {
   n_fit_rows?: number;
   seed?: number;
   why?: string;
+  /** A classifier only: what answering the commonest class at every depth scores on the blind rows. */
+  constant_answer?: number;
 }
 
 /** One reader for every surface that shows a blind score, so the wording and the fallbacks cannot
@@ -82,6 +84,42 @@ export function readBlind(json: string | null | undefined): BlindRecord | null {
   } catch {
     return null;
   }
+}
+
+/** What a saved model's row says of its blind score, or null where it was never blind-tested.
+ *
+ *  A classifier is read against the constant answer. Found on a field study: a coal classifier at
+ *  0.9706 on blind wells wore a green "blind accuracy 0.97" on the row it is picked from, while
+ *  answering "no coal" at every depth scores 0.9757 there and the model found a fifth of the coal.
+ *  The run's own result said so; the row it is applied from did not. The constant answer is read
+ *  from the blind record, or from the run's metrics for a model saved before the record held it. */
+export function blindTagReading(
+  json: string | null | undefined,
+): { text: string; grade: "good" | "fair" | "weak" | "none"; below: boolean } | null {
+  const b = readBlind(json);
+  if (!b?.performed) return null;
+  const v = typeof b.value === "number" ? b.value : null;
+  let constant = typeof b.constant_answer === "number" ? b.constant_answer : null;
+  if (constant == null && b.metric === "accuracy") {
+    try {
+      const t = (JSON.parse(json ?? "{}") as Record<string, unknown>).accuracy_trivial_blind;
+      if (typeof t === "number") constant = t;
+    } catch {
+      // No metrics to read: the tag states the score alone, as it did.
+    }
+  }
+  if (v != null && constant != null && v <= constant) {
+    return {
+      text: `blind ${b.metric ?? ""} ${v.toFixed(4)}, not above the constant answer ${constant.toFixed(4)}`,
+      grade: "weak",
+      below: true,
+    };
+  }
+  return {
+    text: `blind ${b.metric ?? ""} ${v == null ? "—" : v.toFixed(2)}`.trim(),
+    grade: v == null ? "none" : v >= 0.7 ? "good" : v >= 0.4 ? "fair" : "weak",
+    below: false,
+  };
 }
 
 /** SB-MLA-002 + SB-MLA-004 — one entry per well that actually contributed rows to the fit.
@@ -2236,11 +2274,14 @@ export async function buildMlContent(
       const blindTag = document.createElement("span");
       blindTag.className = "ml-blind-tag";
       const b = readBlind(m.metrics_json);
-      if (b?.performed) {
-        const v = typeof b.value === "number" ? b.value.toFixed(2) : "—";
-        blindTag.textContent = `blind ${b.metric ?? ""} ${v}`.trim();
-        blindTag.dataset.grade = typeof b.value === "number" ? (b.value >= 0.7 ? "good" : b.value >= 0.4 ? "fair" : "weak") : "none";
+      const reading = blindTagReading(m.metrics_json);
+      if (b?.performed && reading) {
+        blindTag.textContent = reading.text;
+        blindTag.dataset.grade = reading.grade;
         blindTag.title =
+          (reading.below
+            ? "Answering the commonest class at every depth scores as well or better on the same rows, so this accuracy says nothing about the model.\n"
+            : "") +
           `Measured on ${b.n_blind_rows ?? "?"} row(s) in ${b.n_blind_wells ?? 0} well(s) the model was not fitted on, held back as ${b.protocol ?? "?"}.\n` +
           (b.answers_new_well
             ? "Whole wells were held back, so this is what the model does on a well it has never seen."

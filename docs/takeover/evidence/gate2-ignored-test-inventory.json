@@ -4,9 +4,9 @@
  "capture_command": "cargo test -- --list plus exact source attribute scan",
  "evidence_class": "CHARACTERIZATION",
  "evidence_note": "Ignored means not run by the default green gate. No row in this inventory is evidence that its subject passes.",
- "expected_ignored_test_count": 46,
+ "expected_ignored_test_count": 47,
  "expected_category_counts": {
-  "OPTIONAL-PACKAGE": 29,
+  "OPTIONAL-PACKAGE": 30,
   "CONTROLLED-CORPUS": 9,
   "MANUAL-ARTIFACT": 8
  },
@@ -165,6 +165,11 @@
    "tests": [
     {
      "key": "src/ml.rs|a_saved_model_applies_to_an_unseen_well_without_refitting",
+     "ignore_reason": null,
+     "bare_ignore": true
+    },
+    {
+     "key": "src/ml.rs|a_saved_model_writes_in_an_unseen_well_what_its_fit_would_have_written",
      "ignore_reason": null,
      "bare_ignore": true
     }
