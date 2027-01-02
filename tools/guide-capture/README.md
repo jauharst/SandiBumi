@@ -231,7 +231,11 @@ Redone: `tool_log_view`, `tool_histogram`, `tool_crossplot`, `tool_vega`, `tool_
 `tool_processing_history`, `tool_hfu`, `tool_lorenz`; and of the Prep book `ftemp_grad`,
 `precalc`, `badhole`, `gr_hole_corr`, `rhob_hole_corr`, `nphi_env_corr`, `condflag` (well D,
 from the Upper TAF top; run in that order, because the neutron correction reads the
-temperature of Pre-Calculation and the conditioning flags read the bad-hole flag).
+temperature of Pre-Calculation and the conditioning flags read the bad-hole flag); then
+`nphimat`, `gascorr`, `log_predict`, `depth_shift`, `splice`, `normalize` (a refused entry
+with the reference pair blank, then the run) and `formation_code` (well A at 1:5000).
+Depth Shift and Splice take their depth in metres: the recipes type 0.6096 and 1615.44 on
+these feet wells.
 
 Before a run list: no well pinned, no tool pane open in the log view's window, the
 application restarted. A recipe's `well` is matched by the start of the well's row.

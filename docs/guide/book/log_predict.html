@@ -507,9 +507,8 @@
 <pre class="equations">prediction = Σ wi·yi / Σ wi over the K nearest training samples
 wi = 1/(di + 1e-6), di = Euclidean distance in z-scored predictor space
 MAX_RAW: OUT = max(raw, synthetic), the washout rule for RHOB, since bad hole only pushes RHOB down</pre>
-<!-- Authored walkthrough for the log_predict guidebook chapter. Numbers
-     captured live from the sandboxed app on the SANDI-* example wells
-     (2026-08-26), second pass: K sensitivity, the MAX_RAW washout rule. -->
+<!-- Authored walkthrough for the log_predict guidebook chapter. Numbers captured
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -535,82 +534,90 @@ curve to the sample; if you have seen seeds on machine-learning panes, those
 belong to the clustering methods (the Electrofacies chapter), not to KNN.</p>
 
 <h2>The picks and why</h2>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE.</p>
 
 <ul>
-  <li><b>K 10</b> (shipped): how many neighbours vote. Small K follows local
-    scatter, large K smooths toward the field average. Run live on these
-    wells: dropping K to 3 changes the combined result at the margins
-    (568 raised samples against 572, maximum raise +0.059 against
-    +0.068&nbsp;g/cc, median RHOB_SYN 2.4443 against 2.4465). The prediction
-    gets rougher, not better; K buys stability against noise at the cost of
-    smearing thin beds.</li>
-  <li><b>OPT_COMBINE MAX_RAW</b>: the washout rule. Bad hole only pushes RHOB
-    down, so taking max(raw, synthetic) repairs washouts while never touching
-    a sample the tool read heavier than the model expects. SYNTHETIC writes
-    the pure prediction; FILL_MISSING keeps every measured value and fills
-    only gaps. Pick by what question the output answers.</li>
-  <li><b>Mask BADHOLE</b>: the flagged samples must not train the model, or
-    the model learns the washouts it is supposed to repair. The mask removes
-    them from training; the prediction still covers them.</li>
+  <li><b>TARGET RHOB</b> with predictors <b>GR, NPHI and DT</b>: the density is predicted
+    from the three logs that respond to the same rock and suffer differently in bad
+    hole.</li>
+  <li><b>K 10</b> (shipped): the number of neighbours that vote. A small K follows the
+    training data closely and carries its noise; a large K smooths toward the mean.</li>
+  <li><b>OPT_COMBINE SYNTHETIC</b> (shipped) writes the prediction at every depth.
+    FILL_MISSING keeps the recorded log and takes the prediction only where the log is
+    missing; MAX_RAW takes the larger of the two, the washout rule for density.</li>
+  <li><b>MASK (none)</b>: every sample with the target and all three predictors trains the
+    model. A bad-hole flag as the mask would keep washed-out density out of the training
+    set, and this chapter does not use one because the Bad-Hole chapter's flag, at the
+    shipped limits, covers half of these wells.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Run Bad-Hole QC first so the mask exists.</li>
   <li>Open <b>Petrophysics ▸ Data Prep ▸ Synthetic Log (KNN Predict)</b>.</li>
-  <li>Keep RHOB as the target with GR, NPHI, DT as predictors, set
-    OPT_COMBINE to MAX_RAW, and select BADHOLE in the Mask field.</li>
+  <li>Choose the target, up to three predictors, K and how the prediction is combined with
+    the recorded log.</li>
   <li>Fill the custody line and press <b>Run Synthetic Log (KNN Predict)</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-logpredict-pane.png"
-       alt="The Synthetic Log pane with the washout rule and mask selected" />
-  <figcaption>Target, predictors, the combine rule, and the mask that keeps
-    bad hole out of the training set.</figcaption>
+       alt="The Synthetic Log pane with density as the target and three predictors" />
+  <figcaption>One target, up to three predictors, and a rule for combining the prediction with the log.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Under MAX_RAW, <b>572 samples</b> came out above the
-measured density, and splitting them against the BADHOLE flag is the honest
-read: <b>299 sit in flagged hole</b>, where the repairs run up to
-<b>+0.068&nbsp;g/cc</b>, and <b>273 sit in good hole</b>, where the rule is
-trimming model scatter (median +0.005, at most +0.043&nbsp;g/cc). MAX_RAW
-applies everywhere the reading is lighter than the model expects, not only
-where the flag is set; the flag kept those samples out of training, and the
-combine rule then acts on the whole well. Median RHOB_SYN is
-2.447&nbsp;g/cc. Verify the split in the SQL Query pane:</p>
+<p><b>5 clean</b>. RHOB_SYN exists wherever all three predictors do, and each sample was
+predicted with its own value left out of the vote:</p>
 
-<pre class="equations">SELECT b.value AS flagged, COUNT(*), MAX(g.value - s.rhob)
-FROM computed_curves g
-JOIN standard_curves s ON g.well_id = s.well_id AND g.depth = s.depth
-JOIN computed_curves b ON b.well_id = g.well_id AND b.depth = g.depth
-  AND b.curve_name = 'BADHOLE'
-WHERE g.curve_name = 'RHOB_SYN' AND g.value - s.rhob > 1e-6
-GROUP BY b.value</pre>
+<pre class="equations">well    samples   RMS difference from RHOB (g/cc)   correlation
+A         5340        0.0861                          0.845
+B         8227        0.0822                          0.935
+C         8393        0.0526                          0.967
+D        12336        0.0729                          0.916
+E        19376        0.0935                          0.893</pre>
+
+<p>An RMS difference of 0.05 to 0.09&nbsp;g/cc is three to six porosity units. That is the
+honest size of a density predicted from three other logs, and it is why a synthetic
+density repairs a washout and does not replace a log. Well A has 5340 samples, not 8201:
+its neutron stops above the deepest formations, and a sample with a predictor missing is
+not predicted.</p>
 
 <figure>
   <img src="../img/guide-logpredict-result.png"
-       alt="The Synthetic Log run reporting three clean wells" />
-  <figcaption>The large repairs land in the flagged hole; the good-hole
-    touches are millidensity trims of model scatter.</figcaption>
+       alt="The Synthetic Log run on well D with the recorded, the synthetic and the delivered predicted density" />
+  <figcaption>Well D below the Upper TAF top: the recorded density, RHOB_SYN, and the predicted density the study delivered (dashed).</figcaption>
 </figure>
+
+<p>The study delivered a predicted density of its own (RHOB_PRED) for wells A to D. The
+two predictions differ by 0.07 to 0.10&nbsp;g/cc RMS, about as much as either differs from
+the log (the delivered one: 0.09 to 0.13). They were not made the same way, and this
+chapter's number flatters its own: a sample here is predicted from its own well's other
+samples, which always know the local rock. A prediction meant for a well with no density
+at all has to be tested on a well it never saw; that is the ML Models pane's job, with a
+blind well.</p>
+
+<pre class="equations">SELECT w.well_name, SQRT(AVG((c.value - s.value) * (c.value - s.value))) AS rms, CORR(c.value, s.value) AS r
+FROM computed_curves c JOIN wells w ON w.well_id = c.well_id
+JOIN curve_meta k ON k.well_id = c.well_id AND k.set_name = 'LQC' AND k.mnemonic = 'RHOB'
+JOIN curve_samples s ON s.curve_id = k.curve_id AND s.depth = c.depth
+WHERE c.curve_name = 'RHOB_SYN' GROUP BY 1 ORDER BY 1</pre>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>Crossplot RHOB_SYN against RHOB in good hole before trusting it in bad:
-    the good-hole cloud should hug the 1:1 line. Scatter there is the
-    prediction error you are about to inject into the washouts.</li>
-  <li>MAX_RAW is a rule about density in washouts. For a target that bad hole
-    pushes UP (neutron, sonic), the rule is wrong by construction; use
-    SYNTHETIC and mask instead.</li>
-  <li>The model trains per run on this run's wells. Predicting a well whose
-    rocks the training wells never saw is extrapolation wearing a confident
-    face; for a saved, reusable model across a field, use the ML Models
-    suite.</li>
+  <li><b>An in-well score is not a blind score.</b> Quote the RMS with how it was
+    obtained.</li>
+  <li>A rock type that is absent from the training samples is predicted as whatever it
+    most resembles. Coal and radioactive sand are the usual casualties; overlay the
+    synthetic on the log where the log is good before trusting it where the log is
+    bad.</li>
+  <li>The prediction exists only where every predictor exists. Count the samples per well
+    before assuming a hole was filled.</li>
+  <li>The combine rule decides what reaches the interpretation. SYNTHETIC replaces the log
+    everywhere, which is rarely what a repair wants.</li>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>

@@ -1,6 +1,5 @@
-<!-- Authored walkthrough for the formation_code guidebook chapter. Written
-     2027-01-02 with the module. The order and the numbers quoted for the
-     example wells were read from a live run on the SANDI-* example project. -->
+<!-- Authored walkthrough for the formation_code guidebook chapter. The order and the
+     numbers quoted were read from a live run on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -79,7 +78,7 @@ with nothing to say so.</p>
 blocks</b> in Layout properties and it draws one coloured block per formation.
 The track header lists the formations the well holds, each beside the colour
 of its blocks, and the readout at the cursor gives the number with its name
-("1 &middot; LESTARI"). On a crossplot, choose it under <b>Color</b>: each
+("10 &middot; Upper TAF"). On a crossplot, choose it under <b>Color</b>: each
 formation takes its own colour and the legend names them. A composite prints
 the same key in the track's header, in two or three columns where the track
 is wide enough.</p>
@@ -87,17 +86,25 @@ is wide enough.</p>
 <p>Twelve colours are all the blocks have, so a project of more than twelve
 formations uses a colour twice. Read the name, not the colour alone.</p>
 
-<p>The three example wells hold the same three zones, so the run gives
-MENTARI 0, LESTARI 1 and PURNAMA 2 in each of them. Of the 1185 depths of the
-three wells, 945 lie in a zone and carry a number; the 240 above the first top
-carry none.</p>
+<p>On the five field wells the run reports <b>5 clean</b>. The project's order holds 23
+formation names, from MUARA ENIM (0) to BOTTOM LOGS (22); it was made on the whole field
+study, so it holds more names than these five wells use. Well A carries twelve of them,
+from Air Benakat 1 (3) to Weathered Basement (17). Of the 68035 depths of the five wells,
+57427 lie in a zone and carry a number; the other 10608, above a well's first top or
+below its last base, carry none.</p>
+
+<p>The order also shows what a name is worth. Wells A to D call a formation Upper TAF and
+well E spells it out as Upper Talang Akar. Capitals and spacing do not matter to the
+comparison, but an abbreviation is another name, so the list holds both: Upper TAF is 10
+and Upper Talang Akar is 11. A model that reads FORMATION will treat them as two
+formations. If they are one, give the tops one name before the curve is made, and run the
+module again.</p>
 
 <figure>
   <img src="../img/guide-formation-result.png"
-       alt="Formation Code run on the example wells, with the FORMATION curve drawn as blocks beside the gamma ray" />
-  <figcaption>SANDI-01 after the run. The track header names the three
-    formations beside their colours, the blocks change at the three tops,
-    and the depths above MENTARI are left empty.</figcaption>
+       alt="Formation Code run on well A, with the FORMATION curve drawn as blocks beside the gamma ray" />
+  <figcaption>Well A at 1:5000 after the run. The track header names the well's twelve
+    formations beside their colours, in two columns, and the blocks change at the tops.</figcaption>
 </figure>
 
 <h2>What it does not do</h2>

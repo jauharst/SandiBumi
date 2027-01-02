@@ -1,0 +1,132 @@
+[
+ {
+  "chapter": "normalize",
+  "title": "Normalize",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Normalize field",
+   "tracks": [
+    {
+     "title": "GR / GR_N / GRN",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_N",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GRN",
+       "color": "#444444",
+       "min": 0,
+       "max": 300,
+       "line_dash": "dash"
+      }
+     ]
+    }
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "",
+  "fields": {
+   "OPT_METHOD": "TWO_POINT",
+   "OPT_SPACE": "LINEAR",
+   "P_LOW": "3",
+   "P_HIGH": "97",
+   "CURVE": "GR",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "The reference pair the study's normalized gamma ray maps onto (71 and 244 gAPI), on whole-well P3 and P97"
+  },
+  "pictures": [],
+  "expect": {
+   "outcome": "REF_LOW"
+  },
+  "refused": "guide-normalize-refused.png"
+ },
+ {
+  "chapter": "normalize",
+  "title": "Normalize",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Normalize field",
+   "tracks": [
+    {
+     "title": "GR / GR_N / GRN",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_N",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GRN",
+       "color": "#444444",
+       "min": 0,
+       "max": 300,
+       "line_dash": "dash"
+      }
+     ]
+    }
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "P3 71.00 and P97 244.00 of GR_N in every well; median difference from the delivered GRN 14.2, 10.6, 11.8 gAPI in wells A, C, D",
+  "fields": {
+   "OPT_METHOD": "TWO_POINT",
+   "OPT_SPACE": "LINEAR",
+   "P_LOW": "3",
+   "P_HIGH": "97",
+   "REF_LOW": "71",
+   "REF_HIGH": "244",
+   "CURVE": "GR",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "The reference pair the study's normalized gamma ray maps onto (71 and 244 gAPI), on whole-well P3 and P97"
+  },
+  "pictures": [
+   {
+    "file": "guide-normalize-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-normalize-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  }
+ }
+]

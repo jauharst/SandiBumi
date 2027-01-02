@@ -1,0 +1,60 @@
+[
+ {
+  "chapter": "depth_shift",
+  "title": "Depth Shift",
+  "well": "D",
+  "scale": 200,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide DepthShift field",
+   "tracks": [
+    {
+     "title": "GR / GR_DS",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#97a58f",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_DS",
+       "color": "#a8432f",
+       "min": 0,
+       "max": 300
+      }
+     ]
+    }
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "GR_DS equals GR from two feet above at every sample; SHIFT is in metres (0.6096)",
+  "fields": {
+   "SHIFT": "0.6096",
+   "CURVE": "GR",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Guide example: the gamma ray moved 2 ft deeper, typed in metres as the pane asks (0.6096)"
+  },
+  "pictures": [
+   {
+    "file": "guide-depthshift-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-depthshift-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  }
+ }
+]

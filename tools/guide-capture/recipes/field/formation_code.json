@@ -1,0 +1,68 @@
+[
+ {
+  "chapter": "formation_code",
+  "title": "Formation Code",
+  "well": "A",
+  "scale": 5000,
+  "goto_top": "Air Benakat 1",
+  "layout": {
+   "name": "Guide Formation field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b6b4f",
+       "min": 0,
+       "max": 300
+      }
+     ]
+    },
+    {
+     "title": "FORMATION",
+     "width_weight": 1.2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FORMATION",
+       "color": "#c67139",
+       "min": 0,
+       "max": 3,
+       "fill": "blocks"
+      }
+     ]
+    }
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "57427 of 68035 depths carry a number; well A holds codes 3 to 17",
+  "fields": {
+   "OPT_ORDER": "KEEP",
+   "REF": "GR",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Guide example: the formation of each depth, from the project's stored order"
+  },
+  "pictures": [
+   {
+    "file": "guide-formation-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-formation-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  }
+ }
+]

@@ -1,0 +1,90 @@
+[
+ {
+  "chapter": "nphimat",
+  "title": "Neutron Matrix Conversion",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Nphimat field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "NPHI / NPHI_SS / NPHI_DOL / NPHIC",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "NPHI",
+       "color": "#9aaac8",
+       "min": 0.45,
+       "max": -0.15
+      },
+      {
+       "curve_name": "NPHI_SS",
+       "color": "#1f5fb0",
+       "min": 0.45,
+       "max": -0.15
+      },
+      {
+       "curve_name": "NPHI_DOL",
+       "color": "#7b5ea7",
+       "min": 0.45,
+       "max": -0.15
+      },
+      {
+       "curve_name": "NPHIC",
+       "color": "#444444",
+       "min": 0.45,
+       "max": -0.15,
+       "line_dash": "dash"
+      }
+     ]
+    }
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "NPHI_LS equals the input; NPHI_SS minus NPHI has medians 0.0317, 0.0386, 0.0408, 0.0469, 0.0437 in wells A to E",
+  "fields": {
+   "TOOL": "TNPH",
+   "SALINITY": "FRESH",
+   "MATRIX_IN": "LS",
+   "NPHI": "NPHI",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Shipped tool chart and fresh water; the delivered neutron is taken as limestone units"
+  },
+  "pictures": [
+   {
+    "file": "guide-nphimat-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-nphimat-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  }
+ }
+]

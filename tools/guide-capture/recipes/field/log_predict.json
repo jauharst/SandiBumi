@@ -1,0 +1,86 @@
+[
+ {
+  "chapter": "log_predict",
+  "title": "Synthetic Log (KNN Predict)",
+  "well": "D",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide LogPredict field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "RHOB / RHOB_SYN / RHOB_PRED",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOB",
+       "color": "#b0a89c",
+       "min": 1.95,
+       "max": 2.95
+      },
+      {
+       "curve_name": "RHOB_SYN",
+       "color": "#a8432f",
+       "min": 1.95,
+       "max": 2.95
+      },
+      {
+       "curve_name": "RHOB_PRED",
+       "color": "#444444",
+       "min": 1.95,
+       "max": 2.95,
+       "line_dash": "dash"
+      }
+     ]
+    }
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "RMS difference from RHOB 0.0861, 0.0822, 0.0526, 0.0729, 0.0935 g/cc in wells A to E",
+  "fields": {
+   "OPT_COMBINE": "SYNTHETIC",
+   "K": "10",
+   "TARGET": "RHOB",
+   "P1": "GR",
+   "P2": "NPHI",
+   "P3": "DT",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Shipped K 10; density predicted from gamma ray, neutron and sonic"
+  },
+  "pictures": [
+   {
+    "file": "guide-logpredict-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-logpredict-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  }
+ }
+]

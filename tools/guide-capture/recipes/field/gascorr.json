@@ -1,0 +1,139 @@
+[
+ {
+  "chapter": "gascorr",
+  "title": "Gas Correction (density, iterated)",
+  "well": "D",
+  "scale": 200,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Gascorr field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "NPHI / RHOB",
+     "width_weight": 1.6,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "NPHI",
+       "color": "#1f5fb0",
+       "min": 0.45,
+       "max": -0.15,
+       "fill": "curve",
+       "fill_to": "RHOB",
+       "fill_color": "#f2cf5b",
+       "fill_color2": "#a9c0dd"
+      },
+      {
+       "curve_name": "RHOB",
+       "color": "#c8702a",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "RHOB / RHOB_GC",
+     "width_weight": 1.3,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOB",
+       "color": "#b0a294",
+       "min": 1.95,
+       "max": 2.95
+      },
+      {
+       "curve_name": "RHOB_GC",
+       "color": "#a8432f",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "PHIT_GC",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_GC",
+       "color": "#1f5fb0",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#9ab4d8"
+      }
+     ]
+    },
+    {
+     "title": "XOVER_FLAG",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "XOVER_FLAG",
+       "color": "#d9a400",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#d9a400"
+      }
+     ]
+    }
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "density raised at 0, 5, 24, 73 and 179 samples in wells A to E; clamped values at 51, 99, 93, 344 and 369",
+  "fields": {
+   "RHO_MA": "2.65",
+   "RHO_FL": "1",
+   "SG_GAS": "0.65",
+   "A": "1",
+   "M": "1.8",
+   "N": "1.8",
+   "OPT_GATE": "FLAGGED",
+   "OPT_RW": "MEASURED",
+   "RHOB": "RHOB",
+   "RT": "RT",
+   "FTEMP": "FTEMP_PC",
+   "FPRESS": "FPRESS_PC",
+   "GAS_FLAG": "XOVER_FLAG",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Gas gravity 0.65 of the saved parameter sets; a 1, m 1.8, n 1.8 and each well's water resistivity from its own zone parameters; temperature and pressure of the Pre-Calculation chapter"
+  },
+  "pictures": [
+   {
+    "file": "guide-gascorr-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-gascorr-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 5 degraded · 0 failed"
+  }
+ }
+]
