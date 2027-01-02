@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **196** of 852,
+Review sections counted toward no capability: **196** of 853,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -43,7 +43,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
 | `machine-learning` | Machine-learning models | Partially exercised | 7 / 253 | 2026-07-19 | 43 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 53 | 2026-08-13 | 13 |
-| `workflow` | Multi-well workflow chains | Not exercised | 0 / 84 | — | 17 |
+| `workflow` | Multi-well workflow chains | Not exercised | 0 / 87 | — | 18 |
 | `monte-carlo` | Monte Carlo uncertainty | Partially exercised | 2 / 46 | 2026-07-18 | 13 |
 | `field-dashboard` | Field Dashboard | Not exercised | 0 / 30 | — | 8 |
 | `cutoffs-pay` | Cutoffs, net flags and pay summaries | Not exercised | 0 / 86 | — | 21 |

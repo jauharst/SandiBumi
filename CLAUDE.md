@@ -1693,6 +1693,19 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   it there too; the Workflow Builder pane shows no warning before the run. Pinned from both
   sides, in both languages, by
   `an_input_taken_from_the_input_set_over_a_computed_curve_of_the_same_name_is_said_and_any_other_is_not`.
+- **A workflow plans its record before any step runs, and asks the imported set the same
+  question.** `chain::complete_chain_sets` knows an earlier step's output only as a name
+  (`produced`), and used to record every such input as the chain's own. Where the imported input
+  set holds that name the step reads the set's curve, so the record named the chain's curve for
+  a value that came from the delivery (reproduced: step 2 read a delivered VSH of 0.9, wrote
+  another porosity, and the record named step 1's VSH). The chain now asks
+  `ancestry::imported_set_input` first, the one function the general resolver asks too, and the
+  shale or clay quantity it checks and records is then that of the delivered curve. **Do not
+  restate those two conditions in the chain.** One case goes the other way: the chain's own log
+  set is created before any step reads, so where the output set carries the input set's name the
+  reader is never on the imported frame and the record stays the chain's own. Which curve is read
+  did not change. Pinned from both sides by
+  `a_chain_step_on_an_imported_set_records_the_sets_curve_where_the_set_holds_the_name_and_the_chains_own_where_it_does_not`.
 - **Reframe writes to the ARCHIVE only.** The ordinary write path DELETEs a curve's rows first, so a
   re-frame through it would blank the readable interpretation and report success doing it.
 - **Changing a frame is Reframe's job and cannot be a module.** A module returns a vector aligned to
