@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **196** of 852,
+Review sections counted toward no capability: **196** of 853,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -22,8 +22,8 @@ this table, so every figure above reads low by whatever those sections cover.
 | `delivery-sets` | Delivery and log sets | Not exercised | 0 / 57 | — | 10 |
 | `generic-curve-store` | Generic curve store and family resolution | Not exercised | 0 / 53 | — | 13 |
 | `data-conventions` | Depth, unit, null and encoding conventions | Partially exercised | 4 / 266 | 2026-08-13 | 83 |
-| `reframe` | Reframe and sampling alignment | Partially exercised | 1 / 62 | 2026-08-13 | 11 |
-| `conditioning` | Log conditioning and masking | Partially exercised | 1 / 129 | 2026-08-13 | 28 |
+| `reframe` | Reframe and sampling alignment | Partially exercised | 1 / 66 | 2026-08-13 | 12 |
+| `conditioning` | Log conditioning and masking | Partially exercised | 1 / 133 | 2026-08-13 | 29 |
 | `formation-temperature` | Formation-temperature curves | Not exercised | 0 / 5 | — | 2 |
 | `curve-editing` | Depth shift, splice and curve editing | Partially exercised | 5 / 9 | 2026-07-19 | 2 |
 | `array-logs` | Array-log storage and displays | Not exercised | 0 / 16 | — | 1 |
@@ -40,7 +40,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `saturation-height` | Saturation-height interpretation | Not exercised | 0 / 22 | — | 7 |
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 144 | — | 44 |
-| `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
+| `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 73 | 2026-07-18 | 14 |
 | `machine-learning` | Machine-learning models | Partially exercised | 7 / 253 | 2026-07-19 | 43 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 53 | 2026-08-13 | 13 |
 | `workflow` | Multi-well workflow chains | Not exercised | 0 / 84 | — | 17 |

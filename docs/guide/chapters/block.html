@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the block guidebook chapter. Numbers re-measured
-     live on the SANDI-* example wells (2026-08-27, guide_measure harness),
-     second pass: INTERVAL against CLASS beds, 48 values to 15. -->
+<!-- Authored walkthrough for the block guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -30,14 +30,14 @@ draw a gradient between two block values that the data never measured.</p>
 properties, MEDIAN where outliers within a bed should not vote.</p>
 
 <h2>The picks and why</h2>
-
 <ul>
-  <li>Canonical demonstration: <b>PHIE blocked over INTERVAL 2&nbsp;m
-    slices, MEAN</b>. Run live: the blocked curve carries <b>48 distinct
-    values</b> across the three wells, one per slice.</li>
+  <li>Canonical demonstration: <b>the limited density porosity
+    (PHIE_DEN_LIM) blocked over INTERVAL 6&nbsp;ft slices, MEAN</b>. Run
+    live: the blocked curve has <b>4005 blocks</b> across the four field
+    wells, one per slice.</li>
   <li>What changes under <b>CLASS beds on the FACIES curve</b>, run live: the
-    same porosity collapses to <b>15 distinct values</b>, one per facies run,
-    with boundaries where the rock changes instead of every 2&nbsp;m. Fewer,
+    same porosity collapses to <b>1181 blocks</b>, one per facies run, with
+    boundaries where the rock changes instead of every 6&nbsp;ft. Fewer,
     bigger, geologically placed blocks: this is the mode the module's own
     documentation steers toward once a checked class curve exists.</li>
 </ul>
@@ -46,31 +46,32 @@ properties, MEDIAN where outliers within a bed should not vote.</p>
 
 <ol>
   <li>Open <b>Petrophysics ▸ Frame ▸ Block (Upscale)</b>.</li>
-  <li>Pick the curve, choose what a bed is, and set the statistic.</li>
+  <li>Pick the curve, LQC as the input log set and GUIDE as the output log set, choose what a bed is, and set the
+    statistic.</li>
   <li>Fill the custody line and press <b>Run Block (Upscale)</b>.</li>
   <li>Set the output curve's Style to Blocky wherever it is displayed.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-block-pane.png"
-       alt="The Block pane with interval slicing selected" />
+       alt="The Block pane on well A with interval slicing selected" />
   <figcaption>What a bed is, and what one value per bed means: the two
     decisions the module asks for.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>, two outputs: the blocked curve and the bed index it was
+<p><b>4 clean</b>, two outputs: the blocked curve and the bed index it was
 averaged over. Count the blocks in the SQL Query pane:</p>
 
-<pre class="equations">SELECT COUNT(DISTINCT round(value, 6))
-FROM computed_curves WHERE curve_name = 'PHIE_BLK' AND NOT isnan(value)</pre>
+<pre class="equations">SELECT COUNT(DISTINCT (well_id, value))
+FROM computed_curves WHERE curve_name = 'PHIE_DEN_LIM_BLK_BED' AND NOT isnan(value)</pre>
 
 <figure>
   <img src="../img/guide-block-result.png"
-       alt="The Block run reporting three clean wells" />
-  <figcaption>48 interval blocks against 15 facies blocks: same porosity, two
-    different statements about where rock changes.</figcaption>
+       alt="The Block run reporting four clean wells" />
+  <figcaption>4005 interval blocks against 1181 facies blocks: same porosity,
+    two different statements about where rock changes.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>

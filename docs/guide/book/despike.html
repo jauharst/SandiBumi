@@ -508,9 +508,9 @@
 ABS: replace where |x − median| &gt; THRESH
 MEDIAN: every sample → window median (no test)
 RATE: replace where the change from the previous live sample exceeds MAX_RATE per depth unit</pre>
-<!-- Authored walkthrough for the despike guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: clean-workspace captures, K sensitivity. -->
+<!-- Authored walkthrough for the despike guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -540,14 +540,14 @@ follow directly:</p>
 </ul>
 
 <h2>The picks and why</h2>
-
 <ul>
-  <li><b>WINDOW 1&nbsp;m</b>: a demonstration thickness, about 6 samples at
-    this dataset's 0.15&nbsp;m sampling, wider than any one-sample spike and
-    narrower than the beds worth keeping.</li>
+  <li><b>The raw gamma ray (GR) of the four field wells</b>, read from the
+    log set LQC, sampled every 0.5&nbsp;ft.</li>
+  <li><b>WINDOW 3&nbsp;ft</b>: a demonstration thickness, 6 samples, wider
+    than any one-sample spike and narrower than the beds worth keeping.</li>
   <li><b>K 3</b> (shipped): the ordinary three-deviation convention. Run live
-    on these wells: at K&nbsp;3, <b>61 samples</b> are replaced (the largest
-    change 6.4&nbsp;gAPI); loosened to K&nbsp;6, only <b>9 samples</b> still
+    on these wells: at K&nbsp;3, <b>401 samples</b> are replaced (the largest
+    change 19.8&nbsp;gAPI); loosened to K&nbsp;6, only <b>56 samples</b> still
     read as spikes. K is the tolerance dial, and the count it controls is
     exactly the population you should eyeball before trusting it.</li>
 </ul>
@@ -556,33 +556,34 @@ follow directly:</p>
 
 <ol>
   <li>Open <b>Petrophysics ▸ Condition ▸ Despike</b>.</li>
-  <li>Pick the curve, set WINDOW below your thinnest keepable bed, and leave
-    K at 3 unless the replaced population argues otherwise.</li>
+  <li>Pick the curve, LQC as the input log set and GUIDE as the output log set, set WINDOW below your thinnest keepable bed,
+    and leave K at 3 unless the replaced population argues otherwise.</li>
   <li>Fill the custody line and press <b>Run Despike</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-despike-pane.png"
-       alt="The Despike pane with the window and K entered" />
+       alt="The Despike pane on well A with the window and K entered" />
   <figcaption>A thickness and a tolerance. The method select offers the
     Hampel test and its alternatives.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>, with <b>61 of 1185 samples replaced</b> and every one of
-them flagged. The three companion curves are the audit trail: the flag says
-which samples changed, the original-values curve says what they were, and
-together they make the operation fully reversible by inspection. Check the
-population in the SQL Query pane:</p>
+<p><b>4 clean</b>, with <b>401 of 38861 samples replaced</b> (69, 132, 82
+and 118 by well) and every one of them flagged. The three companion curves
+are the audit trail: the flag says which samples changed, the
+original-values curve says what they were, and together they make the
+operation fully reversible by inspection. Check the population in the SQL
+Query pane:</p>
 
 <pre class="equations">SELECT COUNT(*) FILTER (WHERE value = 1)
 FROM computed_curves WHERE curve_name = 'GR_C_SPK'</pre>
 
 <figure>
   <img src="../img/guide-despike-result.png"
-       alt="The Despike run reporting three clean wells" />
-  <figcaption>61 replacements, each flagged and each original value kept.</figcaption>
+       alt="The Despike run reporting four clean wells" />
+  <figcaption>401 replacements, each flagged and each original value kept.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>

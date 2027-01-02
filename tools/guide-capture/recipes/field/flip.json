@@ -1,0 +1,66 @@
+[
+ {
+  "chapter": "flip",
+  "title": "Flip Polarity",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Flip field",
+   "tracks": [
+    {
+     "title": "GR / GR_C",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_C",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 300
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "PIVOT": "75",
+   "OPT_PIVOT": "VALUE",
+   "CURVE": "GR",
+   "OPT_FLAG": "YES",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Guide example: gamma ray mirrored about 75 gAPI"
+  },
+  "pictures": [
+   {
+    "file": "guide-flip-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-flip-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "30.36 to 664.22 flips to -514.22 to 119.64",
+    "MIDRANGE pivots 357.9, 354.7, 331.1, 202.6"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE)"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names"
+ }
+]

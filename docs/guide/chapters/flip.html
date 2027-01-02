@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the flip guidebook chapter. Numbers re-measured
-     live on the SANDI-* example wells (2026-08-27, guide_measure harness),
-     second pass: the per-well pivot trap demonstrated with the pivot record. -->
+<!-- Authored walkthrough for the flip guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -29,37 +29,38 @@ scale. Sometimes that is exactly what you want for a shape-only display;
 never for anything quantitative.</p>
 
 <h2>The picks and why</h2>
-
 <ul>
-  <li><b>VALUE pivot 75</b>, demonstrated on the gamma ray (the arithmetic
-    does not care which curve it flips). Run live: GR spanning 40.21 to
-    115.60&nbsp;gAPI flips to 34.40 to 109.79, and the checks are exact:
-    2 × 75 − 115.60 = 34.40 and 2 × 75 − 40.21 = 109.79.</li>
-  <li>What changes under MIDRANGE, run live: the module's pivot-record output
-    shows each well flipped about its own number, <b>78.305, 78.365 and
-    77.335</b> for the three wells. One option, three different transforms,
-    and the record curve is how you would ever know.</li>
+  <li><b>VALUE pivot 75</b>, demonstrated on the raw gamma ray of the four
+    field wells (the arithmetic does not care which curve it flips). Run
+    live: GR spanning 30.36 to 664.22&nbsp;gAPI flips to &minus;514.22 to
+    119.64, and the checks are exact: 2 × 75 − 664.22 = −514.22 and
+    2 × 75 − 30.36 = 119.64. A mirrored gamma ray is no longer a gamma ray,
+    and the negative numbers say so.</li>
+  <li>What changes under MIDRANGE: each well flips about the middle of its
+    own range, <b>357.9, 354.7, 331.1 and 202.6</b> for the four wells. One
+    option, four different transforms, and the module's pivot-record output
+    is how you would ever know.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
   <li>Open <b>Petrophysics ▸ Condition ▸ Flip Polarity</b>.</li>
-  <li>Select the curve, choose the pivot source, and state the pivot when
-    using VALUE.</li>
+  <li>Select the curve, LQC as the input log set and GUIDE as the output log set, choose the pivot source, and state the pivot
+    when using VALUE.</li>
   <li>Fill the custody line and press <b>Run Flip Polarity</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-flip-pane.png"
-       alt="The Flip Polarity pane with a stated pivot" />
+       alt="The Flip Polarity pane on well A with a stated pivot" />
   <figcaption>The pivot source is the whole decision; the arithmetic is one
     line.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. The output curve mirrors exactly, and the companion curve
+<p><b>4 clean</b>. The output curve mirrors exactly, and the companion curve
 records the pivot actually used at every sample, which under VALUE is your
 number everywhere and under MIDRANGE or MEAN is each well's own. Verify the
 mirroring in the SQL Query pane:</p>
@@ -69,7 +70,7 @@ FROM computed_curves WHERE curve_name = 'GR_C' AND NOT isnan(value)</pre>
 
 <figure>
   <img src="../img/guide-flip-result.png"
-       alt="The Flip Polarity run reporting three clean wells" />
+       alt="The Flip Polarity run reporting four clean wells" />
   <figcaption>Shape preserved, direction reversed, pivot recorded.</figcaption>
 </figure>
 

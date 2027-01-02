@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the clip guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: clean-workspace captures, the cost of a bound inside the data. -->
+<!-- Authored walkthrough for the clip guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -31,24 +31,25 @@ they claim afterwards:</p>
 unbounded on that side, not an omission.</p>
 
 <h2>The picks and why</h2>
-
 <ul>
-  <li><b>MIN 0, MAX 200&nbsp;gAPI</b> on the gamma ray: a validity range,
-    outside anything this section can read. Run live: <b>0 samples
-    blanked</b>, and zero is the good outcome, the check confirming the
-    delivery is physically sensible.</li>
+  <li><b>MIN 0, MAX 700&nbsp;gAPI</b> on the raw gamma ray of the four field
+    wells: a validity range, outside anything this section can read (the log
+    runs 30.4 to 664.2&nbsp;gAPI). Run live: <b>0 samples blanked</b>, and
+    zero is the good outcome, the check confirming the delivery is
+    physically sensible.</li>
   <li>What changes when the bound moves inside the data, run live: MAX
-    110&nbsp;gAPI blanks <b>184 of 1185 samples</b>, 16 percent of the
-    section, all of it real shale (this gamma ray runs 40.2 to
-    115.6&nbsp;gAPI). A clip bound is a statement about what is physically
-    impossible; the moment it moves inside the observed distribution it stops
-    being QC and starts deleting rock.</li>
+    200&nbsp;gAPI blanks <b>3430 of 38861 samples</b>, 9 percent of the
+    section, all of it real rock: the radioactive sands of the deep
+    formations and the basement. A clip bound is a statement about what is
+    physically impossible; the moment it moves inside the observed
+    distribution it stops being QC and starts deleting rock.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Open <b>Petrophysics ▸ Condition ▸ Clip</b>.</li>
+  <li>Open <b>Petrophysics ▸ Condition ▸ Clip</b> and choose the curve,
+    LQC as the input log set and GUIDE as the output log set.</li>
   <li>State the validity range in the curve's own units, leaving a side empty
     if it is genuinely unbounded.</li>
   <li>Keep BLANK for validity work; choose CLAMP only for arithmetic
@@ -58,14 +59,14 @@ unbounded on that side, not an omission.</p>
 
 <figure>
   <img src="../img/guide-clip-pane.png"
-       alt="The Clip pane with the validity range entered" />
+       alt="The Clip pane on well A with the validity range entered" />
   <figcaption>A range and an action. Empty bounds are deliberate statements,
     not missing fields.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>, <b>0 blanked</b>: the whole log sits inside physical
+<p><b>4 clean</b>, <b>0 blanked</b>: the whole log sits inside physical
 validity. The flag curve exists anyway, all zeros, which is itself the
 record that the check ran. Count in the SQL Query pane:</p>
 
@@ -74,7 +75,7 @@ FROM computed_curves WHERE curve_name = 'GR_C_CLP'</pre>
 
 <figure>
   <img src="../img/guide-clip-result.png"
-       alt="The Clip run reporting three clean wells with nothing blanked" />
+       alt="The Clip run reporting four clean wells with nothing blanked" />
   <figcaption>Zero blanked is the pass verdict of a validity check, not a
     wasted run.</figcaption>
 </figure>

@@ -1,0 +1,120 @@
+[
+ {
+  "chapter": "electrofacies",
+  "title": "Electrofacies (K-means)",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Facies field",
+   "tracks": [
+    {
+     "title": "GRN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GRN",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "RHOB_ED / NPHI_ED",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOB_ED",
+       "color": "#c0392b",
+       "min": 1.95,
+       "max": 2.95
+      },
+      {
+       "curve_name": "NPHI_ED",
+       "color": "#1f5fbf",
+       "min": 0.45,
+       "max": -0.15
+      }
+     ]
+    },
+    {
+     "title": "DT_ED / SP",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DT_ED",
+       "color": "#7d3c98",
+       "min": 140,
+       "max": 40
+      },
+      {
+       "curve_name": "SP",
+       "color": "#808b8d",
+       "min": -100,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "title": "FACIES",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FACIES",
+       "color": "#bc8fae",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "K": "5",
+   "SEED": "42",
+   "OPT_STANDARDIZE": "ZSCORE",
+   "CURVE1": "GRN",
+   "CURVE2": "RHOB_ED",
+   "CURVE3": "NPHI_ED",
+   "CURVE4": "DT_ED",
+   "CURVE5": "SP",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Shipped K 5 and seed 42 on the normalized gamma ray, the edited density, neutron and sonic, and SP"
+  },
+  "pictures": [
+   {
+    "file": "guide-electrofacies-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-electrofacies-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "census 7877 / 11065 / 7106 / 7291 / 2955 over 36294 samples",
+    "class gamma-ray medians 71.7 / 82.6 / 92.0 / 147.0 / 341.2",
+    "silhouette -0.13 / 0.41 / 0.82, 468 below zero; randomness index median 33.8",
+    "K 4: 10381 / 11125 / 9573 / 5215"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE)"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names"
+ }
+]

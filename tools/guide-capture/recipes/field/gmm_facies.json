@@ -1,0 +1,109 @@
+[
+ {
+  "chapter": "gmm_facies",
+  "title": "Electrofacies (GMM, soft)",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide GMM field",
+   "tracks": [
+    {
+     "title": "GRN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GRN",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "FACIES",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FACIES",
+       "color": "#bc8fae",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    },
+    {
+     "title": "FACIES_GMM",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FACIES_GMM",
+       "color": "#bc8fae",
+       "min": 0,
+       "max": 1,
+       "fill": "blocks"
+      }
+     ]
+    },
+    {
+     "title": "FPROB",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "FPROB",
+       "color": "#b0661f",
+       "min": 0,
+       "max": 1
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "K": "5",
+   "SEED": "42",
+   "OPT_STANDARDIZE": "ZSCORE",
+   "CURVE1": "GRN",
+   "CURVE2": "RHOB_ED",
+   "CURVE3": "NPHI_ED",
+   "CURVE4": "DT_ED",
+   "CURVE5": "SP",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Same curves and seed as the k-means run so the two classifications are directly comparable"
+  },
+  "pictures": [
+   {
+    "file": "guide-gmmfacies-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-gmmfacies-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "census 8151 / 11875 / 5585 / 6952 / 3731",
+    "agreement with k-means at 32192 of 36294 samples",
+    "FPROB median 1.0, minimum 0.36, 2640 below 0.8; 0.97 median where the two disagree (4102 samples)",
+    "3420 negative silhouettes, 1212 of them in the top class"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE)"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names"
+ }
+]

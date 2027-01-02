@@ -182,7 +182,8 @@ recipe under `recipes/field/` can only be run by someone who holds that project.
 
 Redone: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `sspw`, `sw_arch`,
 `sw_indo`, `sw_sim`, `perm_wyllie_rose`, `perm_coates`, `perm_transform`, `rocktyping`,
-`lucia_rfn`, `pittman_rx`.
+`lucia_rfn`, `pittman_rx`, `despike`, `smooth`, `clip`, `fill_gaps`, `flip`, `block`,
+`bed_detect`, `electrofacies`, `gmm_facies`.
 
 ## Still to do
 

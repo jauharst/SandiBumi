@@ -1,0 +1,66 @@
+[
+ {
+  "chapter": "smooth",
+  "title": "Smooth",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Smooth field",
+   "tracks": [
+    {
+     "title": "GR / GR_C",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_C",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 300
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "WINDOW": "3",
+   "OPT_METHOD": "MEAN",
+   "CURVE": "GR",
+   "OPT_FLAG": "YES",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Guide example: a 3 ft moving mean"
+  },
+  "pictures": [
+   {
+    "file": "guide-smooth-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-smooth-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "standard deviation 83.87 to 83.20 gAPI at 3 ft; 82.09 at 10 ft",
+    "the flag reads 1 at every one of the 38861 live samples"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE)"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names"
+ }
+]

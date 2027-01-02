@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the fill_gaps guidebook chapter. Numbers re-measured
-     live on the SANDI-* example wells (2026-08-27, guide_measure harness),
-     second pass: the limit demonstrated from both sides of a real 1.22 m hole. -->
+<!-- Authored walkthrough for the fill_gaps guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -28,55 +28,53 @@ first live one below. Two rules carry the honesty:</p>
 </ul>
 
 <h2>The picks and why</h2>
-
-<p>On this dataset the porosity methods' bad-hole exclusion leaves PHIE far
-from continuous (573 of its 1185 samples are finite), and most of the
-missing stretches are wider than any limit worth entering, so they stay
-missing. One hole per well is different: 7 samples wide, from the masked
-washout, 1.22&nbsp;m live-to-live. That makes the limit's behaviour
+<p>The delivered sonic log (DT) of the four field wells has six holes. Four
+are long, 553 samples between them, far wider than any limit worth
+entering, so they stay missing. Two are short: four samples in all, in well
+A between 5015.5 and 5144.5&nbsp;ft. That makes the limit's behaviour
 demonstrable from both sides, run live:</p>
 
 <ul>
-  <li><b>MAX_GAP 1.5&nbsp;m</b> (the walkthrough pick, wider than the hole):
-    exactly those <b>21 samples filled</b> across the three wells, the curve
-    goes 573 to 594 finite, and all 21 carry the flag.</li>
-  <li><b>MAX_GAP 1&nbsp;m</b> (just under the hole): <b>0 filled</b>. Not a
-    failure, the module keeping its word: a hole wider than the stated limit
-    stays honestly missing.</li>
+  <li><b>MAX_GAP 5&nbsp;ft</b> (the walkthrough pick, wider than the short
+    holes): exactly those <b>4 samples filled</b>, the curve goes 37227 to
+    37231 live samples, and all 4 carry the flag.</li>
+  <li><b>MAX_GAP 1&nbsp;ft</b> (under the holes, which are judged
+    live-to-live): <b>0 filled</b>. Not a failure, the module keeping its
+    word: a hole wider than the stated limit stays honestly missing.</li>
 </ul>
 
 <p>The limit is therefore the whole decision: how much rock are you prepared
-to invent by drawing a straight line through it? Across a masked washout the
-honest answer is often none, which is what the 1&nbsp;m run said.</p>
+to invent by drawing a straight line through it? Across the four long holes
+the honest answer is none, which is what both runs said.</p>
 
 <h2>Step by step</h2>
 
 <ol>
   <li>Open <b>Petrophysics ▸ Condition ▸ Fill Gaps</b>.</li>
-  <li>Select the curve and state MAX_GAP as the widest hole you are willing
-    to bridge, remembering it is judged live-to-live.</li>
+  <li>Select the curve, LQC as the input log set and GUIDE as the output log set, and state MAX_GAP as the widest hole you are
+    willing to bridge, remembering it is judged live-to-live.</li>
   <li>Fill the custody line and press <b>Run Fill Gaps</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-fillgaps-pane.png"
-       alt="The Fill Gaps pane with the gap limit entered" />
+       alt="The Fill Gaps pane on well A with the gap limit entered" />
   <figcaption>One limit, one method, and a flag that follows every invented
     sample downstream.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>, <b>21 filled</b>, every one flagged. Verify both counts in
+<p><b>4 clean</b>, <b>4 filled</b>, every one flagged. Verify the count in
 the SQL Query pane:</p>
 
 <pre class="equations">SELECT COUNT(*) FILTER (WHERE value = 1) AS filled
-FROM computed_curves WHERE curve_name = 'PHIE_C_FILL'</pre>
+FROM computed_curves WHERE curve_name = 'DT_C_FILL'</pre>
 
 <figure>
   <img src="../img/guide-fillgaps-result.png"
-       alt="The Fill Gaps run reporting three clean wells" />
-  <figcaption>The filled curve reaches 594 finite samples; the 21 invented
+       alt="The Fill Gaps run reporting four clean wells" />
+  <figcaption>The filled curve reaches 37231 live samples; the 4 invented
     ones are flagged, not hidden.</figcaption>
 </figure>
 
