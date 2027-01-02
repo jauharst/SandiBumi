@@ -1871,6 +1871,9 @@ mod tests {
             field: Some("Sandi".into()),
             td: Some(900.0),
             kb: Some(15.0),
+            x: None,
+            y: None,
+            zone: None,
             depth_unit: "m",
         };
         let ops =

@@ -762,6 +762,54 @@ change steadily in lightness cannot say "more", so do not add a rainbow here. Pi
 sides, in both languages, by
 `a_shading_coloured_by_a_curve_takes_the_ramps_colour_for_that_value_and_missing_is_never_painted`.
 
+The printed page header: a well block, a legend, and track headers that keep their band
+short (2027-01-02) — Jauhar, on a printed composite: *"Look at header and that annoying space,
+refer to techlog and geolog header system"*, and of the page's title box, *"this header as
+well"*. The first page's box held a title and two lines in 32 mm; and the header band of every
+page was as tall as the longest list in any track, so a 13-layer mineral column cost 45 mm a
+page and every other track carried that height empty. What he had settled for the header of his
+own layouts in the reference suite is what this follows: ONE well block holding everything, in
+small type, and a legend band under it. Six rules.
+
+- **The well block lists only what the well holds** (`well_block_lines`): the name, then three
+  short columns of "label: value" lines with the unit in the label and the value in bold. A
+  property the well lacks is left out WITH its label; "TD: -" reads as a value that was looked
+  for and not found. Position is printed only where both coordinates are held. The block is
+  18 mm (`HEADER_H_FIRST`), as tall as its two lines: the 14 mm it gave up goes to the log.
+- **A long list on one scale is keyed in the page's LEGEND, not in its track header.**
+  `LEGEND_FROM` (7) or more neighbours on one scale and axis - the layers of a mineral column,
+  the curves of a gas track - stand under the well block, under their track's title
+  (`legend_groups`, `draw_legend`), and their track header keeps the ONE line of their scale
+  (`header_lines`). The runs are cut by ONE function, `scale_runs`, for the header and the
+  legend both, so a name is always in exactly one of them. **The legend is on the first page
+  only, and its height comes off that page's log** (`legend_h`, in the page arithmetic beside
+  the well block): the stated print scale stays true. A layout with no long list has no legend
+  and its first page loses nothing to one.
+- **A layer's mark in the legend is its shading, drawn by the routine that draws the shading**
+  (`push_shading`), so a hatched mineral shows its hatch; a curve read by its line shows a
+  stroke. Entries run across the page in the track's order and on to further rows; each group
+  starts a row; every entry starts after the widest title.
+- **A narrow track that lists nothing is titled UP its header** (`title_is_upright`: under
+  `UPRIGHT_BELOW` = 9 mm, no entry and no class key, never a depth scale). Across, a flag
+  track's title wrapped onto two or three lines above a note ("flag") that said less than the
+  title, and each wrapped line made the band of the whole layout taller. Written up, it is
+  whole, takes no line across, and the note is not printed. It is a drawing of its own
+  (`DrawOp::TextUp`): a quarter turn about its start, in the SVG and in the PDF.
+- **The title has a cell**: a rule under its last line where the header lists several entries
+  or a class key, and the lines start `HEADER_TITLE_H` (6 mm) below the top. A track with one
+  curve prints the header it always did, with no rule.
+- **What this does NOT change:** the marks and the left-aligned names of a header's own lines
+  (the 2026-12-31 rulings stand: he was asked, and said keep left); class keys; the running
+  header of later pages; and the ON-SCREEN track header, which still lists every curve in its
+  track. Not done either: logos, print date and author in the well block (the project holds
+  none of the three), and the legend on pages after the first.
+
+The entry "The printed track header lists every curve (2026-12-30)" below is amended by this
+one in ONE respect: a long list on one scale is listed in the legend. Pinned from both sides by
+`a_long_list_on_one_scale_is_keyed_in_the_pages_legend_and_not_in_its_track_header`,
+`a_narrow_track_that_lists_nothing_is_titled_up_its_header_and_any_other_across` and
+`the_well_block_lists_only_what_the_well_holds_and_is_as_tall_as_its_lines`.
+
 Shading to a fixed value (2027-01-02) — Jauhar, on a printed quality track shaded from its
 left edge: *"In geolog baseline from 1 to log curve"*. `CurveStyle` gained `fill_base`, optional
 and left out of a saved layout when unset: on a shading between a curve and a reference

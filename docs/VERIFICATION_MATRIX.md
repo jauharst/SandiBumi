@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **196** of 845,
+Review sections counted toward no capability: **196** of 846,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -48,7 +48,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `field-dashboard` | Field Dashboard | Not exercised | 0 / 30 | — | 8 |
 | `cutoffs-pay` | Cutoffs, net flags and pay summaries | Not exercised | 0 / 86 | — | 21 |
 | `well-scope` | Well scope, groups and multi-selection | Partially exercised | 4 / 13 | 2026-08-13 | 5 |
-| `log-view` | Interactive log views and tracks | Partially exercised | 5 / 158 | 2026-07-19 | 30 |
+| `log-view` | Interactive log views and tracks | Partially exercised | 5 / 164 | 2026-07-19 | 31 |
 | `histogram` | Histogram | Partially exercised | 5 / 48 | 2026-07-20 | 11 |
 | `crossplot` | Crossplot | Partially exercised | 6 / 56 | 2026-07-20 | 15 |
 | `pickett` | Pickett plot | Not exercised | 0 / 30 | — | 8 |
@@ -57,7 +57,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `vega` | Vega-Lite interactive charts | Not exercised | 0 / 22 | — | 12 |
 | `results-qc` | Results QC | Not exercised | 0 / 18 | — | 8 |
 | `thomas-stieber` | Interactive Thomas-Stieber interpretation | Not listed | 0 / 0 | — | 0 |
-| `composite` | Composite log plots | Not exercised | 0 / 41 | — | 10 |
+| `composite` | Composite log plots | Not exercised | 0 / 47 | — | 11 |
 | `report` | Report deliverables | Partially exercised | 8 / 130 | 2026-08-14 | 29 |
 | `office-deliverables` | Workbook, document and deck deliverables | Not exercised | 0 / 39 | — | 4 |
 | `las-export` | LAS export | Not exercised | 0 / 23 | — | 8 |
