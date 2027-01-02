@@ -929,17 +929,21 @@ title. Six rules.
   arithmetic takes the first (`track_header_h`) and the drawing takes both. Do not work the
   line count out again at a call site.
 - **A title of fewer lines starts on the first line, where it always printed.** It is not
-  centred in the taller cell: a track with one curve has no rule and no cell to be centred in,
-  and its title must stay level with the titles beside it.
+  centred in the taller cell, so every title of the band starts on one line.
 - **The band is the fullest list under that cell**: `fullest + TITLE_LINE_H` for each title
   line past the first. The lines of a header stand on the band's lower edge, so a long list
   under a one-line title needs the room of its neighbour's second title line. Where the longest
   title and the fullest list are in different tracks the band is taller than it was, by up to
   two title lines (6.4 mm) a page; where they are in one track, or every title takes the same
   number of lines, it is what it was.
-- **A layout whose titles are all one line prints the bytes it printed**, and a track with one
-  curve prints the header it always did in any layout: no rule. A title written up its header
-  takes no line across and does not count.
+- **The rule runs unbroken across the page.** Where any header of a layout lists several
+  entries or a class key, EVERY header written across has the rule, a track with one curve
+  included (`layout_rules_titles`, asked once by the page). It first stopped at each one-curve
+  track, and a printed page of a real twelve-track layout showed the line broken at two of
+  them: an outline that was still not level. A layout in which no header lists anything has
+  no rule anywhere and prints the bytes it printed; so does a listing header of a layout
+  whose titles are all one line. A title written up its header takes no line across, has no
+  rule, and does not count.
 - **On screen the cell is MEASURED** (`viewerChrome.ts` `equalizeTitleCells`): every title
   written across takes the height of the tallest as its minimum height, so the names start at
   one height. It is measured when the headers are built and again when the pane changes size,
