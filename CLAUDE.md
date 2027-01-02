@@ -1779,6 +1779,18 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   happens when Predicting is left on Discrete and the Target curve is changed to a continuous
   log, and the refusal names that control. Both are pinned from both sides by
   `a_classification_whose_target_holds_one_class_is_refused_by_name`.
+  **A class curve's few values between two classes are left out, not refused and not cut down**
+  (`drop_fractional_class_rows`). A flag that passed through a depth re-frame carries them at its
+  edges: a coal flag read 0.3334 at 283 of 462,853 depths on a field study, and the first version
+  of the refusal above refused that flag. Such a row is evidence of neither class, so it is left
+  out of the fit and the run says how many; cut down, as it was before, it joined the lower class
+  without a word. **The line between the two cases is "most"**: where more than half the rows
+  are not whole numbers nothing is dropped and the runner refuses the target as a continuous log.
+  Dropping them there would leave a density's few whole values to be fitted as classes. The
+  roster of who trained the model is recounted after the drop. Asked in all three places a
+  classification assembles its rows (the run, the run fitted in coverage segments, the
+  comparison). Pinned from both sides by
+  `a_class_targets_few_fractional_rows_are_left_out_and_a_continuous_log_is_left_whole`.
 - **An ML run that returns a whole-run error leaves its job FAILED (2027-01-02).** An ML run
   reports a failure inside its result and not as an `Err`, so the job wrapper saw a worker that
   returned normally: a run refused before any well was touched read "completed, clean, 0 of 48"

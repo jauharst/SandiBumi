@@ -400,6 +400,15 @@ fn apply_target_transform(kind: &str, d: usize, x: &mut Vec<f32>, y: &mut Vec<f3
         return 0;
     }
     let keep: Vec<bool> = y.iter().map(|v| v.is_finite() && *v > 0.0).collect();
+    let dropped = retain_rows(&keep, d, x, y, groups);
+    for v in y.iter_mut() {
+        *v = v.log10();
+    }
+    dropped
+}
+
+/// Keeps the rows marked in `keep` in `x`, `y` and `groups` TOGETHER, and returns how many went.
+fn retain_rows(keep: &[bool], d: usize, x: &mut Vec<f32>, y: &mut Vec<f32>, groups: &mut Vec<f32>) -> usize {
     let dropped = keep.iter().filter(|k| !**k).count();
     if dropped > 0 {
         let mut nx: Vec<f32> = Vec::with_capacity((keep.len() - dropped) * d);
@@ -420,10 +429,36 @@ fn apply_target_transform(kind: &str, d: usize, x: &mut Vec<f32>, y: &mut Vec<f3
             keep[j - 1]
         });
     }
-    for v in y.iter_mut() {
-        *v = v.log10();
-    }
     dropped
+}
+
+/// Rows of a CLASS target that are not whole numbers are left out of a classification, and counted.
+///
+/// A class curve that passed through a depth re-frame carries a few values between two classes at
+/// its edges: a coal flag read 0.3334 at 283 of 462,853 depths on one field study. Such a value is
+/// evidence of neither class. The classifier used to cut it down to its whole part, which put every
+/// one of them in the lower class without a word; refusing the run for them instead would refuse a
+/// flag nobody thinks of as damaged. So they are left out and the run says how many.
+///
+/// **Only where they are the minority.** Where MORE than half the rows are not whole numbers the
+/// target is not a class curve with ragged edges, it is a continuous log - a density run under
+/// Discrete - and nothing is dropped: the runner then refuses it by name (`whole_number_refusal`).
+/// Half is the meaning of "most", not a tuned cutoff: the two populations met in practice sit at
+/// 0.06 % and 99.99 %.
+fn drop_fractional_class_rows(d: usize, x: &mut Vec<f32>, y: &mut Vec<f32>, groups: &mut Vec<f32>) -> usize {
+    let keep: Vec<bool> = y.iter().map(|v| (v - v.round()).abs() <= 1e-6).collect();
+    let fractional = keep.iter().filter(|k| !**k).count();
+    if fractional == 0 || fractional * 2 > keep.len() {
+        return 0;
+    }
+    retain_rows(&keep, d, x, y, groups)
+}
+
+/// What a run says about the class rows it left out.
+fn fractional_class_rows_note(left_out: usize) -> String {
+    format!(
+        "{left_out} training sample(s) of the target are not whole numbers and were left out - a value between two classes, as a class curve carries at its edges after a depth re-frame, is evidence of neither class, and cutting it down would have put it in the lower one"
+    )
 }
 
 /// The unit a transformed prediction is in, and the unit its back-transform is in.
@@ -3575,6 +3610,9 @@ fn run_ml_coverage(
             }
             apply_target_transform(&transform, sd, &mut x_train, &mut y_train, &mut groups);
         }
+        if req.task == "classification" {
+            drop_fractional_class_rows(sd, &mut x_train, &mut y_train, &mut groups);
+        }
         let n_train = y_train.len();
         if n_train < MIN_SEGMENT_ROWS {
             segments.push(CoverageSegment {
@@ -4605,6 +4643,21 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
             transform_notes.push(format!(
                 "{dropped} training sample(s) had a target of zero or less and have no logarithm, so they were dropped rather than floored - a floor would be an invented number anchoring the low end of the fit"
             ));
+        }
+    }
+
+    if req.task == "classification" {
+        let left_out = drop_fractional_class_rows(d, &mut x_train, &mut y_train, &mut groups);
+        if left_out > 0 {
+            transform_notes.push(fractional_class_rows_note(left_out));
+            // The roster states each well's rows, and a well all of whose rows went contributed
+            // nothing: both are recounted, so who trained the model is still one list.
+            for (g, r) in roster.iter_mut().enumerate() {
+                r.rows = groups.iter().filter(|w| **w as usize == g).count();
+                if r.rows == 0 && !empty_train.contains(&r.well_id) {
+                    empty_train.push(r.well_id.clone());
+                }
+            }
         }
     }
 
@@ -6909,6 +6962,13 @@ pub fn run_ml_eval(db: &Mutex<Connection>, req: &MlEvalRequest) -> MlEvalResult 
             ));
         } else {
             eval_note = Some(format!("scored in {transform} space - these scores are not comparable with untransformed ones"));
+        }
+    }
+
+    if req.task == "classification" {
+        let left_out = drop_fractional_class_rows(d, &mut x_train, &mut y_train, &mut groups);
+        if left_out > 0 {
+            eval_note = Some(fractional_class_rows_note(left_out));
         }
     }
 
@@ -11040,6 +11100,43 @@ mod tests {
         assert!(refused.contains("not a class curve") && refused.contains("Predicting to Continuous"), "{refused}");
         let cmp = exec_ml_eval(&py, "classification", 1, n, &x, &density, &groups, &[("gnb".to_string(), vec![0usize])], true, 42, 3, &Default::default(), None);
         assert!(cmp.err().is_some_and(|e| e.contains("not a class curve")), "the comparison refuses it too");
+    }
+
+    /// A class target's few values between two classes are left out and counted; a target that is
+    /// mostly such values is left whole, for the runner to refuse as a continuous log.
+    ///
+    /// Pinned from both sides. Cutting a ragged edge down to its whole part put it in the lower
+    /// class without a word; refusing a flag for 283 ragged depths in 462,853 refused a curve
+    /// nobody thinks of as damaged. And dropping the fractional rows of a density would leave its
+    /// few whole values to be fitted as classes, which is the silent run the refusal exists for.
+    #[test]
+    fn a_class_targets_few_fractional_rows_are_left_out_and_a_continuous_log_is_left_whole() {
+        // Ten rows, two inputs each; rows 3 and 7 carry a value between two classes.
+        let mut x: Vec<f32> = (0..20).map(|i| i as f32).collect();
+        let mut y: Vec<f32> = vec![0.0, 1.0, 0.0, 0.3334, 1.0, 0.0, 1.0, 0.6667, 0.0, 1.0];
+        let mut g: Vec<f32> = vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+        assert_eq!(drop_fractional_class_rows(2, &mut x, &mut y, &mut g), 2);
+        assert_eq!(y, vec![0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], "only whole classes are left");
+        assert_eq!(g, vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0], "each row keeps its well");
+        assert_eq!(x, vec![0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 16.0, 17.0, 18.0, 19.0], "and its own inputs");
+        assert!(fractional_class_rows_note(2).starts_with("2 training sample(s) of the target are not whole numbers and were left out"));
+
+        // A density: every value but one is fractional. Nothing is dropped.
+        let mut xd: Vec<f32> = (0..6).map(|i| i as f32).collect();
+        let mut yd: Vec<f32> = vec![2.31, 2.0, 2.45, 2.52, 1.95, 2.61];
+        let mut gd: Vec<f32> = vec![0.0; 6];
+        assert_eq!(drop_fractional_class_rows(1, &mut xd, &mut yd, &mut gd), 0, "a continuous log is left whole");
+        assert_eq!(yd.len(), 6);
+        // And a clean class curve loses nothing.
+        let mut yc: Vec<f32> = vec![0.0, 1.0, 2.0];
+        assert_eq!(drop_fractional_class_rows(1, &mut vec![0.0, 1.0, 2.0], &mut yc, &mut vec![0.0; 3]), 0);
+
+        // The drop is asked where every classification assembles its rows: the run, the run fitted
+        // in coverage segments, and the comparison.
+        let src = include_str!("ml.rs");
+        // (Each needle is also in this test once, which is the one more in each count.)
+        assert_eq!(src.matches("drop_fractional_class_rows(d, &mut x_train, &mut y_train, &mut groups)").count(), 3, "the run and the comparison");
+        assert_eq!(src.matches("drop_fractional_class_rows(sd, &mut x_train, &mut y_train, &mut groups)").count(), 2, "the coverage segments");
     }
 
     /// A classifier's accuracy is stated beside the score of answering the commonest class at every
