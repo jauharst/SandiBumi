@@ -1,6 +1,7 @@
-<!-- Authored walkthrough for the phi_dnbk guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: RHOMAA as the QC output, shale-point sensitivity measured. -->
+<!-- Authored walkthrough for the phi_dnbk guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE, parameters per formation
+     from the Zones pane. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -29,10 +30,15 @@ conventions are load-bearing:</p>
 
 <h2>The picks and why</h2>
 
+<p>The example is the four field wells A to D of the gamma-ray chapter.
+The inputs are the edited density and neutron (RHOB_ED, NPHI_ED) of the log set LQC. A formation's own values, set in the Zones pane, always win; the
+values in the pane are the whole-well fallback.</p>
+
 <ul>
-  <li><b>RHO_SH 2.45, NPHI_SH 0.38</b> (limestone units, the units the
-    crossplot is entered in): medians of SANDI-01's shale population
-    (GR ≥ 112).</li>
+  <li><b>The shale point is set per formation</b> (in well A, Upper TAF
+    takes 2.4711 g/cc and 0.2720 v/v), in the units the crossplot is entered
+    in. The fallback 2.47 / 0.29 is the median of the samples where VSH is
+    0.95 or more.</li>
 </ul>
 
 <h2>Step by step</h2>
@@ -41,27 +47,29 @@ conventions are load-bearing:</p>
   <li>Confirm the neutron's declared matrix convention; convert if it is not
     limestone.</li>
   <li>Run VSH, then open <b>Petrophysics ▸ Porosity ▸ Porosity from
-    Bateman-Konen N-D Crossplot</b> and enter the shale point.</li>
+    Bateman-Konen N-D Crossplot</b>. Choose RHOB_ED, NPHI_ED and VSH, LQC as
+    the input log set, GUIDE as the output log set and DET_OUT as the mask,
+    and enter the fallback shale point.</li>
   <li>Fill the custody line and press <b>Run</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-phidnbk-pane.png"
-       alt="The Bateman-Konen crossplot pane with the shale point entered" />
+       alt="The Bateman-Konen crossplot pane on well A with the edited logs, the log sets and the mask chosen" />
   <figcaption>The analytic crossplot needs only the shale point on top of its
     published constants.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>0 clean &middot; 3 degraded</b> (shale-ceiling clamps at scattered
-samples). Run live: median PHIE_DNBK <b>0.0383</b>, and median RHOMAA_BK
-<b>2.7385 g/cc</b>: well above quartz, which is what a section whose median
-VSH is 0.54 should return, the clay's heavier matrix pulling the apparent
+<p><b>0 clean &middot; 4 degraded</b> (samples limited at the shale
+ceiling). Run live: median PHIE_DNBK <b>0.1146</b>, and median RHOMAA_BK
+<b>2.7473 g/cc</b>: well above quartz, which is what a section whose median
+VSH is 0.56 should return, the clay's heavier matrix pulling the apparent
 grain density up, and the first thing to check on any run. Against the
-quick-look average the analytic answer reads <b>+0.0068</b> (median,
-sample-paired): the two methods genuinely differ, about 0.7 of a porosity
-unit here, and the analytic one is the method with a published derivation
+quick-look average the analytic answer reads <b>+0.0095</b> (median,
+sample-paired): the two methods genuinely differ, about one porosity unit
+here, and the analytic one is the method with a published derivation
 behind it:</p>
 
 <pre class="equations">SELECT round(median(a.value - b.value), 4)
@@ -69,16 +77,14 @@ FROM computed_curves a JOIN computed_curves b
   ON a.well_id = b.well_id AND a.depth = b.depth AND b.curve_name = 'PHIE_DN'
 WHERE a.curve_name = 'PHIE_DNBK' AND NOT isnan(a.value) AND NOT isnan(b.value)</pre>
 
-<p>The shale-point dial, measured: NPHI_SH moved to 0.30 lifts the median to
-<b>0.0699</b> and pushes RHOMAA_BK up to <b>2.7544</b>: the hydroxyl the
-shale point no longer accounts for is pushed into apparent matrix, and the
-divergence from the quick-look nearly triples to +0.0186. RHOMAA drifting
-further off the section's already-shaly matrix is the tell that the shale
-point is wrong; restored to 0.38, every number returns exactly.</p>
+<p>RHOMAA_BK is also the tell for a wrong shale point: hydroxyl the shale
+point does not account for is pushed into apparent matrix, so the curve
+drifts heavier than the clay explains. Read it formation by formation, since
+each formation here has a shale point of its own.</p>
 
 <figure>
   <img src="../img/guide-phidnbk-result.png"
-       alt="The Bateman-Konen run reporting three degraded wells" />
+       alt="The Bateman-Konen run reporting four degraded wells" />
   <figcaption>RHOMAA_BK sitting heavy of quartz is the crossplot reporting
     the section's clay, not an error in its endpoints.</figcaption>
 </figure>

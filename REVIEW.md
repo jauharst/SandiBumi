@@ -23657,6 +23657,22 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: density-neutron VSH and the four porosity chapters are on the field wells (2027-01-02)
+
+- [ ] **Open the VSH from Density-Neutron chapter.** The run ends "0 clean · 3 degraded ·
+      1 failed": well C is refused by name for a shale gamma ray of 535 in Weathered Basement.
+      The flag count is given by formation, and the chapter says which formations to look at.
+- [ ] **Open Porosity from Density.** Its check is core: well C's 111 plugs (total porosity
+      0.006 under core), and well A's 27 plugs that lie where the run wrote a value.
+- [ ] **Open Porosity from Density-Neutron.** The gas combination is measured on the 86
+      samples the delivered crossover flag marks, with the query that counts them.
+- [ ] **Open the Bateman-Konen chapter.** Median porosity, apparent matrix density and the
+      difference from the quick-look average are the four wells' own.
+- [ ] **Open Porosity from Sonic.** Wyllie, Wyllie with the compaction correction and RHG80
+      are compared on the same picks, and sonic against density on the same samples.
+- [ ] **Look at the ten pictures.** Each pane reads the edited logs from LQC, writes to GUIDE
+      and starts its log view at the Upper TAF top of well A. No study well or field name.
+
 ## Guidebook: the VSH from Gamma Ray chapter is on the field wells A to D (2027-01-02)
 
 - [ ] **Open the guidebook's VSH from Gamma Ray chapter.** Its example is four wells named A to

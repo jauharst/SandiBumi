@@ -510,9 +510,10 @@ B = (RHOB − RHO_FL)·(NPHI_FL − NPHI_MA)
 C = (RHO_MA − RHO_FL)·(NPHI_FL − NPHI_SH)
 D = (RHO_SH − RHO_FL)·(NPHI_FL − NPHI_MA)
 VSH = VSH_DN limited to 0–1</pre>
-<!-- Authored walkthrough for the vsh_dn guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the clay-type sensitivity demonstrated and caught by the flag. -->
+<!-- Authored walkthrough for the vsh_dn guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE, parameters per formation
+     from the Zones pane. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -538,15 +539,25 @@ flagged in VSH_DN_FLAG.</p>
 
 <h2>The picks and why</h2>
 
+<p>The example is the four field wells A to D of the gamma-ray chapter.
+The inputs are the edited density and neutron (RHOB_ED, NPHI_ED) and the normalized gamma ray (GRN) of the log set LQC. A formation's own values, set in the Zones pane, always win; the
+values in the pane are the whole-well fallback.</p>
+
 <ul>
-  <li><b>RHO_SH 2.45 g/cc, NPHI_SH 0.42 v/v</b>: the medians of SANDI-01's
-    shale population (samples at GR ≥ 112, in the curve's limestone units):
-    the shale point read from this dataset's own shale, which is always the
-    first choice over a book value.</li>
-  <li><b>NPHI_MA 0.0</b>: a clean quartz line in the recorded convention of
-    this dataset's neutron.</li>
-  <li><b>GR_MA 44 / GR_SH 112</b>: the same endpoints as the gamma-ray
-    chapter, powering the divergence flag; <b>FLAG_TOL 0.25</b> shipped.</li>
+  <li><b>The shale point is set per formation.</b> In well A, Gumai takes
+    RHO_SH 2.2746 g/cc and NPHI_SH 0.4599 v/v, Upper TAF 2.4711 and 0.2720:
+    the shale of the shallow formation is lighter and holds far more water
+    than the deep one, and one point for the well would be wrong in
+    both.</li>
+  <li><b>RHO_MA 2.65 g/cc, NPHI_MA &minus;0.02 v/v</b>: the quartz point, the
+    same in every formation of this field.</li>
+  <li><b>Fallback shale point 2.47 / 0.29</b>: the medians of density and
+    neutron over the samples where the gamma-ray VSH is 0.95 or more (2.4666
+    and 0.2922), read from these four wells, which is always the first choice
+    over a book value.</li>
+  <li><b>GR_MA 53 / GR_SH 309</b> as fallback, with each formation's own pair
+    from the gamma-ray chapter, powering the divergence flag;
+    <b>FLAG_TOL 0.25</b> shipped.</li>
 </ul>
 
 <h2>Step by step</h2>
@@ -554,53 +565,66 @@ flagged in VSH_DN_FLAG.</p>
 <ol>
   <li>Read the shale point off a density-neutron crossplot colored by GR, or
     take medians of the GR-defined shale population from the <b>SQL Query</b> panel.</li>
-  <li>Open <b>Petrophysics ▸ VSH ▸ VSH from Density-Neutron</b>, enter the
-    matrix and shale points, and keep the GR endpoints filled so the flag can
+  <li>Open <b>Petrophysics ▸ VSH ▸ VSH from Density-Neutron</b>. Choose
+    RHOB_ED, NPHI_ED and GRN, LQC as the input log set, GUIDE as the output
+    log set and DET_OUT as the mask. Enter the matrix point and the fallback
+    shale point, and keep the gamma-ray endpoints filled so the flag can
     work.</li>
   <li>Fill the custody line and press <b>Run VSH from Density-Neutron</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-vshdn-pane.png"
-       alt="The VSH from Density-Neutron pane with the shale point entered" />
+       alt="The VSH from Density-Neutron pane on well A with the matrix point, the fallback shale point and the log sets chosen" />
   <figcaption>The shale point carries the run. The GR endpoints below it feed
     the divergence flag, not the answer.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>0 clean · 3 degraded</b>. As in the gamma-ray chapter, degraded means
-clamped-and-counted: 90 samples per well computed outside [0, 1] and were
-limited. Median VSH_DN <b>0.7094</b>, reading above the gamma ray's 0.5415:
-the crossplot sees bound water and hydroxyl the GR index does not. <b>277
-samples flagged</b> where the two indicators disagree by more than 0.25:</p>
+<p><b>0 clean · 3 degraded · 1 failed</b>. The failed well is C, refused
+by name before anything was computed for it:</p>
+
+<pre class="equations">GR_SH = 535.1550903320313 in zone 'Weathered Basement' (valid 40 to 400)</pre>
+
+<p>This module takes a shale gamma ray up to 400 gAPI; the gamma-ray module
+takes one up to 1000, which is why the same pair ran there. A basement pair
+has no meaning for a shale crossplot, so the fix is the mask or the pair,
+not the limit. The other three wells are degraded in the sense the gamma-ray
+chapter decodes: 1455, 861 and 1742 samples (4058 of 27973) computed outside
+[0, 1] and were limited. Median VSH_DN <b>0.7106</b>, against the gamma
+ray's 0.5617 on the same samples: the crossplot sees bound water and
+hydroxyl the gamma-ray index does not. <b>12302 samples are flagged</b>
+where the two indicators disagree by more than 0.25:</p>
 
 <pre class="equations">SELECT COUNT(*) FILTER (WHERE value = 1)
 FROM computed_curves WHERE curve_name = 'VSH_DN_FLAG'</pre>
 
-<p>Then the clay-type dial, demonstrated live: NPHI_SH moved from 0.42 to
-0.30 (toward the low-hydroxyl end of the clay range) pushes the unlimited
-VSH_DN median to <b>1.1856</b> (over half the section now computes more
-than 100% shale), and the flag count explodes from 277 to <b>1145</b> of the
-1185 samples. That is the flag doing its job: a shale point inconsistent with
-the rock makes the crossplot diverge from the GR almost everywhere, and the
-module says so per sample rather than shipping a plausible-looking wrong
-curve. Restored to 0.42, every number returns exactly.</p>
+<p>That is 44% of the samples, far above the level two sound indicators
+reach in transition rock, and the count alone does not say where the fault
+is. Counted by formation it does: 44 to 62% in the five Air Benakat
+formations, 77 and 87% in the two basement formations, and about 30% in
+Gumai and Upper TAF. In basement neither shale model applies. In Air
+Benakat the gamma-ray chapter found a shale point above the data in well A;
+where that holds the gamma-ray VSH reads low, and the crossplot says so
+sample by sample. The flag is the module doing its job: it names the
+formations to look at before either curve is used.</p>
 
 <figure>
   <img src="../img/guide-vshdn-result.png"
-       alt="The VSH from Density-Neutron run reporting three degraded wells" />
-  <figcaption>The canonical run: 277 flagged samples are the honest level of
-    disagreement between two independent shale indicators here.</figcaption>
+       alt="The VSH from Density-Neutron run reporting three degraded wells and one failed well" />
+  <figcaption>Three wells limited and counted, one refused by name. The flag
+    count is read by formation before either shale volume is used.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>Read the flag count first. A few hundred flagged samples on 1185 is two
-    indicators with different physics disagreeing in transition rock; a flag
-    count near the sample count means an endpoint is wrong; start with
-    NPHI_SH and the clay type.</li>
+  <li>Read the flag count first, then by formation. A few percent of the
+    samples is two indicators with different physics disagreeing in
+    transition rock; a share near half means an endpoint is wrong in at
+    least one of the two methods; start with the formations that carry the
+    share.</li>
   <li>Gas breaks this method: it drops both the neutron and the density, and
     the crossplot reads the excursion as clean rock. Mask gas-flagged
     intervals or lean on the GR estimate there.</li>

@@ -2416,8 +2416,7 @@ under these rules.
 - **What is made neutral:** the well names, the field name (SANDI for all four), the well
   positions (moved by one constant, so distances are kept), every stored file path, the page
   header's project line and logos. **What is kept:** depths, every sample, every parameter, and
-  the formation names. The formation names are regional stratigraphy and he has not ruled on
-  them; they are the one thing to settle before a chapter that shows them is merged.
+  the formation names (Jauhar, 2027-01-02: *"keep formation names"*).
 - **The cut is checked, not assumed.** Every imported curve and every hard-data table of the
   four wells hashes the same in the cut project as in its source, and rerunning the study's
   SandiMin plans and its 26-step workflow there gave every curve that holds a value back to the
@@ -2436,7 +2435,23 @@ under these rules.
 - **The first-hour chapter stays on the shipped example files.** A reader has to be able to
   follow it with what ships, and the field wells' data does not ship.
 
-Redone so far: `vsh_gr`.
+- **A field the pane ships blank takes a fallback with a stated source, never a book value
+  typed from memory.** Two sources have been used: the value every formation of the field
+  holds (the matrix points), and a statistic of the four wells stated with its rule (the median
+  of the samples where VSH is 0.95 or more, a percentile of the whole log). **After the run
+  the chapter's outputs are compared by hash with the study's own curves**: the same hash says
+  the formations' values decided every result and the fallback reached none, and the chapter
+  may say so.
+- **A sensitivity is measured, not rerun with another value.** A value typed in the pane
+  changes nothing where a formation has its own, so the example wells' "move the parameter and
+  read the median again" is replaced by what the field wells can measure: core plugs, the
+  study's other forms of the same step (the gas combination, the compaction correction, the
+  other sonic transform), a flag counted by formation. A general statement of the equation's
+  arithmetic may stay; a number that was measured on the example wells may not.
+- **A field picture starts at a named top** (`goto_top` in the recipe): choosing the top in the
+  Tops pane scrolls the log there. A wheel scroll did not land on the same depth twice.
+
+Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`.
 
 ## A pane shows fields, not notes (2026-12-31)
 

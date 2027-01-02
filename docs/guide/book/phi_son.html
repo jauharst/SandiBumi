@@ -512,9 +512,10 @@ Non-Wyllie shale convention: dtsr = (DT − VSH·DT_SH)/(1 − VSH), floored at 
 <ul><li>Raymer, Hunt &amp; Gardner, SPWLA 21st Annual Logging Symposium, 1980, paper P</li>
 <li>Wyllie (1956/1958): the time-average transform</li></ul>
 <p class="note">The Raymer-Hunt-Gardner constants are verified against a copy of the paper held in the project library; the Wyllie citation is the author-year lead as this project's method ledger records it.</p>
-<!-- Authored walkthrough for the phi_son guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the RHG80 refusal and the transform sensitivity both on record. -->
+<!-- Authored walkthrough for the phi_son guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE, parameters per formation
+     from the Zones pane. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -542,50 +543,60 @@ and as the independent check on density porosity.</p>
 
 <h2>The picks and why</h2>
 
+<p>The example is the four field wells A to D of the gamma-ray chapter.
+The sonic read is the edited one (DT_ED in the log set LQC). A formation's own values, set in the Zones pane, always win; the
+values in the pane are the whole-well fallback.</p>
+
 <ul>
-  <li><b>DT_MA 55.5 µs/ft</b>: the shipped Wyllie sandstone default carried by the pane's source list, shown when <b>Sources</b> is on.</li>
-  <li><b>DT_SH 118 µs/ft</b>: the median DT of SANDI-01's shale population
-    (GR ≥ 112), this dataset's own shale transit time.</li>
+  <li><b>DT_MA 55.5 µs/ft</b>: the shipped Wyllie sandstone default carried
+    by the pane's source list, shown when <b>Sources</b> is on, and the
+    value of every formation of this field.</li>
+  <li><b>The shale transit time is set per formation</b>: 36 formations of
+    the four wells carry one, from 70.1 to 149.3 µs/ft (98.41 in well A's
+    Upper TAF). The fallback 103 is the median DT of the samples where VSH
+    is 0.95 or more (103.27).</li>
   <li><b>DT_FL 189 µs/ft</b> (shipped): fresh-filtrate transit time.</li>
   <li><b>WYLLIE</b>, compaction correction OFF, to state the baseline before
     any divisor is argued.</li>
+  <li><b>Mask DET_NOSON</b>: a flag curve that is 1 wherever a formation has
+    no sonic parameters, so those depths get no result.</li>
 </ul>
 
 <h2>The refusal worth knowing about</h2>
 
-<p>Switching to RHG80 without a matrix density is refused, all three wells,
-before anything runs, demonstrated live and quoted from the per-well
-report:</p>
+<p>Switching to RHG80 without a matrix density is refused before anything
+runs:</p>
 
 <pre class="equations">RHO_MA is required when OPT_SON = RHG80.</pre>
 
 <p>The suspension segment cannot exist without it, and the module refuses
-rather than assuming quartz on your behalf. Supplying <b>RHO_MA 2.65</b>
-(the same shipped quartz value the density chapter cites) makes the RHG80
-run clean.</p>
+rather than assuming quartz on your behalf. The field wells carry
+<b>RHO_MA 2.65</b> in every formation, so RHG80 runs there.</p>
 
 <h2>Step by step</h2>
 
 <ol>
   <li>Run VSH first.</li>
-  <li>Open <b>Petrophysics ▸ Porosity ▸ Porosity from Sonic</b>, enter the
-    three transit times with sources in the custody line.</li>
+  <li>Open <b>Petrophysics ▸ Porosity ▸ Porosity from Sonic</b>. Choose
+    DT_ED and VSH, LQC as the input log set, GUIDE as the output log set and
+    DET_NOSON as the mask, and enter the fallback transit times with their
+    sources in the custody line.</li>
   <li>Press <b>Run Porosity from Sonic</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-phison-pane.png"
-       alt="The Porosity from Sonic pane with the transit times entered" />
+       alt="The Porosity from Sonic pane on well A with the edited sonic, the log sets and the mask chosen" />
   <figcaption>Three transit times and a transform. RHG80 additionally needs
     the matrix density its suspension segment consumes.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>0 clean &middot; 3 degraded</b> (the shale ceiling clamping the
-effective output at scattered samples). Run live on WYLLIE: median PHIT_SON
-<b>0.3717</b>, median PHIE_SON <b>0.1144</b>. Note sonic PHIT reading far
-above density PHIT (0.1686): an uncompacted young section with no Cp
+<p><b>0 clean &middot; 4 degraded</b> (the effective output limited at
+the shale ceiling). Run live on WYLLIE: median PHIT_SON <b>0.4557</b>,
+median PHIE_SON <b>0.1654</b>. Sonic PHIT reads twice the density PHIT on
+the same samples (0.4559 against 0.2206): an uncompacted section with no Cp
 divisor applied does exactly this, and the gap is the argument for either
 the compaction correction or the RHG transform, not a reason to distrust
 the density.</p>
@@ -593,19 +604,19 @@ the density.</p>
 <pre class="equations">SELECT round(median(value), 4) FROM computed_curves
 WHERE curve_name = 'PHIT_SON' AND NOT isnan(value)</pre>
 
-<p>The transform sensitivity, measured on the same picks with RHO_MA
-supplied: RHG80 reads <b>0.3473 / 0.2098</b> against Wyllie's
-0.3717 / 0.1144, more than nine porosity units apart on PHIE in this slow,
-shaly section, and the RHG run comes back clean where Wyllie's effective
-porosities kept meeting the shale ceiling. On a section this uncompacted
-the transform choice is every bit as large as the compaction question it
-sits beside.</p>
+<p>Both answers to that gap were run on the same picks. With the
+compaction correction ON, Wyllie reads <b>0.3735 / 0.1414</b>; RHG80 reads
+<b>0.3795 / 0.1483</b>, against the uncorrected 0.4557 / 0.1654. The two
+land within a porosity unit of each other and eight units under the
+baseline on PHIT, and both still sit well above the density. The correction
+acts formation by formation: it divides only where the shale transit time
+is above 100 µs/ft, which is 30 of the 36 formations here.</p>
 
 <figure>
   <img src="../img/guide-phison-result.png"
-       alt="The Porosity from Sonic run reporting three degraded wells" />
-  <figcaption>The Wyllie baseline. The RHG80 comparison ran on the same
-    endpoints once its required matrix density was supplied.</figcaption>
+       alt="The Porosity from Sonic run reporting four degraded wells" />
+  <figcaption>The Wyllie baseline. The compaction-corrected and RHG80
+    comparisons ran on the same endpoints.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
@@ -617,8 +628,8 @@ sits beside.</p>
     plot.</li>
   <li>Cycle skips read as porosity spikes; despike the sonic (Condition
     book) before interpreting.</li>
-  <li>If OPT_CP goes ON, say so wherever the number is quoted: a Cp near
-    1.18 here scales every Wyllie porosity down by the same factor, and two
+  <li>If OPT_CP goes ON, say so wherever the number is quoted: Cp is the
+    formation's shale transit time over 100, up to 1.49 here, and two
     reports differing only in Cp look like two different rocks.</li>
 </ul>
 <h2>What the application enforces</h2>

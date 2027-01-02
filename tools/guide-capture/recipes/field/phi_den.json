@@ -1,0 +1,87 @@
+[
+ {
+  "chapter": "phi_den",
+  "title": "Porosity from Density",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide PhiDen field",
+   "tracks": [
+    {
+     "title": "RHOB_ED",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "RHOB_ED",
+       "color": "#c07030",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "PHIT_DEN / PHIE_DEN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_DEN",
+       "color": "#5aa0f0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_DEN",
+       "color": "#1f5fb4",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#b8cbe6"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "RHO_SH": "2.47",
+   "BADHOLE": "(none)",
+   "GAS_FLAG": "(none)",
+   "COAL_FLAG": "(none)",
+   "TIGHT_FLAG": "(none)",
+   "COND_FLAG": "(none)",
+   "RHOB": "RHOB_ED",
+   "VSH": "VSH",
+   "MASK": "DET_OUT",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide example: parameters per formation from the Zones pane, the pane's values elsewhere"
+  },
+  "pictures": [
+   {
+    "file": "guide-phiden-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-phiden-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 4 degraded · 0 failed",
+   "quoted": [
+    "median PHIE 0.0889, median PHIT 0.2310",
+    "Well C has 111 depth-shifted plugs: total porosity 0.006 under them, correlation 0.80, effective 0.045 under",
+    "well A: 27 of the 61 plugs, 0.047 (PHIE) to 0.076 (PHIT) above core"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE, zone parameters, the flag curves DET_OUT and DET_NOSON)",
+   "the study's other forms of the step, from the 26-step workflow, for the comparisons the chapter quotes"
+  ],
+  "notes": ""
+ }
+]

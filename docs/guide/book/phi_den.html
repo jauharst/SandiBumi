@@ -507,9 +507,10 @@
 <pre class="equations">PHIE = (RHO_MA − RHOB)/(RHO_MA − RHO_FL) − VSH·(RHO_MA − RHO_SH)/(RHO_MA − RHO_FL)
 PHIT = PHIE + VSH·PHIT_SH
 PHIT_SH = (RHO_DSH − RHO_SH)/(RHO_DSH − RHO_W)</pre>
-<!-- Authored walkthrough for the phi_den guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the matrix-density sensitivity measured. -->
+<!-- Authored walkthrough for the phi_den guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE, parameters per formation
+     from the Zones pane. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -532,58 +533,75 @@ keep the raw arithmetic for QC.</p>
 
 <h2>The picks and why</h2>
 
+<p>The example is the four field wells A to D of the gamma-ray chapter.
+The density read is the edited one (RHOB_ED in the log set LQC), so no hole flag is passed. A formation's own values, set in the Zones pane, always win; the
+values in the pane are the whole-well fallback.</p>
+
 <ul>
   <li><b>RHO_MA 2.65 g/cc</b> (shipped): the quartz-sand matrix density,
-    carried identically by every installed tool's mineral table; the pane's source note, shown when <b>Sources</b> is on, lists them. A calcareous or heavy-mineral sand needs its own
-    value, and the variant below shows what that decision is worth.</li>
-  <li><b>RHO_SH 2.45 g/cc</b>: the median density of SANDI-01's shale
-    population (GR ≥ 112), read from this dataset, not a book.</li>
-  <li><b>RHO_FL 1.0 g/cc</b> (shipped): fresh filtrate in the invaded zone
-    the density tool reads.</li>
+    carried identically by every installed tool's mineral table; the pane's
+    source note, shown when <b>Sources</b> is on, lists them. It is also the
+    value of every formation of this field.</li>
+  <li><b>The shale and fluid densities are set per formation.</b> In well A,
+    Upper TAF takes RHO_SH 2.4711, RHO_DSH 2.703 and RHO_FL 1.0155 g/cc;
+    Gumai takes RHO_SH 2.2746.</li>
+  <li><b>Fallback RHO_SH 2.47 g/cc</b>: the median density of the samples
+    where VSH is 0.95 or more (2.4666), read from these wells, not a
+    book.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
   <li>Run VSH first; the shale correction consumes it.</li>
-  <li>Open <b>Petrophysics ▸ Porosity ▸ Porosity from Density</b>. The RHOB input reads RHOB; if the Prep corrections ran,
-select RHOB_EC there to use the corrected curve.</li>
-  <li>Enter the matrix and shale densities with their sources in the custody
-    line, and press <b>Run Porosity from Density</b>.</li>
+  <li>Open <b>Petrophysics ▸ Porosity ▸ Porosity from Density</b>. Choose
+    RHOB_ED as the density, VSH as the shale volume, LQC as the input log
+    set, GUIDE as the output log set and DET_OUT as the mask.</li>
+  <li>Enter the fallback shale density with its source in the custody line,
+    and press <b>Run Porosity from Density</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-phiden-pane.png"
-       alt="The Porosity from Density pane with the matrix density entered" />
+       alt="The Porosity from Density pane on well A with the edited density, the log sets and the mask chosen" />
   <figcaption>The matrix density is a lithology statement; the pane's source note, with <b>Sources</b> on, lists
 the shipped agreement behind 2.65.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>0 clean &middot; 3 degraded</b>. Run live: median PHIE <b>0.0848</b>,
-median PHIT <b>0.1686</b>. The gap between them is the shale term doing its
-work in a section whose median VSH is 0.54, and the degraded verdict is the
-same clamped-and-counted grammar the VSH chapters decode: at scattered
-high-VSH samples the computed porosity exceeded the shale-reduced ceiling
-and was clamped to it, each one counted in the per-well report.</p>
+<p><b>0 clean &middot; 4 degraded</b>. Run live: median PHIE <b>0.0889</b>,
+median PHIT <b>0.2310</b> over the four wells. The gap between them is the
+shale term doing its work in a section whose median VSH is 0.56, and the
+degraded verdict is the same clamped-and-counted grammar the VSH chapters
+decode: a sample whose computed porosity fell outside the limits was
+limited, each one counted in the per-well report.</p>
 
 <pre class="equations">SELECT round(median(value), 4) FROM computed_curves
 WHERE curve_name = 'PHIE_DEN' AND NOT isnan(value)</pre>
 
-<p>The sensitivity that matters: RHO_MA moved from 2.65 to 2.68 (a slightly
-calcareous sand) lifts the medians to <b>0.0924 / 0.1776</b>: about one
-porosity unit for three hundredths of a gram. Heavier assumed matrix reads
-more porosity, in proportion to the endpoint move over the matrix-fluid
-contrast. On a 20%-porosity sand that is a five-percent relative error from
-a lithology guess, which is why the matrix density is cited, not
-defaulted-and-forgotten.</p>
+<p>The check that matters is core. Well C has 111 depth-shifted plugs
+inside the computed interval: density total porosity sits <b>0.006</b> under
+them (median), with a correlation of 0.80, and effective porosity sits 0.045
+under. In well A only 27 of the 61 plugs lie where the run wrote a value,
+the rest in a masked formation, and there the log reads 0.047 (PHIE) to
+0.076 (PHIT) above core. Which of the two a plug should be compared with
+depends on how it was dried: humidity-dried plugs measure effective
+porosity, oven-dried plugs total. A log that sits on core in one well and
+above it in the next is a question for that well's matrix and fluid
+densities.</p>
+
+<p>The sensitivity behind that question is arithmetic: at 20% porosity a
+matrix density of 2.68 in place of 2.65 reads 1.4 porosity units more.
+Heavier assumed matrix reads more porosity, in proportion to the endpoint
+move over the matrix-fluid contrast, which is why the matrix density is
+cited, not defaulted-and-forgotten.</p>
 
 <figure>
   <img src="../img/guide-phiden-result.png"
-       alt="The Porosity from Density run reporting three degraded wells" />
-  <figcaption>Three degraded wells, every warning a clamp at the shale
-    ceiling; the medians above are the section's answer under the cited
+       alt="The Porosity from Density run reporting four degraded wells" />
+  <figcaption>Four degraded wells, every warning a limited sample; the
+    medians above are the section's answer under each formation's own
     endpoints.</figcaption>
 </figure>
 

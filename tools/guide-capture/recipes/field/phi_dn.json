@@ -1,0 +1,100 @@
+[
+ {
+  "chapter": "phi_dn",
+  "title": "Porosity from Density-Neutron",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide PhiDn field",
+   "tracks": [
+    {
+     "title": "NPHI_ED / RHOB_ED",
+     "width_weight": 1.2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "NPHI_ED",
+       "color": "#1f5fb4",
+       "min": 0.45,
+       "max": -0.15,
+       "fill": "curve",
+       "fill_to": "RHOB_ED",
+       "fill_color": "#f2d675",
+       "fill_color2": "#b8cbe6"
+      },
+      {
+       "curve_name": "RHOB_ED",
+       "color": "#c07030",
+       "min": 1.95,
+       "max": 2.95
+      }
+     ]
+    },
+    {
+     "title": "PHIT_DN / PHIE_DN",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIT_DN",
+       "color": "#5aa0f0",
+       "min": 0.5,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_DN",
+       "color": "#1f5fb4",
+       "min": 0.5,
+       "max": 0,
+       "fill": "right",
+       "fill_color": "#b8cbe6"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "OPT_XPLOT": "AVERAGE",
+   "RHO_SH": "2.47",
+   "NPHI_SH": "0.29",
+   "BADHOLE": "(none)",
+   "GAS_FLAG": "(none)",
+   "COAL_FLAG": "(none)",
+   "TIGHT_FLAG": "(none)",
+   "COND_FLAG": "(none)",
+   "RHOB": "RHOB_ED",
+   "NPHI": "NPHI_ED",
+   "VSH": "VSH",
+   "MASK": "DET_OUT",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "RUN SOURCE / REFERENCE": "Guide example: parameters per formation from the Zones pane, the pane's values elsewhere"
+  },
+  "pictures": [
+   {
+    "file": "guide-phidn-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-phidn-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "0 clean · 4 degraded · 0 failed",
+   "quoted": [
+    "median PHIE_DN 0.1031",
+    "GAS_RMS moves the whole-section median only from 0.1031 to 0.1077",
+    "in the 86 crossover samples the median moves from 0.2177 to 0.2332"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE, zone parameters, the flag curves DET_OUT and DET_NOSON)",
+   "the study's other forms of the step, from the 26-step workflow, for the comparisons the chapter quotes"
+  ],
+  "notes": ""
+ }
+]
