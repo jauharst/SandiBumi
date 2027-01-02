@@ -512,8 +512,7 @@ athy: φmax = PHIMAX0·exp(−ATHY_K·(TVDSS − TVDSS_REF)/1000)
 <ul><li>Athy (1930): the exponential compaction trend</li></ul>
 <p class="note">Author and year as this project's records hold them; the full primary citation is pending verification.</p>
 <!-- Authored walkthrough for the phimax guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the linear-default refusal on record, canonical re-established. -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -536,90 +535,99 @@ depth substituted, recorded per well rather than silently.</p>
 <h2>The refusal comes first</h2>
 
 <p>The pane ships in LINEAR mode with no gradient and no reference depth, so
-running it with only a ceiling value entered is refused, all three wells,
-before anything computes, demonstrated live and quoted from the per-well
-report:</p>
+running it with only a ceiling value entered is refused, on all five wells,
+before anything computes. The Processing panel gives the reason:</p>
 
-<pre class="equations">TVDSS_REF is required when MODE = linear.</pre>
+<pre class="equations">phimax did not run: TVDSS_REF is not set for this run. It deliberately ships with
+no default, so the app cannot fill it in. Enter a value in the module pane's
+'Reference TVDSS where φmax = PHIMAX0' field. TVDSS_REF is required when MODE = linear.</pre>
 
 <p>A compaction trend without its reference and gradient is not a ceiling,
 and the module refuses to guess either. For a single-number ceiling, MODE
-must say CONSTANT explicitly, which is the demonstration's canonical
-run.</p>
+must say CONSTANT explicitly, which is this chapter's run.</p>
 
 <figure>
   <img src="../img/guide-phimax-refused.png"
-       alt="The Porosity Ceiling run refused in linear mode without its gradient" />
-  <figcaption>The shipped mode is a trend, and a trend without its reference
-    is refused by name, not defaulted.</figcaption>
+       alt="The Porosity Ceiling run refused in linear mode without its reference depth" />
+  <figcaption>The shipped mode is a trend, and a trend without its reference is refused by name, not defaulted: 0 clean, 0 degraded, 5 failed.</figcaption>
 </figure>
 
 <h2>The picks and why</h2>
 
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE.</p>
+
 <ul>
   <li><b>MODE CONSTANT</b>, set explicitly.</li>
-  <li><b>PHIMAX0 0.27</b>: the P99 of PHIE from the density-porosity run on
-    SANDI-01, a ceiling read from this dataset for the demonstration, not a
-    recommended value. On a real study the ceiling comes from core: the
-    upper envelope of core porosity against depth.</li>
+  <li><b>PHIMAX0 0.5</b>: the ceiling the study itself holds. Every well of the project
+    carries PHIE_MAX 0.5 as a well-wide parameter in the Zones pane, and the same number
+    is typed here.</li>
+  <li><b>PHI PHIE_DEN</b>: the density porosity <i>before</i> it is limited. The limited
+    curves of the porosity chapters already stop at the ceiling, so pointing this module
+    at them would cap nothing and show nothing.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Run the porosity you intend to cap (PHI resolves PHIE by
-    default).</li>
+  <li>Run the porosity you intend to cap.</li>
   <li>Open <b>Petrophysics ▸ Porosity ▸ Porosity Ceiling (φmax)</b>, set
-    MODE, and enter the ceiling with its derivation in the custody
+    MODE, choose the porosity, and enter the ceiling with its source in the custody
     line.</li>
   <li>Press <b>Run Porosity Ceiling (φmax)</b>.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-phimax-pane.png"
-       alt="The Porosity Ceiling pane in constant mode with the ceiling entered" />
-  <figcaption>One mode and one number, once the mode actually says
-    constant.</figcaption>
+       alt="The Porosity Ceiling pane in constant mode with the study's ceiling" />
+  <figcaption>One mode and one number, once the mode actually says constant.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Run live: <b>12 of 1185 samples capped</b>, and the
-written ceiling curve PHIE_MAX reads exactly 0.27 everywhere:</p>
+<p><b>5 clean</b>. The written ceiling curve PHIE_DEN_MAX reads exactly 0.5 at all 68035
+samples, and the cap binds on very few:</p>
 
-<pre class="equations">SELECT COUNT(*) FILTER (WHERE c.value &lt; p.value - 1e-6)
-FROM computed_curves c JOIN computed_curves p
-  ON c.well_id = p.well_id AND c.depth = p.depth AND p.curve_name = 'PHIE'
-WHERE c.curve_name = 'PHIE_CAP' AND NOT isnan(c.value) AND NOT isnan(p.value)</pre>
+<pre class="equations">well    samples   capped   largest PHIE_DEN   capped samples the study flags as coal
+A         7521       0        0.417              -
+B         8257       0        0.429              -
+C         8462       0        0.424              -
+D        12379      20        0.821             20
+E        19393      31        0.808             29</pre>
 
-<p>Twelve samples is what a P99-derived cap should touch: a ceiling is
-meant to shave outliers, and one capping a large share of the section is
-either the wrong ceiling or the wrong porosity. The trend variant, run
-live: LINEAR with the ceiling falling 0.1 v/v per km from 1400 m makes the
-ceiling a depth trend reading 0.253–0.2605 across the section and caps 17
-samples, and because these wells carry no deviation survey, each well's
-report records that measured depth stood in for TVDSS. That substitution
-note is the module telling you the trend's depth frame honestly.</p>
+<p>Fifty-one samples out of 56012, and forty-nine of them are coal by the study's own flag.
+That is what a ceiling is for on these wells: density porosity reads a coal bed as 80%
+porosity, and the ceiling stops that number at 0.5. It does not make the sample
+reservoir. A coal capped at 0.5 is still a coal reading 50% porosity, and the study
+flags 196 coal samples in well D and 352 in well E, most of which read under the ceiling
+and pass it untouched. The ceiling shaves the impossible; the coal flag removes the
+coal.</p>
 
 <figure>
   <img src="../img/guide-phimax-result.png"
-       alt="The Porosity Ceiling run reporting three clean wells" />
-  <figcaption>A ceiling that binds on twelve outliers, with the ceiling
-    curve itself written beside the capped porosity.</figcaption>
+       alt="The Porosity Ceiling run on well D with the porosity, the capped curve, the ceiling and the coal flag" />
+  <figcaption>Well D below the Upper TAF top at 1:1000: PHIE_DEN, the capped curve and the ceiling (dashed). The one excursion past the ceiling, near 5490 ft, sits on the study's coal flag.</figcaption>
 </figure>
+
+<pre class="equations">SELECT w.well_name, COUNT(*) FILTER (WHERE c.value &lt; p.value - 1e-6) AS capped
+FROM computed_curves c JOIN computed_curves p
+  ON c.well_id = p.well_id AND c.depth = p.depth AND p.curve_name = 'PHIE_DEN'
+JOIN wells w ON w.well_id = c.well_id
+WHERE c.curve_name = 'PHIE_DEN_CAP' AND c.value IS NOT NULL AND p.value IS NOT NULL
+GROUP BY 1 ORDER BY 1</pre>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>Plot the capped and uncapped curves together with the ceiling: the
-    difference track is exactly what the cap removed, and it should look
-    like outlier-shaving, not interpretation.</li>
-  <li>A trend mode on unsurveyed wells runs on measured depth and says so
-    per well; on deviated wells import the survey first or the trend's
-    depths are wrong in proportion to deviation.</li>
-  <li>Keep the ceiling's derivation in the custody line. A cap is easy to
-    forget downstream, and a reader of the capped curve needs to know both
-    that it exists and where the number came from.</li>
+  <li><b>Look at what the cap touched.</b> A ceiling that binds on a few samples is
+    shaving outliers; find out what they are before calling them porosity. Here they are
+    coal.</li>
+  <li>A ceiling capping a large share of the section is either the wrong ceiling or the
+    wrong porosity.</li>
+  <li>The trend modes run on true vertical depth. A well with no survey gets measured depth
+    substituted, and the per-well report says so.</li>
+  <li>On a real study the ceiling comes from core: the upper envelope of core porosity
+    against depth, not a percentile of the log it is about to limit.</li>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>

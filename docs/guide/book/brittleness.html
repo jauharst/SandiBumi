@@ -513,11 +513,8 @@ Wang-Gale: BI = (Qz + Dol)/(Qz + Dol + calcite + clay + organic)</pre>
 <li>Jarvie et al. (2007), AAPG Bulletin 91</li>
 <li>Wang &amp; Gale (2009), GCAGS Transactions 59</li></ul>
 <p class="note">The shipped normalization endpoints (1-8 Mpsi, 0.40-0.15) are Rickman's own Barnett calibration on dynamic log values: recalibrate per basin, and apply any static correction after this index, not before. Mineral volumes come from a SandiMin run; a missing mineral counts as absent.</p>
-<!-- Authored walkthrough for the brittleness guidebook chapter. Numbers
-     captured live from the sandboxed app on the SANDI-* example wells
-     (2026-08-27), second pass: both routes fail on this delivery by design,
-     and the chapter teaches what the module needs and what a failed run
-     does not do. -->
+<!-- Authored walkthrough for the brittleness guidebook chapter. Numbers captured
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -525,10 +522,8 @@ Wang-Gale: BI = (Qz + Dol)/(Qz + Dol + calcite + clay + organic)</pre>
 elastic route from sonic and density through dynamic moduli, and a
 mineralogical route from a mineral-solver's volumes. Reach for it when
 completion design needs to rank an unconventional section's frac candidates.
-This chapter is deliberately a demonstration of the module <i>refusing to
-answer</i>, because the example dataset carries neither of the inputs the two
-routes require, and what a run does when it cannot answer is worth a chapter
-of its own.</p>
+On the field wells the chapter shows both things a run can do: answer where its inputs
+exist, and refuse by name where they do not.</p>
 
 <h2>The physics</h2>
 
@@ -546,46 +541,88 @@ brittle minerals as a fraction of the total, and they disagree with each other
 about dolomite on purpose: Wang-Gale counts it brittle, Jarvie's quartz-only
 numerator does not.</p>
 
-<h2>What this delivery cannot answer, on camera</h2>
+<h2>What the field wells can and cannot answer</h2>
 
-<p>The elastic route requires a shear sonic, and this delivery carries none.
-The run reports <b>0 clean · 0 degraded · 3 failed</b>, each well saying:</p>
+<p>This chapter runs on five wells of one field, named A to E. Their delivered logs are
+in the log set LQC and the chapter's run writes to the log set GUIDE. One of the five,
+well E, carries a shear sonic, from 3958 to 6297&nbsp;ft. The other four carry none.</p>
 
-<pre class="equations">no finite output — every sample is missing (check inputs, e.g. precalc not run)</pre>
+<p><b>The elastic route</b>, with the shipped windows, ends <b>1 clean &middot; 0 degraded
+&middot; 4 failed</b>. Well E answers at 8097 samples. Each of the other wells reports:</p>
 
-<p>Switching to METHOD mineral_jarvie fails the same way, because no SandiMin
-run has produced VOL_QUARTZ, VOL_CALCITE, or their siblings in this project.
-And the part that matters: after both failed runs, the project holds
-<b>zero</b> BI, YME, or PR samples. A run that reports failure writes nothing
-and versions nothing; failure is a status, never a curve of zeros.</p>
+<pre class="equations">no finite output</pre>
+
+<p>and after the run those four wells hold no BI, YME or PR sample at all. A well that
+cannot answer writes nothing and versions nothing; failure is a status, never a curve
+of zeros.</p>
 
 <figure>
   <img src="../img/guide-brittleness-pane.png"
-       alt="The brittleness pane with the elastic route selected" />
-  <figcaption>The elastic route's normalization windows, with the shipped
-    Barnett calibration visible and editable.</figcaption>
+       alt="The brittleness pane with the elastic route selected on well E" />
+  <figcaption>The elastic route's normalization windows, with the shipped Barnett calibration visible and editable.</figcaption>
 </figure>
 
 <figure>
-  <img src="../img/guide-brittleness-failed.png"
-       alt="The brittleness run reporting all three wells failed" />
-  <figcaption>Three failed wells, and nothing written: the honest outcome for
-    a module missing its inputs.</figcaption>
+  <img src="../img/guide-brittleness-result.png"
+       alt="The brittleness run on well E with the compressional and shear sonic, the density and the three outputs" />
+  <figcaption>Well E from the Upper Talang Akar top: DT and DTS, the density, then BI, the dynamic Young's modulus and Poisson's ratio. One well clean, four failed for want of a shear log.</figcaption>
 </figure>
 
-<h2>The picks and why (for when the inputs exist)</h2>
+<p><b>The mineral route</b> should be able to answer on all five wells, since every one of
+them has a mineral-solver run. Given the solver's quartz, its calcite and its clay volume
+(SM_VSH), the run is refused on every well, in these words:</p>
+
+<pre class="equations">module 'brittleness' input 'VCLAY' requires typed VCL metadata, but resolved curve
+'SM_VSH' has no VSH/VCL quantity metadata; assign the physical family explicitly
+instead of relying on its mnemonic</pre>
+
+<figure>
+  <img src="../img/guide-brittleness-failed.png"
+       alt="The brittleness run refused on the mineral route on five wells" />
+  <figcaption>The mineral route given the solver's own clay volume: 0 clean, 0 degraded, 5 failed. The log view still shows the elastic run's curves on well E.</figcaption>
+</figure>
+
+<p>The module will not take a curve as a clay volume on the strength of its name, which is
+the right caution, and today the solver's clay volume is not declared as one. Until it
+is, the mineral route has no clay input on these wells, and a brittleness from quartz and
+calcite alone would call every shale brittle. This chapter therefore reads the elastic
+result only.</p>
+
+<h2>Reading the elastic result on well E</h2>
+
+<pre class="equations">formation             samples   BI median   BI P10   BI P90
+Gumai                    187      0.004      0.000    0.083
+Intra Gumai              993      0.265      0.092    0.410
+Upper Talang Akar       3598      0.189      0.052    0.534
+Lower Talang Akar       3319      0.572      0.243    0.915</pre>
+
+<p>The index rises with depth and stiffness, as it should: the Gumai shale reads as ductile
+as the scale allows and the Lower Talang Akar the most brittle. But read the moduli before
+the index. The dynamic Young's modulus runs from 0.84 to 11.66&nbsp;Mpsi (median 2.96) and
+Poisson's ratio from 0 to 0.465 (median 0.319). The shipped windows are 1 to 8&nbsp;Mpsi
+and 0.40 to 0.15: 99 samples fall outside the first and 1071 outside the second, and the
+median rock sits in the lower third of both. These are the Barnett anchors, and this is
+not the Barnett. The ranking between formations is usable; the numbers are not an
+absolute brittleness until the windows are re-anchored to this basin's own moduli.</p>
+
+<pre class="equations">SELECT MIN(y.value), MEDIAN(y.value), MAX(y.value), MIN(p.value), MEDIAN(p.value), MAX(p.value)
+FROM computed_curves y JOIN computed_curves p
+  ON p.well_id = y.well_id AND p.depth = y.depth AND p.curve_name = 'PR'
+WHERE y.curve_name = 'YME' AND y.value IS NOT NULL AND p.value IS NOT NULL</pre>
+
+<h2>The picks and why</h2>
 
 <ul>
   <li><b>METHOD elastic</b> needs DT, DTS, and RHOB from acquisition. The
     windows E_LO 1 / E_HI 8 Mpsi and NU_LO 0.40 / NU_HI 0.15 are the Rickman
     Barnett anchors; recalibrate them to the local moduli range or every well
     in a soft basin reads ductile.</li>
-  <li><b>METHOD mineral_jarvie or mineral_wanggale</b> needs a
-    <a href="multimin.html">SandiMin</a> run first; the volumes are read from
-    its VOL_* outputs, and a missing mineral is treated as absent. Choose
-    Wang-Gale where dolomite is a real brittle contributor.</li>
+  <li><b>METHOD mineral_jarvie</b> or <b>mineral_wanggale</b> needs a
+    SandiMin run first and a clay volume the project declares as one. A missing mineral
+    is treated as absent. Choose Wang-Gale where dolomite is a real brittle
+    contributor.</li>
   <li>The METHOD list is closed and checked before anything runs: asking for
-    a method id outside <i>elastic, mineral_jarvie, mineral_wanggale</i> is
+    a method id outside elastic, mineral_jarvie, mineral_wanggale is
     refused as a precondition, by name.</li>
 </ul>
 
@@ -595,27 +632,23 @@ and versions nothing; failure is a status, never a curve of zeros.</p>
   <li>Confirm the inputs exist: DTS in the delivery for the elastic route, or
     a SandiMin interpretation for the mineral routes.</li>
   <li>Open <b>Petrophysics ▸ Unconventional ▸ Brittleness index (elastic /
-    mineralogical)</b>, pick the METHOD the data supports, and press
-    <b>Run</b>.</li>
-  <li>Where both routes can run, run both: agreement between an elastic and a
-    mineralogical brittleness is the cheapest cross-validation this domain
-    offers.</li>
+    mineralogical)</b>, choose the method and its inputs, and leave the inputs of the
+    other route at (none).</li>
+  <li>Fill the custody line and press <b>Run Brittleness index</b>.</li>
 </ol>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>Elastic E and ν here are DYNAMIC. Apply a static correlation before any
-    geomechanical use; a dynamic modulus quoted as static overstates
-    stiffness.</li>
-  <li>The Rickman windows are a calibration, not physics. Check the actual E
-    and ν ranges of the section before trusting the 0-to-1 scale.</li>
-  <li>In the mineral routes a missing mineral counts as absent, which is
-    correct inside a solved model and dangerous outside one: feed them a
-    complete SandiMin answer, not a lone VCL.</li>
-  <li>A failed run writing nothing is a feature to rely on: if BI exists in
-    the project, some run actually answered. Never pre-create placeholder
-    outputs for a module that has not run.</li>
+  <li><b>Read the moduli before the index.</b> An index is a position inside two windows;
+    if the rock is outside the windows the index is pinned at 0 or 1 and says nothing
+    more.</li>
+  <li>A dynamic modulus from sonic is not the static modulus a frac design uses. Calibrate
+    to core mechanics where they exist.</li>
+  <li>A well that failed holds no curve. Check the outcome line's counts before reading a
+    multi-well plot: four of these five wells are absent from it.</li>
+  <li>The two mineral routes disagree about dolomite on purpose. State which one a quoted
+    index came from.</li>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>

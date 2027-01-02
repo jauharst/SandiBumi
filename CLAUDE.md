@@ -2590,6 +2590,27 @@ under these rules.
 - **Two spellings of one formation are two formations.** The stored order holds Upper TAF
   (10) and Upper Talang Akar (11), because four wells abbreviate the name and the fifth
   spells it out. The Formation Code chapter says so and does not rename a top.
+- **Nine module chapters wait for picks the project does not hold, and are not redone
+  until Jauhar states them** (asked 2027-01-03): `ssc`, `sw_rtc` and `sw_imts` (the wet and dry
+  clay points, the silt and irreducible terms, and the calibration constants of his own
+  methods); `midplot` (the dolomite matrix density); `sw_height` (a free-water level, the
+  hydrocarbon density, and a fitted height function); `thin_bed_ts` (the two Thomas-Stieber
+  endpoints); `toc_passey`, `kerogen` and `gip` (baselines, maturity and gas-storage terms on
+  wells that were not studied as source rock); `rt_cutoff` (the cutoff ladder). A value of
+  that kind is never taken from a statistic to keep a chapter moving: the rule that a blank
+  field takes a sourced fallback covers a value the study holds somewhere, not a pick the
+  study never made.
+- **A ceiling is applied to the porosity before it is limited.** The limited curves already
+  stop at the study's 0.5; on them the chapter would cap nothing. On the unlimited density
+  porosity it caps 51 samples, 49 of them coal by the study's flag, which is the lesson.
+- **The fifth well is why the Brittleness chapter has a result.** Only well E carries a shear
+  sonic; the elastic run ends one clean and four failed, and the chapter shows both. The
+  mineral route is refused because the solver's clay volume is not declared as a clay
+  volume (reported as an application gap), and the chapter quotes the refusal instead of
+  running the route without clay.
+- **A pane keeps what the run before it set.** The elastic run failed on every well while
+  the clay input of the refused mineral run was still chosen; a recipe that follows a
+  refused entry clears the fields that entry set (`"VCLAY": "(none)"`).
 - **A chapter on the field wells adds no zone parameter.** The Zones chapter reads the
   precedence rule off the study's own rows (a well-wide M beside a formation's own M) and
   does not press Set.
@@ -2603,8 +2624,9 @@ Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `
 `tool_versions`, `tool_db_inspector`, `tool_sql_query`, `tool_processing_history`, `tool_hfu`,
 `tool_lorenz`, the whole Prep book (`ftemp_grad`, `precalc`, `badhole`, `gr_hole_corr`,
 `rhob_hole_corr`, `nphi_env_corr`, `condflag`, `nphimat`, `gascorr`, `log_predict`,
-`depth_shift`, `splice`, `formation_code`, and the pointer chapter `gr_normalize`) and
-`normalize`.
+`depth_shift`, `splice`, `formation_code`, and the pointer chapter `gr_normalize`),
+`normalize`, `phimax` and `brittleness`. The pointer chapter `multimin` holds no example and
+needs none.
 
 ## A pane shows fields, not notes (2026-12-31)
 

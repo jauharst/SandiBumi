@@ -235,7 +235,10 @@ temperature of Pre-Calculation and the conditioning flags read the bad-hole flag
 `nphimat`, `gascorr`, `log_predict`, `depth_shift`, `splice`, `normalize` (a refused entry
 with the reference pair blank, then the run) and `formation_code` (well A at 1:5000).
 Depth Shift and Splice take their depth in metres: the recipes type 0.6096 and 1615.44 on
-these feet wells.
+these feet wells. `phimax` (a refused entry in linear mode, then the constant ceiling 0.5 on
+PHIE_DEN, well D at 1:1000) and `brittleness` (a refused mineral entry, then the elastic
+route; pictures on well E, the only well with a shear sonic; the elastic entry sets the clay
+input back to (none)).
 
 Before a run list: no well pinned, no tool pane open in the log view's window, the
 application restarted. A recipe's `well` is matched by the start of the well's row.

@@ -1,0 +1,188 @@
+[
+ {
+  "chapter": "phimax",
+  "title": "Porosity Ceiling (φmax)",
+  "well": "D",
+  "scale": 1000,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Phimax field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PHIE_DEN / CAP / MAX",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE_DEN",
+       "color": "#9ab4d8",
+       "min": 0.8,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_DEN_CAP",
+       "color": "#a84030",
+       "min": 0.8,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_DEN_MAX",
+       "color": "#7a8a5e",
+       "min": 0.8,
+       "max": 0,
+       "line_dash": "dash"
+      }
+     ]
+    },
+    {
+     "title": "COAL",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "COAL",
+       "color": "#222222",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#222222"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MODE": "linear",
+   "PHIMAX0": "0.5",
+   "PHI": "PHIE_DEN",
+   "TVDSS": "TVDSS",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "The ceiling every well of the project holds (PHIE_MAX 0.5)"
+  },
+  "pictures": [],
+  "expect": {
+   "outcome": "TVDSS_REF"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "",
+  "refused": "guide-phimax-refused.png"
+ },
+ {
+  "chapter": "phimax",
+  "title": "Porosity Ceiling (φmax)",
+  "well": "D",
+  "scale": 1000,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Phimax field",
+   "tracks": [
+    {
+     "title": "GR",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#5b7553",
+       "min": 0,
+       "max": 300,
+       "fill": "left",
+       "fill_color": "#5b7553"
+      }
+     ]
+    },
+    {
+     "title": "PHIE_DEN / CAP / MAX",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "PHIE_DEN",
+       "color": "#9ab4d8",
+       "min": 0.8,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_DEN_CAP",
+       "color": "#a84030",
+       "min": 0.8,
+       "max": 0
+      },
+      {
+       "curve_name": "PHIE_DEN_MAX",
+       "color": "#7a8a5e",
+       "min": 0.8,
+       "max": 0,
+       "line_dash": "dash"
+      }
+     ]
+    },
+    {
+     "title": "COAL",
+     "width_weight": 0.45,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "COAL",
+       "color": "#222222",
+       "min": 0,
+       "max": 1,
+       "fill": "flag",
+       "fill_color": "#222222"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MODE": "constant",
+   "PHIMAX0": "0.5",
+   "PHI": "PHIE_DEN",
+   "TVDSS": "TVDSS",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "guide",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "The ceiling every well of the project holds (PHIE_MAX 0.5), on the unlimited density porosity"
+  },
+  "pictures": [
+   {
+    "file": "guide-phimax-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-phimax-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "5 clean · 0 degraded · 0 failed"
+  },
+  "needs": [
+   "the field guide project (wells A to E, log sets LQC and GUIDE)"
+  ],
+  "notes": "51 of 56012 samples capped (20 in well D, 31 in well E); 49 of them on the study's coal flag"
+ }
+]
