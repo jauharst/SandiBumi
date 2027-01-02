@@ -1,0 +1,80 @@
+[
+ {
+  "chapter": "fill_gaps",
+  "title": "Fill Gaps",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide FillGaps field",
+   "tracks": [
+    {
+     "title": "DT / DT_C",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DT",
+       "color": "#9aa592",
+       "min": 140,
+       "max": 40
+      },
+      {
+       "curve_name": "DT_C",
+       "color": "#a8422f",
+       "min": 140,
+       "max": 40
+      }
+     ]
+    },
+    {
+     "title": "DT_C_FILL",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "DT_C_FILL",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 2
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MAX_GAP": "5",
+   "OPT_METHOD": "LINEAR",
+   "CURVE": "DT",
+   "OPT_FLAG": "YES",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Guide example: gaps of 5 ft or less in the sonic log"
+  },
+  "pictures": [
+   {
+    "file": "guide-fillgaps-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-fillgaps-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "4 samples filled in well A between 5015.5 and 5144.5 ft; 37227 to 37231 live samples",
+    "MAX_GAP 1 ft: 0 filled",
+    "four long holes, 553 samples, stay missing"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE)"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names"
+ }
+]

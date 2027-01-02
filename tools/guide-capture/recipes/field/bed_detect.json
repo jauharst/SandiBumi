@@ -1,0 +1,66 @@
+[
+ {
+  "chapter": "bed_detect",
+  "title": "Bed Detect",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide BedDetect field",
+   "tracks": [
+    {
+     "title": "GR / GR_BED",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_BED",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 300,
+       "draw_style": "step"
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MIN_BED": "3",
+   "SENS": "2",
+   "CURVE": "GR",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Guide example: beds of 3 ft or more at the shipped sensitivity"
+  },
+  "pictures": [
+   {
+    "file": "guide-beddetect-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-beddetect-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "968, 909, 1131 and 1465 beds at SENS 2",
+    "1226, 1202, 1439 and 1887 at SENS 1"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE)"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names"
+ }
+]

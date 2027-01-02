@@ -23657,6 +23657,21 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: the Condition, Frame and facies chapters are on the field wells (2027-01-03)
+
+- [ ] **Open Despike, Smooth, Clip, Fill Gaps and Flip Polarity.** Each runs on the raw gamma
+      ray (Fill Gaps on the sonic) of wells A to D, with a window in feet, and quotes its own
+      counts: 401 spikes, 0 blanked inside 0 to 700 gAPI and 3430 at a bound of 200, 4 samples
+      filled.
+- [ ] **Open Bed Detect and Block.** About a thousand beds per well at the shipped
+      sensitivity; 4005 interval blocks against 1181 facies blocks.
+- [ ] **Open the two Electrofacies chapters.** The census differs by well; the class with a
+      gamma-ray median of 341 is named as radioactive rock, not a shalier shale; k-means and
+      the mixture agree at 89 percent of samples. The k-means chapter no longer shows a
+      crossplot.
+- [ ] **Look at the eighteen pictures.** Each log view starts at the Upper TAF top of well A
+      with its curves drawn.
+
 ## Guidebook: permeability and rock typing are on the field wells, graded on core (2027-01-02)
 
 - [ ] **Open the Por-Perm Transform chapter.** The line is fitted on the log porosity at the

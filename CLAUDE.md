@@ -2494,9 +2494,20 @@ under these rules.
   population, which are Jauhar's to state (the delivered sets hold no sand flag). The
   crossplot picture of `perm_transform` is not retaken and the chapter no longer shows it.
 
+- **A thickness typed in a field well's pane is in feet.** The example wells' 1 m window is
+  3 ft here, its 1.5 m gap 5 ft, its 2 m interval 6 ft: demonstration sizes of a signal
+  operation, restated in the wells' unit, not parameters of the rock.
+- **The Condition modules share one output name** (`GR_C`), so a chapter's numbers are read
+  straight after its own run, before the next chapter replaces the curve.
+- **Not redone yet:** `normalize` and `gr_normalize` (a whole-well percentile pair is the wrong
+  window on wells that end in radioactive basement; they go with the Prep book, against the
+  study's own normalized gamma ray). The crossplot pictures of `electrofacies` and
+  `perm_transform` are not retaken and those chapters do not show them.
+
 Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `sspw`,
 `sw_arch`, `sw_indo`, `sw_sim`, `perm_wyllie_rose`, `perm_coates`, `perm_transform`,
-`rocktyping`, `lucia_rfn`, `pittman_rx`.
+`rocktyping`, `lucia_rfn`, `pittman_rx`, `despike`, `smooth`, `clip`, `fill_gaps`, `flip`,
+`block`, `bed_detect`, `electrofacies`, `gmm_facies`.
 
 ## A pane shows fields, not notes (2026-12-31)
 

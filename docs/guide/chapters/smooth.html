@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the smooth guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: clean-workspace captures, window sensitivity. -->
+<!-- Authored walkthrough for the smooth guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -30,20 +30,19 @@ it was never designed to remove.</p>
 than the window is treated as noise and averaged away.</p>
 
 <h2>The picks and why</h2>
-
 <ul>
-  <li><b>WINDOW 1&nbsp;m</b>, MEAN: a light demonstration touch. Run live on
-    these wells: the gamma-ray standard deviation moves from <b>29.72 to
-    29.54&nbsp;gAPI</b>, barely anything, because a 1&nbsp;m mean at 0.15&nbsp;m
-    sampling averages about 6 samples of a mostly coherent log. Widened to
-    <b>3&nbsp;m</b> the deviation drops to <b>29.01</b>, and the number to
-    watch is not the deviation but the beds: 3&nbsp;m is wider than several
-    real beds in this section, and they begin averaging into their
-    neighbours.</li>
-  <li>The changed-sample flag reads 1 at every sample here, which is worth
-    understanding rather than worrying about: a mean smoother moves nearly
-    every value at least infinitesimally, and the flag records change, not
-    damage.</li>
+  <li><b>WINDOW 3&nbsp;ft</b>, MEAN, on the raw gamma ray of the four field
+    wells: a light demonstration touch. Run live: the gamma-ray standard
+    deviation moves from <b>83.87 to 83.20&nbsp;gAPI</b>, barely anything,
+    because a 3&nbsp;ft mean at 0.5&nbsp;ft sampling averages 6 samples of a
+    mostly coherent log. Widened to <b>10&nbsp;ft</b> the deviation drops to
+    <b>82.09</b>, and the number to watch is not the deviation but the beds:
+    10&nbsp;ft is wider than many real beds in this section, and they begin
+    averaging into their neighbours.</li>
+  <li>The changed-sample flag reads 1 at every one of the 38861 live samples
+    here, which is worth understanding rather than worrying about: a mean
+    smoother moves nearly every value at least infinitesimally, and the flag
+    records change, not damage.</li>
 </ul>
 
 <h2>Step by step</h2>
@@ -51,7 +50,8 @@ than the window is treated as noise and averaged away.</p>
 <ol>
   <li>Despike the curve first if the delivery is spiky, and feed the despiked
     output in.</li>
-  <li>Open <b>Petrophysics ▸ Condition ▸ Smooth</b>.</li>
+  <li>Open <b>Petrophysics ▸ Condition ▸ Smooth</b> and choose the curve,
+    LQC as the input log set and GUIDE as the output log set.</li>
   <li>Set WINDOW below your thinnest keepable bed and pick the method by the
     character you need at edges.</li>
   <li>Fill the custody line and press <b>Run Smooth</b>.</li>
@@ -59,14 +59,14 @@ than the window is treated as noise and averaged away.</p>
 
 <figure>
   <img src="../img/guide-smooth-pane.png"
-       alt="The Smooth pane with the window entered" />
+       alt="The Smooth pane on well A with the window entered" />
   <figcaption>One thickness, one method. The output sits beside the original,
     never in its place.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. Compare the deviations in the <b>SQL Query</b> panel, and more
+<p><b>4 clean</b>. Compare the deviations in the <b>SQL Query</b> panel, and more
 importantly compare the curves in a log view at a bed you know:</p>
 
 <pre class="equations">SELECT round(stddev(value), 3) FROM computed_curves
@@ -74,7 +74,7 @@ WHERE curve_name = 'GR_C' AND NOT isnan(value)</pre>
 
 <figure>
   <img src="../img/guide-smooth-result.png"
-       alt="The Smooth run reporting three clean wells" />
+       alt="The Smooth run reporting four clean wells" />
   <figcaption>A light touch: the statistics barely move, and that is what a
     correctly sized window looks like on a clean log.</figcaption>
 </figure>

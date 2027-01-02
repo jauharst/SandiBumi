@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the bed_detect guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-26),
-     second pass: the SENS dial demonstrated 19 beds to 47. -->
+<!-- Authored walkthrough for the bed_detect guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -20,25 +20,24 @@ statement about resolution (the thinnest bed the log can honestly resolve),
 SENS about contrast (how big a step in the curve counts as a boundary).</p>
 
 <h2>The picks and why</h2>
-
 <ul>
-  <li><b>MIN_BED 1&nbsp;m</b>: a demonstration floor; at 0.15&nbsp;m sampling
-    the tools themselves cannot honestly resolve much thinner.</li>
+  <li><b>MIN_BED 3&nbsp;ft</b> on the raw gamma ray of the four field wells:
+    a demonstration floor; at 0.5&nbsp;ft sampling the tools themselves
+    cannot honestly resolve much thinner.</li>
   <li><b>SENS 2</b> (shipped). Run live on these wells: SENS&nbsp;2 finds
-    <b>19, 20 and 19 beds</b> in the three wells, a segmentation that matches
-    the section's designed layering. Halving to SENS&nbsp;1 finds <b>47, 44
-    and 45</b>, well over twice the beds from the same rock: every wiggle
-    with a modest step now opens a boundary. The dial is the
-    over-segmentation dial, and the bed count is its first-order
-    readout.</li>
+    <b>968, 909, 1131 and 1465 beds</b> in the four wells, about one every
+    4&nbsp;ft. Halving to SENS&nbsp;1 finds <b>1226, 1202, 1439 and
+    1887</b>, about a quarter more beds from the same rock: every wiggle with
+    a modest step now opens a boundary. The dial is the over-segmentation
+    dial, and the bed count is its first-order readout.</li>
 </ul>
 
 <h2>Step by step</h2>
 
 <ol>
   <li>Open <b>Petrophysics ▸ Frame ▸ Bed Detect</b>.</li>
-  <li>Pick the segmenting curve (gamma ray here), set MIN_BED to the honest
-    resolution floor, leave SENS at 2 to start.</li>
+  <li>Pick the segmenting curve (gamma ray here), LQC as the input log set and GUIDE as the output log set, set MIN_BED to the
+    honest resolution floor, leave SENS at 2 to start.</li>
   <li>Fill the custody line and press <b>Run Bed Detect</b>.</li>
   <li>Put the bed curve in a log-view track as class blocks and judge it
     against the log before anything consumes it.</li>
@@ -46,14 +45,14 @@ SENS about contrast (how big a step in the curve counts as a boundary).</p>
 
 <figure>
   <img src="../img/guide-beddetect-pane.png"
-       alt="The Bed Detect pane with the resolution floor and sensitivity" />
+       alt="The Bed Detect pane on well A with the resolution floor and sensitivity" />
   <figcaption>Resolution and contrast, separated on purpose: MIN_BED is about
     the log, SENS about the rock.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>, about 19 beds per well. Count them per well in the
+<p><b>4 clean</b>, about a thousand beds per well. Count them per well in the
 SQL Query pane:</p>
 
 <pre class="equations">SELECT w.well_name, MAX(c.value) + 1 AS beds
@@ -63,9 +62,9 @@ GROUP BY w.well_name</pre>
 
 <figure>
   <img src="../img/guide-beddetect-result.png"
-       alt="The Bed Detect run reporting three clean wells" />
-  <figcaption>19 to 20 beds per well at the shipped sensitivity; the count is
-    the first thing to sanity-check.</figcaption>
+       alt="The Bed Detect run reporting four clean wells" />
+  <figcaption>909 to 1465 beds per well at the shipped sensitivity; the count
+    is the first thing to sanity-check.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>

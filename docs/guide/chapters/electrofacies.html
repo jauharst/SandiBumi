@@ -1,6 +1,6 @@
-<!-- Authored walkthrough for the electrofacies guidebook chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27),
-     second pass: quality curves, the K variant, the categorical crossplot. -->
+<!-- Authored walkthrough for the electrofacies guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -30,31 +30,34 @@ FACIES_CRI  Cluster randomness index of the facies at this depth: 1.0 is
             beds are three times thicker than chance</pre>
 
 <h2>The picks and why</h2>
-
 <ul>
   <li><b>K 5, seed 42, ZSCORE</b>: the shipped defaults. K is the
     interpretation decision, so start near the number of lithologies you
     expect and judge the result on a log, not on a statistic. The seed only
     pins reproducibility; it does not change what a good K looks like.</li>
-  <li><b>GR, RHOB, NPHI, DT, SP</b> in that order: GR first so the class
-    numbering tracks shaliness. Any curve slot with no data is dropped, and a
-    sample missing any present curve gets FACIES = MISSING.</li>
+  <li><b>GRN, RHOB_ED, NPHI_ED, DT_ED, SP</b> in that order, from the log
+    set LQC of the four field wells: the normalized gamma ray first so the
+    class numbering tracks shaliness, then the edited density, neutron and
+    sonic. Any curve slot with no data is dropped, and a sample missing any
+    present curve gets FACIES = MISSING.</li>
 </ul>
 
 <figure>
   <img src="../img/guide-electrofacies-pane.png"
-       alt="The Electrofacies pane with the default five curves and K 5" />
-  <figcaption>GR first, so class numbering tracks shaliness; the two quality
-    curves are declared beside the class output.</figcaption>
+       alt="The Electrofacies pane on well A with five curves and K 5" />
+  <figcaption>Gamma ray first, so class numbering tracks shaliness; the two
+    quality curves are declared beside the class output.</figcaption>
 </figure>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Open <b>Petrophysics ▸ Facies ▸ Electrofacies (K-means)</b>, keep the
-    shipped curves and K, and press <b>Run</b>.</li>
+  <li>Open <b>Petrophysics ▸ Facies ▸ Electrofacies (K-means)</b>, choose the
+    five curves, LQC as the input log set and GUIDE as the output log set,
+    keep K, and press <b>Run</b>.</li>
   <li>Put FACIES in a track as class blocks (the Facies layout ships with the
-    block style) and read it against GR before anything consumes it.</li>
+    block style) and read it against the gamma ray before anything consumes
+    it.</li>
   <li>Color a crossplot by FACIES: discrete curves get categorical swatches
     automatically, and the clusters should occupy separate regions of the
     space they were cut in.</li>
@@ -62,37 +65,36 @@ FACIES_CRI  Cluster randomness index of the facies at this depth: 1.0 is
 
 <h2>Reading the result</h2>
 
-<p><b>3 clean</b>. The pooled census over 1164 classified samples:
-<b>267 / 297 / 15 / 198 / 387</b> across facies 0 through 4, and the class GR
-medians run 45.0 / 52.4 / 80.4 / 104.8 / 109.9 gAPI, monotone as the ordering
-convention promises. The per-well censuses are identical (89 / 99 / 5 / 66 /
-129 in each well), which on this example set is the tell that the three wells
-are statistical clones of one synthetic section. The quality curves: silhouette
-runs 0.09 / 0.75 / 0.93 at min / median / max with not one negative sample,
-and the randomness index medians 36.9, beds nearly forty times thicker than a
-random shuffle would draw. Re-running the same picks after an application
-rebuild reproduced the census to the sample: seeded means seeded.</p>
+<p><b>4 clean</b>. The pooled census over 36294 classified samples:
+<b>7877 / 11065 / 7106 / 7291 / 2955</b> across facies 0 through 4, and the
+class gamma-ray medians run 71.7 / 82.6 / 92.0 / 147.0 / 341.2 gAPI,
+monotone as the ordering convention promises. The per-well censuses are not
+alike, which is what four real wells look like:</p>
 
-<figure>
-  <img src="../img/guide-electrofacies-xplot.png"
-       alt="NPHI against RHOB colored by FACIES with categorical swatches" />
-  <figcaption>The clusters in the space they were cut in. The 15-sample class
-    F2 (red) sits scattered between the blue and teal clusters rather than
-    forming its own cloud.</figcaption>
-</figure>
+<pre class="equations">Well   F0     F1     F2     F3     F4
+A       789   3043   1391   2031    222
+B      2231   2347   1578   1023   1017
+C       709   2623   2393   2086    475
+D      4148   3052   1744   2151   1241</pre>
 
-<p>Class 2's 15 samples are the number to interrogate, and the crossplot
-answers it: the red points are a boundary population, not a lithology. The
-variant makes the same point from the other side. <b>K 4</b> on identical
-curves and seed yields 267 / 304 / 206 / 387: the two extreme classes and
-their populations survive untouched, and the 15 thin-class samples dissolve
-into the two classes they always sat between. Restoring K 5 reproduces the
-five-class census exactly.</p>
+<p>The quality curves: silhouette runs &minus;0.13 / 0.41 / 0.82 at min /
+median / max, with 468 samples below zero, and the randomness index medians
+33.8, beds more than thirty times thicker than a random shuffle would
+draw.</p>
+
+<p>Class 4 is the one to interrogate first. Its gamma-ray median of 341 is
+not a shalier shale: it is the radioactive basement and the hot sands, a
+different rock that the numbering has placed at the shaly end because the
+numbering follows the gamma ray alone. The variant asks whether five is the
+right count. <b>K 4</b> on identical curves and seed yields 10381 / 11125 /
+9573 / 5215: no class survives with its population, which says the five
+classes were not four plus a boundary population, and the choice of K here
+is an interpretation to make on the log.</p>
 
 <figure>
   <img src="../img/guide-electrofacies-result.png"
        alt="The electrofacies run with the FACIES block track beside the input curves" />
-  <figcaption>Three clean wells; the block track is where a class earns or
+  <figcaption>Four clean wells; the block track is where a class earns or
     loses its name.</figcaption>
 </figure>
 
@@ -102,6 +104,9 @@ five-class census exactly.</p>
   <li>A thin class is either a real thin lithology or one K too many, and the
     two look identical in a census. The crossplot coloring and the K-minus-one
     variant are the five-minute tests that tell them apart.</li>
+  <li>The class number orders by gamma ray, not by lithology. A radioactive
+    sand or a basement lands among the shales by number; read the other
+    curves of the class before naming it.</li>
   <li>The silhouette and the block track answer different questions: the
     silhouette says whether the clusters are apart in curve space, the track
     says whether the beds are geologically credible. Insist on both.</li>

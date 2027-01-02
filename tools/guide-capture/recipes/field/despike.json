@@ -1,0 +1,80 @@
+[
+ {
+  "chapter": "despike",
+  "title": "Despike",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Despike field",
+   "tracks": [
+    {
+     "title": "GR / GR_C",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_C",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 300
+      }
+     ]
+    },
+    {
+     "title": "GR_C_SPK",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR_C_SPK",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 2
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "WINDOW": "3",
+   "K": "3",
+   "OPT_METHOD": "HAMPEL",
+   "CURVE": "GR",
+   "OPT_FLAG": "YES",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Guide example: a 3 ft window, the shipped K"
+  },
+  "pictures": [
+   {
+    "file": "guide-despike-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-despike-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "401 of 38861 samples replaced (69, 132, 82, 118 by well), largest change 19.8 gAPI",
+    "K 6: 56 samples"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE)"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names"
+ }
+]

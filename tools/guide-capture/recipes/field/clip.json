@@ -1,0 +1,80 @@
+[
+ {
+  "chapter": "clip",
+  "title": "Clip",
+  "well": "A",
+  "scale": 500,
+  "goto_top": "Upper TAF",
+  "layout": {
+   "name": "Guide Clip field",
+   "tracks": [
+    {
+     "title": "GR / GR_C",
+     "width_weight": 2,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR",
+       "color": "#9aa592",
+       "min": 0,
+       "max": 300
+      },
+      {
+       "curve_name": "GR_C",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 300
+      }
+     ]
+    },
+    {
+     "title": "GR_C_CLP",
+     "width_weight": 1,
+     "scale_type": "linear",
+     "curves": [
+      {
+       "curve_name": "GR_C_CLP",
+       "color": "#a8422f",
+       "min": 0,
+       "max": 2
+      }
+     ]
+    }
+   ]
+  },
+  "fields": {
+   "MIN": "0",
+   "MAX": "700",
+   "OPT_ACTION": "BLANK",
+   "CURVE": "GR",
+   "OPT_FLAG": "YES",
+   "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
+   "INPUT LOG SET": "LQC",
+   "OUTPUT LOG SET": "GUIDE",
+   "SESSION OPERATOR": "JST",
+   "MASK": "(none)",
+   "RUN SOURCE / REFERENCE": "Guide example: a validity range of 0 to 700 gAPI"
+  },
+  "pictures": [
+   {
+    "file": "guide-clip-pane.png",
+    "role": "pane"
+   },
+   {
+    "file": "guide-clip-result.png",
+    "role": "result"
+   }
+  ],
+  "expect": {
+   "outcome": "4 clean · 0 degraded · 0 failed",
+   "quoted": [
+    "0 blanked at 0 to 700 gAPI; the log runs 30.4 to 664.2",
+    "MAX 200 blanks 3430 of 38861 samples"
+   ]
+  },
+  "needs": [
+   "the field guide project (wells A to D, log sets LQC and GUIDE)"
+  ],
+  "notes": "a variant the chapter quotes is run before this recipe, under the same output names"
+ }
+]
