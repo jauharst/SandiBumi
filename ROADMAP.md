@@ -3192,6 +3192,34 @@ frontend-only; 1, 2 and 5 change what the pane IS; 4 is an export pass.
    the form scrolled through beside them. The sticky element is now a full-width bar holding
    the pills.
 
+### A-ML field test follow-ups (2027-01-02)
+
+From a density prediction on 48 wells of one field study (three inputs: normalised gamma ray,
+depth below datum, sonic), checked against a reference product's own prediction of the same log.
+
+- **DONE: a fit that gave up and answers worse than the mean writes nothing**, and **Support
+  Vector works at its defaults** (row cap 6,000, iteration bound 100,000, standardised target).
+  See CLAUDE.md, the two 2027-01-02 entries under the ML fixes.
+- **OPEN, a decision: formation as an input.** Measured, and the largest gain found: with the
+  formation each sample lies in (from the well's tops) as a fourth input, blind RMSE falls from
+  0.066 to 0.060 g/cc on one split and from 0.061 to 0.057 on another; one model per formation
+  group gains almost nothing (0.066 to 0.065). The reason is structural: depth stands in for
+  compaction AND for which formation a sample is in, and in a well on an uplifted block the second
+  reading is wrong (one blind well has a formation 1,700 ft shallower than the field; its RMSE
+  falls from 0.071 to 0.055 to 0.058 with the formation known). Today the pane's Interval is a depth
+  window applied as the same DEPTHS to every well, so a formation cannot be isolated where it does
+  not lie at one depth. What needs deciding before code: how formations are ordered across wells
+  whose tops differ (a mean depth puts an uplifted well's deep formation among the shallow ones),
+  what a well with an unnamed interval gets, and what a saved model stores so that an apply
+  rebuilds the same codes. The reference product's own route is one model per formation group.
+- **OPEN, before scikit-learn 1.11: `SVC(probability=True)` is deprecated** (a FutureWarning from
+  1.9, removal announced for 1.11; its replacement is `CalibratedClassifierCV`). The classification
+  Support Vector entry uses it for the `_PROB` curve. Nothing fails today.
+- **OPEN, a data question, not a model fault:** one well's measured density runs 0.05 to 0.17 g/cc
+  below what its sonic and depth give in the other 47 wells, growing with depth, in every model
+  tried and in the reference product's own prediction. A model cannot say whether the density log
+  or the rock is different there; the blind-well table is what shows it.
+
 ### A-ML status after the round-3 work (2026-08-07)
 
 Items 1, 2, 3, 4 and 6 of the click-through are DONE (PRs #16 and #18). Item 5 is half done: the
