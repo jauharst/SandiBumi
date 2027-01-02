@@ -1747,6 +1747,12 @@ textarea {
 /* Columns, filled downwards: a wide track lists a long key in two or three short columns
    and a narrow one in a single column, so the key keeps the order of the rock (shallow at the
    top) and a well of twenty formations does not push its log off the pane. */
+/* The Composite pane's Page header: the project's lines and logos for a printed page. */
+.composite-header > summary { cursor: pointer; padding: 4px 0; color: var(--text-dim); }
+.composite-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.composite-logo { display: inline-flex; align-items: center; gap: 4px; }
+.composite-logo img { height: 26px; max-width: 160px; background: #ffffff; border: 1px solid var(--border); border-radius: var(--r-sm); }
+
 .class-key {
   column-width: 96px;
   column-gap: 8px;

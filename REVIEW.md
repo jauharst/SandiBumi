@@ -23626,3 +23626,11 @@ were on the apply path beside that, and one on every class prediction.
       and the word "flag" is not printed under it. A wide flag track keeps its title across.
 - [ ] **Check the printed scale still holds**: measure 100 ft or 50 m on the first page and on
       the second.
+- [ ] **In the Composite pane, open Page header and add one or two logos** (Add logo, any
+      picture file). Render: the logos stand at the left of the well block, side by side, not
+      stretched, and the well's name starts after them. Save PDF and open it: the logos are in
+      the file.
+- [ ] **Type a Company, a Project and an Author there.** Each prints as its own labelled line;
+      clear one and it is gone from the print with its label.
+- [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
+      every well of the project.

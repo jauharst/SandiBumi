@@ -1874,6 +1874,9 @@ mod tests {
             x: None,
             y: None,
             zone: None,
+            company: None,
+            project: None,
+            author: None,
             depth_unit: "m",
         };
         let ops =
