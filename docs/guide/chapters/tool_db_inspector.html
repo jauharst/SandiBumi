@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Database Inspector tool chapter. Numbers
-     captured live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     captured live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -16,14 +16,14 @@ assumed.</p>
 <figure>
   <img src="../img/guide-dbinspector.png"
        alt="The Database Inspector on Computed Curves with the integrity check results" />
-  <figcaption>Computed Curves on the example well: 87,295 rows paged 200 at
-    a time, and above the grid the integrity verdict, "PROJECT WIDE" with 7
-    classes checked and 0 findings.</figcaption>
+  <figcaption>Computed Curves on well A: 2,654,232 rows paged 200 at
+    a time, and above the grid the integrity verdict, "PROJECT WIDE" with 5 wells examined,
+    7 classes checked and 0 findings.</figcaption>
 </figure>
 
 <ul>
   <li>The table select scopes the grid; row-heavy tables page (1&ndash;200 of
-    87,295 here) and follow the selected well where the table is
+    2654232 here) and follow the selected well where the table is
     per-well.</li>
   <li><b>Edits are real edits</b>: double-click a cell, Enter commits, Esc
     cancels, and every edit is undoable (Ctrl+Z), the same undo stack the
@@ -43,7 +43,7 @@ Not checked yet — no clean claim has been made.</pre>
   <li>For a surgical fix, edit the cell in place and verify the change where
     it is consumed (the log view or plot that raised the question).</li>
   <li>Press <b>Check all classes</b> to run the integrity sweep. On the
-    example project it reports 3 wells examined, 7 integrity classes
+    field project it reports 5 wells examined, 7 integrity classes
     checked, 0 findings; each class row states what a finding would mean
     and whether repair would quarantine rows (recoverable) or is
     review-only.</li>

@@ -23657,6 +23657,30 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: ten more tool chapters, and a fifth well E (2027-01-03)
+
+- [ ] **Open the guide project's Wells pane**: five wells now, A to E. Well E is the well the
+      nested session evaluated; its imported data and all 152 of its computed curves are
+      identical to that session's project.
+- [ ] **Open the Statistics chapter.** Curve Summary over five curves on five wells, 25 rows;
+      well A's neutron log shows 2292 missing against 0 for its gamma ray.
+- [ ] **Open the Zones chapter.** Well A's twelve zones and the study's 298 parameter rows.
+      No demonstration row was added; the chapter reads the precedence rule off the M rows.
+- [ ] **Open the Data Sets chapter.** Well E: two core deliveries with one in use, a 24-station
+      survey, six point datasets.
+- [ ] **Open the Inspector, Versions, Database Inspector, SQL Query and Processing History
+      chapters.** Each quotes what the field project holds (427 curves on well A, GUIDE_85 as
+      its newest version, 2,654,232 computed rows, 5 wells examined with 0 findings, 78
+      history records).
+- [ ] **Open the HFU chapter.** Five units from 323 plugs of the five wells, with the table
+      in the text.
+- [ ] **Open the Lorenz chapter.** Well D's Upper TAF: the plot gives a 2.5 ft coal bed
+      28.5 % of the flow. The chapter shows it, says so, and gives the numbers from below the
+      coal (coefficient 0.857 to 0.731). Say whether you want the coal kept in the picture
+      as the lesson, or a porosity with coal taken out.
+- [ ] **Open the density-neutron VSH chapter.** The clay sentence now reads "an 8-OH clay
+      (kaolinite, chlorite) by roughly 35", as the module's own text does.
+
 ## Guidebook: seven tool chapters are on the field wells (2027-01-03)
 
 - [ ] **Open the Log View chapter.** Both pictures are well D: 1:200 over its cored sand,

@@ -504,7 +504,7 @@
 <p class="crumb"><a href="index.html">Guidebook</a> · <a href="index.html#b17">17 — Fits &amp; Analysis</a></p>
 <div class="titlerow"><h1>HFU Clustering (FZI)</h1><span class="chip">17.5 · pane</span></div>
 <div class="page"><!-- Authored walkthrough for the HFU Clustering tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -520,9 +520,9 @@ law to carry to the uncored wells.</p>
 <figure>
   <img src="../img/guide-hfu.png"
        alt="The HFU clustering table, RQI versus normalized porosity plot and FZI histogram" />
-  <figcaption>Five units from 35 plugs by Ward clustering on FZI: the
-    RQI&ndash;&phi;z plot with one unit-slope line per unit, and the
-    log-FZI histogram with the cluster cuts dashed.</figcaption>
+  <figcaption>Five units from 323 plugs of the five wells by Ward clustering on FZI: the
+    table, and the RQI&ndash;&phi;z plot with one unit-slope line per unit. The log-FZI
+    histogram with the cluster cuts dashed is below the plot in the pane.</figcaption>
 </figure>
 
 <ul>
@@ -557,14 +557,24 @@ by VALUE, so a unit is a rock type. The same criterion over depth order
 
 <h2>Reading the result</h2>
 
-<p>The example clusters 35 of the 45 plugs (a plug missing either
-measurement cannot carry an FZI and is left out, never imputed) into five
-units spanning FZI 0.95&ndash;3.67&nbsp;&micro;m. The accounting worth
-reading is per unit: unit 3 holds a single plug, so its perfect
-R&sup2; of 1.000 is a tautology, and units 2's 0.207 says four plugs of
-similar FZI still scatter in permeability. K is a choice, not a
-measurement; five units on 35 plugs is already thin, and the per-unit n
-column is the guard against slicing thinner than the data supports.</p>
+<p>The field wells give 323 plugs that carry both a porosity and a permeability; 767
+plug rows are skipped (a plug missing either measurement cannot carry an FZI and is left
+out, never imputed). Five units span FZI 0.069 to 17.6&nbsp;&micro;m:</p>
+
+<pre class="equations">HFU    n   FZI min   FZI max   FZI gm   phi mean   k(phi) R2
+ 1    32    0.069     0.312     0.198    0.066      0.852
+ 2    83    0.326     0.836     0.501    0.113      0.931
+ 3   125    0.874     2.467     1.433    0.150      0.944
+ 4    47    2.546     6.612     4.412    0.206      0.892
+ 5    36    6.938    17.578    10.172    0.216      0.982</pre>
+
+<p>The accounting worth reading is per unit. Every unit here holds at least 32 plugs, so
+each R&sup2; is a statement about rock and not about one sample, and the weakest, 0.852,
+belongs to the tightest unit, where a permeability under a millidarcy is hardest to
+measure. Units 4 and 5 share almost the same mean porosity (0.206 and 0.216) and differ by
+a factor of more than two in FZI: the same porosity, a different pore geometry, which is
+the whole reason to cluster. K is a choice, not a measurement, and the per-unit n column
+is the guard against slicing thinner than the data supports.</p>
 
 <h2>QC and pitfalls</h2>
 

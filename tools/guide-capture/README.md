@@ -212,8 +212,23 @@ each script say which.
   document that is not in the repository) at the Upper TAF top. It reads 844 samples,
   incoherence 1.350, and 27 plugs in the core table.
 
+- After `open.js`: `statistics.js` (Curve Summary of `CURVES` on every well, 25 rows),
+  `dbinspector.js` (Computed Curves, then the integrity check: 5 wells, 7 classes, 0
+  findings), `catalog.js` (the Curve Catalog tab, 427 curves on well A), `history.js` (the
+  record scrolled to the entry that starts with `FROM`), `sql.js` (types `SQL` and runs it;
+  the chapter's query returns 5 rows, an UPDATE is refused), `hfu.js` (`K` 5: five units from
+  323 plugs, 767 skipped) and `lorenz.js` (well D, `PHI` PHIE_DEN_LIM, `PERM` PERM_XFM,
+  `FROM` 5212 `TO` 5933: 7 units from 1400 samples, coefficient 0.857). The Zones and
+  Versions pictures are `open.js` alone, on well A.
+- `datasets.js`: the Data Sets dialog of well E.
+
+A fifth well, E, was added to the project on 2027-01-03; pictures taken before that show four
+wells in the Wells pane.
+
 Redone: `tool_log_view`, `tool_histogram`, `tool_crossplot`, `tool_vega`, `tool_pickett`,
-`tool_correlation`, `tool_sandimin`.
+`tool_correlation`, `tool_sandimin`, `tool_statistics`, `tool_zones`, `tool_data_sets`,
+`tool_inspector`, `tool_versions`, `tool_db_inspector`, `tool_sql_query`,
+`tool_processing_history`, `tool_hfu`, `tool_lorenz`.
 
 ## Still to do
 
