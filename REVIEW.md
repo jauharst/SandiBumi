@@ -23738,8 +23738,11 @@ from the titles and the track widths.
       starts on the first line, with room under it down to the line.
 - [ ] **Look at the mineral column's header on that print.** Its names start under the line,
       not higher than in the tracks beside it, and none is printed over the line.
-- [ ] **Look at a track with one curve** (caliper, quality). It has no line under its title,
-      as before: the title, then the two ends of its scale at the bottom.
+- [ ] **Look at a track with one curve** (quality, DST) on that print. The line runs under
+      its title too, at the same height, so the line is unbroken from the first track to the
+      last one written across. Its title and the two ends of its scale are where they were.
+- [ ] **Print a layout in which every track has one curve.** No header has a line under its
+      title, as before.
 - [ ] **Look at a narrow flag track.** Its title is still written up the header and is not
       counted: a long flag title does not make the title row taller.
 - [ ] **Print a layout whose titles are all one line** (the built-in Standard layout). The

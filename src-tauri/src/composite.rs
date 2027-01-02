@@ -946,6 +946,7 @@ fn build_page(
     let tracks_x0 = area_x0 + DEPTH_TRACK_W;
     let track_top = header_bottom;
     let (band, title_cell) = header_band(&spec.layout, area_x1 - tracks_x0, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied(), class_keys);
+    let titles_ruled = layout_rules_titles(&spec.layout, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied(), class_keys);
     let grid_top = track_top + band;
     let grid_bot = ph - MARGIN_B;
 
@@ -1213,6 +1214,7 @@ fn build_page(
             header_boxed,
             class_keys.get(&ti).map_or(&[][..], Vec::as_slice),
             title_cell,
+            titles_ruled,
         );
     }
 
@@ -3407,6 +3409,17 @@ fn track_header_h(layout: &crate::layout::Layout, avail: f64, shown: &dyn Fn(usi
     header_band(layout, avail, shown, keys).0
 }
 
+/// Whether the headers of this layout have a rule under their titles: some track lists several
+/// entries or a class key, so its title stands over a list. Then EVERY header written across
+/// has the rule, at the one height `header_band` gives, and the line runs unbroken across the
+/// page; stopped at each track with one curve it read as an outline that was still not level.
+/// A layout in which no header lists anything has no rule anywhere and prints as it always did.
+fn layout_rules_titles(layout: &crate::layout::Layout, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>, keys: &ClassKeys) -> bool {
+    layout.tracks.iter().enumerate().any(|(track_index, track)| {
+        keys.get(&track_index).is_some_and(|key| !key.is_empty()) || header_rows(track, &|curve_index| shown(track_index, curve_index)).len() > 1
+    })
+}
+
 /// The height of the track-header band and the number of lines its TITLE CELL has. The title
 /// cell is one height for the layout too: as many lines as the longest title written across
 /// takes at the width its track will have, so the rule under the titles is at one height in
@@ -3606,6 +3619,7 @@ fn draw_track_header(
     boxed: bool,
     key: &[HeaderRow],
     title_cell: usize,
+    ruled: bool,
 ) {
     ops.push(DrawOp::Rect {
         x: tx0,
@@ -3646,7 +3660,9 @@ fn draw_track_header(
             s: title,
         });
     }
-    if rows.len() > 1 || keyed {
+    // `ruled`: some header of the layout has the rule, so this one has it too and the line is
+    // unbroken across the page (`layout_rules_titles`).
+    if rows.len() > 1 || keyed || ruled {
         ops.push(DrawOp::Line { x1: tx0, y1: rule, x2: tx1, y2: rule, stroke: "#333333".into(), sw: 0.15 });
     }
     let dim = |ops: &mut Vec<DrawOp>, y: f64, s: String| {
@@ -4984,7 +5000,7 @@ mod tests {
         };
         let header = |t: &crate::layout::Track| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, &|_| None, None, false, &[], 0);
+            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, &|_| None, None, false, &[], 0, false);
             ops.iter()
                 .filter_map(|o| match o {
                     DrawOp::Text { s, .. } => Some(s.clone()),
@@ -6004,7 +6020,7 @@ mod tests {
         let header = |index: usize, keys: &ClassKeys| {
             let band = track_header_h(&layout, 90.0, &|_, _| None, keys);
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, &layout.tracks[index], 0.0, 30.0, 0.0, band, &|_| None, None, false, keys.get(&index).map_or(&[][..], Vec::as_slice), 0);
+            draw_track_header(&mut ops, &layout.tracks[index], 0.0, 30.0, 0.0, band, &|_| None, None, false, keys.get(&index).map_or(&[][..], Vec::as_slice), 0, false);
             (ops, band)
         };
         let texts = |ops: &[DrawOp]| ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect::<Vec<_>>();
@@ -6078,7 +6094,7 @@ mod tests {
             let layout = crate::layout::Layout { name: "t".into(), tracks: vec![t.clone()] };
             let band = track_header_h(&layout, width, &|_, _| None, &ClassKeys::new());
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout), &[], 0);
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout), &[], 0, false);
             (ops, band)
         };
         let line_of = |ops: &[DrawOp], name: &str| ops.iter().find_map(|op| match op { DrawOp::Text { s, y, .. } if s == name => Some(*y), _ => None }).unwrap();
@@ -6181,7 +6197,7 @@ mod tests {
         let beside = |other: crate::layout::Track| {
             let layout = crate::layout::Layout { name: "t".into(), tracks: vec![other, points.clone()] };
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, &points, 0.0, 14.0, 0.0, 20.0, &|_| None, None, layout_keys_a_hatch(&layout), &[], 0);
+            draw_track_header(&mut ops, &points, 0.0, 14.0, 0.0, 20.0, &|_| None, None, layout_keys_a_hatch(&layout), &[], 0, false);
             ops
         };
         let ops = beside(column([Some("dots"), None], None));
@@ -6316,7 +6332,7 @@ mod tests {
         let header = |t: &crate::layout::Track, width: f64| {
             let band = track_header_h(&layout(vec![t.clone()]), width, &|_, _| None, &ClassKeys::new());
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout(vec![t.clone()])), &[], 0);
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout(vec![t.clone()])), &[], 0, false);
             (ops, band)
         };
         let bold = |ops: &[DrawOp]| -> Vec<(String, f64, f64)> {
@@ -6426,7 +6442,7 @@ mod tests {
         };
         let header_with = |t: &crate::layout::Track, width: f64, height: f64, shown: &dyn Fn(usize) -> Option<(f32, f32)>| {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, height, shown, None, false, &[], 0);
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, height, shown, None, false, &[], 0, false);
             ops
         };
         let header = |t: &crate::layout::Track, width: f64, height: f64| header_with(t, width, height, &|_| None);
@@ -6786,7 +6802,7 @@ mod tests {
         // Its header names what it counts in and prints no value scale.
         let header = |track: &crate::layout::Track, unit: Option<&str>| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, track, 0.0, 10.0, 0.0, 12.0, &|_| None, unit, false, &[], 0);
+            draw_track_header(&mut ops, track, 0.0, 10.0, 0.0, 12.0, &|_| None, unit, false, &[], 0, false);
             ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect()
         };
         assert_eq!(header(&tvdss, None), vec!["TVDSS".to_string(), "TVDSS".to_string()]);
@@ -6862,7 +6878,7 @@ mod tests {
         }))
         .unwrap();
         let mut ops = Vec::new();
-        draw_track_header(&mut ops, &track, 0.0, 30.0, 0.0, 8.0, &|_| None, None, false, &[], 0);
+        draw_track_header(&mut ops, &track, 0.0, 30.0, 0.0, 8.0, &|_| None, None, false, &[], 0, false);
         assert!(
             ops.iter().any(|o| matches!(o, DrawOp::Text { s, .. } if s.ends_with(" (log)"))),
             "a log curve quoted in a linear track's header is marked log"
@@ -7833,7 +7849,7 @@ mod tests {
         // Drawn: each kind as its own shape, in the one footprint of the track's marks.
         let draw = |t: &crate::layout::Track, boxed: bool| {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 40.0, &|_| None, None, boxed, &[], 0);
+            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 40.0, &|_| None, None, boxed, &[], 0, false);
             ops
         };
         for (boxed, width) in [(false, SWATCH_W), (true, HATCH_W)] {
@@ -7884,7 +7900,7 @@ mod tests {
         }));
         let draw = |t: &crate::layout::Track, width: f64, band: f64| {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, false, &[], 0);
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, false, &[], 0, false);
             ops
         };
         let texts = |ops: &[DrawOp]| -> Vec<String> { ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect() };
@@ -7940,8 +7956,9 @@ mod tests {
     /// own last line, the rules stepped up and down across the page. Pinned from both sides: a
     /// rule under each title's own last line fails the first check, and a band with no room for
     /// the longest title above the fullest list prints the rule through the list and fails the
-    /// clearance check; a layout whose titles are all one line prints the header it always
-    /// printed, and so does a track with one curve or with its title written up its header.
+    /// clearance check; a listing header of a layout whose titles are all one line prints what
+    /// it always printed. The line is UNBROKEN: a track with one curve has the rule of its
+    /// layout, and a layout in which no header lists anything has none (both pinned).
     #[test]
     fn the_rule_under_the_track_titles_is_at_one_height_set_by_the_longest_title_of_the_layout() {
         let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
@@ -7964,7 +7981,7 @@ mod tests {
             let (band, cell) = header_band(l, avail, &|_, _| None, &ClassKeys::new());
             let headers: Vec<Vec<DrawOp>> = l.tracks.iter().zip(track_spans(l, 0.0, avail)).map(|(t, (x0, x1))| {
                 let mut ops = Vec::new();
-                draw_track_header(&mut ops, t, x0, x1, 0.0, band, &|_| None, None, layout_keys_a_hatch(l), &[], if own_cell { 0 } else { cell });
+                draw_track_header(&mut ops, t, x0, x1, 0.0, band, &|_| None, None, layout_keys_a_hatch(l), &[], if own_cell { 0 } else { cell }, !own_cell && layout_rules_titles(l, &|_, _| None, &ClassKeys::new()));
                 ops
             }).collect();
             (band, cell, headers)
@@ -7990,11 +8007,14 @@ mod tests {
         for ops in &headers[..3] {
             assert!(ops.iter().all(|op| !matches!(op, DrawOp::Text { bold: false, size, y, .. } if *y - *size < rule)), "every line of a list is under the rule");
         }
-        // A track with one curve has no rule and prints what it prints with a cell of its own;
-        // a title written up its header has no rule and no text across.
+        // The line is unbroken: a track with one curve has the rule too, at the same height, and
+        // apart from the rule it prints what it prints alone. A title written up its header has
+        // no rule and no text across.
         let (_, _, own) = print(&mixed, 86.0, true);
-        assert!(rules(&headers[3]).is_empty());
-        assert_eq!(svg_page(&headers[3], 100.0, 60.0), svg_page(&own[3], 100.0, 60.0), "one curve prints the header it always did");
+        assert_eq!(rules(&headers[3]), vec![rule], "a track with one curve has the rule of its layout");
+        assert!(rules(&own[3]).is_empty(), "drawn alone it has none");
+        assert_eq!(headers[3].len(), own[3].len() + 1, "the rule is the only thing added");
+        assert_eq!(titles(&headers[3]), titles(&own[3]));
         assert!(rules(&headers[4]).is_empty() && titles(&headers[4]).is_empty());
         assert!(headers[4].iter().any(|op| matches!(op, DrawOp::TextUp { .. })));
 
@@ -8005,9 +8025,21 @@ mod tests {
         assert_eq!(cell, 1);
         assert_eq!(band, listed(&column));
         assert_eq!(rules(&headers[0]), vec![5.0]);
-        for (with_cell, with_own) in headers.iter().zip(&own) {
-            assert_eq!(svg_page(with_cell, 100.0, 60.0), svg_page(with_own, 100.0, 60.0), "a layout of one-line titles prints as it did");
+        for (with_cell, with_own) in headers.iter().zip(&own).take(2) {
+            assert_eq!(svg_page(with_cell, 100.0, 60.0), svg_page(with_own, 100.0, 60.0), "a listing header of a layout of one-line titles prints as it did");
             assert_eq!(pdf_content(with_cell, 100.0, 60.0), pdf_content(with_own, 100.0, 60.0));
+        }
+        assert_eq!(rules(&headers[2]), vec![5.0], "the one-curve track beside them has the same rule");
+
+        // From the other side: a layout in which no header lists anything has no rule anywhere
+        // and prints what it always printed.
+        let singles = layout(vec![single.clone(), listing("Quality", &["QUALITY"])]);
+        assert!(!layout_rules_titles(&singles, &|_, _| None, &ClassKeys::new()));
+        let (_, _, headers) = print(&singles, 40.0, false);
+        let (_, _, own) = print(&singles, 40.0, true);
+        for (with_cell, with_own) in headers.iter().zip(&own) {
+            assert!(rules(with_cell).is_empty(), "no header lists anything, so none is ruled");
+            assert_eq!(svg_page(with_cell, 100.0, 60.0), svg_page(with_own, 100.0, 60.0), "a layout of single curves prints as it did");
         }
 
         // A title written up its header takes no line across, so it does not make the cell taller.
