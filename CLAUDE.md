@@ -1782,6 +1782,23 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   it changes nothing. **A new command that runs an ML result through `jobs::run_job` passes it
   through `ml::job_result`.** Pinned from both sides by
   `an_ml_run_that_returns_an_error_leaves_its_job_failed_and_a_clean_one_does_not`.
+- **A classifier's accuracy is stated beside the constant answer (2027-01-02).** On an uneven
+  target accuracy cannot be read alone. Found on a field run: a coal flag at 1.6 % of the rows,
+  five classifiers at 0.96 to 0.97 on blind wells under the sentence "the fit travels to wells it
+  has not seen", every one of them BELOW answering "no coal" at every depth (0.9728) and finding
+  between 2 % and 23 % of the coal. The runner now states, for the fitted rows and for the blind
+  rows, the score of answering the commonest class of the fitted rows at every depth
+  (`accuracy_trivial_train` / `_blind`, `commonest_class`) and how many depths of each class the
+  model found (`found_train` / `_blind`, hit and total). The pane puts them in one sentence under
+  the scores (`classifierReading`); **where the model is not above the constant answer it says the
+  accuracy says nothing there, and the sentence about the fit travelling is left out**, and the
+  comparison table marks that blind accuracy. The scores themselves did not change and nothing is
+  refused: a classifier that finds a fifth of a rare class may still be what the user wants to
+  look at. The no-write rule for a fit that gave up judges a blind accuracy against this number.
+  Pinned from both sides by
+  `a_classifiers_accuracy_is_stated_beside_the_constant_answer_and_what_each_class_found` (needs
+  scikit-learn) and
+  `a_classifiers_accuracy_is_read_against_the_constant_answer_and_says_when_it_is_not_above_it`.
 
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 

@@ -2588,6 +2588,42 @@ export async function buildMlContent(
   };
 }
 
+/**
+ * What a classifier's accuracy is worth on one side of a run ("train" or "blind").
+ *
+ * On an uneven target accuracy cannot be read alone: with one class at 98 % of the rows, a model at
+ * 0.97 is WORSE than answering that class at every depth. The run states that answer's score on
+ * the same rows and, for each class, how many of its depths the model found; this puts the three
+ * in one sentence and says plainly when the model is not above the constant answer.
+ */
+export function classifierReading(
+  m: Record<string, unknown>,
+  side: "train" | "blind",
+  where: string,
+): { text: string; below: boolean } | null {
+  const acc = m[`accuracy_${side}`];
+  const trivial = m[`accuracy_trivial_${side}`];
+  const common = m["commonest_class"];
+  if (typeof acc !== "number" || typeof trivial !== "number") return null;
+  const below = acc <= trivial;
+  const found = m[`found_${side}`];
+  const parts =
+    found && typeof found === "object"
+      ? Object.entries(found as Record<string, unknown>)
+          .filter((e): e is [string, [number, number]] => Array.isArray(e[1]) && e[1].length === 2 && Number(e[1][1]) > 0)
+          .map(([c, [hit, all]]) => `class ${c} ${hit.toLocaleString()} of ${all.toLocaleString()} (${((100 * hit) / all).toFixed(1)} %)`)
+      : [];
+  return {
+    below,
+    text:
+      `Answering class ${String(common)} at every depth scores ${trivial.toFixed(4)} on ${where}. ` +
+      (below
+        ? `This model scores ${acc.toFixed(4)}, which is not above that, so its accuracy says nothing here. `
+        : `This model scores ${(acc - trivial).toFixed(4)} above that. `) +
+      (parts.length ? `Depths found: ${parts.join(", ")}.` : ""),
+  };
+}
+
 function fmtMetric(v: unknown): string {
   if (typeof v === "number") {
     return Number.isInteger(v) ? String(v) : v.toFixed(4);
@@ -2806,7 +2842,17 @@ export function renderSplit(host: HTMLElement, res: MlResult, nameOf?: (id: stri
   }
   box.appendChild(scores);
 
-  if (trainV != null && blindV != null) {
+  // A classifier's accuracy beside what answering the commonest class would score, and how much
+  // of each class it found. Where the model is not above that answer, the sentence below about
+  // the fit travelling is left out: two scores agreeing says nothing when neither beats a constant.
+  const reading = isClf ? classifierReading(m, "blind", bySample ? "the blind rows" : "the blind wells") : null;
+  if (reading) {
+    const r = document.createElement("div");
+    r.className = reading.below ? "ml-split-gap ml-split-gap-warn" : "ml-split-gap";
+    r.textContent = reading.text;
+    box.appendChild(r);
+  }
+  if (trainV != null && blindV != null && !reading?.below) {
     const gap = trainV - blindV;
     const warn = gap > 0.15;
     const g = document.createElement("div");
@@ -3081,6 +3127,12 @@ export function renderMultiResults(
     const b = (r.metrics as Record<string, unknown> | null)?.["blind"] as Record<string, unknown> | undefined;
     return b?.["performed"] === true && typeof b["value"] === "number" ? (b["value"] as number) : null;
   };
+  // A classifier whose blind accuracy is not above answering the commonest class at every depth.
+  const notAboveConstant = (r: MlResult): boolean => {
+    const a = metric(r, "accuracy_blind");
+    const t = metric(r, "accuracy_trivial_blind");
+    return a != null && t != null && a <= t;
+  };
   const scored = runs.map((r) => scoreOf(r.res)).filter((v): v is number => v != null);
   const best = scored.length > 1 ? Math.max(...scored) : null;
   // Best blind score first, so the table, the bars and the picker below read in one order. A run
@@ -3126,7 +3178,7 @@ export function renderMultiResults(
           `${ok}/${res.wells.length}`,
           f(metric(res, `${k}_train`), (x) => x.toFixed(4)),
           f(metric(res, `${k}_cv`), (x) => x.toFixed(4)),
-          s == null ? "not requested" : s.toFixed(4),
+          s == null ? "not requested" : notAboveConstant(res) ? `${s.toFixed(4)} — not above ${(metric(res, "accuracy_trivial_blind") as number).toFixed(4)}` : s.toFixed(4),
           ...(isClf ? [] : [f(metric(res, "rmse_blind"), fmtScore), f(metric(res, "bias_blind"), fmtSigned)]),
           res.model_name ?? "not saved",
         ];

@@ -4320,3 +4320,31 @@ test("a_cluster_table_names_the_curve_its_ids_are_numbered_by_and_lists_curves_i
   assert.match(untold.caption, /numbered by ascending the first input curve /);
   assert.doesNotMatch(untold.caption, /ascending DT_CLEAN/);
 });
+
+test("a_classifiers_accuracy_is_read_against_the_constant_answer_and_says_when_it_is_not_above_it", async () => {
+  // On an uneven target accuracy cannot be read alone. Found on a field run: a coal flag at 1.6 %
+  // of the rows, five classifiers at 0.96 to 0.97 on blind wells under the sentence "the fit
+  // travels", every one of them BELOW answering "no coal" at every depth (0.9728), and finding
+  // between 2 % and 23 % of the coal. Pinned from both sides: a model above the constant answer
+  // must not be told it says nothing.
+  const { classifierReading } = await load("/src/ui/mlDialog.ts");
+  const below = classifierReading(
+    { accuracy_blind: 0.9716, accuracy_trivial_blind: 0.9728, commonest_class: 0, found_blind: { 0: [135289, 135723], 1: [264, 3796] } },
+    "blind",
+    "the blind wells",
+  );
+  assert.equal(below.below, true);
+  assert.match(below.text, /Answering class 0 at every depth scores 0\.9728 on the blind wells\./);
+  assert.match(below.text, /scores 0\.9716, which is not above that, so its accuracy says nothing here/);
+  assert.match(below.text, /class 1 264 of 3,796 \(7\.0 %\)/);
+  const above = classifierReading(
+    { accuracy_blind: 0.991, accuracy_trivial_blind: 0.9728, commonest_class: 0, found_blind: { 0: [135600, 135723], 1: [2900, 3796] } },
+    "blind",
+    "the blind wells",
+  );
+  assert.equal(above.below, false);
+  assert.match(above.text, /scores 0\.0182 above that/);
+  assert.doesNotMatch(above.text, /says nothing/);
+  // A run that does not state the constant answer (an older result) gets no reading at all.
+  assert.equal(classifierReading({ accuracy_blind: 0.97 }, "blind", "the blind wells"), null);
+});

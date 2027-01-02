@@ -1239,6 +1239,22 @@ def cv_score(model, scoring, key):
     except Exception as e:
         metrics["cv_error"] = str(e)
 
+def class_reading(yv, pv, yfit, side):
+    """What a classifier's accuracy on these rows is worth.
+
+    Accuracy alone cannot be read on an uneven target. With coal at 1.6 % of the rows, answering
+    "no coal" at every depth is right 98.4 % of the time: a model at 0.97 on blind wells looks
+    excellent and is WORSE than that answer, and it may have found one coal in ten. So two things
+    are stated beside every accuracy: the score of answering the commonest class of the FITTED rows
+    at every depth, on these same rows, and for each class how many of its depths the model found.
+    """
+    vals, cnt = np.unique(yfit, return_counts=True)
+    common = int(vals[int(np.argmax(cnt))])
+    metrics["commonest_class"] = common
+    metrics["accuracy_trivial_" + side] = float(np.mean(yv == common))
+    metrics["found_" + side] = {str(int(c)): [int(np.sum((yv == c) & (pv == c))), int(np.sum(yv == c))]
+                                for c in np.unique(yv)}
+
 def blind_score(model, kind):
     """Score on the rows held out of the fit."""
     if blind is None or not int(np.sum(blind)):
@@ -1318,8 +1334,10 @@ def blind_score(model, kind):
                 "wells": per,
             }
         else:
-            metrics["accuracy_blind"] = float(np.mean(model.predict(Xb) == yb.astype(int)))
+            pb = model.predict(Xb); ybi = yb.astype(int)
+            metrics["accuracy_blind"] = float(np.mean(pb == ybi))
             name_protocol("accuracy_blind", blind_protocol)
+            class_reading(ybi, pb, y[fit_rows].astype(int), "blind")
     except Exception as e:
         metrics["blind_error"] = str(e)
 
@@ -1532,7 +1550,9 @@ elif task == "classification":
     Xf, yf = fit_xy(yi)
     fit_model(model, Xf, yf)
     model = unwrap_row_cap(model, len(yf), metrics)
-    metrics["accuracy_train"] = float(np.mean(model.predict(Xf) == yf))
+    pf = model.predict(Xf)
+    metrics["accuracy_train"] = float(np.mean(pf == yf))
+    class_reading(yf, pf, yf, "train")
     name_protocol("accuracy_train", "the rows the model was FITTED ON - in-sample, so it measures how "
                                     "much the model could memorise and not how it will behave on rock "
                                     "it has not seen")
@@ -5370,7 +5390,9 @@ pub(crate) fn unconverged_write_refusal(task: &str, metrics: &serde_json::Value)
             if !(total > 0.0) {
                 return None;
             }
-            let trivial = commonest / total;
+            // On the blind rows the trivial answer is scored on those rows themselves, where the
+            // run states it; the share of the fitted rows is the stand-in for the other two.
+            let trivial = if on == "the blind rows" { num("accuracy_trivial_blind").unwrap_or(commonest / total) } else { commonest / total };
             (score < trivial).then(|| format!(
                 "not written: this fit stopped at its iteration limit before converging, and on {on} it is right at {:.0} % of the depths, where answering the commonest class everywhere is right at {:.0} %. A curve from it would plot like a result and is not one, so no curve was written and no model was saved. {fix}",
                 score * 100.0,
@@ -10990,6 +11012,31 @@ mod tests {
         let groups: Vec<f32> = (0..n).map(|i| (i % 3) as f32).collect();
         let cmp = exec_ml_eval(&py, "classification", 1, n, &x, &one, &groups, &[("gnb".to_string(), vec![0usize])], true, 42, 3, &Default::default(), None);
         assert!(cmp.err().is_some_and(|e| e.contains("holds one class (0)")), "the comparison refuses it in the same words");
+    }
+
+    /// A classifier's accuracy is stated beside the score of answering the commonest class at every
+    /// depth, and with how many depths of each class it found.
+    ///
+    /// Pinned from both sides. On a target that is 95 % one class the constant answer scores 0.95,
+    /// and that number has to be the share of the commonest class on the rows scored - not the
+    /// model's own accuracy, which a runner that copied one into the other would also pass as
+    /// "stated". So the model here must beat it, and the rare class must be counted as found.
+    #[test]
+    fn a_classifiers_accuracy_is_stated_beside_the_constant_answer_and_what_each_class_found() {
+        let Some(py) = python_with_sklearn() else {
+            eprintln!("skipping: no python+sklearn on this machine");
+            return;
+        };
+        let n = 400usize;
+        let x: Vec<f32> = (0..n).map(|i| i as f32 * 0.01).collect();
+        let y: Vec<f32> = (0..n).map(|i| if i >= n - 20 { 1.0 } else { 0.0 }).collect();
+        let (m, _) = exec_ml(&py, "classification", "rf", &Default::default(), 1, &x, Some(&y), &x, n).expect("rf run failed");
+        assert_eq!(m["commonest_class"], serde_json::json!(0));
+        let trivial = m["accuracy_trivial_train"].as_f64().unwrap();
+        assert!((trivial - 0.95).abs() < 1e-9, "380 of 400 rows are class 0: {m}");
+        assert!(m["accuracy_train"].as_f64().unwrap() > trivial, "a separable rare class is found, so the model beats the constant: {m}");
+        assert_eq!(m["found_train"]["1"], serde_json::json!([20, 20]), "all twenty depths of the rare class: {m}");
+        assert_eq!(m["found_train"]["0"], serde_json::json!([380, 380]));
     }
 
     /// A run that returns a whole-run error leaves its job FAILED, and a run that does not is left

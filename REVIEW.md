@@ -23441,6 +23441,9 @@ Faults from a field test of the ML pane on 48 wells, and what a run does now.
   used to write a constant curve under 100 % accuracy.
 - A run that fails before any well is written shows as failed in the Processing panel; it
   used to show as completed and clean.
+- A classifier's accuracy is shown beside what answering the commonest class everywhere would
+  score, with how much of each class it found. On a rare flag an accuracy of 0.97 can be worse
+  than answering "no" at every depth, and the result now says so.
 
 - [ ] **Run Support Vector Regression at its defaults** on a project with more than 6,000 usable
       rows. The Parameters row shows "rows fitted at most (0 = every row)" 6000 and "max
@@ -23462,4 +23465,8 @@ Faults from a field test of the ML pane on 48 wells, and what a run does now.
       set** (a coal flag from curves with coal taken out). The run is refused before it fits:
       "the target holds one class (0) on the N rows this run can use", with what to check. No
       curve is written, and the Processing panel shows the job as failed with the same words.
-- [ ] **Run the same flag from the raw curves.** It fits, and the result shows both classes.
+- [ ] **Run the same flag from the raw curves, with a blind share.** It fits. Under the three
+      accuracy rows a sentence gives what answering the commonest class at every depth would
+      score on the blind wells, whether this model is above it, and how many depths of each
+      class it found. Where the model is not above it, the comparison table says "not above"
+      beside the blind accuracy and the line about the fit travelling is not shown.
