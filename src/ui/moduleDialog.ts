@@ -2,9 +2,12 @@ import {
   despikeContaminationPreview,
   listCurveCatalog,
   moduleInputAvailability,
+  moduleInputSetConflicts,
   moduleOutputNames,
   runWorkflowModule,
+  type InputSetOverComputed,
   type ModuleInputAvailability,
+  type ModuleRunResult,
   type ModuleSpec,
   type OutputName,
   type RunModuleRequest,
@@ -36,6 +39,30 @@ export const PRECONDITION_POLICY_REFUSE = "REFUSE";
 export const PRECONDITION_POLICY_FLAG_VALID_SAMPLES = "FLAG_VALID_SAMPLES";
 export const PRECONDITION_FLAG_OUTPUT_ARG = "__PRECONDITION_FLAG";
 export const AUTO_INPUT_ALIAS = "__AUTO_PREFERRED_ALIAS__";
+
+/** The warning under an input: the backend's own sentence, then the selected wells it applies to
+ *  (named up to three, counted beyond that). */
+export function inputSetWarningText(
+  row: Pick<InputSetOverComputed, "note" | "well_ids">,
+  nameFor: (wellId: string) => string,
+): string {
+  const wells = row.well_ids.length <= 3
+    ? row.well_ids.map(nameFor).join(", ")
+    : `${row.well_ids.length} of the selected wells`;
+  return `${row.note} Applies to: ${wells}.`;
+}
+
+/** What a finished run adds to the pane's one-line outcome: each input note once, with the number
+ *  of wells that carry it. Empty where no well carries one. */
+export function inputNotesSummary(results: Pick<ModuleRunResult, "input_notes">[]): string {
+  const wellsByNote = new Map<string, number>();
+  for (const result of results) {
+    for (const note of result.input_notes ?? []) wellsByNote.set(note, (wellsByNote.get(note) ?? 0) + 1);
+  }
+  return [...wellsByNote]
+    .map(([note, wells]) => ` In ${wells} well${wells === 1 ? "" : "s"}: ${note}`)
+    .join("");
+}
 
 /** Catalog names with the well-known flag curves prepended when absent. */
 export function maskCurveNames(curveNames: string[]): string[] {
@@ -282,10 +309,12 @@ export async function buildModuleContent(
   let disposed = false;
   let refreshValidityConditions: () => Promise<void> = async () => {};
   let refreshDespikeCeiling: () => Promise<void> = async () => {};
+  let refreshInputSetWarnings: () => Promise<void> = async () => {};
   const scope = await buildWellScope({
     onChange: () => {
       void refreshValidityConditions();
       void refreshDespikeCeiling();
+      void refreshInputSetWarnings();
     },
   });
   /** A well's display name, falling back to its id where the scope has not named it. */
@@ -350,6 +379,10 @@ export async function buildModuleContent(
   const textInputs = new Map<string, HTMLInputElement>();
   const paramInputs = new Map<string, HTMLInputElement>();
   const validityHosts = new Map<string, HTMLElement>();
+  /** Under each input: the warning that the chosen Input log set (an imported set) answers this
+   *  name while a selected well also holds a computed curve of the same name. A warning about the
+   *  state the pane is in, so it is not a `.pane-note` and does not follow the Sources switch. */
+  const inputSetWarns = new Map<string, HTMLElement>();
 
   const withVisibleValidity = (arg: ModuleSpec["args"][number], control: HTMLElement): HTMLElement => {
     const note = custodyNote(arg);
@@ -433,7 +466,13 @@ export async function buildModuleContent(
         : arg.required
           ? ""
           : "(optional)";
-      argsGrid.appendChild(formRow(`${arg.name} ${requirement}`, withVisibleValidity(arg, select), arg.desc));
+      const row = formRow(`${arg.name} ${requirement}`, withVisibleValidity(arg, select), arg.desc);
+      const warn = document.createElement("div");
+      warn.className = "module-input-warn";
+      warn.hidden = true;
+      inputSetWarns.set(arg.name, warn);
+      row.appendChild(warn);
+      argsGrid.appendChild(row);
     } else if (arg.kind === "option") {
       const select = document.createElement("select");
       select.className = "form-control";
@@ -562,6 +601,7 @@ export async function buildModuleContent(
     onInputChange: () => {
       void refreshValidityConditions();
       void refreshDespikeCeiling();
+      void refreshInputSetWarnings();
     },
   });
   for (const row of setPicker.rows) argsGrid.appendChild(row);
@@ -762,6 +802,28 @@ export async function buildModuleContent(
     }
   };
 
+  // Which curve a run uses is the backend's decision, so the pane asks it and never works the
+  // answer out from its own curve list. No input set chosen, or no well in scope: nothing to ask.
+  let inputSetWarnGen = 0;
+  refreshInputSetWarnings = async () => {
+    const gen = ++inputSetWarnGen;
+    const inputSet = setPicker.inputSet();
+    let rows: InputSetOverComputed[] = [];
+    if (inputSet && scope.getWellIds().length > 0) {
+      try {
+        rows = await moduleInputSetConflicts(spec.name, scope.backend(), collectLogInputs(), inputSet);
+      } catch {
+        rows = []; // the check could not be made; the run's own report still says it
+      }
+    }
+    if (disposed || gen !== inputSetWarnGen) return;
+    for (const [name, warn] of inputSetWarns) {
+      const row = rows.find((candidate) => candidate.argument === name);
+      warn.hidden = !row;
+      warn.textContent = row ? inputSetWarningText(row, nameFor) : "";
+    }
+  };
+
   let ceilingGen = 0;
   let ceilingBusy = false;
   let ceilingQueued = false;
@@ -840,6 +902,7 @@ export async function buildModuleContent(
     void refreshOutNames();
     void refreshValidityConditions();
     void refreshDespikeCeiling();
+    void refreshInputSetWarnings();
   });
   for (const [, select] of optSelects) select.addEventListener("change", () => {
     void refreshOutNames();
@@ -862,6 +925,7 @@ export async function buildModuleContent(
   void refreshOutNames();
   void refreshValidityConditions();
   void refreshDespikeCeiling();
+  void refreshInputSetWarnings();
 
   // --- Footer (design 1d): primary pill naming the module, last-run status
   // right-aligned beside it.
@@ -897,6 +961,7 @@ export async function buildModuleContent(
       rebuildMaskOptions(maskSelect.value);
       void refreshValidityConditions();
       void refreshDespikeCeiling();
+      void refreshInputSetWarnings();
     } catch {
       // No backend / transient failure: keep the current form as-is.
     }
@@ -978,7 +1043,7 @@ export async function buildModuleContent(
       const computed = clean + degraded;
       resultBox.textContent = `${clean} clean · ${degraded} degraded · ${failed} failed${
         skipped ? ` · ${skipped} skipped` : ""
-      }. Open Processing → details for the per-well report.`;
+      }. Open Processing → details for the per-well report.${inputNotesSummary(results)}`;
       callbacks.setStatus(
         `${spec.name}: ${clean} clean, ${degraded} degraded, ${failed} failed`,
       );
