@@ -23657,6 +23657,20 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: the VSH from Gamma Ray chapter is on the field wells A to D (2027-01-02)
+
+- [ ] **Open the guidebook's VSH from Gamma Ray chapter.** Its example is four wells named A to
+      D, field SANDI. No well, field or operator name of the study they come from appears in
+      the text or in either picture.
+- [ ] **Read "The picks and why".** It says why one pair for the whole well fails on well A
+      (52.8 / 309.2 gAPI), gives three formations' own pairs, and says which shale point sits
+      above its formation's own P95.
+- [ ] **Look at the two pictures.** The pane reads GRN from the log set LQC, writes to GUIDE,
+      and uses the mask DET_OUT; the result reads "0 clean · 4 degraded · 0 failed"; the log
+      view shows VSH stepping at a formation top.
+- [ ] **Decide on the formation names.** Both pictures and the text show them as the study
+      names them. If they should be neutral too, say so before this is merged.
+
 ## Log view: the track header shares scale lines and sits over its tracks (2027-01-02)
 
 - [ ] **Open a log view on a layout with a mineral column** (a stack of several layers). The
