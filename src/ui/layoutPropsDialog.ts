@@ -415,7 +415,7 @@ export function openLayoutPropsDialog(
             ["none", "None"],
             ["left", "To left edge"],
             ["right", "To right edge"],
-            ["curve", "Crossover to curve"],
+            ["curve", "To a curve or a value"],
             ["stack", "Stack on curves above"],
             ["flag", "Flag (shaded where not zero)"],
             ["blocks", "Facies blocks"],
@@ -443,9 +443,20 @@ export function openLayoutPropsDialog(
       );
       // Reference curve for crossover shading: another curve in THIS track, because it is
       // positioned with its own min/max. Suggest only siblings, and say so when there are none.
-      const toInput = textInput(c.fill_to ?? "", (v) => {
-        c.fill_to = v.trim().toUpperCase();
-        toInput.value = c.fill_to;
+      // A NUMBER typed here is a fixed value to shade against, on this curve's own scale (a
+      // quality curve shaded from 1); anything else is the name of a curve of this track.
+      const toInput = textInput(c.fill_base != null ? String(c.fill_base) : (c.fill_to ?? ""), (v) => {
+        const text = v.trim();
+        const value = text === "" ? NaN : Number(text);
+        if (Number.isFinite(value)) {
+          c.fill_base = value;
+          c.fill_to = undefined;
+          toInput.value = String(value);
+        } else {
+          c.fill_base = undefined;
+          c.fill_to = text.toUpperCase();
+          toInput.value = c.fill_to;
+        }
       });
       toInput.disabled = !isCrossover;
       const toWrap = document.createElement("div");
@@ -481,7 +492,7 @@ export function openLayoutPropsDialog(
           siblings.appendChild(opt);
         }
         toInput.setAttribute("list", siblings.id);
-        toInput.title = "Shade between this curve and another curve in the same track";
+        toInput.title = "Shade between this curve and another curve in the same track, or a fixed value: type the curve's name, or a number on this curve's own scale";
         toWrap.appendChild(siblings);
       }
       cell(toWrap);

@@ -762,6 +762,25 @@ change steadily in lightness cannot say "more", so do not add a rainbow here. Pi
 sides, in both languages, by
 `a_shading_coloured_by_a_curve_takes_the_ramps_colour_for_that_value_and_missing_is_never_painted`.
 
+Shading to a fixed value (2027-01-02) — Jauhar, on a printed quality track shaded from its
+left edge: *"In geolog baseline from 1 to log curve"*. `CurveStyle` gained `fill_base`, optional
+and left out of a saved layout when unset: on a shading between a curve and a reference
+(`fill: "curve"`) it is a FIXED VALUE to shade against instead of another curve - a quality
+curve shaded from 1. Four rules. **Whether a shading has a fixed value is asked through ONE
+function per language** - `CurveStyle::baseline` / `fillBaseline` (in `fillPatterns.ts`) - and
+it answers only for `fill: "curve"`: a fixed value left on any other shading is not read.
+**Where it answers, `fill_to` is not read**: a shading has one reference. **It is the crossover
+drawn against a constant, not a second shading routine**: both renderers build a reference that
+holds the value at every depth of the curve, on the curve's OWN min, max and axis, and hand it
+to the crossover code, so the two colours (left of the value, right of it), the split where the
+curve crosses the value, the hatch, the header key and the gap rule are the crossover's own. On
+a log axis a value of zero or less has no place and shades nothing. **The value itself is not
+drawn as a line.** In Layout properties the shading "To a curve or a value" takes either in one
+box: a number is a value, anything else is the name of a curve of the track. Pinned from both
+sides, in both languages, by
+`a_shading_to_a_fixed_value_is_drawn_between_the_curve_and_that_value_on_the_curves_own_scale`
+and `a_shading_to_a_fixed_value_is_read_through_one_function_and_is_keyed_without_a_reference_curve`.
+
 Hatch over a shading (2026-12-30) — `CurveStyle` gained `fill_pattern`, optional and left out of
 a saved layout when unset: the name of a hatch drawn over the curve's shading, the lithology
 patterns of a mineral column (dots, dashes, bricks, slanted bricks, diagonal and crossed lines,

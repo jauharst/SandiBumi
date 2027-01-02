@@ -55,18 +55,27 @@ export function fillPattern(style: Pick<CurveStyle, "fill" | "fill_by" | "fill_p
   return (name && FILL_PATTERNS.find((pattern) => pattern.name === name)) || null;
 }
 
+/** The fixed value a curve's shading is drawn against, when it has one: `fill_base`, and only on
+ *  a shading between a curve and a reference (`fill: "curve"`). The ONE place that question is
+ *  answered on the screen side (`CurveStyle::baseline` in `layout.rs` for the print). Where it
+ *  answers, `fill_to` is not read: a shading has one reference. */
+export function fillBaseline(style: Pick<CurveStyle, "fill" | "fill_base">): number | null {
+  if (style.fill !== "curve") return null;
+  return typeof style.fill_base === "number" && Number.isFinite(style.fill_base) ? style.fill_base : null;
+}
+
 /** What a track header shows for a hatched shading: the shading's colour, at the strength it is
  *  drawn, under its tile. null for a shading with no hatch, whose header is then what it always
  *  was - and for a shading between two curves whose reference is not in the track, because that
  *  one shades nothing. `trackCurves` are the names of the track's curves. The print's header asks
  *  the same question through `CurveStyle::pattern` (`composite.rs` `header_rows`). */
 export function headerHatch(
-  style: Pick<CurveStyle, "fill" | "fill_by" | "fill_pattern" | "fill_color" | "color" | "fill_opacity" | "fill_to">,
+  style: Pick<CurveStyle, "fill" | "fill_by" | "fill_pattern" | "fill_color" | "color" | "fill_opacity" | "fill_to" | "fill_base">,
   trackCurves: string[],
 ): { color: string; opacity: number; image: string } | null {
   const pattern = fillPattern(style);
   if (!pattern) return null;
-  if (style.fill === "curve") {
+  if (style.fill === "curve" && fillBaseline(style) === null) {
     const to = style.fill_to?.trim().toUpperCase();
     if (!to || !trackCurves.some((name) => name.trim().toUpperCase() === to)) return null;
   }

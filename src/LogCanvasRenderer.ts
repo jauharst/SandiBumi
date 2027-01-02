@@ -7,7 +7,7 @@ import { appState } from "./state";
 import { pxPerUnitAt1to1 } from "./units";
 import { trackCurveKey } from "./trackCurveRequest";
 import { STACK_OPACITY, makeSampler, sampleAtDepths, stackLayerBounds } from "./stackLayers";
-import { PATTERN_INK, PATTERN_INK_OPACITY, PATTERN_MAX_DOTS, PATTERN_MAX_SEGS, fillPattern, patternUniform, type FillPattern } from "./fillPatterns";
+import { PATTERN_INK, PATTERN_INK_OPACITY, PATTERN_MAX_DOTS, PATTERN_MAX_SEGS, fillBaseline, fillPattern, patternUniform, type FillPattern } from "./fillPatterns";
 
 /** Where a value sits across a track, in NDC, or null when it has no position at all. The
  *  question is the print's (`composite.rs::value_frac`) and is asked through `valueFrac`, so the
@@ -625,7 +625,7 @@ export class LogCanvasRenderer {
         // fill pipeline binds a single colour uniform per draw. They carry this curve's
         // name, so hiding the curve hides its shading with it.
         if (curveStyle.fill === "curve") {
-          const reference = this.resolveCrossover(track, curveStyle);
+          const reference = this.resolveCrossover(track, curveStyle, s);
           if (reference) {
             for (const g of this.buildCrossoverGeometries(
               s, curveStyle, reference, axisOf(curveStyle), trackLeftNdc, trackRightNdc, seriesKey,
@@ -888,7 +888,20 @@ export class LogCanvasRenderer {
   private resolveCrossover(
     track: Track,
     style: CurveStyle,
+    own: TrackCurveSeries,
   ): { series: TrackCurveSeries; min: number; max: number; log: boolean } | null {
+    // A shading to a FIXED VALUE is the same shading, against a reference that holds that value
+    // at every depth of this curve and sits on this curve's own min, max and axis
+    // (`composite.rs` builds the same reference for the print).
+    const base = fillBaseline(style);
+    if (base !== null) {
+      return {
+        series: { curve_name: style.curve_name, depth: own.depth, value: new Float32Array(own.depth.length).fill(base) },
+        min: style.min,
+        max: style.max,
+        log: curveIsLog(track.scale_type, style.scale),
+      };
+    }
     return this.resolveSibling(track, style, style.fill_to);
   }
 

@@ -4373,6 +4373,26 @@ test("a_classifiers_accuracy_is_read_against_the_constant_answer_and_says_when_i
   assert.equal(classifierReading({ accuracy_blind: 0.97 }, "blind", "the blind wells"), null);
 });
 
+test("a_shading_to_a_fixed_value_is_read_through_one_function_and_is_keyed_without_a_reference_curve", async () => {
+  // A quality curve is shaded from 1, not from a track edge and not from another curve. The
+  // screen asks whether a shading has a fixed value through one function, as the print does
+  // (`CurveStyle::baseline`). Pinned from both sides: zero is a value, a fixed value on another
+  // kind of shading is not read, and a shading that names neither a value nor a curve of the
+  // track is not keyed in the header.
+  const { fillBaseline, headerHatch } = await load("/src/fillPatterns.ts");
+  assert.equal(fillBaseline({ fill: "curve", fill_base: 1 }), 1);
+  assert.equal(fillBaseline({ fill: "curve", fill_base: 0 }), 0);
+  assert.equal(fillBaseline({ fill: "left", fill_base: 1 }), null);
+  assert.equal(fillBaseline({ fill: "curve" }), null);
+  assert.equal(fillBaseline({ fill: "curve", fill_base: Number.NaN }), null);
+  assert.ok(headerHatch({ fill: "curve", fill_base: 1, fill_pattern: "dots", color: "#000000" }, ["SM_QUALITY"]));
+  assert.equal(headerHatch({ fill: "curve", fill_pattern: "dots", color: "#000000" }, ["SM_QUALITY"]), null);
+  // The renderer builds the reference from the curve's own depths and scale, as the print does.
+  const renderer = await readFile(new URL("../src/LogCanvasRenderer.ts", import.meta.url), "utf8");
+  assert.match(renderer, /const base = fillBaseline\(style\);/);
+  assert.match(renderer, /new Float32Array\(own\.depth\.length\)\.fill\(base\)/);
+});
+
 test("a_saved_classifiers_row_reads_its_blind_accuracy_against_the_constant_answer", async () => {
   // The row a saved model is applied from showed a green "blind accuracy 0.97" for a classifier
   // that scores below answering the commonest class at every depth. Pinned from both sides: a
