@@ -560,7 +560,7 @@ fn blind_record(metrics: &serde_json::Value, split: Option<&SplitReport>, task: 
     let name = if clf { "accuracy" } else { "R2" };
     let value = metrics.get(key).and_then(|v| v.as_f64());
     match (split, value) {
-        (Some(sp), Some(v)) => serde_json::json!({
+        (Some(sp), Some(v)) => with_constant_answer(metrics, clf, serde_json::json!({
             "performed": true,
             "metric": name,
             "value": v,
@@ -574,12 +574,25 @@ fn blind_record(metrics: &serde_json::Value, split: Option<&SplitReport>, task: 
             "n_blind_rows": sp.blind_rows,
             "n_fit_rows": sp.fit_rows,
             "seed": sp.seed,
-        }),
+        })),
         _ => serde_json::json!({
             "performed": false,
             "why": "no blind test was requested for this fit, so nothing here describes how the model travels to data it was not fitted on. The cross-validation score is over folds of the same wells.",
         }),
     }
+}
+
+/// Puts the score of the constant answer beside a classifier's blind accuracy.
+///
+/// A classifier's blind accuracy cannot be read alone on an uneven target, and the blind record is
+/// what a saved model shows on its row and what every curve it writes carries. So the score of
+/// answering the commonest class at every depth travels with it. Nothing is added for a
+/// regression, or where the runner stated no constant answer.
+fn with_constant_answer(metrics: &serde_json::Value, clf: bool, mut rec: serde_json::Value) -> serde_json::Value {
+    if let Some(t) = metrics.get("accuracy_trivial_blind").and_then(|t| t.as_f64()).filter(|_| clf) {
+        rec["constant_answer"] = serde_json::json!(t);
+    }
+    rec
 }
 
 // ---------------------------------------------------------------------------
@@ -3179,6 +3192,65 @@ fn unit_for_output(suffix: &str, transform: &str, target_unit: Option<&str>) -> 
     (!u.is_empty()).then_some(u)
 }
 
+/// The unit of an output of a run that predicts CLASSES, or `None` for any other output.
+///
+/// A class code and the score beside it are numbers with no dimension, and are declared so with
+/// the mark a module's class output carries (`-`). They used to be left out, on the argument that
+/// a blank unit would be a claim. `-` is not a blank: it says "no dimension by design", which is
+/// true, and without it the plot's read refuses the curve as a quantity it cannot name - so no
+/// predicted class could colour a crossplot and no probability could be put in a histogram.
+fn class_task_unit(task: &str, suffix: &str) -> Option<String> {
+    (matches!(task, "classification" | "clustering") && (suffix.is_empty() || suffix == "_PROB"))
+        .then(|| "-".to_string())
+}
+
+/// Adds the back-transform beside the model's own output where the target was transformed.
+///
+/// ONE definition for the fit, the fit in coverage segments and the saved model. The saved model
+/// had none: it wrote the model's own output, a logarithm, under the plain name the fit gives to
+/// the back-transform, so a permeability applied to an uncored well read 2 where the rock is
+/// 100 mD, with no unit to say so. With no transform the outputs are returned as they came.
+fn with_back_transform(mut outs: Vec<(String, Vec<f32>)>, transform: &str) -> Vec<(String, Vec<f32>)> {
+    if !transform.is_empty() {
+        if let Some((_, native)) = outs.iter().find(|(s, _)| s.is_empty()) {
+            let back: Vec<f32> =
+                native.iter().map(|v| if v.is_finite() { 10f32.powf(*v) } else { f32::NAN }).collect();
+            outs.push((BACK_SUFFIX.to_string(), back));
+        }
+    }
+    outs
+}
+
+/// The target transform a saved model was fitted under, as the fit recorded it: `""` for none.
+fn model_target_transform(metrics_json: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(metrics_json)
+        .ok()
+        .and_then(|m| m.get("target_transform").and_then(|v| v.as_str()).map(|t| t.trim().to_lowercase()))
+        .filter(|t| !t.is_empty() && t != "none")
+        .unwrap_or_default()
+}
+
+/// Records what the curves a run wrote ARE, after the write: which hold class codes, which do
+/// not, and the unit of each.
+///
+/// Every ML write goes through this - the fit, the fit in coverage segments and the saved model.
+/// Until it did, no predicted class was declared a class (a re-frame averaged its codes, and a
+/// smoothing was not refused), and the saved model declared no unit at all. `plain` is as much a
+/// statement as `class`: a name written as a quantity loses a class declaration an earlier run
+/// left on it. Metadata about a curve, so a failure costs the metadata and never the run.
+fn declare_written(
+    conn: &Connection,
+    well_id: &str,
+    source: &str,
+    class: &[String],
+    plain: &[String],
+    units: &[(String, String)],
+) -> Result<(), String> {
+    crate::db::declare_class_curves(conn, well_id, class, source).map_err(|e| e.to_string())?;
+    crate::db::clear_class_curves(conn, well_id, plain).map_err(|e| e.to_string())?;
+    crate::db::declare_curve_units(conn, well_id, units).map_err(|e| e.to_string())
+}
+
 /// Whether an output carries CLASS CODES rather than a quantity.
 ///
 /// A class code is a name written as a number, and the mean of facies 1 and facies 4 is 2.5, which
@@ -3805,14 +3877,7 @@ fn run_ml_coverage(
         // SB-MLA-035, the same two curves the ordinary path writes: the model's own output in log
         // space and its back-transform in the target's unit, separately named so neither can be
         // read as the other.
-        let mut seg_outs = run.outs;
-        if !transform.is_empty() {
-            if let Some((_, native)) = seg_outs.iter().find(|(s, _)| s.is_empty()) {
-                let back: Vec<f32> =
-                    native.iter().map(|v| if v.is_finite() { 10f32.powf(*v) } else { f32::NAN }).collect();
-                seg_outs.push((BACK_SUFFIX.to_string(), back));
-            }
-        }
+        let seg_outs = with_back_transform(run.outs, &transform);
 
         // Scatter into the accumulating curves.
         let mut start = 0usize;
@@ -3835,6 +3900,8 @@ fn run_ml_coverage(
                         if let Some(u) = unit_for_output(suffix, &transform, target_unit.as_deref()) {
                             units.push((name.clone(), u));
                         }
+                    } else if let Some(u) = class_task_unit(&req.task, suffix) {
+                        units.push((name.clone(), u));
                     }
                 }
                 let slot = acc[wi].entry(name).or_insert_with(|| vec![f32::NAN; wells_data[wi].depth.len()]);
@@ -3960,9 +4027,9 @@ fn run_ml_coverage(
             })();
             match done {
                 Ok(()) => {
-                    if !units.is_empty() {
-                        let _ = crate::db::declare_curve_units(&conn, &w.well_id, &units);
-                    }
+                    let (class_out, plain_out): (Vec<String>, Vec<String>) =
+                        out_names_all.iter().cloned().partition(|n| class_names.contains(n));
+                    let _ = declare_written(&conn, &w.well_id, &module, &class_out, &plain_out, &units);
                     if let Some(p) = progress {
                         p.finish_item(&w.well_id, crate::jobs::ItemState::Ok, None);
                     }
@@ -4914,14 +4981,7 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
             // separately united curve, so the two can never be mistaken for one another. That is the
             // "explicit, logged step" the requirement asks for; an in-place back-transform would be
             // the invisible one.
-            let mut outs = outs;
-            if !transform.is_empty() {
-                if let Some((_, native)) = outs.iter().find(|(s, _)| s.is_empty()) {
-                    let back: Vec<f32> =
-                        native.iter().map(|v| if v.is_finite() { 10f32.powf(*v) } else { f32::NAN }).collect();
-                    outs.push((BACK_SUFFIX.to_string(), back));
-                }
-            }
+            let outs = with_back_transform(outs, &transform);
             let out_names: Vec<String> =
                 outs.iter().map(|(s, _)| out_name_for(&base, s, &transform)).collect();
             // The vertical resolution the curves will be written at. Resolved HERE rather than at
@@ -5012,17 +5072,20 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
             // two curves carry different units and saying so is the whole requirement. A classifier
             // predicts a class code, which has no unit — and a blank here would be a claim, not an
             // absence, so those curves are left out of the declaration entirely.
-            let units: Vec<(String, String)> = if req.task != "regression" {
-                Vec::new()
-            } else {
-                out_names
-                    .iter()
-                    .zip(&outs)
-                    .filter_map(|(name, (s, _))| {
-                        unit_for_output(s, &transform, Some(&target_unit)).map(|u| (name.clone(), u))
-                    })
-                    .collect()
-            };
+            // (2027-01-02: a class run declares `-` for its class and its score - see
+            // `class_task_unit` for why leaving them out stopped being right.)
+            let units: Vec<(String, String)> = out_names
+                .iter()
+                .zip(&outs)
+                .filter_map(|(name, (s, _))| {
+                    let unit = if req.task == "regression" {
+                        unit_for_output(s, &transform, Some(&target_unit))
+                    } else {
+                        class_task_unit(&req.task, s)
+                    };
+                    unit.map(|u| (name.clone(), u))
+                })
+                .collect();
             if !transform.is_empty() {
                 let log_name = format!("{base}{LOG10_SUFFIX}");
                 let shown = transformed_unit(&transform, Some(&target_unit));
@@ -5334,10 +5397,13 @@ pub fn run_ml(db: &Mutex<Connection>, req: &MlRequest, progress: Option<&crate::
                         // SB-MLA-035. The unit is declared with the curve, not left to be inferred
                         // from the mnemonic later. Like the model save above, a failure here is a
                         // note rather than a return — the prediction is written either way.
-                        if !units.is_empty() {
-                            if let Err(e) = crate::db::declare_curve_units(&conn, &aw.well_id, &units) {
-                                notes.push(format!("the unit of the new curves was not recorded: {e}"));
-                            }
+                        let (class_out, plain_out): (Vec<&(String, Vec<f32>)>, Vec<&(String, Vec<f32>)>) =
+                            outs.iter().partition(|(s, _)| output_is_class(&req.task, s));
+                        let named = |part: &[&(String, Vec<f32>)]| -> Vec<String> {
+                            part.iter().map(|(s, _)| out_name_for(&base, s, &transform)).collect()
+                        };
+                        if let Err(e) = declare_written(&conn, &aw.well_id, &spec.module, &named(&class_out), &named(&plain_out), &units) {
+                            notes.push(format!("what the new curves are (class or quantity, and their unit) was not recorded: {e}"));
                         }
                         if let Some(p) = progress {
                             p.finish_item(&aw.well_id, crate::jobs::ItemState::Ok, None);
@@ -5788,9 +5854,44 @@ pub fn apply_ml_model(
         outs.push((s.clone(), vals));
     }
 
-    let out_names: Vec<String> = outs.iter().map(|(s, _)| format!("{base}{s}")).collect();
+    // The target transform is the MODEL's, as its feature order and its input transforms are: the
+    // fit recorded it, and the curves written here are named and converted back exactly as the fit
+    // named and converted its own. A transform this build cannot convert back is refused - written
+    // as it came, it would be a logarithm under a quantity's name.
+    let transform = model_target_transform(&info.metrics_json);
+    if !transform.is_empty() && transform != "log10" {
+        return fail(&format!(
+            "this model was fitted on {transform}(target), which this build cannot convert back - nothing was written. Fit the model again with a log10 target transform, or with none"
+        ));
+    }
+    let outs = with_back_transform(outs, &transform);
+    let out_names: Vec<String> = outs.iter().map(|(s, _)| out_name_for(&base, s, &transform)).collect();
+    if !transform.is_empty() {
+        notes.push(format!(
+            "this model was fitted on {transform}(target): {base}{LOG10_SUFFIX} is the model's own output and {base} is its back-transform, as in the run that fitted it"
+        ));
+    }
     let mut wells = Vec::new();
     let conn = db.lock().unwrap();
+    // What each curve IS, said once for the run: the fit says the same of its own curves.
+    let target_unit = info.target_curve.as_deref().and_then(|t| catalog_unit(&conn, t)).unwrap_or_default();
+    let units: Vec<(String, String)> = out_names
+        .iter()
+        .zip(&outs)
+        .filter_map(|(name, (s, _))| {
+            let unit = if info.task == "regression" {
+                unit_for_output(s, &transform, Some(&target_unit))
+            } else {
+                class_task_unit(&info.task, s)
+            };
+            unit.map(|u| (name.clone(), u))
+        })
+        .collect();
+    let (class_out, plain_out): (Vec<String>, Vec<String>) = {
+        let (c, p): (Vec<(&String, &(String, Vec<f32>))>, Vec<(&String, &(String, Vec<f32>))>) =
+            out_names.iter().zip(&outs).partition(|(_, (s, _))| output_is_class(&info.task, s));
+        (c.into_iter().map(|(n, _)| n.clone()).collect(), p.into_iter().map(|(n, _)| n.clone()).collect())
+    };
     let mut start = 0usize;
     if let Some(p) = progress {
         p.set_current(Some("Writing predictions…".into()));
@@ -5865,6 +5966,15 @@ pub fn apply_ml_model(
                 .map_err(|error| format!("cannot preserve saved-model provenance: {error}"))?;
             if let (Some(target), Some(extra)) = (parameters.as_object_mut(), legacy.as_object()) {
                 target.extend(extra.clone());
+                // The set the inputs were READ from. Where the caller named none and the model
+                // remembered its own, the record used to say "none" beside values read from the
+                // model's set.
+                if let Some(set) = &input_set {
+                    target.insert("input_set".into(), serde_json::json!(set));
+                    if req.input_set.as_deref().map(str::trim).filter(|s| !s.is_empty()).is_none() {
+                        target.insert("input_set_from".into(), serde_json::json!("the saved model"));
+                    }
+                }
             }
             let mut inputs = features
                 .iter()
@@ -5892,7 +6002,9 @@ pub fn apply_ml_model(
                 &spec.module,
                 &req.custody,
                 &inputs,
-                req.input_set.as_deref(),
+                // The set the values were read from, which is the model's own where the caller
+                // named none: the identity a run records is decided by the rule its read used.
+                input_set.as_deref(),
                 parameters,
                 ml_zone_scope(req.interval, &req.custody),
                 &outputs,
@@ -5902,6 +6014,9 @@ pub fn apply_ml_model(
             crate::ancestry::write_computed_curves_with_ancestry(&conn, &aw.well_id, &aw.depth, &refs, &set_id)})();
         match versioned {
             Ok(()) => {
+                if let Err(e) = declare_written(&conn, &aw.well_id, &spec.module, &class_out, &plain_out, &units) {
+                    notes.push(format!("what the new curves are (class or quantity, and their unit) was not recorded: {e}"));
+                }
                 if let Some(p) = progress {
                     p.finish_item(&aw.well_id, crate::jobs::ItemState::Ok, None);
                 }
@@ -10128,6 +10243,201 @@ mod tests {
         for i in 0..gr.len() {
             let want = 0.4 - 0.002 * gr[i] + 0.05 * rhob[i];
             assert!((pred[i] - want).abs() < 1e-3, "row {i}: predicted {} want {want}", pred[i]);
+        }
+    }
+
+    /// **A saved model names and converts its outputs as the run that fitted it did.**
+    ///
+    /// Found on a field study, 2027-01-02: a model fitted on log10 of its target and then applied
+    /// wrote the logarithm under the plain curve name, where the fit writes the back-transform. A
+    /// density read 0.385 in the applied curve and 2.427 in the fit's own, under names that differ
+    /// by one letter, and the applied curve had no unit to give it away. For a permeability that is
+    /// 2 where the rock is 100 mD, in exactly the wells that have no core to check against.
+    ///
+    /// Both sides: under a transform the model's own output takes the `_LOG10` name and the plain
+    /// name is its back-transform; with none the outputs are returned as they came.
+    #[test]
+    fn a_saved_model_fitted_on_a_transformed_target_writes_the_back_transform_under_the_plain_name() {
+        let outs = vec![
+            (String::new(), vec![2.0f32, f32::NAN]),
+            (BAND_MIN_SUFFIX.to_string(), vec![1.0f32, 1.0]),
+        ];
+        let under = with_back_transform(outs.clone(), "log10");
+        let names: Vec<String> = under.iter().map(|(s, _)| out_name_for("PERM", s, "log10")).collect();
+        assert_eq!(names, ["PERM_LOG10", "PERM_LOG10_MIN", "PERM"], "the plain name is the back-transform");
+        assert_eq!(under[2].1[0], 100.0, "10 to the power of the model's own output");
+        assert!(under[2].1[1].is_nan(), "a missing prediction stays missing");
+        assert_eq!(under[0].1[0], 2.0, "the model's own output is kept as it came");
+
+        let plain = with_back_transform(outs.clone(), "");
+        assert_eq!(plain.len(), 2, "no transform, no second curve");
+        assert_eq!(out_name_for("PERM", &plain[0].0, ""), "PERM");
+        assert_eq!(plain[0].1[0], 2.0);
+
+        // The transform is the model's own record, never the caller's.
+        assert_eq!(model_target_transform("{\"target_transform\":\"log10\"}"), "log10");
+        assert_eq!(model_target_transform("{\"target_transform\":\"none\"}"), "");
+        assert_eq!(model_target_transform("{\"r2_train\":0.9}"), "");
+
+        // And the saved-model path is where it was missing: it must go through the same two
+        // functions as the fit, and must not name an output by gluing the suffix to the base.
+        let src = include_str!("ml.rs");
+        let body = &src[src.find("pub fn apply_ml_model(").expect("apply_ml_model")..src.find("pub(crate) fn exec_ml(").expect("the end of apply_ml_model")];
+        assert!(body.contains("with_back_transform(outs, &transform)"), "the saved model converts back");
+        assert!(body.contains("out_name_for(&base, s, &transform)"), "the saved model names as the fit names");
+        let glued = ["format!(\"", "{base}", "{s}", "\")"].concat();
+        assert!(!body.contains(&glued), "an output named by its suffix alone is the fault this pins");
+        assert!(body.contains("model_target_transform(&info.metrics_json)"), "the transform is read from the model");
+    }
+
+    /// **A predicted class is declared a class, with no dimension, by every ML write; a quantity
+    /// written under the same name is declared not to be one.**
+    ///
+    /// Counted on a field study: 576 classification runs and 96 clustering runs, and not one
+    /// `curve_class` row from any of them. So a re-frame averaged predicted class codes, a
+    /// smoothing was not refused, and - because a class run declared no unit either - the plot's
+    /// read refused the predicted class and its probability as quantities it could not name.
+    #[test]
+    fn a_predicted_class_is_declared_a_class_with_no_dimension_and_a_quantity_under_its_name_is_not() {
+        assert_eq!(class_task_unit("classification", "").as_deref(), Some("-"));
+        assert_eq!(class_task_unit("classification", "_PROB").as_deref(), Some("-"));
+        assert_eq!(class_task_unit("clustering", "").as_deref(), Some("-"));
+        assert_eq!(class_task_unit("regression", ""), None, "a quantity takes its target's unit, not this one");
+        assert_eq!(class_task_unit("reduction", "1"), None, "a component score is not stated here");
+
+        let conn = duckdb::Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        let id = uuid::Uuid::new_v4();
+        crate::db::insert_well(&conn, id, "CLASS-1", None, None, Some(0.0)).unwrap();
+        let w = id.to_string();
+        let name = |s: &str| s.to_string();
+        declare_written(
+            &conn, &w, "ml:classification:rf",
+            &[name("FACIES_ML")], &[name("FACIES_ML_PROB")],
+            &[(name("FACIES_ML"), name("-")), (name("FACIES_ML_PROB"), name("-"))],
+        )
+        .unwrap();
+        let classes = crate::db::class_curves_for_well(&conn, &w).unwrap();
+        assert!(classes.contains("FACIES_ML"), "the predicted class is a class");
+        assert!(!classes.contains("FACIES_ML_PROB"), "the score beside it is a quantity and averages honestly");
+        assert_eq!(crate::db::curve_unit_for(&conn, &w, "FACIES_ML").as_deref(), Some("-"));
+        assert_eq!(crate::db::curve_unit_for(&conn, &w, "FACIES_ML_PROB").as_deref(), Some("-"));
+
+        // The other side: the name is written again, by a regression.
+        declare_written(&conn, &w, "ml:regression:rf", &[], &[name("FACIES_ML")], &[(name("FACIES_ML"), name("v/v"))]).unwrap();
+        assert!(
+            !crate::db::class_curves_for_well(&conn, &w).unwrap().contains("FACIES_ML"),
+            "a quantity written under the name is no longer taken for a class"
+        );
+        assert_eq!(crate::db::curve_unit_for(&conn, &w, "FACIES_ML").as_deref(), Some("v/v"));
+
+        // Every ML write says what it wrote: the fit, the fit in coverage segments, the saved model.
+        let production = crate::core_ancestry_tests::production_rust(include_str!("ml.rs"));
+        assert_eq!(production.matches("declare_written(&conn, ").count(), 3, "three write paths, three declarations");
+    }
+
+    /// The blind record is what a saved model shows on its row and what every curve it writes
+    /// carries. For a classifier it holds the constant answer's score beside the accuracy; for a
+    /// regression, and where the runner stated none, it holds nothing more than it did.
+    #[test]
+    fn a_classifiers_blind_record_carries_the_constant_answer_and_a_regression_carries_none() {
+        let metrics = serde_json::json!({ "accuracy_blind": 0.9706, "accuracy_trivial_blind": 0.9757 });
+        let rec = with_constant_answer(&metrics, true, serde_json::json!({ "performed": true, "value": 0.9706 }));
+        assert_eq!(rec["constant_answer"].as_f64(), Some(0.9757));
+        let reg = with_constant_answer(&metrics, false, serde_json::json!({ "performed": true }));
+        assert!(reg.get("constant_answer").is_none(), "a regression has no constant answer to state");
+        let none = with_constant_answer(&serde_json::json!({ "accuracy_blind": 0.9 }), true, serde_json::json!({ "performed": true }));
+        assert!(none.get("constant_answer").is_none(), "nothing is invented where the runner stated none");
+    }
+
+    /// End to end, with the real runner: a model fitted on log10 of its target and a classifier,
+    /// each saved and applied to a well the fit never wrote. Needs scikit-learn and joblib.
+    #[test]
+    #[ignore]
+    fn a_saved_model_writes_in_an_unseen_well_what_its_fit_would_have_written() {
+        let (dbm, cored, blind) = two_well_db();
+        if !ml_can_run() {
+            eprintln!("skipping: no Python with the ML packages");
+            return;
+        }
+        let n = 40usize;
+        let depths: Vec<f32> = (0..n).map(|i| 1000.0 + i as f32).collect();
+        let gr: Vec<f32> = (0..n).map(|i| 20.0 + i as f32).collect();
+        {
+            let conn = dbm.lock().unwrap();
+            let perm: Vec<f32> = gr.iter().map(|g| 10f32.powf(0.02 * g)).collect();
+            crate::equations::write_computed_curve(&conn, &cored, &depths, "PERM_CORE", &perm).unwrap();
+            crate::db::declare_curve_units(&conn, &cored, &[("PERM_CORE".to_string(), "mD".to_string())]).unwrap();
+            let lith: Vec<f32> = gr.iter().map(|g| if *g > 40.0 { 1.0 } else { 0.0 }).collect();
+            crate::equations::write_computed_curve(&conn, &cored, &depths, "LITH_CORE", &lith).unwrap();
+        }
+        let apply_to_blind = |model_id: String, out: &str| {
+            apply_ml_model(
+                &dbm,
+                &MlApplyRequest {
+                    input_set: None,
+                    output_set: None,
+                    custody: crate::workflow::test_run_custody(),
+                    model_id,
+                    apply_well_ids: vec![blind.clone()],
+                    output_curve: out.into(),
+                    mask_curve: None,
+                    interval: DepthWindow::default(),
+                },
+                None,
+            )
+        };
+
+        // A. The log target.
+        let mut req = mk_req("regression", &["GR", "RHOB"], Some("PERM_CORE"), &[cored.clone()], &[cored.clone()]);
+        req.output_curve = "PERM_ML".into();
+        req.target_transform = Some("log10".into());
+        req.save_model_as = Some("PERM_FROM_CORE".into());
+        let fit = run_ml(&dbm, &req, None);
+        assert!(fit.error.is_none(), "fit failed: {:?}", fit.error);
+        let applied = apply_to_blind(fit.model_id.clone().expect("the model was kept"), "PERM_ML");
+        assert!(applied.error.is_none(), "apply failed: {:?}", applied.error);
+        assert_eq!(applied.outputs, fit.outputs, "the saved model writes the curves its fit wrote, by name");
+        assert_eq!(applied.outputs, ["PERM_ML_LOG10", "PERM_ML"]);
+        {
+            let conn = dbm.lock().unwrap();
+            let (_, cols) = crate::equations::fetch_curve_frame(&conn, &blind, &["PERM_ML".into(), "PERM_ML_LOG10".into()]).unwrap();
+            for i in 0..n {
+                let want = 0.02 * gr[i];
+                assert!((cols["PERM_ML_LOG10"][i] - want).abs() < 1e-3, "row {i}: log {}", cols["PERM_ML_LOG10"][i]);
+                let back = 10f32.powf(want);
+                assert!((cols["PERM_ML"][i] - back).abs() < 1e-2 * back, "row {i}: {} want {back}", cols["PERM_ML"][i]);
+            }
+            assert_eq!(crate::db::curve_unit_for(&conn, &blind, "PERM_ML").as_deref(), Some("mD"));
+            assert_eq!(crate::db::curve_unit_for(&conn, &blind, "PERM_ML_LOG10").as_deref(), Some("log10(mD)"));
+        }
+
+        // B. The classifier.
+        let mut req = mk_req("classification", &["GR", "RHOB"], Some("LITH_CORE"), &[cored.clone()], &[cored.clone()]);
+        req.algorithm = "gnb".into();
+        req.output_curve = "LITH_ML".into();
+        req.save_model_as = Some("LITH_FROM_CORE".into());
+        let fit = run_ml(&dbm, &req, None);
+        assert!(fit.error.is_none(), "fit failed: {:?}", fit.error);
+        let applied = apply_to_blind(fit.model_id.clone().expect("the model was kept"), "LITH_ML");
+        assert!(applied.error.is_none(), "apply failed: {:?}", applied.error);
+        assert_eq!(applied.outputs, ["LITH_ML", "LITH_ML_PROB"]);
+        let conn = dbm.lock().unwrap();
+        for well in [&cored, &blind] {
+            let classes = crate::db::class_curves_for_well(&conn, well).unwrap();
+            assert!(classes.contains("LITH_ML") && !classes.contains("LITH_ML_PROB"), "declared in {well}: {classes:?}");
+            assert_eq!(crate::db::curve_unit_for(&conn, well, "LITH_ML").as_deref(), Some("-"));
+            assert_eq!(crate::db::curve_unit_for(&conn, well, "LITH_ML_PROB").as_deref(), Some("-"));
+        }
+        // The two wells carry the same logs, so the saved model's answer in the unseen well is the
+        // fit's own answer in the cored one, depth for depth.
+        let names: Vec<String> = vec!["LITH_ML".into(), "LITH_ML_PROB".into()];
+        let (_, a) = crate::equations::fetch_curve_frame(&conn, &cored, &names).unwrap();
+        let (_, b) = crate::equations::fetch_curve_frame(&conn, &blind, &names).unwrap();
+        for nme in &names {
+            for i in 0..n {
+                assert_eq!(a[nme][i].to_bits(), b[nme][i].to_bits(), "{nme} row {i}");
+            }
         }
     }
 

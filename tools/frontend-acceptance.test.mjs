@@ -4373,6 +4373,26 @@ test("a_classifiers_accuracy_is_read_against_the_constant_answer_and_says_when_i
   assert.equal(classifierReading({ accuracy_blind: 0.97 }, "blind", "the blind wells"), null);
 });
 
+test("a_saved_classifiers_row_reads_its_blind_accuracy_against_the_constant_answer", async () => {
+  // The row a saved model is applied from showed a green "blind accuracy 0.97" for a classifier
+  // that scores below answering the commonest class at every depth. Pinned from both sides: a
+  // model above the constant answer, and a regression, keep the tag they had.
+  const { blindTagReading } = await load("/src/ui/mlDialog.ts");
+  const blind = { performed: true, metric: "accuracy", value: 0.9706 };
+  // A model saved before the blind record held the constant answer: read from the run's metrics.
+  const older = blindTagReading(JSON.stringify({ blind, accuracy_trivial_blind: 0.9757 }));
+  assert.equal(older.below, true);
+  assert.equal(older.grade, "weak");
+  assert.equal(older.text, "blind accuracy 0.9706, not above the constant answer 0.9757");
+  const newer = blindTagReading(JSON.stringify({ blind: { ...blind, constant_answer: 0.9757 } }));
+  assert.equal(newer.text, older.text);
+  const above = blindTagReading(JSON.stringify({ blind: { ...blind, value: 0.991, constant_answer: 0.9757 } }));
+  assert.deepEqual(above, { text: "blind accuracy 0.99", grade: "good", below: false });
+  const regression = blindTagReading(JSON.stringify({ blind: { performed: true, metric: "R2", value: 0.88 }, accuracy_trivial_blind: 0.99 }));
+  assert.deepEqual(regression, { text: "blind R2 0.88", grade: "good", below: false });
+  assert.equal(blindTagReading(JSON.stringify({ blind: { performed: false } })), null);
+});
+
 test("a_class_with_a_name_is_shown_by_its_name_and_a_class_without_one_by_its_number", async () => {
   // A formation curve holds a number per depth, and the project holds a name for each number.
   // The log view's key and readout and the crossplot's legend show the name. Pinned from both

@@ -9,13 +9,13 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **195** of 843,
+Review sections counted toward no capability: **195** of 844,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
 | Capability ID | Capability | Status | Checked scenarios | Ledger date | Review sections |
 |---|---|---|---:|---|---:|
-| `las-import` | LAS import | Not exercised | 0 / 167 | — | 50 |
+| `las-import` | LAS import | Not exercised | 0 / 173 | — | 51 |
 | `dlis-import` | DLIS import | Not exercised | 0 / 21 | — | 11 |
 | `delimited-intake` | Delimited-text Intake | Partially exercised | 3 / 35 | 2026-08-05 | 5 |
 | `core-point-import` | Core and point-data import | Not exercised | 0 / 71 | — | 13 |
@@ -41,7 +41,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 140 | — | 43 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
-| `machine-learning` | Machine-learning models | Partially exercised | 7 / 247 | 2026-07-19 | 42 |
+| `machine-learning` | Machine-learning models | Partially exercised | 7 / 253 | 2026-07-19 | 43 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 53 | 2026-08-13 | 13 |
 | `workflow` | Multi-well workflow chains | Not exercised | 0 / 84 | — | 17 |
 | `monte-carlo` | Monte Carlo uncertainty | Partially exercised | 2 / 46 | 2026-07-18 | 13 |
@@ -67,6 +67,6 @@ this table, so every figure above reads low by whatever those sections cover.
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
 | `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 119 | 2026-07-19 | 26 |
 | `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 137 | — | 25 |
-| `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 325 | 2026-08-13 | 84 |
+| `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 331 | 2026-08-13 | 85 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 255 | 2026-08-13 | 66 |
 | `installation-deployment` | Installation, offline runtime and recovery on a clean machine | Not exercised | 0 / 15 | — | 4 |

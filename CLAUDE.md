@@ -1832,6 +1832,47 @@ RtC coefficients · the IMTS S-factor · fluid contacts and the two FWLs
   once, when the pane was built, so a curve made for the purpose (a formation code to add as an
   input) was not offered until the pane was closed and reopened. It now listens for new data and
   ADDS the new names to every picker; nothing is rebuilt, so no choice already made is lost.
+- **A saved model writes what its fit wrote (2027-01-02).** Checked on a field study: a Random
+  Forest coal classifier, saved and applied to the 48 wells its own run wrote, gave the same class
+  and the same probability at every one of 464,115 depths; so did a k-nearest and a capped
+  Support Vector classifier on three wells. Three things the apply path did NOT do as the fit
+  does, each now the fit's own code. **A model fitted on log10 of its target wrote the logarithm
+  under the plain curve name**, where the fit writes the back-transform there and the logarithm
+  under `_LOG10`: a density read 0.385 against 2.427, and a permeability would read 2 where the
+  rock is 100 mD, in the wells with no core to check against. The transform is read from the
+  MODEL (`model_target_transform`), as its feature order and input transforms are, and the fit
+  and the saved model convert and name through the same two functions (`with_back_transform`,
+  `out_name_for`); a transform this build cannot convert back is refused with nothing written.
+  **The set the inputs were read from is the set the record names**: where the caller named none
+  and the model remembered its own, the values came from the model's set and the record said
+  "none" and resolved each input by the general rule. **The unit of each curve is declared**, as
+  the fit declares it; an applied curve had none and no plot would read it. Pinned from both
+  sides by
+  `a_saved_model_fitted_on_a_transformed_target_writes_the_back_transform_under_the_plain_name`
+  and, with the real runner,
+  `a_saved_model_writes_in_an_unseen_well_what_its_fit_would_have_written` (needs scikit-learn).
+- **A predicted class is declared a class, with no dimension (2027-01-02).** Counted on a field
+  study: 576 classification runs and 96 clustering runs, and no `curve_class` row from any of
+  them. So a re-frame averaged predicted class codes and a smoothing was not refused; and because
+  a class run declared no unit either, the plot's read refused the predicted class and its
+  probability ("no declared source unit"), so neither could be crossplotted. Every ML write now
+  says what it wrote through ONE function, `ml::declare_written`: the class output is declared a
+  class, the class and its score are declared `-` (the mark a module's class output carries; it
+  says "no dimension by design", which a blank does not), and **an output that is a quantity
+  loses a class declaration an earlier run left on its name** (`db::clear_class_curves`), or a
+  porosity written under a name once used for a facies would be re-framed by its commonest value.
+  **A new ML write path calls `declare_written`; the test counts three.** What it does not do:
+  a curve written before this keeps its state until its run is made again, and a reduction's
+  components still declare no unit. Pinned from both sides by
+  `a_predicted_class_is_declared_a_class_with_no_dimension_and_a_quantity_under_its_name_is_not`.
+- **A saved classifier's row reads its blind accuracy against the constant answer (2027-01-02).**
+  The row a model is applied from showed a green "blind accuracy 0.97" for a classifier that
+  scores below answering the commonest class at every depth (0.9706 against 0.9757) and found a
+  fifth of the coal. The run's result already said so; the row did not. The tag now reads "not
+  above the constant answer" and is graded weak (`blindTagReading`), and the blind record a model
+  and each of its curves carry holds the constant answer's score (`constant_answer`). Pinned from
+  both sides by `a_saved_classifiers_row_reads_its_blind_accuracy_against_the_constant_answer`
+  and `a_classifiers_blind_record_carries_the_constant_answer_and_a_regression_carries_none`.
 
 ### `docs/record_parallel_lanes.md` — running a second agent beside Claude Code
 

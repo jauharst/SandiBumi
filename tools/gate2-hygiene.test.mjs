@@ -193,8 +193,8 @@ test('a_field_fixture_test_cannot_be_relabelled_as_optional_package_execution', 
   );
 });
 
-test('the_live_inventory_owns_31_warnings_and_46_ignored_tests_without_counting_them_as_passed', () => {
-  // CHARACTERIZATION — the live compiler/test inventory is 31 warnings and 46 ignored tests
+test('the_live_inventory_owns_31_warnings_and_47_ignored_tests_without_counting_them_as_passed', () => {
+  // CHARACTERIZATION — the live compiler/test inventory is 31 warnings and 47 ignored tests
   // (the 38th is SB-CORE-015 DLIS round-trip, ignored per rule 5: optional dlisio; the 39th is
   // SB-CORE-031's performance baseline harness, a MANUAL-ARTIFACT that prints a timing table and
   // asserts nothing, so the green gate must never wait on its multi-well chain; the 40th is
@@ -211,6 +211,8 @@ test('the_live_inventory_owns_31_warnings_and_46_ignored_tests_without_counting_
   // eight threads, and one pooled reader per well - which is how SB-CORE-032 got measured for the
   // interactive plot path and how the lock-granularity hypothesis got refuted; the 46th checks
   // that the picture of an ML blind score agrees with the score and is stored nowhere, and needs
+  // scikit-learn; the 47th applies a saved model fitted on a log target, and a saved classifier,
+  // to a well the fit never wrote and checks each writes what its fit would have, and needs
   // scikit-learn)
   // after SB-PLT-023 connected the chart record and backend validation to deliverable writes.
   // Owning remaining debt does not prove it passes.
@@ -225,9 +227,9 @@ test('the_live_inventory_owns_31_warnings_and_46_ignored_tests_without_counting_
 
   assert.equal(warningInventory.expected_warning_count, 31);
   assert.equal(warningInventory.expected_warning_counts_by_file['src/plotting.rs'], 21);
-  assert.equal(ignoredInventory.expected_ignored_test_count, 46);
+  assert.equal(ignoredInventory.expected_ignored_test_count, 47);
   assert.deepEqual(ignoredInventory.expected_category_counts, {
-    'OPTIONAL-PACKAGE': 29,
+    'OPTIONAL-PACKAGE': 30,
     'CONTROLLED-CORPUS': 9,
     'MANUAL-ARTIFACT': 8,
   });
