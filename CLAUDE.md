@@ -2005,12 +2005,12 @@ the module manifests and were never stale.
   required field first (`perm_transform`, `perm_wyllie_rose`, `thin_bed_ts`; `perm_coates`
   was brought up to date with its retaken picture),
   and `tool_pickett` quotes counts its picture does not show. They are known and open.
-- **93 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 80
+- **103 of the 173 pictures (`docs/guide/img/`) are retaken on today's interface; the other 70
   still show August's.** Retaken: the pane and result pictures of 44 module chapters (Prep,
   Condition, VSH, porosity, the three saturation equations, permeability, rock typing, facies,
-  TOC, kerogen and brittleness) and five refused-run pictures. Not yet: Thin Beds,
-  gas-in-place, the calibration chapters, the crossplot pictures, and every tool and
-  first-hour picture. An old picture shows source notes and paragraphs on the panes, record lines under
+  TOC, kerogen and brittleness), five refused-run pictures, and the first-hour chapter's ten.
+  Not yet: Thin Beds, gas-in-place, the calibration chapters, the crossplot pictures, and
+  every tool picture. An old picture shows source notes and paragraphs on the panes, record lines under
   the plots and no sample box; its chapter's text is right.
 - **A picture is retaken through the pane, by `tools/guide-capture`, and is kept only where the
   run gives its chapter's own outcome line and quoted numbers.** The README there holds the
@@ -2042,6 +2042,19 @@ the module manifests and were never stale.
   neutron). One is not settled that way: the MID plot chapter says dolomite 2.85 and its
   picture 2.87, which is a parameter, so that chapter keeps its old pictures until it is
   decided.
+- **The first-hour chapter is pictured on a project of its own, built by its own steps**: a
+  new project, the three example LAS files, the tops file, one run of VSH from Gamma Ray
+  (`tools/guide-capture/first_hour/`). A reader of that chapter has only the shipped files,
+  so its tops are the example file's (TOP_SAND_A, TOP_SAND_B, TOP_SHALE_2) and its numbers
+  were read back from that project. Two had come from a later state and were corrected: the
+  run clamps 46, 44 and 39 samples on a fresh project, where the text said 83 (the count on
+  the hole-corrected gamma ray, which a fresh project does not have); and the import leaves
+  one unit unconverted (SP in MV), where the text named three, since OHMM and US/F became
+  recognised spellings. The LAS export report in the text was right to the digit. **The job
+  list belongs to the running application, not to the project**: a picture that should show
+  an empty Processing panel is taken after a restart. **The window writes its workspace back
+  as it unloads**, so a first-launch workspace needs writing switched off before the
+  remembered entries are removed (`first_hour/0_fresh.js`).
 - **The example project's tops are MENTARI, LESTARI and PURNAMA**, at the depths the tops
   chapter quotes, and no file in the repository holds them (`tops_multiwell.csv` carries other
   names). `tools/guide-capture/project.mjs` sets them, with the core deliveries and the neutron

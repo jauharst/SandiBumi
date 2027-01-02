@@ -23421,3 +23421,23 @@ quoted numbers.
 - [ ] No retaken picture shows a folder of the machine it was taken on.
 - [ ] Thin Beds, gas-in-place, the MID plot chapter, and every tool chapter still show the
   August pictures. That is known, and listed in `tools/guide-capture/README.md`.
+
+## Guide pictures retaken, second part: the first-hour chapter (2027-01-02)
+
+The ten pictures of the first-hour chapter now show today's interface. They were taken on a
+fresh project built the way the chapter has the reader build it, so 103 of the guide's 173
+pictures are retaken.
+
+- [ ] Open the guidebook at **Your first hour**. The import picture shows the three example
+  files picked, "Continuous regular" declared and a tolerance of 0.001 metres, on an empty
+  project.
+- [ ] Chapter 3 now says the import leaves **one** curve in its declared unit (SP in MV). Import
+  `SANDI-01.las` into a new project and read the warning in Processing: it names SP only.
+- [ ] Chapter 4 now clicks **TOP_SAND_B**, the name the example tops file gives, and quotes
+  "Windowed to top TOP_SAND_B (1535.0–1550.0)". Click it on the example project: the status
+  bar says the same.
+- [ ] Chapter 6 now quotes **46 occurrences** for SANDI-01 (it said 83). Run VSH from Gamma Ray
+  on a new project with GR_MA 44 and GR_SH 112: Processing, details reads 46, 44 and 39.
+- [ ] The VSH picture shows the Standard layout with a VSH track added, saved as
+  "Standard with VSH", as the text now says.
+- [ ] No first-hour picture shows a folder of the machine it was taken on.
