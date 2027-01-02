@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Workflow Builder tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -16,14 +16,16 @@ down and the repetition delegated.</p>
   <img src="../img/guide-workflow.png"
        alt="The Workflow Builder with a three-step chain, custody fields and a completed run" />
   <figcaption>A saved three-step chain (VSH from Gamma Ray &rarr; Porosity
-    from Density &rarr; SW Indonesia), run on all three wells into the INTERP
-    set: "Done: 3 steps, 33 curves across 3 wells".</figcaption>
+    from Density &rarr; SW Indonesia), run on wells A to D into the GUIDE
+    set: "Done: 3 steps, 56 curves across 4 wells". The Processing panel
+    keeps the first attempt under it: the same chain on all five wells,
+    refused because well E does not hold one of its inputs.</figcaption>
 </figure>
 
 <ul>
   <li><b>Steps</b> are added from the module list and reordered with the
-    arrows; each step row counts its own parameter overrides (the example
-    chain carries 2, 1 and 6). Steps run in order; wells run in parallel
+    arrows; each step row counts its own parameter overrides (this
+    chain carries 5, 11 and 12). Steps run in order; wells run in parallel
     within each step.</li>
   <li><b>The &#9881; editor per step</b> opens the same parameter fields the module's own pane has, storing only what you change from the manifest
     defaults. Zone parameters still win per zone at run time.</li>
@@ -34,7 +36,7 @@ down and the repetition delegated.</p>
     free-text run source travel with every output curve. Leaving the
     operator empty refuses with "Enter the session operator identity before
     computing."</li>
-  <li><b>Save as</b> names the chain (GUIDE10 here); a saved workflow is
+  <li><b>Save as</b> names the chain (GUIDE_CHAIN here); a saved workflow is
     loaded back later or handed to Monte Carlo as the model to perturb.</li>
 </ul>
 
@@ -48,8 +50,9 @@ down and the repetition delegated.</p>
     parameter ships no default; type the value and read its catalogue (see
     below).</li>
   <li>Fill the custody fields, pick the output set name, press
-    <b>Run chain</b>, and read the counted verdict: 3 steps &times; 11
-    output curves &times; 3 wells is the "33 curves" the example
+    <b>Run chain</b>, and read the counted verdict. The three steps write
+    11 output curves between them and one check flag each, 14 curves a
+    well, and 14 &times; 4 wells is the "56 curves" this chain
     reports.</li>
 </ol>
 
@@ -81,9 +84,25 @@ name before the step computes, e.g.</p>
 parameter has no defensible generic default, so the app cannot fill it in.
 Enter a value in the module pane's 'Tortuosity constant' field.</pre>
 
+<p>The chain here repeats three module chapters of this book with their
+own values: the same gamma-ray pair, shale density, Archie terms, mask and
+output names, on the same input set. That makes the claim at the top of
+this chapter checkable, and it was checked. The eight curves those
+chapters left in each of the four wells were fingerprinted before the
+chain ran and again after it, depth by depth and value by value, and all
+32 are unchanged. A chain is the single runs, written down.</p>
+
 <h2>QC and pitfalls</h2>
 
 <ul>
+  <li><b>A well that lacks an input stops the whole chain before it
+    starts.</b> Run on all five wells, this chain did nothing at all:
+    "Failed: E: input curve 'RHOB_ED' has no resolvable log-set identity",
+    0 of 15 well-steps, no curve written in any well. Well E's delivery
+    holds the density log but no edited copy of it under that name. The
+    refusal names the well and the curve; take the well out of the scope
+    (Custom&hellip;) or give the step a curve every well holds, and run
+    again.</li>
   <li><b>Order is physics.</b> A saturation step reads the porosity the
     chain just wrote; put it earlier and it reads whatever the input set
     held before the run.</li>
@@ -93,5 +112,5 @@ Enter a value in the module pane's 'Tortuosity constant' field.</pre>
   <li><b>A partial result says so.</b> A well that failed a precondition is
     reported per step and per well in the Processing panel's details; the
     wells that passed still complete, so read the warning count, not just
-    the done line.</li>
+    the done line. The run pictured reads 12/12 with 4 warnings.</li>
 </ul>

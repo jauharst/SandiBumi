@@ -2527,7 +2527,28 @@ under these rules.
 - **Not redone yet, tool chapters:** `tool_field_map` (wells A and B hold no position in the
   project, so the map shows three wells of five), `tool_reframe` (on the field project its
   sampling check fails for every well of a delivered set and finds no curve in a computed
-  set; reported, and the chapter waits for the fix) and the other 21 tool chapters.
+  set; reported, and the chapter waits for the fix) and the other 19 tool chapters.
+- **The chain of the Workflow Builder chapter is three module chapters of this book, and that
+  is what grades it.** Same values, mask, input set and output names as `vsh_gr`, `phi_den`
+  and `sw_indo`; the eight curves those chapters left in each of wells A to D were
+  fingerprinted (`bit_xor(hash(depth, value))` and the row count) before the chain and after,
+  and all 32 are unchanged. A chain chapter that writes new names has nothing to be compared
+  with. **It runs on four wells**: well E holds no `RHOB_ED`, and a chain that reads a curve
+  one well lacks is refused whole, before any step (0 of 15, nothing written). The chapter
+  shows that refusal as its first pitfall.
+- **A result that disagrees is the chapter.** On the field wells the GMM facies and the
+  rock-type classes agree on 43.0 % of samples and the facies explain 15.0 % of the core
+  permeability spread. The chapter says so and says what the facies are then good for; it
+  was not rerun with other curves until a better number came out.
+- **Monte Carlo waits with the pay-summary group.** It needs the net cutoffs, and a spread
+  typed on a chain parameter moves nothing in a formation that holds its own value.
+- **Register Core Depth and the Tops Editor are done on a COPY of the project**, because
+  their chapters apply a shift or move a top and every later chapter reads the zones and the
+  core depths. Measured on the project itself without applying anything: against the density
+  porosity the core of well A registers at -0.10 ft (r 0.92, 61 plugs) and well C at
+  -0.50 ft (r 0.81, 111 plugs), well D has 13 plugs and a weak match, and well B has no log
+  over its core. **The pane does not follow the selected well** (reported): close it and open
+  it again on each well.
 - **The equation example names its input set, as a module chapter does.** Left at the
   current values it is written on the standard frame (55,866 rows on the five wells); with
   LQC named it reads that set's gamma ray and writes on that set's depths (68,035 rows). The
@@ -2641,8 +2662,9 @@ Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `
 `rhob_hole_corr`, `nphi_env_corr`, `condflag`, `nphimat`, `gascorr`, `log_predict`,
 `depth_shift`, `splice`, `formation_code`, and the pointer chapter `gr_normalize`),
 `normalize`, `phimax`, `brittleness`, and the tool chapters `tool_thomeer_fit`,
-`tool_equation_editor`, `tool_composite`, `tool_sessions_layouts` and `tool_diagnostics`. The
-pointer chapter `multimin` holds no example and needs none.
+`tool_equation_editor`, `tool_composite`, `tool_sessions_layouts`, `tool_diagnostics`,
+`tool_workflow_builder` and `tool_facies_tie`. The pointer chapter `multimin` holds no example
+and needs none.
 
 ## The diagnostic report counts the project's wells (2027-01-03)
 

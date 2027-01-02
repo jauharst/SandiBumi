@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Facies Tie-in tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to D (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -15,10 +15,10 @@ that claim gets a number.</p>
 <figure>
   <img src="../img/guide-faciestie.png"
        alt="The Facies Tie-in confusion matrix with purity and k-variance statistics" />
-  <figcaption>A GMM electrofacies against the rock-type curve: overall
-    purity 93.5% over 573 matched samples, k variance reduction 94.7% over
-    33 plugs, and the two per-class tables that ask different
-    questions.</figcaption>
+  <figcaption>A GMM electrofacies against the rock-type curve on wells A
+    to D: overall purity 43.0% over 34222 matched samples, k variance
+    reduction 15.0% over 175 plugs, and the two per-class tables that ask
+    different questions.</figcaption>
 </figure>
 
 <ul>
@@ -33,7 +33,7 @@ neither does any source SandiBumi holds - the bar is yours to set for this field
 
 <ul>
   <li><b>Core joins by nearest sample within 1 m, never by
-    interpolation</b>; the example drops 2 plugs with no sample in range
+    interpolation</b> (3.28 ft on a project in feet); on the field project the pane joins 175 plugs, drops 148 with no sample in range
     and says so, because a plug stretched onto a distant sample would
     manufacture agreement.</li>
 </ul>
@@ -53,16 +53,25 @@ neither does any source SandiBumi holds - the bar is yours to set for this field
 
 <h2>Reading the result</h2>
 
-<p>The overall purity (93.5%) is the headline, but the per-class tables
-carry the decision. In the example every reference class is found at least
-89.9% of the time, but one predicted label is right only 74.4% of the time
-&mdash; and it is the smallest class, 39 samples against 258 and 276; the
-model is excellent on the dominant rocks and least reliable on the rare
-one, which a single average hides. The k variance reduction
-(94.7% of the core log-permeability spread explained by predicted class,
-over 33 plugs) is the economically meaningful check: a facies scheme that
-separates permeability is useful even where its labels wobble, and one
-that does not is nomenclature.</p>
+<p>On the field wells the two schemes do not agree, and the pane says so
+without softening it. The overall purity is 43.0% over 34,222 matched
+samples, and the per-class tables say where it fails. No reference class
+is found more than 51.4% of the time. No predicted label is right more
+than 42.3% of the time, and the largest one (label 1, 11,875 samples) is
+right 28.6% of the time. The matrix shows the direction that is left:
+about half of reference classes 7 and 8 fall under label 0, 43% of class
+10 falls under label 3, and classes 5 and 6 are spread over all five
+labels.</p>
+
+<p>Neither run is at fault. The electrofacies groups samples by the shape
+of the logs; the rock types divide them by flow quality, from porosity and
+permeability. On these wells those are two different divisions of the same
+rock. The k variance reduction says which question the facies answer:
+predicted class explains 15.0% of the core log-permeability spread, over
+175 plugs. That is the economically meaningful check. A facies scheme that
+separates permeability is useful even where its labels wobble; one that
+separates 15% of it is a key to the log character, and should not be
+carried into a flow model as rock types.</p>
 
 <h2>QC and pitfalls</h2>
 

@@ -23657,6 +23657,23 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: Workflow Builder and Facies Tie-in on the field wells (2027-01-03)
+
+- [ ] **Open the Workflow Builder chapter.** The chain is the VSH, density-porosity and
+      Indonesia chapters in one run on wells A to D: "Done: 3 steps, 56 curves across 4
+      wells", and all 32 curves those chapters left are unchanged to the last bit.
+- [ ] **Run that chain on all five wells.** It is refused whole for well E ("input curve
+      'RHOB_ED' has no resolvable log-set identity", 0 of 15). Say whether a chain should
+      instead run the wells that hold the input and report the one that does not, and whether
+      the message should say what to do.
+- [ ] **Open the Facies Tie-in chapter.** GMM facies against the rock-type classes: purity
+      43.0 % over 34222 samples, 15.0 % of the core permeability spread explained over 175
+      plugs. The chapter reads that as two different divisions of the rock. Say if you would
+      rather tie the facies to another reference.
+- [ ] **Register Core Depth keeps the well it was opened on.** With well A selected it still
+      proposed for well D's 13 plugs. Reported as a separate task; until it is fixed, close
+      the pane before changing wells.
+
 ## Guidebook: five more tool chapters on the field wells, and the diagnostic report's well count (2027-01-03)
 
 - [ ] **Open the Pc Fit (Thomeer) chapter.** 19 plugs of wells A to D; 15 entry pressures
