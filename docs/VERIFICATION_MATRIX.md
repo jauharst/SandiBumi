@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **200** of 858,
+Review sections counted toward no capability: **200** of 859,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -58,7 +58,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `results-qc` | Results QC | Not exercised | 0 / 18 | — | 8 |
 | `thomas-stieber` | Interactive Thomas-Stieber interpretation | Not listed | 0 / 0 | — | 0 |
 | `composite` | Composite log plots | Not exercised | 0 / 51 | — | 11 |
-| `report` | Report deliverables | Partially exercised | 8 / 130 | 2026-08-14 | 29 |
+| `report` | Report deliverables | Partially exercised | 8 / 137 | 2026-08-14 | 30 |
 | `office-deliverables` | Workbook, document and deck deliverables | Not exercised | 0 / 39 | — | 4 |
 | `las-export` | LAS export | Not exercised | 0 / 23 | — | 8 |
 | `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 279 | — | 51 |

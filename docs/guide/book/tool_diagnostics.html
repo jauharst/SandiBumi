@@ -504,7 +504,7 @@
 <p class="crumb"><a href="index.html">Guidebook</a> · <a href="index.html#b19">19 — Workspace &amp; Project</a></p>
 <div class="titlerow"><h1>Diagnostics</h1><span class="chip">19.8 · pane</span></div>
 <div class="page"><!-- Authored walkthrough for the Diagnostics tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -554,27 +554,37 @@ cannot be lined up against each other.</pre>
   <li>Open <b>Project &#9656; Diagnostics</b>, leave "Include
     how the selected well's curves were computed" ticked for the per-curve
     provenance section or untick it, and press <b>Build report</b>.</li>
-  <li><b>Read it.</b> The pane shows the whole file, just over a million
-    characters on the example project, before any save.</li>
+  <li><b>Read it.</b> The pane shows the whole file before any save. On
+    the field project that is two to three thousand characters without the
+    per-curve section and 49.4 million with it for well A.</li>
   <li><b>Save&hellip;</b> to a file, or <b>Copy</b> straight into a
     message.</li>
 </ol>
 
 <h2>Reading the result</h2>
 
-<p>The example report opens with the caution box, then answers a support
-conversation in order: MACHINE (32 cores, 48&nbsp;GB, Python found with
-numpy, scipy 1.18.0, since whether the optional stack exists is half of
-many mysteries), PROJECT SHAPE (3 wells, 259,515 computed samples, 221
-computed curves, 45 core plugs, 16 pictures, which is the denominator
-that decides whether a minute is slow), OPENING timings per migration
-step, OPERATIONS THIS SESSION (each import, run and render with its
-duration and outcome, so the example's tops import shows as
-49&nbsp;ms), CRASHES AND INTERNAL ERRORS read back from the previous
-launches' crash log, and optionally HOW THESE CURVES WERE MADE for one
-well. The wells throughout read WELL-1, WELL-2, and that mapping is
-built from the project's own well list, applied longest-name-first, and
-never stored.</p>
+<p>The field project's report opens with the caution box, then answers a
+support conversation in order: MACHINE (32 cores, 48&nbsp;GB, Python found
+with numpy, scipy 1.18.0, since whether the optional stack exists is half
+of many mysteries), PROJECT SHAPE (5 wells, 18,550,858 computed samples,
+309 computed curves, 15,085,511 imported samples, 2,180 core plugs, no
+pictures, which is the denominator that decides whether a minute is
+slow), OPENING timings per migration step, OPERATIONS THIS SESSION (each
+import, run and render with its duration and outcome, so three composite
+renders show at about 0.3&nbsp;s each and the five-well equation run of
+the Equation Editor chapter at 2.1&nbsp;s), CRASHES AND INTERNAL ERRORS
+read back from the previous launches' crash log, and optionally HOW THESE
+CURVES WERE MADE for one well.</p>
+
+<p>A well's name reads WELL-1, WELL-2 and so on; that mapping is built
+from the project's own well list, applied longest-name-first, and never
+stored. <b>A name of one or two characters is left as it is</b>, because
+replacing a single letter everywhere it occurs would shred the report. The
+field wells are called A to E, so none of the five is masked here, while
+the field's name reads FIELD-1 and the count of wells is still five. If
+your wells are named that short, read the report for them before you send
+it. In the per-curve section a well appears by its internal id, a random
+number that names nothing.</p>
 
 <h2>QC and pitfalls</h2>
 
@@ -582,13 +592,21 @@ never stored.</p>
   <li><b>The masking is exact, not clever.</b> It replaces the project's
     actual well and field names; it does not pattern-guess. Free text you
     typed yourself (a custody source line, a set name, a plate caption)
-    travels as typed, and on the example a run-source
-    citation that mentioned the field's name survived verbatim. That is
+    travels as typed, unless it happens to hold a well or field name,
+    which is masked there too. On the field project the two words that
+    open the run sources typed for this book occur 5,992 times in well A's
+    section, word for word. That is
     what the read-before-send step is for.</li>
   <li><b>Parameter values are the report's payload and its risk.</b> If
     the recipient must not see the calibration, do not send the file.
     There is no switch that strips the parameters and leaves anything
     worth diagnosing.</li>
+  <li><b>The per-curve section can be very large.</b> It states each
+    run's record for every curve of the run. For well A, which every
+    chapter of this book has run on, it is 49.4 million characters in
+    2,473 lines, and the pane takes a while to show it. Untick it unless
+    the question is about that well's numbers, and build it for the one
+    well the question is about.</li>
   <li><b>Two reports cannot be joined.</b> The WELL-n mapping is rebuilt
     per report, so numbers cannot be correlated across two files.
     Include everything relevant in one build rather than sending a

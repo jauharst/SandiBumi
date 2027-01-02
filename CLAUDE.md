@@ -2525,7 +2525,22 @@ under these rules.
   the scale and the datum and a clean status line. The fault is the application's and is
   reported, not hidden: do not write the status line from a script.
 - **Not redone yet, tool chapters:** `tool_field_map` (wells A and B hold no position in the
-  project, so the map shows three wells of five) and the other 27 tool chapters.
+  project, so the map shows three wells of five), `tool_reframe` (on the field project its
+  sampling check fails for every well of a delivered set and finds no curve in a computed
+  set; reported, and the chapter waits for the fix) and the other 21 tool chapters.
+- **The equation example names its input set, as a module chapter does.** Left at the
+  current values it is written on the standard frame (55,866 rows on the five wells); with
+  LQC named it reads that set's gamma ray and writes on that set's depths (68,035 rows). The
+  chapter quotes the second, and its pitfall is measured: a minimum-to-maximum index puts the
+  median of every well between 0.07 and 0.15, because one high interval sets the top.
+- **A flagged Thomeer entry pressure is the floor of the search, not the first lab step.**
+  The chapter said it "sits at the first measured pressure point". It sits at three tenths
+  of that step (`thomeer.rs`, the lower search bound), converted to mercury-air: 1.53 psi for
+  air-brine, 2.65 for oil-brine. Read the flag's meaning from the code before describing it.
+- **The Diagnostics chapter says what the report does not mask.** A well name of one or two
+  characters is deliberately left alone, so the wells A to E are not masked; the chapter
+  says so, and says how large the per-curve part is on a well with a long history (49.4
+  million characters for well A). The picture is the report built without that part.
 - **A fifth well, E, joined the project on 2027-01-03** (Jauhar, relayed: it was "not yet
   included for guidebook"). It holds what the first four lack in one well: a tested gas sand
   with core, capillary-pressure points, six saved SandiMin parameter sets of its own, and a
@@ -2625,8 +2640,22 @@ Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `
 `tool_lorenz`, the whole Prep book (`ftemp_grad`, `precalc`, `badhole`, `gr_hole_corr`,
 `rhob_hole_corr`, `nphi_env_corr`, `condflag`, `nphimat`, `gascorr`, `log_predict`,
 `depth_shift`, `splice`, `formation_code`, and the pointer chapter `gr_normalize`),
-`normalize`, `phimax` and `brittleness`. The pointer chapter `multimin` holds no example and
-needs none.
+`normalize`, `phimax`, `brittleness`, and the tool chapters `tool_thomeer_fit`,
+`tool_equation_editor`, `tool_composite`, `tool_sessions_layouts` and `tool_diagnostics`. The
+pointer chapter `multimin` holds no example and needs none.
+
+## The diagnostic report counts the project's wells (2027-01-03)
+
+The report's PROJECT SHAPE block printed the number of well names the redactor had MASKED as
+the number of wells. A name of one or two characters is left unmasked on purpose (replacing
+a single letter everywhere would shred the report), so a project whose wells are called A to
+E reported `wells 0` - and "slow over how many wells?" is the first thing the report is for.
+The count is now `SELECT COUNT(*) FROM wells`, and `Redactor::well_count` is gone. What did
+NOT change: which names are masked. A short name still travels as it is, and the guidebook's
+Diagnostics chapter now says so. Pinned from both sides by
+`the_report_counts_the_projects_wells_and_a_name_too_short_to_mask_is_still_a_well`: with
+the old count it reads 1 where the project holds 3, and a redactor that masked the short
+names fails its second half.
 
 ## A pane shows fields, not notes (2026-12-31)
 

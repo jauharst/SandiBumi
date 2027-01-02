@@ -23657,6 +23657,28 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: five more tool chapters on the field wells, and the diagnostic report's well count (2027-01-03)
+
+- [ ] **Open the Pc Fit (Thomeer) chapter.** 19 plugs of wells A to D; 15 entry pressures
+      are flagged, and the chapter now says what the flagged number is: the floor of the
+      search, three tenths of the lab's first step, not a measurement. Every plug had already
+      given up water at the first step (Sw 0.61 to 0.97 at 1 psi).
+- [ ] **Say whether the Swanson permeability should be shown for air-brine and oil-brine
+      plugs at all.** It reads 2 to 12 times low on the seven air-brine plugs and within a
+      factor of 3.4 on eleven of the twelve oil-brine ones.
+- [ ] **Open the Equation Editor chapter.** The example names the input log set LQC
+      (68035 rows on five wells). Its pitfall is measured on your wells: a minimum-to-maximum
+      gamma-ray index has a median of 0.07 to 0.15.
+- [ ] **Open the Composite chapter.** Well A: 5 pages at 1:1000, 10 at 1:500, 24 at 1:200.
+- [ ] **Open the Sessions and Layouts chapter.** The round trip was done on well A.
+- [ ] **Open Project, Monitor, Diagnostics on a project whose wells have short names.** The
+      report used to say "wells 0" for wells called A to E; it now counts the project's
+      wells. The names themselves are still not masked when they are one or two characters
+      long, and the chapter says so. Say if a short name should be masked after all.
+- [ ] **Reframe is not retaken.** On the field project its sampling check fails for every
+      well of a delivered set ("Invalid column type Null") and finds no curve in the log set
+      GUIDE. Reported as a separate task.
+
 ## Guidebook: Porosity Ceiling and Brittleness are on the field wells (2027-01-03)
 
 - [ ] **Open the Porosity Ceiling chapter.** The study's 0.5 on the unlimited density

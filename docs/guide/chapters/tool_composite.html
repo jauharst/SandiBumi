@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Composite Log tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field well A (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -17,10 +17,10 @@ a report figure, a wall print, a file for the client.</p>
 <figure>
   <img src="../img/guide-compositelog.png"
        alt="The Composite Log pane with layout, print scale and page size controls and the rendered A4 page preview" />
-  <figcaption>The example well rendered onto A4: the well block carries
-    the well, what the project holds about it, the layout, the scale and the interval, the three formation
+  <figcaption>Well A rendered onto A4 at 1:1000: the well block carries
+    the well, what the project holds about it, the layout, the scale and the interval, the formation
     tops draw across the tracks, and the pane reports the pagination
-    ("SANDI-01: 1 page(s) at 1:500.").</figcaption>
+    ("A: 5 page(s) at 1:1000.").</figcaption>
 </figure>
 
 <ul>
@@ -29,10 +29,13 @@ a report figure, a wall print, a file for the client.</p>
     active layout when it is one you saved), so the print is the screen's arrangement, not a separate
     definition that can drift.</li>
   <li><b>Scale and page size pick the pagination.</b> The pane does the
-    arithmetic and says so: the example well's 60&nbsp;m spans one A4
-    page at 1:500 and two at 1:200, the first page covering
-    1500.0&ndash;1548.2&nbsp;m, which is 48.2&nbsp;m of rock, exactly
-    what an A4 page holds at 1:200 after the header.</li>
+    arithmetic and says so: well A's 3878.5&nbsp;ft of log (1528.5 to
+    5407.0&nbsp;ft) takes 5 A4 pages at 1:1000, 10 at 1:500 and 24 at
+    1:200. At 1:200 the first page covers 1528.5&ndash;1686.6&nbsp;ft,
+    which is 158.1&nbsp;ft (48.2&nbsp;m) of rock, exactly what an A4 page
+    holds at that scale after the well block; the second covers
+    164.7&nbsp;ft, because only the first page carries the well
+    block.</li>
   <li><b>Page header holds what is the project's own.</b> Open it to type a
     Company, a Project and an Author, and to add one or two logos. They are
     kept with the project and printed in the well block of every composite,
@@ -64,8 +67,10 @@ a short line for a curve, drawn as thick and as dashed as the curve; a filled bo
 a small diamond for core points.
 Then check the pagination line against expectation:
 pages &times; usable page height &times; scale should equal the printed
-interval, and on the example it does (two pages at 1:200 for 60&nbsp;m,
-the first ending at 1548.2). Everything the screen draws prints the same
+interval, and on well A it does: at 1:200 the first page holds
+158.1&nbsp;ft and each later page 164.7&nbsp;ft, so 23 pages hold
+3781.5&nbsp;ft and the 24th starts at 5310.0&nbsp;ft and ends with the log
+at 5407.0. Everything the screen draws prints the same
 way (tops, crossover fills, class blocks, point tracks, image
 strips), because the screen renderer and the print renderer
 implement the same drawing contracts; a difference between the two is a
@@ -78,9 +83,9 @@ defect, not a setting.</p>
     with "fit to page" or printed with scaling on is no longer 1:200.
     The title block's scale statement is the promise; the print dialog
     can silently break it.</li>
-  <li><b>Pick the scale for the question, not the page count.</b> 1:500
-    fits the example well on one page but compresses thin beds; 1:200
-    doubles the paper and shows them. The pagination line makes the cost
+  <li><b>Pick the scale for the question, not the page count.</b> 1:1000
+    puts well A on 5 pages but compresses thin beds; 1:200 takes 24 pages
+    and shows them. The pagination line makes the cost
     visible before anything is saved.</li>
   <li><b>SVG saves one file per page.</b> A multi-page result wants the
     PDF; saving SVG writes numbered files, and every one of them has to

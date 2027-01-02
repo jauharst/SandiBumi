@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Equation Editor tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -17,9 +17,10 @@ module would be ceremony.</p>
 <figure>
   <img src="../img/guide-equation.png"
        alt="The Equation Editor with the gamma-ray index equation, its script, and the all-wells run result beside the log view" />
-  <figcaption>A one-line gamma-ray index: input GR, output IGR, endpoints
-    taken from the well's own data. The result line reports the run the
-    way the write path saw it, in wells succeeded and rows written.</figcaption>
+  <figcaption>A one-line gamma-ray index: input GR read from the log set
+    LQC, output IGR, endpoints taken from the well's own data. The result
+    line reports the run the way the write path saw it, in wells succeeded
+    and rows written.</figcaption>
 </figure>
 
 <ul>
@@ -68,6 +69,10 @@ grs = signal.savgol_filter(gr, 11, 2)</pre>
 <pre class="equations">Enter the source/reference covering this run's explicit values.</pre>
 
 <ol start="4">
+  <li><b>Input log set</b> names where the inputs are read from. Left at
+    "(current values)" the equation reads what a module would read by
+    default. Naming a delivered set, here LQC, reads that set's own copy
+    of each input and writes the result on that set's depths.</li>
   <li>Tick <b>Apply to all wells</b> to run field-wide (the active well
   group, when one is set); leave it off to
     run only the selected well.</li>
@@ -76,8 +81,11 @@ grs = signal.savgol_filter(gr, 11, 2)</pre>
 <h2>Reading the result</h2>
 
 <p>The result line speaks in write-path terms: the single-well run
-reported "1/1 well(s) succeeded, 395 rows written.", the field run "3/3
-well(s) succeeded, 1185 rows written." The stored IGR spans exactly 0 to
+reported "1/1 well(s) succeeded, 11181 rows written.", the field run "5/5
+well(s) succeeded, 68035 rows written." A row is a depth of the set the
+equation read, with a value or without one: well A's delivered set holds
+11,181 depths and a gamma ray at 8,232 of them, and the index has a value
+at the same 8,232. The stored IGR spans exactly 0 to
 1 on each well, because its endpoints are each well's own extremes. The output shows up immediately in the Curve Catalog with its
 provenance, in the log view as a plottable curve, and in the Processing
 History as an EQUATION entry naming the definition and the well count.
@@ -96,7 +104,14 @@ overwriting the old one.</p>
     min/max normalization is deliberate for a demo; across wells it makes
     each well span 0&ndash;1 regardless of absolute level, which is exactly
     what a normalized index means and exactly wrong for anything meant to
-    be comparable in absolute terms. Choose per the question.</li>
+    be comparable in absolute terms. Choose per the question. The field
+    wells show a second cost. Well A's highest gamma ray is 664 gAPI
+    (Lower TAF, 5345 ft) and its 99th percentile 441, against a median of
+    97, so the median index of the well is 0.07, and across the five
+    wells it is 0.07 to 0.15: the sands and shales of the whole section
+    sit in the bottom of the scale because one high interval set its top.
+    Percentile endpoints, as the normalization chapter uses, do not have
+    that fault.</li>
   <li><b>The custody source field is quoted downstream, so write a real
     reference into it.</b> What you type travels with the curve into
     deliverables and diagnostics. A citation helps the next reader; a
