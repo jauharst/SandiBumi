@@ -1,5 +1,6 @@
 <!-- Authored walkthrough for the Register Core Depth tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). The staged
+     shift was made on a copy of the project. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -15,21 +16,23 @@ core check, the facies core tie, a saturation-height fit.</p>
 
 <figure>
   <img src="../img/guide-depthreg.png"
-       alt="The Register Core Depth pane proposing a shift, with the correlogram and the core points sitting deep in the log view" />
-  <figcaption>A deliberate +2.00 m error typed into Shift Core, then
-    recovered: the proposal reads &minus;1.90 m at correlation
-    &minus;0.975 on 15 plugs, the correlogram troughs at the answer, and
-    the core points in the log view sit visibly deep against the sand.</figcaption>
+       alt="The Register Core Depth pane proposing a shift for well A, with the core porosity against the log and the correlogram" />
+  <figcaption>A deliberate +3.00 ft error typed into Shift Core on well A,
+    then recovered: the proposal reads &minus;3.10 ft at correlation 0.915
+    on 27 paired plugs, against 0.710 where the core sits now. The
+    correlogram is a broad rise, not a sharp peak, and the pane counts 22
+    rivals.</figcaption>
 </figure>
 
 <ul>
   <li><b>Log curve and core reference</b> pick the pair to correlate. A
     delivered core gamma against wireline GR is like-for-like and must
     agree in sign; a core porosity against GR is a proxy, and the pane says
-    so before you run:</li>
+    so before you run. It says it of a core porosity against a log
+    porosity too, the pair used here:</li>
 </ul>
 
-<pre class="equations">CPOR and GR measure different things. That still registers — the shift is chosen on the
+<pre class="equations">CPOR and PHIT_DEN measure different things. That still registers — the shift is chosen on the
 strength of the relationship, not its sign — but read the coefficient as a shape match
 rather than agreement.</pre>
 
@@ -37,13 +40,13 @@ rather than agreement.</pre>
   <li><b>The whole correlogram is drawn</b>, on a fixed &minus;1..+1 axis,
     not just its peak: one sharp trough means the shift is determined, a
     comb of near-equal candidates means the section repeats and the
-    maximum is a coin toss. The example counts its rivals out loud: "1
+    maximum is a coin toss. Well A counts its rivals out loud: "22
     other shift(s) score within 5% of this one."</li>
   <li><b>Nothing is applied automatically.</b> The proposal fills an
-    editable "Shift to apply" field; here the &minus;1.90 proposal was
-    edited to the known &minus;2.00 before accepting, and the recorded
-    correlation is the one at the shift actually applied
-    (&minus;0.96), not the scan's peak.</li>
+    editable "Shift to apply" field; here the &minus;3.10 proposal was
+    edited to the known &minus;3.00 before accepting, and the history
+    records the shift actually applied, with its correlation (0.91) and
+    the number of plugs that paired (27).</li>
   <li><b>One shift per barrel</b>, the Top / Base / Shift table below, is
     the finer tool: each range
     proposes against its own correlogram, because a single number for a
@@ -66,19 +69,45 @@ rather than agreement.</pre>
 
 <h2>Reading the result</h2>
 
-<p>The example was staged: the core was first moved +2.00 m through Shift
-Core, then registered back. On 15 plugs whose only sharp feature is the
-porosity step at the sand base, the proxy scan against GR found
-&minus;1.90 m of the &minus;2.00 (correlation &minus;0.975 against
-&minus;0.751 where it sat), and flagged one rival within 5% because a
-near-featureless profile correlates almost as well half a sample away.
-The sign came out inverse, which is what a porosity against a gamma ray
-should show; the pane treats a proxy that rises with GR as the warning,
-not the win. After applying, "Why this core sits where it does" holds both
-events: the manual +2.00 "typed by hand" and the &minus;2.00 "proxy
-(inverse), core CPOR vs GR, r &minus;0.96, n 15". An undo appends a
+<p>The example was staged, on a copy of the project: the core of well A
+was first moved +3.00 ft through Shift Core, then registered back against
+the density porosity. The well lists 61 core porosities and 27 of them
+pair with a log sample. The scan proposed &minus;3.10 ft (correlation
+0.915 against 0.710 where the core sat) and named 22 rivals within 5%: the
+correlogram rises to a broad top, and a broad top correlates almost as
+well a few tenths of a foot either way. The sign came out direct, which is
+what a porosity against a porosity should show. Before the error was
+typed the same scan proposed &minus;0.10 ft at the same 0.915, so the
+&minus;3.10 is the typed 3.00 and the tenth of a foot that was there
+already. After applying &minus;3.00, "Why this core sits where it does"
+holds both events: the manual +3.00 "typed by hand" and the &minus;3.00
+"proxy (direct), core CPOR vs PHIT_DEN, r 0.91, n 27", and the pane reads
+"This core is still exactly where the lab put it". An undo appends a
 reversal to that history rather than erasing it, so a core that was moved
 and put back never masquerades as one nobody touched.</p>
+
+<p>The other four wells, proposed on the project itself and not applied,
+show what the pane does with less to go on:</p>
+
+<table>
+  <tr><th>Well</th><th>Core porosities</th><th>Proposal</th><th>What the pane says</th></tr>
+  <tr><td>A</td><td>61</td><td>&minus;0.10 ft, r 0.915</td><td>22 other shifts within 5%</td></tr>
+  <tr><td>B</td><td>118</td><td>none</td><td>"no shift in &plusmn;5 kept at least 8 paired sample(s)": the core lies below the depths the pane reads the log on</td></tr>
+  <tr><td>C</td><td>111</td><td>&minus;0.50 ft, r 0.806</td><td>26 other shifts within 5%</td></tr>
+  <tr><td>D</td><td>13</td><td>&minus;5.00 ft, r 0.376</td><td>"|r| is only 0.38 at the best shift. That is a weak match"; the proposal is the edge of the search</td></tr>
+  <tr><td>E</td><td>24</td><td>&minus;0.35 ft, r 0.668</td><td>4 other shifts within 5%</td></tr>
+</table>
+
+<p>Read together: the cores of wells A, C and E sit within half a foot of
+the log, which is inside what this pair can resolve, and nothing here
+argues for moving them. Well D's proposal is not evidence of a five-foot
+error; it is thirteen plugs failing to find a match, and the pane says so
+in its own words. Well B is a limit of the pane, not of the data. The pane
+reads the log on the well's own standard depths, which stop at 4661 ft in
+well B; the core lies at 4672.6 to 4795 ft. The delivered log set reaches
+deeper and the porosity computed from it has a value there, but the pane
+does not read it at those depths, so no plug pairs. Until it does, a core
+below the base of a well's standard logs cannot be registered here.</p>
 
 <h2>QC and pitfalls</h2>
 
@@ -87,6 +116,10 @@ and put back never masquerades as one nobody touched.</p>
     is kept per plug, unshifted, whatever registrations follow; a late
     delivery written on the core report's depths can be mapped through
     that record at import ("These depths came from the core report").</li>
+  <li><b>The pane works on the well it was opened on.</b> Select another
+    well and it still lists the first well's core. Close the pane and open
+    it again after changing wells, and check the number of samples in the
+    Core reference box before pressing Apply.</li>
   <li><b>Read the correlogram, not just the number.</b> A high coefficient
     with rivals named is a proposal to inspect, not accept; the depth of
     the trough matters less than how alone it is.</li>

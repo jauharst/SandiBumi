@@ -23657,6 +23657,23 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: Register Core Depth and Tops autocorrelation on the field wells (2027-01-03)
+
+- [ ] **Open the Register Core Depth chapter.** A +3.00 ft error typed into well A's core
+      (on a copy of the project) is proposed back as -3.10 ft at r 0.915 on 27 paired plugs.
+      The chapter's table gives the other wells as they are: A -0.10 ft, C -0.50 ft,
+      E -0.35 ft, D weak on 13 plugs.
+- [ ] **Well B's core cannot be registered.** The pane reads the log on the well's standard
+      depths, which stop at 4661 ft; the core lies at 4672.6 to 4795 ft, and the delivered
+      set and the porosity computed from it reach that deep. Say whether the pane should read
+      a computed curve on its own depths, as the log view does.
+- [ ] **Open the Tops chapter.** Three of well A's tops carried to the other four wells,
+      against your own picks: seven of eleven within 10 ft, Air Benakat 2 in wells B and C
+      off by 51 and 66 ft, Upper TAF in well C off by 293 ft, all at r 0.84 or more and all
+      ticked on arrival. Say whether a row should arrive ticked at r 0.7.
+- [ ] **In the Autocorrelate Tops pane a tick box wraps away from its label**: at the end of
+      a line the box of the next top sits beside the previous top's name.
+
 ## Guidebook: Workflow Builder and Facies Tie-in on the field wells (2027-01-03)
 
 - [ ] **Open the Workflow Builder chapter.** The chain is the VSH, density-porosity and

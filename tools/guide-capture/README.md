@@ -261,6 +261,16 @@ the editor of step `STEP` open, the catalogue of `PARAM` expanded). Run the chai
 afterwards: it switches Sources off. `tool_facies_tie`: `faciestie.js` with `PREDICTED` and
 `REFERENCE`, RUN ON All.
 
+`tool_depth_reg` and `tool_tops_editor` apply changes, so their applied steps run on a COPY
+of the project (copy the project file, open the copy with the switch script, never the
+project). `depthreg.js` (`LOG`, `CORE`) proposes a shift for the selected well and never
+presses Apply; the pane keeps the well it was opened on, so close it and open it again for
+each well. The chapter's staged run: Shift Core +3 ft on well A in the copy, `depthreg.js`
+(the picture), then the proposal edited to -3.00 and applied by hand in the pane.
+`topsauto.js` (`MARKERS`, `LOG`, `METHOD`, `WINDOW`, `SEARCH`) correlates the source well's
+ticked tops to the other wells and never presses Apply; scroll the table to its top before
+the picture.
+
 Before a run list: no well pinned, no tool pane open in the log view's window, the
 application restarted. A recipe's `well` is matched by the start of the well's row.
 
