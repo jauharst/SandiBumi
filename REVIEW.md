@@ -23657,6 +23657,18 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: the ML chapter on the field wells (2027-01-03)
+
+- [ ] **Open the Machine Learning chapter.** Sonic from gamma ray, neutron and density, fitted
+      on wells A to D and held blind on well E: R2 0.9766 in-sample, 0.3777 in
+      cross-validation, -0.7514 blind, 11.9 us/ft too slow on well E. The chapter shows the
+      failure and how the pane says it. Say if you would rather the chapter show a model
+      that works, and with which inputs.
+- [ ] **A fit that scores below the mean on blind wells is still written** (DT_RF, 54055
+      samples in five wells), because it converged. Say whether that is what you want.
+- [ ] **Say whether the Intake chapter should stay on the shipped example files.** It
+      teaches importing a file, and the field deliveries do not ship.
+
 ## Guidebook: Register Core Depth and Tops autocorrelation on the field wells (2027-01-03)
 
 - [ ] **Open the Register Core Depth chapter.** A +3.00 ft error typed into well A's core
