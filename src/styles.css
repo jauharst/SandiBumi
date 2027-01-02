@@ -4833,6 +4833,28 @@ h4.field-label {
   outline: none;
   border-color: var(--accent);
 }
+/* The same for the Monte Carlo family of panes (flow units, Lorenz, the saturation-height fit and
+   the others built on `.mc-dialog`): measured in the running application, the Lorenz pane had two
+   white browser boxes and the saturation-height pane three, beside themed ones. Written inside
+   `:where()` so the rule weighs nothing: a pane that styles its own fields (SandiMin's dense
+   matrix, the ML pane, Monte Carlo's rows) keeps its own look, and only a field no rule reaches
+   takes this one. */
+:where(.mc-dialog input:not([class]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"])),
+:where(.mc-dialog select:not([class])) {
+  background: var(--bg-app);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 4px 8px;
+  line-height: 16px;
+  font-size: var(--fs-md);
+  font-family: inherit;
+}
+:where(.mc-dialog input:not([class]):not([type="checkbox"]):not([type="radio"])):focus,
+:where(.mc-dialog select:not([class])):focus {
+  outline: none;
+  border-color: var(--accent);
+}
 
 .workflow-mini-active {
   background: var(--accent-soft);

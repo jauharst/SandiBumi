@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **194** of 839,
+Review sections counted toward no capability: **194** of 840,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -21,7 +21,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `core-point-import` | Core and point-data import | Not exercised | 0 / 71 | — | 13 |
 | `delivery-sets` | Delivery and log sets | Not exercised | 0 / 57 | — | 10 |
 | `generic-curve-store` | Generic curve store and family resolution | Not exercised | 0 / 53 | — | 13 |
-| `data-conventions` | Depth, unit, null and encoding conventions | Partially exercised | 4 / 262 | 2026-08-13 | 82 |
+| `data-conventions` | Depth, unit, null and encoding conventions | Partially exercised | 4 / 266 | 2026-08-13 | 83 |
 | `reframe` | Reframe and sampling alignment | Partially exercised | 1 / 62 | 2026-08-13 | 11 |
 | `conditioning` | Log conditioning and masking | Partially exercised | 1 / 129 | 2026-08-13 | 28 |
 | `formation-temperature` | Formation-temperature curves | Not exercised | 0 / 5 | — | 2 |
@@ -33,11 +33,11 @@ this table, so every figure above reads low by whatever those sections cover.
 | `petrography` | Petrography measurement and QC | Not exercised | 0 / 123 | — | 20 |
 | `shale-volume` | Shale-volume interpretation | Not exercised | 0 / 92 | — | 18 |
 | `porosity` | Porosity interpretation | Not exercised | 0 / 146 | — | 36 |
-| `saturation` | Water-saturation interpretation | Partially exercised | 3 / 263 | 2026-08-13 | 63 |
+| `saturation` | Water-saturation interpretation | Partially exercised | 3 / 267 | 2026-08-13 | 64 |
 | `permeability` | Permeability interpretation | Not exercised | 0 / 52 | — | 8 |
 | `thin-beds` | Thin-bed and sand-silt-clay interpretation | Not exercised | 0 / 20 | — | 4 |
 | `rock-typing` | Rock typing and flow units | Not exercised | 0 / 51 | — | 10 |
-| `saturation-height` | Saturation-height interpretation | Not exercised | 0 / 18 | — | 6 |
+| `saturation-height` | Saturation-height interpretation | Not exercised | 0 / 22 | — | 7 |
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 28 | — | 12 |
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 140 | — | 43 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 69 | 2026-07-18 | 13 |
@@ -61,11 +61,11 @@ this table, so every figure above reads low by whatever those sections cover.
 | `report` | Report deliverables | Partially exercised | 8 / 130 | 2026-08-14 | 29 |
 | `office-deliverables` | Workbook, document and deck deliverables | Not exercised | 0 / 39 | — | 4 |
 | `las-export` | LAS export | Not exercised | 0 / 23 | — | 8 |
-| `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 275 | — | 50 |
+| `workspace-shell` | Docking workspace, panes and ribbon | Not exercised | 0 / 279 | — | 51 |
 | `project-lifecycle` | Project lifecycle and sessions | Partially exercised | 3 / 41 | 2026-07-19 | 10 |
 | `database-tools` | Database inspector and SQL tools | Not exercised | 0 / 17 | — | 5 |
 | `processing-history` | Processing history | Not exercised | 0 / 7 | — | 1 |
-| `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 115 | 2026-07-19 | 25 |
+| `themes-language-accessibility` | Themes, language and accessibility | Partially exercised | 2 / 119 | 2026-07-19 | 26 |
 | `portfolio-performance` | Portfolio-scale performance and responsiveness | Not exercised | 0 / 137 | — | 25 |
 | `security-integrity` | Security and data-integrity guards | Partially exercised | 3 / 315 | 2026-08-13 | 83 |
 | `verification-stewardship` | Verification, provenance and stewardship | Partially exercised | 11 / 255 | 2026-08-13 | 66 |
