@@ -2527,7 +2527,27 @@ under these rules.
 - **Not redone yet, tool chapters:** `tool_field_map` (wells A and B hold no position in the
   project, so the map shows three wells of five), `tool_reframe` (on the field project its
   sampling check fails for every well of a delivered set and finds no curve in a computed
-  set; reported, and the chapter waits for the fix) and the other 17 tool chapters.
+  set; reported, and the chapter waits for the fix) and the other 16 tool chapters.
+- **The ML chapter shows a model that does not travel, and that is its example.** Sonic
+  from gamma ray, neutron and density out of the delivered set, Random Forest, whole wells
+  held blind: R2 0.98 on the four fitted wells, 0.38 in cross-validation, -0.75 on the blind
+  well E (11.9 us/ft too slow). The chapter reads the pane's own verdict and its table of the
+  two sides; it does not go on adding inputs until the score is good, because which input
+  carries the difference is the interpreter's question. A statement about a predicted
+  curve's smoothness is measured on the stored curves (the sample-to-sample variation of
+  prediction against log, per well), never repeated from the earlier text: on well E the
+  prediction is 4.8 times ROUGHER than the log.
+- **`tool_intake` stays on the shipped example files until Jauhar says otherwise**, for the
+  reason the first-hour chapter does: it teaches importing a file, and a reader can only
+  follow it with a file that ships. Asked 2027-01-03.
+- **What is left after 69 chapters, and why each waits** (2027-01-03): his picks (`ssc`,
+  `sw_rtc`, `sw_imts`, `midplot`, `sw_height`, `thin_bed_ts`, `toc_passey`, `kerogen`, `gip`,
+  `rt_cutoff`, `tool_fluid_contacts`, `tool_shf_fit`); his net cutoffs (`tool_pay_summary`,
+  `tool_field_dashboard`, `tool_cutoff_sensitivity`, `tool_results_qc`, `tool_report`,
+  `tool_monte_carlo`); positions for wells A and B (`tool_field_map`); a fix
+  (`tool_reframe`); plate and core-photograph deliveries the field project does not hold
+  (seven picture chapters); and two that stay on the shipped files (`first_hour`,
+  `tool_intake`).
 - **The chain of the Workflow Builder chapter is three module chapters of this book, and that
   is what grades it.** Same values, mask, input set and output names as `vsh_gr`, `phi_den`
   and `sw_indo`; the eight curves those chapters left in each of wells A to D were
@@ -2680,8 +2700,8 @@ Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `
 `depth_shift`, `splice`, `formation_code`, and the pointer chapter `gr_normalize`),
 `normalize`, `phimax`, `brittleness`, and the tool chapters `tool_thomeer_fit`,
 `tool_equation_editor`, `tool_composite`, `tool_sessions_layouts`, `tool_diagnostics`,
-`tool_workflow_builder`, `tool_facies_tie`, `tool_depth_reg` and `tool_tops_editor`. The
-pointer chapter `multimin` holds no example and needs none.
+`tool_workflow_builder`, `tool_facies_tie`, `tool_depth_reg`, `tool_tops_editor` and
+`tool_ml`. The pointer chapter `multimin` holds no example and needs none.
 
 ## The diagnostic report counts the project's wells (2027-01-03)
 

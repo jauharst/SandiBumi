@@ -1,5 +1,5 @@
 <!-- Authored walkthrough for the Machine Learning tool chapter. Numbers captured
-     live from the sandboxed app on the SANDI-* example wells (2026-08-27). -->
+     live from the sandboxed app on the field wells A to E (2027-01-03). -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -17,9 +17,10 @@ rest of the field.</p>
   <img src="../img/guide-ml.png"
        alt="The Machine Learning results with blind-test scores and the distribution comparison" />
   <figcaption>A Random Forest predicting sonic from gamma ray, neutron and
-    density: fitted on two wells (776 samples), one whole well held blind
-    (388), R&sup2; 0.9993 in-sample, 0.9947 in cross-validation, 0.9950 on
-    the blind well.</figcaption>
+    density, read from the delivered log set: fitted on wells A to D
+    (34,296 samples), well E held blind (19,376), R&sup2; 0.9766
+    in-sample, 0.3777 in cross-validation, &minus;0.7514 on the blind
+    well. The pane prints its verdict in the warning colour.</figcaption>
 </figure>
 
 <ul>
@@ -30,9 +31,10 @@ rest of the field.</p>
     fair.</li>
   <li><b>Blind test</b> holds data back before fitting: random rows, or
     whole wells, which is the honest option for logs because neighbouring
-    samples are correlated. The pane says what it actually did: "33.3% of
+    samples are correlated. The pane says what it actually did: "36.1% of
     the data held back, held back as whole wells (asked for 30%, seed
-    42)".</li>
+    42)". With five wells the nearest whole-well split to 30% is one well,
+    the largest.</li>
   <li><b>Save model as</b> stores the fitted model as a named artifact, so
     the model trained on cored wells can be applied to next year's wells;
     the scaler travels inside it, and feature order is part of the
@@ -55,20 +57,47 @@ rest of the field.</p>
 <h2>Reading the result</h2>
 
 <p>The three scores answer increasingly hard questions: in-sample
-(0.9993, and the pane's own label calls the in-sample score "always the
+(0.9766, and the pane's own label calls the in-sample score "always the
 flattering one"),
-cross-validation with wells held out one at a time (0.9947), and the blind
-well the model never saw (0.9950). Here they agree to within 0.004, and
-the pane states both the conclusion and its limit:</p>
+cross-validation with wells held out one at a time (0.3777), and the blind
+well the model never saw (&minus;0.7514). On the field wells they do not
+agree, and the pane states both the conclusion and its limit:</p>
 
-<pre class="equations">Train and blind agree to within 0.004 — the fit travels to wells it has not seen.
+<pre class="equations">The model scores 1.728 better on the wells it was fitted on than on the wells it was not. That gap is the part of the fit that does not travel.
 One blind well is one opinion. It says the model is not broken; it does not say the score is stable.</pre>
 
-<p>The resolution warning above the scores is the other half of honesty: the
-prediction varies only about 65% as much between neighbouring samples as
-the measured sonic, so it is a smoother log than the one it stands in for.
-Nothing invented the missing high-frequency detail, and thin-bed reading
-off a predicted curve must respect that.</p>
+<p>A negative R&sup2; means the prediction is further from the measured
+sonic than one constant, the blind well's own mean, would be. The error is
+not scatter round the truth. On well E the prediction is 11.9 us/ft too
+slow on average, with an RMSE of 21.6 us/ft against 3.9 on the wells it
+was fitted on.</p>
+
+<p>The table under the scores shows where to look. The three inputs are
+much alike on the two sides: density 2.263 against 2.258 g/cc on average,
+neutron 0.358 against 0.330. The sonic is not: 116.4 us/ft on the fitted
+wells, 99.7 on the blind one. Rock of the same density, neutron and gamma
+ray is faster in well E, and none of the three inputs says so. The
+cross-validation score had said as much before the blind well was ever
+scored: 0.38 when each of the four fitted wells is held out in turn. What
+the inputs lack is for the interpreter to find; depth of burial and the
+formation a sample lies in are the usual first candidates, and the
+Formation Code chapter measures what the second is worth for a density
+prediction.</p>
+
+<p>The run wrote its curve all the same, in all five wells (54,055
+samples). A fit that finished is written whatever it scores, and its
+blind score is kept with the curve. Whether the curve is used is the
+interpreter's decision, which is the reason the scores are in front of
+them.</p>
+
+<p>Resolution is the other half of honesty. A predicted curve is usually
+smoother than the log it stands in for, and the pane warns when it is.
+This run raised no such warning, and the blind well shows the opposite
+fault. Measured on the stored curves, the prediction on well E varies 4.8
+times as much between neighbouring samples as the measured sonic; on the
+four fitted wells the ratio is 0.9 to 1.2. A model outside the rock it
+learned does not only miss the level, it jitters, and thin-bed reading
+off such a curve would be reading the model.</p>
 
 <h2>QC and pitfalls</h2>
 
@@ -76,6 +105,10 @@ off a predicted curve must respect that.</p>
   <li><b>Hold back wells, not rows.</b> Random rows leak: each held-back
     sample has near-identical neighbours in training, and the score
     flatters. Whole wells are the deployment scenario.</li>
+  <li><b>Read the cross-validation score before the blind one.</b> It is
+    computed on the fitted wells alone, so it is there even without a blind
+    test. Here it was 0.38 against an in-sample 0.98: the model was already
+    failing to carry from well to well among the four it was given.</li>
   <li><b>Check the two sides are alike.</b> The distribution table
     compares fitted and blind wells feature by feature; a model tested on
     wells unlike its training set earns a score that means nothing for

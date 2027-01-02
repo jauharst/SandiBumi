@@ -271,6 +271,13 @@ each well. The chapter's staged run: Shift Core +3 ft on well A in the copy, `de
 ticked tops to the other wells and never presses Apply; scroll the table to its top before
 the picture.
 
+`tool_ml`: `ml.js` (`INPUT_SET`, `INPUTS`, `TARGET`, `ALGO`, `BLIND`, `SEED`, `OUT`, `SOURCE`)
+sets the Input and Model sections, holds whole wells blind, answers the custody dialog and
+waits for the scores. The dialog opens several seconds after Run Model, so the script waits
+for it. The chapter's run: LQC, GR + NPHI + RHOB -> DT, `regression:rf`, 30 % blind, seed 42,
+output DT_RF; about four minutes on the five wells. The picture is the Results section
+scrolled to its top.
+
 Before a run list: no well pinned, no tool pane open in the log view's window, the
 application restarted. A recipe's `well` is matched by the start of the well's row.
 

@@ -9,7 +9,7 @@ containing a checked scenario; it is not a more precise test timestamp.
 
 Capabilities with recorded exercise: **20 / 55**. Fully exercised: **0 / 55**.
 
-Review sections counted toward no capability: **200** of 861,
+Review sections counted toward no capability: **200** of 862,
 each named in `unmapped_review_sections` in the capability map. They contribute to no count in
 this table, so every figure above reads low by whatever those sections cover.
 
@@ -41,7 +41,7 @@ this table, so every figure above reads low by whatever those sections cover.
 | `unconventional` | Unconventional interpretation | Not exercised | 0 / 36 | — | 14 |
 | `sandimin` | SandiMin mineral solver | Not exercised | 0 / 144 | — | 44 |
 | `electrofacies` | Electrofacies and clustering | Partially exercised | 2 / 77 | 2026-07-18 | 15 |
-| `machine-learning` | Machine-learning models | Partially exercised | 7 / 253 | 2026-07-19 | 43 |
+| `machine-learning` | Machine-learning models | Partially exercised | 7 / 256 | 2026-07-19 | 44 |
 | `equation-engine` | Rhai and Python equation engines | Partially exercised | 1 / 53 | 2026-08-13 | 13 |
 | `workflow` | Multi-well workflow chains | Not exercised | 0 / 88 | — | 18 |
 | `monte-carlo` | Monte Carlo uncertainty | Partially exercised | 2 / 46 | 2026-07-18 | 13 |
