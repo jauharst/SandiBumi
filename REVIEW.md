@@ -23565,6 +23565,10 @@ same 12 wells blind: blind RMSE 0.0665 to 0.0598 g/cc with XGBoost, 0.0731 to 0.
       track in the same layout shows no such list.
 - [ ] **Colour a crossplot by FORMATION.** The legend names the formations that have points on
       the plot, not F0, F1. A formation with no point on the plot is not listed.
+- [ ] **Print a composite with FORMATION in a track of its own** (Plot, Composite). The track
+      header lists the formations of the printed depth interval beside their block colours,
+      in columns where the track is wide. Print a shorter interval: the key is shorter. A
+      facies track and a layout with no formation track print as before.
 - [ ] **Rebuild the order (OPT_ORDER = REBUILD) on one well only, then open another well's
       FORMATION track.** Its key carries a line asking for Formation Code to be run on that
       well again; after that run the line is gone.

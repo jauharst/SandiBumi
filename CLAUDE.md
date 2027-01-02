@@ -592,7 +592,7 @@ twenty-six. **A stack is one quantity**: every layer is listed with its FILL col
 strength the layer is printed, and carries the first layer's scale and axis, whatever its own
 min and max say - a converted scale reaches it through the first layer. A shading coloured by a
 curve's value shows its RAMP where the plain swatch would be (the seven steps the screen's header
-shows, low to high), where the track has room; a narrow track keeps the plain swatch. **Not listed**: a class
+shows, low to high), where the track has room; a narrow track keeps the plain swatch. **Not listed** (but see the printed key of a formation track, 2027-01-02): a class
 display (facies blocks, a flag), a point series shown as text, and the curves of a track that is
 no longer a curve track - the saved layout keeps them and nothing draws them. **The band has ONE
 height for the whole layout** (`track_header_h`: the old 12 mm while no track lists more than one
@@ -2302,11 +2302,31 @@ whole wells blind: XGBoost blind RMSE of a density prediction 0.0665 to 0.0598 g
   and the crossplot falls back to numbers, because a legend has no room to say it. **The key is laid in columns
   filled downwards** (`.class-key`), so it keeps the order of the rock and twelve names cost
   three header lines in a wide track. Colours repeat past twelve formations
-  (`FACIES_PALETTE`), which is why the key is names. **Not done: the printed header.** The
-  print's rule that a class display is not listed stands; changing it changes the band height
-  of every layout with a class track and is a decision of its own. Pinned from both sides by
+  (`FACIES_PALETTE`), which is why the key is names. Pinned from both sides by
   `a_formation_curve_is_named_by_what_wrote_it_and_says_when_the_order_was_rebuilt_since` and
   `a_class_with_a_name_is_shown_by_its_name_and_a_class_without_one_by_its_number`.
+- **The printed header of a formation track lists its formations too (2027-01-02).** Jauhar:
+  "go ahead with the printed key". `composite.rs class_keys` makes the key once per print, beside
+  the converted scales, because the header band is measured with it. Seven rules. **The key is
+  drawn by the lines every other header entry is drawn in** (a key row is a `HeaderRow`; the
+  lines are `HeaderLine::Name` with no scale line), so the rule that the colour marks of a
+  layout are one size reaches it with no code of its own. **Only the classes the PRINTED
+  INTERVAL holds are listed**, by the blocks' own rounding, where the screen lists the whole
+  well: a page of four formations has a key of four. **A track gets a key only where it lists
+  no value entry**; a class curve beside value curves keeps the header those curves always
+  printed. **Names that may not fit are not printed**: a curve the order was rebuilt under
+  prints its blocks and the words "class blocks", as the crossplot falls back to numbers - a
+  deliverable has no room for a caveat. **A facies track, a flag, and a curve read from a named
+  imported set print as they did.** **A key of more than four names is laid in columns where
+  its track holds them** (`class_key_shape`: as many as fit with every name whole at the
+  standard size, no more than needed, filled downwards), because the band is ONE height for the
+  layout and a list of twelve in one column took 41 mm off every track of every page; in two
+  columns it takes 23 mm and the same well printed on 3 pages where it had taken 4. A short
+  key stays one list read downwards, and a narrow track stays one column and fits its names as
+  any header does. **Past what its columns hold, the last line counts the classes left out.**
+  A layout with no key prints the bytes it always printed: the key is an argument that is
+  empty everywhere else. Pinned from both sides by
+  `a_printed_class_track_lists_the_named_classes_its_interval_holds_and_any_other_prints_as_it_did`.
 
 Pinned from both sides by
 `a_formation_is_ordered_by_the_wells_own_sequences_and_not_by_its_depth`,

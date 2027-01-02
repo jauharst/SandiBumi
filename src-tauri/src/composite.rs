@@ -424,9 +424,13 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
             }
         }
     }
+    // The key of each class track whose numbers have names, for the interval this print covers.
+    // Made here, once, for the same reason as the converted scales: the header band is measured
+    // with it and every page is drawn with it.
+    let class_keys = class_keys(conn, &spec.well_id, &spec.layout, &curve_frames, top as f64, bottom);
     // After the converted scales, because the header band is measured with them: two curves on
     // one stored scale share a scale line until one of them is shown in another unit.
-    let track_header_h = track_header_h(&spec.layout, pw - MARGIN_L - MARGIN_R - DEPTH_TRACK_W, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied());
+    let track_header_h = track_header_h(&spec.layout, pw - MARGIN_L - MARGIN_R - DEPTH_TRACK_W, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied(), &class_keys);
     let track_h_first = ph - MARGIN_T - MARGIN_B - HEADER_H_FIRST - track_header_h;
     let track_h_run = ph - MARGIN_T - MARGIN_B - HEADER_H_RUN - track_header_h;
     let units_per_page_first = track_h_first / mm_per_unit;
@@ -461,7 +465,7 @@ pub(crate) fn render_pages(conn: &Connection, spec: &CompositeSpec) -> Result<(V
         let d1 = (d0 + span_this).min(bottom);
         let ops = build_page(
             spec, &header, &curve_frames, &tops, &zones, &completion, &perforations, &core, &aux,
-            &arrays, &images, pw, ph, mm_per_unit, first, d0 as f32, d1 as f32, idx, &shown_scales, &scale_units,
+            &arrays, &images, pw, ph, mm_per_unit, first, d0 as f32, d1 as f32, idx, &shown_scales, &class_keys, &scale_units,
         );
         pages.push(PageOps { ops, top: d0 as f32, bot: d1 as f32, idx });
         d0 = d1;
@@ -825,6 +829,7 @@ fn build_page(
     page_bot: f32,
     idx: usize,
     shown_scales: &HashMap<(usize, usize), (f32, f32)>,
+    class_keys: &ClassKeys,
     scale_units: &HashMap<String, String>,
 ) -> Vec<DrawOp> {
     let mut ops: Vec<DrawOp> = Vec::new();
@@ -837,7 +842,7 @@ fn build_page(
     let area_x1 = pw - MARGIN_R;
     let tracks_x0 = area_x0 + DEPTH_TRACK_W;
     let track_top = header_bottom;
-    let grid_top = track_top + track_header_h(&spec.layout, area_x1 - tracks_x0, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied());
+    let grid_top = track_top + track_header_h(&spec.layout, area_x1 - tracks_x0, &|track_index, curve_index| shown_scales.get(&(track_index, curve_index)).copied(), class_keys);
     let grid_bot = ph - MARGIN_B;
 
     let y_of = |d: f32| grid_top + (d - page_top) as f64 * mm_per_unit;
@@ -1091,6 +1096,7 @@ fn build_page(
             &|curve_index| shown_scales.get(&(ti, curve_index)).copied(),
             scale_units.get(&track.title).map(String::as_str),
             header_boxed,
+            class_keys.get(&ti).map_or(&[][..], Vec::as_slice),
         );
     }
 
@@ -2973,6 +2979,128 @@ fn header_rows(track: &crate::layout::Track, shown: &dyn Fn(usize) -> Option<(f3
     rows
 }
 
+/// The key of each class track that has one, by the track's position in the layout: a line for
+/// each named class, with the colour of its blocks.
+type ClassKeys = HashMap<usize, Vec<HeaderRow>>;
+
+/// The class keys of a layout for one well and one printed interval.
+///
+/// A class track draws blocks and, until this, said only "class blocks": on paper nothing told a
+/// reader which formation a colour was. A track gets a key where all of this holds, and each part
+/// is a refusal to print a name that might be wrong or a list that is not the page's:
+///
+/// - **The track lists no value entry.** Its header is otherwise empty, so the key has the band
+///   to itself. A class curve beside value curves keeps the header those curves always printed.
+/// - **The curve's numbers have names** (`formation::class_labels`: a curve Formation Code wrote,
+///   read from the well's own store). A facies track, a flag and a curve read from a named
+///   imported set have none and print as they did.
+/// - **The names are not marked as written before a rebuild of the order.** A deliverable has no
+///   room for "these names may not fit", so such a curve prints its blocks and no names, as the
+///   crossplot's legend does.
+/// - **Only the classes the printed interval holds are listed**, shallow code first. A key of
+///   every formation of the project over a page that shows four is not that page's key.
+///
+/// The colour is the block's, at the strength the blocks are printed.
+fn class_keys(
+    conn: &Connection,
+    well_id: &str,
+    layout: &Layout,
+    curve_frames: &HashMap<String, equations::TrackCurveFrame>,
+    top: f64,
+    bottom: f64,
+) -> ClassKeys {
+    let mut keys = ClassKeys::new();
+    for (track_index, track) in layout.tracks.iter().enumerate() {
+        if track.kind != crate::layout::TrackKind::Curves || !header_rows(track, &|_| None).is_empty() {
+            continue;
+        }
+        let mut rows = Vec::new();
+        for curve in track.curves.iter().filter(|c| c.fill.as_deref() == Some("blocks") && c.set_name.as_deref().map_or(true, |set| set.trim().is_empty())) {
+            let Ok(Some(named)) = crate::formation::class_labels(conn, well_id, &curve.curve_name) else { continue };
+            if named.stale {
+                continue;
+            }
+            let request = equations::TrackCurveRequest { curve_name: curve.curve_name.clone(), set_name: None, class_curve: true };
+            let Some(frame) = curve_frames.get(&equations::track_curve_key(&request)) else { continue };
+            let mut present: Vec<i64> = frame
+                .depth
+                .iter()
+                .zip(&frame.value)
+                .filter(|(depth, value)| value.is_finite() && (**depth as f64) >= top && (**depth as f64) <= bottom)
+                // The blocks' own rounding (`draw_class_blocks`), so the key names what is drawn.
+                .map(|(_, value)| (*value + 0.5).floor() as i64)
+                .collect();
+            present.sort_unstable();
+            present.dedup();
+            let opacity = curve.fill_opacity.unwrap_or(0.85) as f64;
+            for class in present {
+                let Some(name) = usize::try_from(class).ok().and_then(|index| named.labels.get(index)) else { continue };
+                let (r, g, b) = blend_white(hex_rgb(facies_color(class)), opacity);
+                rows.push(HeaderRow {
+                    name: name.clone(),
+                    color: format!("#{:02x}{:02x}{:02x}", (r * 255.0).round() as u8, (g * 255.0).round() as u8, (b * 255.0).round() as u8),
+                    scale: (0.0, 0.0),
+                    log: false,
+                    ramp: None,
+                    hatch: None,
+                    layer: false,
+                });
+            }
+        }
+        if !rows.is_empty() {
+            keys.insert(track_index, rows);
+        }
+    }
+    keys
+}
+
+/// The widths of a header's colour marks and the gap after one. At module level because the
+/// shape of a class key is worked out from them before any header is drawn.
+const HATCH_W: f64 = 4.4;
+const SWATCH_W: f64 = 2.0;
+const SWATCH_GAP: f64 = 0.6;
+
+/// How a class key is laid in a track of this width: the lines of a column, and the columns.
+///
+/// A key is a list read downwards, so a short one is one column. A long one in one column makes
+/// the header band of the WHOLE layout as tall as the list - twelve formations took 41 mm off
+/// every page - so past `SPLIT_FROM` names it takes as many columns as the track holds with
+/// every name whole at the standard size, and no more than it needs. Filled downwards, so the
+/// key keeps the order of the rock, as the screen's does. A narrow track stays one column and
+/// fits its names as any header fits a name.
+fn class_key_shape(key: &[HeaderRow], width: f64, boxed: bool) -> (usize, usize) {
+    const SPLIT_FROM: usize = 4;
+    if key.is_empty() {
+        return (0, 0);
+    }
+    let widest = key.iter().map(|row| text_w(&row.name, 2.4, false)).fold(0.0, f64::max);
+    let need = 0.8 + if boxed { HATCH_W } else { SWATCH_W } + SWATCH_GAP + widest + 1.2;
+    let most = ((width / need).floor() as usize).clamp(1, key.len());
+    let lines = key.len().div_ceil(most).max(key.len().min(SPLIT_FROM)).min(HEADER_MAX_LINES);
+    (lines, key.len().div_ceil(lines).min(most))
+}
+
+/// The columns of a class key in its track: left edge, right edge and lines of each. A line is a
+/// name and no scale - a class has no scale. Where the key is longer than its columns hold, the
+/// last line counts the classes left out, as a header of value entries does.
+fn class_key_columns(key: &[HeaderRow], tx0: f64, tx1: f64, boxed: bool) -> Vec<(f64, f64, Vec<HeaderLine<'_>>)> {
+    let (lines, columns) = class_key_shape(key, tx1 - tx0, boxed);
+    let held = lines * columns;
+    let names = if key.len() > held { held - 1 } else { key.len() };
+    let width = (tx1 - tx0) / columns.max(1) as f64;
+    (0..columns)
+        .map(|column| {
+            let from = (column * lines).min(names);
+            let to = ((column + 1) * lines).min(names);
+            let mut listed: Vec<HeaderLine<'_>> = key[from..to].iter().map(HeaderLine::Name).collect();
+            if column + 1 == columns && names < key.len() {
+                listed.push(HeaderLine::More(key.len() - names));
+            }
+            (tx0 + width * column as f64, tx0 + width * (column + 1) as f64, listed)
+        })
+        .collect()
+}
+
 /// One line of a header that lists several entries.
 enum HeaderLine<'a> {
     /// A swatch of the entry's colour and its name.
@@ -3030,16 +3158,24 @@ fn header_lines(rows: &[HeaderRow]) -> Vec<HeaderLine<'_>> {
 /// the headers are then drawn with, because which names share a scale line depends on them.
 /// `avail` is the width all the tracks share: a title wraps by its track's width, and every
 /// line it takes past the first is added to what that track needs.
-fn track_header_h(layout: &crate::layout::Layout, avail: f64, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>) -> f64 {
+fn track_header_h(layout: &crate::layout::Layout, avail: f64, shown: &dyn Fn(usize, usize) -> Option<(f32, f32)>, keys: &ClassKeys) -> f64 {
     let spans = track_spans(layout, 0.0, avail);
+    let boxed = layout_keys_a_hatch(layout);
     layout
         .tracks
         .iter()
         .enumerate()
         .map(|(track_index, track)| {
             let rows = header_rows(track, &|curve_index| shown(track_index, curve_index));
-            let listed = if rows.len() < 2 { TRACK_HEADER_H } else { (5.4 + HEADER_LINE_H * header_lines(&rows).len() as f64).max(TRACK_HEADER_H) };
+            // A class key takes a line for each class, and the band is still ONE height for the
+            // layout: a track with a key of twelve makes every track's band that tall.
             let (x0, x1) = spans[track_index];
+            let lines = match keys.get(&track_index) {
+                Some(key) => class_key_shape(key, x1 - x0, boxed).0,
+                None if rows.len() < 2 => 0,
+                None => header_lines(&rows).len(),
+            };
+            let listed = if lines == 0 { TRACK_HEADER_H } else { (5.4 + HEADER_LINE_H * lines as f64).max(TRACK_HEADER_H) };
             listed + TITLE_LINE_H * title_lines(&track.title, (x1 - x0) - 0.6).len().saturating_sub(1) as f64
         })
         .fold(TRACK_HEADER_H, f64::max)
@@ -3200,6 +3336,7 @@ fn draw_track_header(
     shown: &dyn Fn(usize) -> Option<(f32, f32)>,
     scale_unit: Option<&str>,
     boxed: bool,
+    key: &[HeaderRow],
 ) {
     ops.push(DrawOp::Rect {
         x: tx0,
@@ -3247,7 +3384,10 @@ fn draw_track_header(
     // A class-blocks curve has no value axis - the blocks always span the track - so it must
     // neither print one nor stand in for a real curve's scale: the display is named only when
     // nothing in the track has a scale.
-    if rows.is_empty() {
+    // A class track whose numbers have names lists them instead: the key is the track's own
+    // lines below, drawn by the routine that draws every other name and colour mark.
+    let keyed = rows.is_empty() && !key.is_empty();
+    if rows.is_empty() && !keyed {
         if track.kind == crate::layout::TrackKind::Curves && !track.curves.is_empty() {
             let s = if track.curves.iter().all(|c| c.fill.as_deref() == Some("flag")) { "flag" } else { "class blocks" };
             dim(ops, bot - 1.2, s.into());
@@ -3281,16 +3421,15 @@ fn draw_track_header(
     // where a hatch box is drawn only if the WHOLE name still fits beside it. A layout with no
     // hatch keeps the small marks everywhere. A name beside a box is made smaller before it is
     // cut, like any other.
-    const HATCH_W: f64 = 4.4;
     const HATCH_H: f64 = 2.4;
     const NAME_FLOOR: f64 = 1.5; // the smallest size a name is printed before it is cut
-    const SWATCH_W: f64 = 2.0;
-    const SWATCH_GAP: f64 = 0.6;
     const RAMP_STEP_W: f64 = 0.9;
     const RAMP_W: f64 = RAMP_STEP_W * HEADER_RAMP_BINS.len() as f64;
-    let lines = header_lines(&rows);
-    let count = lines.len();
-    let room = (tx1 - tx0) - 1.6;
+    // The lines are drawn in columns: one, the whole track, for value entries; a class key in as
+    // many as it is laid in. Every column starts at the same line, so a shorter last column
+    // ends early and does not hang from the bottom edge.
+    let columns = if keyed { class_key_columns(key, tx0, tx1, boxed) } else { vec![(tx0, tx1, header_lines(&rows))] };
+    let count = columns.iter().map(|(_, _, lines)| lines.len()).max().unwrap_or(0);
     // The marks of a name: its ramp, its hatch, the width of the mark before the hatch and of
     // all its marks together. `big` says the plain mark of this track is a box of the hatch
     // box's size and not the small swatch.
@@ -3315,49 +3454,52 @@ fn draw_track_header(
         };
         (ramp, hatch, lead_w, lead_w + hatch.map_or(0.0, |_| HATCH_W + if lead_w > 0.0 { SWATCH_GAP } else { 0.0 }))
     }
-    // Marks and names start at the left edge, and the names of a track start in ONE column,
-    // after the widest marks of the track: a list read down its left edge, as a legend is. A
-    // name too long for that column starts after its own marks instead, so lining the names up
-    // never cuts one that fitted.
-    let big = boxed && room - HATCH_W - SWATCH_GAP >= HATCH_W;
-    let column = lines.iter().filter_map(|line| if let HeaderLine::Name(row) = line { Some(marks(row, room, big).3) } else { None }).fold(0.0, f64::max);
-    for (index, line) in lines.into_iter().enumerate() {
-        let y = bot - 1.2 - HEADER_LINE_H * (count - 1 - index) as f64;
-        match line {
-            HeaderLine::Name(row) => {
-                if room < SWATCH_W {
-                    continue;
-                }
-                let (ramp, hatch, lead_w, swatch_w) = marks(row, room, big);
-                let lead = if text_w(&row.name, NAME_FLOOR, false) <= room - column - SWATCH_GAP { column } else { swatch_w };
-                let name = fit_text(&row.name, 2.4, room - lead - SWATCH_GAP, NAME_FLOOR, false);
-                let x0 = tx0 + 0.8;
-                match ramp {
-                    Some(palette) => {
-                        for (step, bin) in HEADER_RAMP_BINS.iter().enumerate() {
-                            let fill = palette_hex(Some(palette).filter(|name| !name.is_empty()), *bin);
-                            ops.push(DrawOp::Rect { x: x0 + RAMP_STEP_W * step as f64, y: y - 1.6, w: RAMP_STEP_W, h: 1.5, fill: Some(fill), stroke: None, sw: 0.0 });
+    for (tx0, column_x1, lines) in columns {
+        let room = (column_x1 - tx0) - 1.6;
+        // Marks and names start at the left edge, and the names of a track start in ONE column,
+        // after the widest marks of the track: a list read down its left edge, as a legend is. A
+        // name too long for that column starts after its own marks instead, so lining the names up
+        // never cuts one that fitted.
+        let big = boxed && room - HATCH_W - SWATCH_GAP >= HATCH_W;
+        let column = lines.iter().filter_map(|line| if let HeaderLine::Name(row) = line { Some(marks(row, room, big).3) } else { None }).fold(0.0, f64::max);
+        for (index, line) in lines.into_iter().enumerate() {
+            let y = bot - 1.2 - HEADER_LINE_H * (count - 1 - index) as f64;
+            match line {
+                HeaderLine::Name(row) => {
+                    if room < SWATCH_W {
+                        continue;
+                    }
+                    let (ramp, hatch, lead_w, swatch_w) = marks(row, room, big);
+                    let lead = if text_w(&row.name, NAME_FLOOR, false) <= room - column - SWATCH_GAP { column } else { swatch_w };
+                    let name = fit_text(&row.name, 2.4, room - lead - SWATCH_GAP, NAME_FLOOR, false);
+                    let x0 = tx0 + 0.8;
+                    match ramp {
+                        Some(palette) => {
+                            for (step, bin) in HEADER_RAMP_BINS.iter().enumerate() {
+                                let fill = palette_hex(Some(palette).filter(|name| !name.is_empty()), *bin);
+                                ops.push(DrawOp::Rect { x: x0 + RAMP_STEP_W * step as f64, y: y - 1.6, w: RAMP_STEP_W, h: 1.5, fill: Some(fill), stroke: None, sw: 0.0 });
+                            }
+                            ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: RAMP_W, h: 1.5, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
                         }
-                        ops.push(DrawOp::Rect { x: x0, y: y - 1.6, w: RAMP_W, h: 1.5, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
+                        None if lead_w > 0.0 => {
+                            let (w, h, top) = if lead_w > SWATCH_W { (HATCH_W, HATCH_H, y - 0.1 - HATCH_H) } else { (SWATCH_W, 1.5, y - 1.6) };
+                            ops.push(DrawOp::Rect { x: x0, y: top, w, h, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 });
+                        }
+                        None => {}
                     }
-                    None if lead_w > 0.0 => {
-                        let (w, h, top) = if lead_w > SWATCH_W { (HATCH_W, HATCH_H, y - 0.1 - HATCH_H) } else { (SWATCH_W, 1.5, y - 1.6) };
-                        ops.push(DrawOp::Rect { x: x0, y: top, w, h, fill: Some(row.color.clone()), stroke: Some("#333333".into()), sw: 0.1 });
+                    if let Some((fill, opacity, pattern)) = hatch {
+                        let (bx, by) = (x0 + swatch_w - HATCH_W, y - 0.1 - HATCH_H);
+                        let pts = vec![(bx, by), (bx + HATCH_W, by), (bx + HATCH_W, by + HATCH_H), (bx, by + HATCH_H)];
+                        push_shading(ops, pts, fill.clone(), *opacity, Some(*pattern));
+                        ops.push(DrawOp::Rect { x: bx, y: by, w: HATCH_W, h: HATCH_H, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
                     }
-                    None => {}
+                    if let Some((text, size)) = name {
+                        ops.push(DrawOp::Text { x: x0 + lead + SWATCH_GAP, y, size, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: text });
+                    }
                 }
-                if let Some((fill, opacity, pattern)) = hatch {
-                    let (bx, by) = (x0 + swatch_w - HATCH_W, y - 0.1 - HATCH_H);
-                    let pts = vec![(bx, by), (bx + HATCH_W, by), (bx + HATCH_W, by + HATCH_H), (bx, by + HATCH_H)];
-                    push_shading(ops, pts, fill.clone(), *opacity, Some(*pattern));
-                    ops.push(DrawOp::Rect { x: bx, y: by, w: HATCH_W, h: HATCH_H, fill: None, stroke: Some("#333333".into()), sw: 0.1 });
-                }
-                if let Some((text, size)) = name {
-                    ops.push(DrawOp::Text { x: x0 + lead + SWATCH_GAP, y, size, anchor: Anchor::Start, color: "#111111".into(), bold: false, s: text });
-                }
+                HeaderLine::Scale(row) => ends(ops, row, y),
+                HeaderLine::More(left_out) => dim(ops, y, format!("+{left_out} more")),
             }
-            HeaderLine::Scale(row) => ends(ops, row, y),
-            HeaderLine::More(left_out) => dim(ops, y, format!("+{left_out} more")),
         }
     }
 }
@@ -4509,7 +4651,7 @@ mod tests {
         };
         let header = |t: &crate::layout::Track| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, &|_| None, None, false);
+            draw_track_header(&mut ops, t, 0.0, 30.0, 0.0, 10.0, &|_| None, None, false, &[]);
             ops.iter()
                 .filter_map(|o| match o {
                     DrawOp::Text { s, .. } => Some(s.clone()),
@@ -5474,6 +5616,106 @@ mod tests {
         assert!(renderer.contains("const colourBy = fillColourBy(curveStyle);") && renderer.contains(r#"colourBy ? { ...curveStyle, fill: "none" } : curveStyle"#));
     }
 
+    /// A class track printed its blocks and the words "class blocks": on paper nothing said which
+    /// formation a colour was. A track whose curve Formation Code wrote now lists the formations
+    /// the printed interval holds, each beside the colour of its blocks, in the lines every
+    /// other header entry is drawn in.
+    ///
+    /// Pinned from both sides. The key goes only where the names are known to fit: a facies
+    /// track, a class curve beside a value curve, and a curve the order was rebuilt under all
+    /// print exactly what they printed. And a track with no key keeps the standard band, so a
+    /// layout with no formation track is the page it always was.
+    #[test]
+    fn a_printed_class_track_lists_the_named_classes_its_interval_holds_and_any_other_prints_as_it_did() {
+        const WELL: &str = "00000000-0000-0000-0000-000000000001";
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::create_schema(&conn).unwrap();
+        for (name, top, base) in [("Upper Sand", 100.0_f32, 200.0_f32), ("Middle Shale", 200.0, 300.0), ("Basement", 300.0, 400.0)] {
+            conn.execute(
+                "INSERT INTO zones (well_id, zone_name, top_depth, bottom_depth, depth_datum) VALUES (?1, ?2, ?3, ?4, 'MD')",
+                params![WELL, name, top, base],
+            )
+            .unwrap();
+        }
+        crate::formation::ensure_order(&conn, false).unwrap();
+        crate::db::declare_class_curves(&conn, WELL, &["FORMATION".to_string()], crate::formation::MODULE).unwrap();
+        crate::db::declare_class_curves(&conn, WELL, &["FACIES".to_string()], "electrofacies").unwrap();
+
+        let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
+        let blocks = |name: &str| {
+            track(serde_json::json!({ "title": name, "width_weight": 1.0, "scale_type": "linear",
+                "curves": [{ "curve_name": name, "color": "#c67139", "min": 0.0, "max": 3.0, "fill": "blocks" }] }))
+        };
+        let beside_a_curve = track(serde_json::json!({ "title": "GR", "width_weight": 1.0, "scale_type": "linear", "curves": [
+            { "curve_name": "GR", "color": "#111111", "min": 0.0, "max": 150.0 },
+            { "curve_name": "FORMATION", "color": "#c67139", "min": 0.0, "max": 3.0, "fill": "blocks" }] }));
+        let layout = Layout { name: "t".into(), tracks: vec![blocks("FORMATION"), blocks("FACIES"), beside_a_curve] };
+        let frame = |name: &str| {
+            (name.to_string(), equations::TrackCurveFrame { curve_name: name.into(), depth: vec![150.0, 250.0, 260.0, 350.0, 360.0], value: vec![0.0, 1.0, f32::NAN, 2.0, 2.0] })
+        };
+        let frames: HashMap<String, equations::TrackCurveFrame> = [frame("FORMATION"), frame("FACIES"), frame("GR")].into_iter().collect();
+        let names = |keys: &ClassKeys, index: usize| keys.get(&index).map(|rows| rows.iter().map(|row| row.name.clone()).collect::<Vec<_>>());
+
+        let keys = class_keys(&conn, WELL, &layout, &frames, 100.0, 400.0);
+        assert_eq!(names(&keys, 0), Some(vec!["Upper Sand".to_string(), "Middle Shale".to_string(), "Basement".to_string()]));
+        assert_eq!(names(&keys, 1), None, "a facies track has no names: its numbers are not formations");
+        assert_eq!(names(&keys, 2), None, "a class curve beside a value curve keeps that curve's header");
+        assert_eq!(
+            names(&class_keys(&conn, WELL, &layout, &frames, 200.0, 300.0), 0),
+            Some(vec!["Middle Shale".to_string()]),
+            "only what the printed interval holds, and a missing sample is not a class"
+        );
+        let (r, g, b) = blend_white(hex_rgb(facies_color(1)), 0.85);
+        assert_eq!(keys[&0][1].color, format!("#{:02x}{:02x}{:02x}", (r * 255.0).round() as u8, (g * 255.0).round() as u8, (b * 255.0).round() as u8), "the colour of that class's blocks, at their strength");
+
+        let header = |index: usize, keys: &ClassKeys| {
+            let band = track_header_h(&layout, 90.0, &|_, _| None, keys);
+            let mut ops = Vec::new();
+            draw_track_header(&mut ops, &layout.tracks[index], 0.0, 30.0, 0.0, band, &|_| None, None, false, keys.get(&index).map_or(&[][..], Vec::as_slice));
+            (ops, band)
+        };
+        let texts = |ops: &[DrawOp]| ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect::<Vec<_>>();
+        let fills = |ops: &[DrawOp]| ops.iter().filter_map(|op| match op { DrawOp::Rect { fill: Some(fill), .. } => Some(fill.clone()), _ => None }).collect::<Vec<_>>();
+
+        let (keyed, band) = header(0, &keys);
+        assert_eq!(texts(&keyed), vec!["FORMATION", "Upper Sand", "Middle Shale", "Basement"], "the title, then a line for each formation, shallow first");
+        assert_eq!(band, 5.4 + HEADER_LINE_H * 3.0, "the band has room for the title and the three lines");
+        for row in &keys[&0] {
+            assert!(fills(&keyed).contains(&row.color), "each name has a mark in its blocks' colour");
+        }
+        assert_eq!(texts(&header(1, &keys).0), vec!["FACIES", "class blocks"], "a class track with no names prints what it printed");
+
+        let none = ClassKeys::new();
+        let (plain, plain_band) = header(0, &none);
+        assert_eq!(texts(&plain), vec!["FORMATION", "class blocks"]);
+        assert_eq!(plain_band, TRACK_HEADER_H, "and a layout with no key keeps the standard band");
+
+        // Past the limit the last line counts what is left out, as any other header does.
+        let long: Vec<HeaderRow> = (0..20)
+            .map(|i| HeaderRow { name: format!("F{i}"), color: "#000000".into(), scale: (0.0, 0.0), log: false, ramp: None, hatch: None, layer: false })
+            .collect();
+        let narrow = class_key_columns(&long, 0.0, 6.0, false);
+        assert_eq!(narrow.len(), 1, "a track with room for one name across is one column");
+        assert_eq!(narrow[0].2.len(), HEADER_MAX_LINES);
+        assert!(matches!(narrow[0].2.last(), Some(HeaderLine::More(7))));
+
+        // A long key in a wide track is laid in columns, filled downwards, and the band is as
+        // tall as ONE column: twelve names in a track that holds three across take four lines.
+        let twelve = &long[..12];
+        let need = 0.8 + SWATCH_W + SWATCH_GAP + text_w("F11", 2.4, false) + 1.2;
+        let wide = class_key_columns(twelve, 0.0, need * 3.2, false);
+        let listed = |column: &(f64, f64, Vec<HeaderLine<'_>>)| column.2.iter().filter_map(|line| if let HeaderLine::Name(row) = line { Some(row.name.clone()) } else { None }).collect::<Vec<_>>();
+        assert_eq!(wide.iter().map(listed).collect::<Vec<_>>(), vec![vec!["F0", "F1", "F2", "F3"], vec!["F4", "F5", "F6", "F7"], vec!["F8", "F9", "F10", "F11"]]);
+        assert_eq!(class_key_shape(twelve, need * 3.2, false), (4, 3));
+        assert_eq!(class_key_shape(twelve, need * 2.5, false), (6, 2), "as many columns as the track holds with every name whole");
+        assert_eq!(class_key_shape(&long[..3], need * 9.0, false), (3, 1), "a short key is one list read downwards, however wide the track");
+
+        // The order rebuilt under the curve: its numbers may be the old ones, so no name is printed.
+        conn.execute("UPDATE zones SET top_depth = 500.0, bottom_depth = 600.0 WHERE zone_name = 'Upper Sand'", []).unwrap();
+        crate::formation::ensure_order(&conn, true).unwrap();
+        assert!(class_keys(&conn, WELL, &layout, &frames, 100.0, 400.0).is_empty(), "names that may not fit are not printed");
+    }
+
     /// A shading that carries a hatch is told from its neighbours by the hatch as much as by the
     /// colour: two minerals in one yellow, one dotted and one bricked. The printed header listed
     /// only the colour, so the column could not be read from its own key. A hatched shading now
@@ -5488,9 +5730,9 @@ mod tests {
         let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
         let header = |t: &crate::layout::Track, width: f64| {
             let layout = crate::layout::Layout { name: "t".into(), tracks: vec![t.clone()] };
-            let band = track_header_h(&layout, width, &|_, _| None);
+            let band = track_header_h(&layout, width, &|_, _| None, &ClassKeys::new());
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout));
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout), &[]);
             (ops, band)
         };
         let line_of = |ops: &[DrawOp], name: &str| ops.iter().find_map(|op| match op { DrawOp::Text { s, y, .. } if s == name => Some(*y), _ => None }).unwrap();
@@ -5592,7 +5834,7 @@ mod tests {
         let beside = |other: crate::layout::Track| {
             let layout = crate::layout::Layout { name: "t".into(), tracks: vec![other, points.clone()] };
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, &points, 0.0, 14.0, 0.0, 20.0, &|_| None, None, layout_keys_a_hatch(&layout));
+            draw_track_header(&mut ops, &points, 0.0, 14.0, 0.0, 20.0, &|_| None, None, layout_keys_a_hatch(&layout), &[]);
             ops
         };
         let ops = beside(column([Some("dots"), None], None));
@@ -5649,9 +5891,9 @@ mod tests {
         let track = |value: serde_json::Value| serde_json::from_value::<crate::layout::Track>(value).unwrap();
         let layout = |tracks: Vec<crate::layout::Track>| crate::layout::Layout { name: "t".into(), tracks };
         let header = |t: &crate::layout::Track, width: f64| {
-            let band = track_header_h(&layout(vec![t.clone()]), width, &|_, _| None);
+            let band = track_header_h(&layout(vec![t.clone()]), width, &|_, _| None, &ClassKeys::new());
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout(vec![t.clone()])));
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, band, &|_| None, None, layout_keys_a_hatch(&layout(vec![t.clone()])), &[]);
             (ops, band)
         };
         let bold = |ops: &[DrawOp]| -> Vec<(String, f64, f64)> {
@@ -5691,8 +5933,8 @@ mod tests {
         // The band is one height for the whole layout: a title that wraps in one track makes
         // the band taller for the track beside it too.
         let both = layout(vec![titled("Density / Neutron / Sonic"), titled("Porosity")]);
-        assert_eq!(track_header_h(&both, 40.0, &|_, _| None), two_lines + 2.0 * TITLE_LINE_H);
-        assert_eq!(track_header_h(&both, 200.0, &|_, _| None), two_lines, "and in tracks wide enough it does not wrap");
+        assert_eq!(track_header_h(&both, 40.0, &|_, _| None, &ClassKeys::new()), two_lines + 2.0 * TITLE_LINE_H);
+        assert_eq!(track_header_h(&both, 200.0, &|_, _| None, &ClassKeys::new()), two_lines, "and in tracks wide enough it does not wrap");
 
         // One word wider than the track is made smaller, as a whole title used to be, and is
         // not broken in the middle.
@@ -5759,13 +6001,13 @@ mod tests {
         };
         let header_with = |t: &crate::layout::Track, width: f64, height: f64, shown: &dyn Fn(usize) -> Option<(f32, f32)>| {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, t, 0.0, width, 0.0, height, shown, None, false);
+            draw_track_header(&mut ops, t, 0.0, width, 0.0, height, shown, None, false, &[]);
             ops
         };
         let header = |t: &crate::layout::Track, width: f64, height: f64| header_with(t, width, height, &|_| None);
         let layout = |tracks: Vec<crate::layout::Track>| crate::layout::Layout { name: "t".into(), tracks };
-        let band_of = |t: &crate::layout::Track| track_header_h(&layout(vec![t.clone()]), 200.0, &|_, _| None);
-        let band_at = |t: &crate::layout::Track, width: f64| track_header_h(&layout(vec![t.clone()]), width, &|_, _| None);
+        let band_of = |t: &crate::layout::Track| track_header_h(&layout(vec![t.clone()]), 200.0, &|_, _| None, &ClassKeys::new());
+        let band_at = |t: &crate::layout::Track, width: f64| track_header_h(&layout(vec![t.clone()]), width, &|_, _| None, &ClassKeys::new());
         // Every text stays inside its track and no two on one line run into each other.
         let assert_fits = |ops: &[DrawOp], width: f64| {
             let mut spans: Vec<(f64, f64, f64, String)> = Vec::new();
@@ -5805,7 +6047,7 @@ mod tests {
                 { "curve_name": "RT", "color": "#ff0000", "min": 0.2, "max": 2000.0, "scale": "log" }
             ]
         }));
-        let band = track_header_h(&layout(vec![single.clone(), pair.clone()]), 200.0, &|_, _| None);
+        let band = track_header_h(&layout(vec![single.clone(), pair.clone()]), 200.0, &|_, _| None, &ClassKeys::new());
         assert_eq!(band, 5.4 + HEADER_LINE_H * 4.0, "room for the title and four lines, for the whole layout");
         let ops = header(&pair, 24.0, band);
         assert_eq!(texts(&ops), vec!["Porosity", "NPHI", "0.45", "-0.15", "RT", "0.20", "2000 (log)"]);
@@ -5857,7 +6099,7 @@ mod tests {
         }));
         let in_fahrenheit = |track_index: usize, curve_index: usize| (track_index == 0 && curve_index == 0).then_some((32.0f32, 302.0f32));
         assert_eq!(band_of(&warm), 5.4 + HEADER_LINE_H * 3.0);
-        let band = track_header_h(&layout(vec![warm.clone()]), 200.0, &in_fahrenheit);
+        let band = track_header_h(&layout(vec![warm.clone()]), 200.0, &in_fahrenheit, &ClassKeys::new());
         assert_eq!(band, 5.4 + HEADER_LINE_H * 4.0);
         let ops = header_with(&warm, 40.0, band, &|curve_index| in_fahrenheit(0, curve_index));
         assert_eq!(texts(&ops), vec!["T", "TEMP", "32", "302", "GR", "0", "150"]);
@@ -6116,7 +6358,7 @@ mod tests {
         // Its header names what it counts in and prints no value scale.
         let header = |track: &crate::layout::Track, unit: Option<&str>| -> Vec<String> {
             let mut ops = Vec::new();
-            draw_track_header(&mut ops, track, 0.0, 10.0, 0.0, 12.0, &|_| None, unit, false);
+            draw_track_header(&mut ops, track, 0.0, 10.0, 0.0, 12.0, &|_| None, unit, false, &[]);
             ops.iter().filter_map(|op| match op { DrawOp::Text { s, .. } => Some(s.clone()), _ => None }).collect()
         };
         assert_eq!(header(&tvdss, None), vec!["TVDSS".to_string(), "TVDSS".to_string()]);
@@ -6192,7 +6434,7 @@ mod tests {
         }))
         .unwrap();
         let mut ops = Vec::new();
-        draw_track_header(&mut ops, &track, 0.0, 30.0, 0.0, 8.0, &|_| None, None, false);
+        draw_track_header(&mut ops, &track, 0.0, 30.0, 0.0, 8.0, &|_| None, None, false, &[]);
         assert!(
             ops.iter().any(|o| matches!(o, DrawOp::Text { s, .. } if s.ends_with(" (log)"))),
             "a log curve quoted in a linear track's header is marked log"
