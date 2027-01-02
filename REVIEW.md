@@ -23657,6 +23657,22 @@ were on the apply path beside that, and one on every class prediction.
 - [ ] **Remove a logo, close the pane and open it again.** The header is as you left it, for
       every well of the project.
 
+## Guidebook: the saturation chapters are on the field wells, graded on tests (2027-01-02)
+
+- [ ] **Open the Archie chapter.** It explains why well A's delivered PHIE must not be read
+      by mistake, and names the inputs and the limited outputs it uses instead.
+- [ ] **Read the table of tested intervals** (Archie and Indonesia chapters): eleven
+      intervals, what each produced, and the saturation of each method over it.
+- [ ] **Open the Indonesia chapter.** 10003 samples read below 1 against Archie's 2606; two
+      gas tests move (0.96 to 0.62, 1.00 to 0.84) and two do not.
+- [ ] **Open the Simandoux chapter.** The two typed forms differ by about 1700 samples
+      below 1; against Indonesia the Bardon-Pied form is within 0.04 on every test.
+- [ ] **Open the SSPW chapter.** The capillary-bound term is above zero in 4101 of 36619
+      samples, and the chapter says what that means for the free-fluid porosity.
+- [ ] **Look again at the pictures of Porosity from Density-Neutron and Porosity from
+      Sonic.** The two merged before showed an empty log view; both now start at the Upper
+      TAF top with their curves drawn. The porosity chapters name their limited outputs.
+
 ## Guidebook: density-neutron VSH and the four porosity chapters are on the field wells (2027-01-02)
 
 - [ ] **Open the VSH from Density-Neutron chapter.** The run ends "0 clean · 3 degraded ·

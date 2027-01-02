@@ -54,6 +54,8 @@
    "RHOB": "RHOB_ED",
    "VSH": "VSH",
    "MASK": "DET_OUT",
+   "Limited effective porosity": "PHIE_DEN_LIM",
+   "Limited total porosity": "PHIT_DEN_LIM",
    "WHEN ONLY SOME SAMPLES VIOLATE A CONDITION": "FLAG_VALID_SAMPLES",
    "INPUT LOG SET": "LQC",
    "OUTPUT LOG SET": "GUIDE",
@@ -73,7 +75,7 @@
   "expect": {
    "outcome": "0 clean · 4 degraded · 0 failed",
    "quoted": [
-    "median PHIE 0.0889, median PHIT 0.2310",
+    "median PHIE_DEN_LIM 0.0889, median PHIT_DEN_LIM 0.2310",
     "Well C has 111 depth-shifted plugs: total porosity 0.006 under them, correlation 0.80, effective 0.045 under",
     "well A: 27 of the 61 plugs, 0.047 (PHIE) to 0.076 (PHIT) above core"
    ]

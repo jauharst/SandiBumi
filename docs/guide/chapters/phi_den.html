@@ -48,6 +48,10 @@ values in the pane are the whole-well fallback.</p>
   <li>Open <b>Petrophysics ▸ Porosity ▸ Porosity from Density</b>. Choose
     RHOB_ED as the density, VSH as the shale volume, LQC as the input log
     set, GUIDE as the output log set and DET_OUT as the mask.</li>
+  <li>In <b>Output curves</b>, name the limited outputs PHIE_DEN_LIM and
+    PHIT_DEN_LIM. Well A's delivered log set already holds a PHIE and a
+    PHIT, and a later run that names that log set as its input would read
+    the delivery's curves under those names, not these.</li>
   <li>Enter the fallback shale density with its source in the custody line,
     and press <b>Run Porosity from Density</b>.</li>
 </ol>
@@ -61,8 +65,8 @@ the shipped agreement behind 2.65.</figcaption>
 
 <h2>Reading the result</h2>
 
-<p><b>0 clean &middot; 4 degraded</b>. Run live: median PHIE <b>0.0889</b>,
-median PHIT <b>0.2310</b> over the four wells. The gap between them is the
+<p><b>0 clean &middot; 4 degraded</b>. Run live: median PHIE_DEN_LIM <b>0.0889</b>,
+median PHIT_DEN_LIM <b>0.2310</b> over the four wells. The gap between them is the
 shale term doing its work in a section whose median VSH is 0.56, and the
 degraded verdict is the same clamped-and-counted grammar the VSH chapters
 decode: a sample whose computed porosity fell outside the limits was

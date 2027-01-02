@@ -2451,7 +2451,31 @@ under these rules.
 - **A field picture starts at a named top** (`goto_top` in the recipe): choosing the top in the
   Tops pane scrolls the log there. A wheel scroll did not land on the same depth twice.
 
-Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`.
+- **No computed curve of the field project is called PHIE, PHIT, SWE or SWT, and no recipe
+  reads an input by one of those names.** Well A's delivered log set holds curves under all
+  four, from an earlier interpretation, over its top 2104 samples. A run that names that log
+  set as its input reads the delivery's curve wherever the delivery holds the name. The first
+  saturation runs did exactly that: they read the old PHIE, wrote 2104 samples, and ended
+  "degraded", not failed. So every chapter names its limited outputs after its method
+  (`PHIE_DEN_LIM`, `SWE_INDO_LIM`) and reads its inputs by those names, and the Archie chapter
+  tells the reader why. **Before a recipe takes an input by a name, list the names the
+  delivered sets hold.** It was caught only because every output is compared by hash with the
+  study's curve of the same step; a run's outcome line would never have shown it.
+- **A spoiled project is cut again, not repaired.** Computed history is append-only: a wrong
+  run or a probe run cannot be taken out of a project. The cut and the study's reruns are
+  repeated, and a copy of the project file is kept after the rebuild and before each batch.
+- **Every picture's log view is looked at, not a sample of them.** One strip holding the top
+  of the log view of every picture of a batch is made and read. Two pictures merged with the
+  porosity batch showed an empty log view: a top that is already chosen is un-chosen by a
+  click, so every second chapter of a run list stayed at the top of the log, and only two of
+  the ten pictures had been opened. The driver now releases a chosen top before choosing it.
+- **A saturation is graded on tests.** The point data set DST holds each tested interval and
+  what it produced; the chapters give the saturation over each interval, weighted by effective
+  porosity, for every method side by side. A test in a masked formation has no result and the
+  chapter says so. No cutoff is stated: the reader sees the numbers against the test.
+
+Redone so far: `vsh_gr`, `vsh_dn`, `phi_den`, `phi_dn`, `phi_dnbk`, `phi_son`, `sspw`,
+`sw_arch`, `sw_indo`, `sw_sim`.
 
 ## A pane shows fields, not notes (2026-12-31)
 

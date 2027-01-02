@@ -510,10 +510,10 @@ archie_effective: SWE = (A·Rw / (PHIE^M · RT))^(1/N)
 SWT = SWE·(1 − Swb) + Swb</pre>
 <h2>References</h2>
 <ul><li>Archie, G.E. (1942), Transactions AIME 146, 54-62</li></ul>
-<!-- Authored walkthrough for the sw_arch guidebook chapter. Numbers re-measured
-     live on the SANDI-* example wells (2026-08-27, guide_measure harness),
-     second pass: the two Archie identities measured against each other and
-     graded in the wet sand. -->
+<!-- Authored walkthrough for the sw_arch guidebook chapter. Numbers read back
+     from the sandboxed app on the field wells A to D (2027-01-02): inputs in
+     the log set LQC, results in the log set GUIDE, parameters per formation
+     from the Zones pane. -->
 
 <h2>What this is and when to reach for it</h2>
 
@@ -543,87 +543,113 @@ inferred, and the Rw entered must have been derived in the same system.</p>
 
 <h2>The picks and why</h2>
 
+<p>The example is the four field wells A to D. The resistivity is RT of the log set LQC, the porosity is the limited density porosity, and the temperature is the formation temperature curve FTEMP_DET. A formation's own
+values, set in the Zones pane, always win; the values in the pane are the
+whole-well fallback.</p>
+
 <ul>
-  <li><b>a 1, m 2, n 2</b>: the reference-case convention, declared as
-    such. A real study fits m and n from core electrical measurements; the
-    guidebook's job here is the machinery, not a rock-specific
-    calibration.</li>
-  <li><b>RW 0.058 ohm.m</b>: the median apparent water resistivity,
-    Rwa = RES_DEEP·PHIE_DEN², over the 277 wet-sand samples (GR &lt; 60,
-    RT &lt; 10). Note the derivation: it used effective porosity, a fact
-    the wet-sand check below turns into the chapter's lesson.</li>
-  <li><b>SWT_IRR 0.16</b>: the median SSC total irreducible saturation over
-    the 280 gas-sand samples, the floor the limited outputs clamp to.</li>
+  <li><b>a, m and n are set per formation</b>: a is 1 in every formation,
+    m and n are 1.8 in 32 of the 49 formations and between 1.83 and 2 in the
+    rest. The fallback typed in the pane is 1 / 1.8 / 1.8.</li>
+  <li><b>Rw is a measured sample value per formation</b> (OPT_RW =
+    MEASURED): a resistivity at 25 degC, from 0.29 ohm.m in the deep
+    formations to 15.35 in the shallowest, taken to each depth's own
+    temperature by the run. No whole-well value is typed in the pane.</li>
+  <li><b>SWT_IRR 0</b>: no irreducible floor is declared, so the limited
+    outputs are limited at 0 and 1 only.</li>
 </ul>
+
+<h2>One thing to check before any run on a delivered log set</h2>
+
+<p>Well A's delivered log set already holds curves named PHIE, PHIT, SWE
+and SWT, from an earlier interpretation, over the top 2104 samples only.
+A run that names that log set as its input reads <i>the delivery's</i>
+curve wherever the delivery holds the name, whatever has been computed
+since. Run on an input called PHIE, this chapter's first attempt read the
+old porosity, wrote a saturation over those 2104 samples and nothing
+below, and still ended "degraded", not failed. So the porosity chapters
+name their limited outputs after the method (PHIE_DEN_LIM, PHIT_DEN_LIM),
+this chapter reads those names, and it names its own limited outputs
+SWT_ARCH_LIM and SWE_ARCH_LIM. The record of a run lists the curve each
+input was read from; read it once on a new project.</p>
 
 <h2>Step by step</h2>
 
 <ol>
-  <li>Run a porosity chapter first; the limited PHIT and PHIE resolve as
-    inputs.</li>
-  <li>Derive Rw from a known water zone with the Inspector (or a measured
-    sample or salinity, both offered), and note which porosity system the
-    derivation used.</li>
-  <li>Open the Archie pane from <b>Petrophysics ▸ Saturation</b>, declare
-    the equation identity, and press Run.</li>
+  <li>Run the density porosity chapter first.</li>
+  <li>Set a, m, n and the Rw sample of each formation in the Zones
+    pane.</li>
+  <li>Open the Archie pane from <b>Petrophysics ▸ Saturation</b>. Declare
+    the equation identity, choose RT, FTEMP_DET, PHIT_DEN_LIM and
+    PHIE_DEN_LIM, LQC as the input log set, GUIDE as the output log set and
+    DET_OUT as the mask, name the limited outputs, and press Run.</li>
 </ol>
 
 <figure>
   <img src="../img/guide-swarch-pane.png"
-       alt="The Archie pane with the equation identity declared" />
+       alt="The Archie pane on well A with the equation identity, the inputs by name and the log sets chosen" />
   <figcaption>The porosity system is a named choice at the top of the pane,
     not a convention the reader must guess.</figcaption>
 </figure>
 
 <h2>Reading the result</h2>
 
-<p><b>0 clean · 3 degraded</b>, and as everywhere in this application,
-degraded means clamped-and-counted: 183 samples on the reported well
-computed below the 0.16 irreducible floor and were limited (gas sand
-computing below irreducible is the pick doing its job). Medians on the
-total-porosity identity: SWT <b>0.3811</b>, with the backed-out SWE at
-<b>0.0626</b>.</p>
+<p><b>0 clean · 4 degraded</b>, and as everywhere in this application,
+degraded means clamped-and-counted. Here the count is the result: on the
+total-porosity identity 32511 of 36570 samples compute a saturation above 1
+and are limited to 1, and only 2606 read below 1. Archie reports all
+conductivity as water, and in a section whose median shale volume is 0.56
+most of the conductivity is the shale's.</p>
 
-<p>Now the check that grades the run: rock known to be water-bearing must
-read Sw = 1. In the wet sand this run reads <b>0.4549</b>:</p>
+<pre class="equations">SELECT COUNT(*) FILTER (WHERE value &gt; 1), COUNT(*)
+FROM computed_curves WHERE curve_name = 'SWT_ARCH' AND NOT isnan(value)</pre>
 
-<pre class="equations">SELECT round(median(c.value), 4) FROM computed_curves c
-JOIN standard_curves sc ON c.well_id = sc.well_id AND c.depth = sc.depth
-WHERE c.curve_name = 'SWT_ARCH' AND sc.gr &lt; 60 AND sc.res_deep &lt; 10
-  AND NOT isnan(c.value)</pre>
+<p>The check that grades a saturation is a test. Eleven tested intervals of
+the four wells lie where the run wrote a value, and the table gives the
+saturation over each, weighted by effective porosity:</p>
 
-<p>Half the water is missing, and the cause is the pairing: the Rw was
-derived through PHIE², then run on the total identity where PHIT² divides
-it. Switching the identity to archie_effective on the same picks, the wet
-sand reads <b>0.8636</b> on the direct SWE (0.9287 on the lifted SWT), and
-the whole-section medians jump to SWT <b>0.8412</b> / SWE <b>0.7395</b>,
-against 0.3811 / 0.0626 on the total form. Same equation, same picks,
-tens of saturation units apart: the identity is a declaration with
-consequences, and the wet sand is the instrument that catches a mismatched
-Rw before a client does. The gas sand, meanwhile, reads <b>0.09</b> under
-either identity, because at low porosity and high RT both forms starve
-together. Restored to the total form, every number returns exactly.</p>
+<pre class="equations">Well  Interval (ft)   Test      Archie  Indonesia  Simandoux
+A     4142 - 4149     gas       1.00    1.00       1.00
+A     4560 - 4580     gas       0.13    0.21       0.21
+B     4067 - 4075     gas       0.81    0.80       0.81
+C     4077 - 4087     gas       1.00    0.84       0.88
+C     4265 - 4282     gas       0.96    0.62       0.64
+C     4684 - 4694     gas       0.44    0.41       0.43
+D     5758 - 5778     gas       0.19    0.20       0.20
+C     4996 - 5001     oil       0.63    0.60       0.63
+B     4673 - 4703     oil       1.00    1.00       1.00
+C     4932 - 4942     no flow   1.00    0.98       1.00
+D     6592 - 6605     no flow   0.98    0.97       0.99</pre>
+
+<p>Archie finds the gas in three of the seven gas tests (0.13, 0.19 and
+0.44) and reads the other four at 0.81 or more; the two shaly-sand
+equations of the next chapters move two of those four. The oil test that
+reads 1.00 under every method is in basement, where the matrix porosity is
+at its floor and the oil is not in the matrix. The two identities differ
+less than the methods do: on archie_effective 1583 samples read below 1
+against 2606, and the gas test at 4560 ft reads 0.26 against 0.13.</p>
 
 <figure>
   <img src="../img/guide-swarch-result.png"
-       alt="The Archie run reporting three degraded wells" />
-  <figcaption>Degraded decoded again: samples below the declared
-    irreducible floor are clamped into range and counted per well.</figcaption>
+       alt="The Archie run reporting four degraded wells" />
+  <figcaption>Degraded decoded again: samples computing outside 0 to 1 are
+    limited and counted per well.</figcaption>
 </figure>
 
 <h2>QC and pitfalls</h2>
 
 <ul>
-  <li>Always close the loop in a water zone: whatever Rw and identity were
-    chosen, the wet sand must read 1. Here it reads 0.45, which is the
-    known-water check refusing to let the Rw derivation and the equation
-    identity disagree quietly.</li>
+  <li>Always close the loop on tests: a water test must read near 1 and a
+    hydrocarbon test well below it, whatever Rw and identity were chosen.
+    Both water tests of these wells lie in a masked formation, so the check
+    here rests on the hydrocarbon tests alone, and that is said wherever
+    the result is quoted.</li>
   <li>Archie in shale is not wrong, it is answering a different question:
     it reports all conductivity as water. Read its shaly-interval output
     only as the baseline the RtC and IMTS chapters correct.</li>
-  <li>m and n at 2/2 are conventions, not measurements. A carbonate or a
-    strongly cemented sand deserves core-fitted exponents, and the pane's
-    source line should say where they came from.</li>
+  <li>m and n are measurements where core electrical data exists and
+    conventions where it does not; the pane's source line should say which
+    a formation's values are.</li>
 </ul>
 <h2>What the application enforces</h2>
 <p>Everything below is generated from the same manifest the application builds this module’s pane from, so the descriptions, defaults, sources, ranges and pre-run checks here are exactly what the running application enforces.</p>
